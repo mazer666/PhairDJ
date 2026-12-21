@@ -70,7 +70,10 @@ jobs:
       - name: Install the system dependencies (Ubuntu)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
+          # The runner image carries additional package sources that are
+          # sometimes unreachable (a 403 from packages.microsoft.com). That
+          # must not fail the job, as long as the distribution sources work.
+          sudo apt-get update -o Acquire::Retries=3 || true
           sudo apt-get install -y --no-install-recommends \
             cmake \
             clang \
@@ -136,7 +139,10 @@ jobs:
       - name: Install the system dependencies (Ubuntu)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
+          # The runner image carries additional package sources that are
+          # sometimes unreachable (a 403 from packages.microsoft.com). That
+          # must not fail the job, as long as the distribution sources work.
+          sudo apt-get update -o Acquire::Retries=3 || true
           sudo apt-get install -y --no-install-recommends \
             cmake \
             clang \
