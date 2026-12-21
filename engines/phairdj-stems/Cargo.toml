@@ -28,7 +28,9 @@ futures-util = "0.3"
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
 # Apple Silicon acceleration for the separation model.
-mlx-rs = "0.25.0-alpha.1"
+# Pinned: this release accepts the vendored mlx-sys 0.2.0, which patches
+# the Metal bindings for modern macOS SDKs.
+mlx-rs = "=0.25.3"
 
 [dev-dependencies]
 tempfile = "3"
