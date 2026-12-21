@@ -1,0 +1,21 @@
+[package]
+name = "phairdj-desktop"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "PhairDJ desktop application shell (plain Rust user interface)"
+
+[[bin]]
+name = "phairdj"
+path = "src/main.rs"
+
+[dependencies]
+iced = { workspace = true }
+phairdj-core = { path = "../../core/phairdj-core" }
+phairdj-library = { path = "../../core/phairdj-library" }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }

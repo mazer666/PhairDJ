@@ -1,0 +1,17 @@
+[package]
+name = "phairdj-plugins"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Plugin hosts: CLAP, JavaScript scripting and the MCP bridge"
+
+
+[dependencies]
+phairdj-core = { path = "../../core/phairdj-core" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }

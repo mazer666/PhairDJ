@@ -1,41 +1,20 @@
 # Rust / Cargo
 /target/
-Cargo.lock   # intentionally tracked for binary crates; remove this line if so
+**/target/
 
-# Node / pnpm
-node_modules/
-apps/desktop/dist/
-apps/desktop/.pnpm-store/
+# Native engine build artefacts
+engines/phairdj-audio/native/build/
 
-# C++ build artefacts
-native/audio/build/
-*.o
-*.a
-*.so
-*.dylib
-
-# Tauri generated files
-apps/desktop/src-tauri/gen/
-
-# macOS
+# Editors and operating systems
 .DS_Store
-*.swp
-*.swo
-
-# Editor config
 .idea/
-.vscode/settings.json
-*.code-workspace
+.vscode/
+*.swp
 
-# Test / coverage artefacts
-lcov.info
-*.profraw
-*.profdata
+# Local overrides
+.env
+.env.*
+!.env.example
 
-# PhraseDJ runtime data (never commit user data)
-*.db
-*.db-wal
-*.db-shm
-
-# GitHub Actions self-hosted runner
-/actions-runner/
+# Audit evidence is part of the repository
+!docs/audit/*.log

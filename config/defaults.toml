@@ -1,13 +1,13 @@
-# PhraseDJ — shipped default settings
+# PhairDJ — shipped default settings
 #
 # This file is read-only at runtime and is bundled with the application.
 # User overrides live in:
-#   macOS:   ~/Library/Application Support/PhraseDJ/settings.toml
-#   Linux:   ~/.config/PhraseDJ/settings.toml
-#   Windows: %APPDATA%\PhraseDJ\settings.toml
+#   macOS:   ~/Library/Application Support/PhairDJ/settings.toml
+#   Linux:   ~/.config/PhairDJ/settings.toml
+#   Windows: %APPDATA%\PhairDJ\settings.toml
 #
 # Never hard-code these values in source code. Always read from the
-# settings loader (pdj-core::config).
+# settings loader (phairdj-core::config).
 
 # ---------------------------------------------------------------------------
 # Audio engine
@@ -75,7 +75,7 @@ max_parallel_jobs = 0
 # ---------------------------------------------------------------------------
 [lyrics]
 
-# Allow PhraseDJ to fetch lyrics from the internet.
+# Allow PhairDJ to fetch lyrics from the internet.
 # OFF by default — the user opts in via the Settings UI.
 # When enabled, only artist + title + duration are sent; never audio data.
 online_lookup = false

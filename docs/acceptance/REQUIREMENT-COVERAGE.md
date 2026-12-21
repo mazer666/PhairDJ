@@ -1,0 +1,228 @@
+# PhairDJ Requirement Coverage
+
+- **Requirements baseline:** 0.1
+- **Source:** [`REQUIREMENTS.md`](../../REQUIREMENTS.md)
+- **Protocol:** [`README.md`](README.md)
+- **Status of this table:** every requirement of baseline 0.1 is listed exactly once. A requirement without an acceptance record is *pending*.
+
+Status values:
+
+| Status | Meaning |
+|---|---|
+| **accepted** | Proven by the acceptance record named in the *Acceptance record* column. |
+| **pending** | The requirement exists and is not yet proven. |
+| **later** | The requirement is deferred to a later baseline (priority *Later*). |
+
+Rules:
+
+1. The set of identifiers in this table is identical to the set of identifiers in `REQUIREMENTS.md` — no identifier is missing, duplicated or invented (QA-006).
+2. The *Acceptance record* column carries the repository-relative path of the record that proves the requirement, or `—` while the requirement is pending or later.
+3. The *Evidence* column names the kind of evidence that proves the requirement, as declared in its verification method.
+4. This table is updated in the same commit as the acceptance record it refers to.
+
+---
+
+## 1. Coverage table
+
+| ID | Title | Area | Priority | Acceptance record | Status | Evidence |
+|---|---|---|---|---|---|---|
+| `CORE-001` | Free and open source under AGPL-3.0-or-later | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
+| `CORE-002` | Local-first and offline by default | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
+| `CORE-003` | No lock-in | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
+| `CORE-004` | Non-goals are enforced in code, not only in documentation | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
+| `CORE-005` | Layered architecture with one-way dependencies | CORE | Preset | — | **pending** | Integration test |
+| `CORE-006` | Externalised configuration without magic numbers | CORE | Preset | — | **pending** | Unit test, Integration test |
+| `CORE-007` | Bounded files and documented public surfaces | CORE | Preset | — | **pending** | Integration test |
+| `CORE-008` | English documentation and commit messages | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
+| `PLATFORM-001` | Platform track order is binding | PLATFORM | Preset | — | **pending** | Manual acceptance |
+| `PLATFORM-002` | macOS is the primary platform | PLATFORM | Preset | — | **pending** | Manual acceptance, Device test |
+| `PLATFORM-003` | Linux is the second supported platform | PLATFORM | Preset | — | **pending** | Manual acceptance, Device test |
+| `PLATFORM-004` | Platform abstraction instead of platform branches | PLATFORM | Preset | — | **pending** | Unit test, Integration test |
+| `PLATFORM-005` | No placeholder engine in a release build | PLATFORM | Preset | — | **pending** | Integration test, Device test |
+| `PLATFORM-006` | Build without network access | PLATFORM | Preset | — | **pending** | Integration test |
+| `PLATFORM-007` | Platform-neutral configuration and data locations | PLATFORM | Preset | — | **pending** | Integration test, Manual acceptance |
+| `PLATFORM-008` | Windows platform track (deferred) | PLATFORM | Later | — | **later** | Manual acceptance |
+| `AUDIO-001` | Two independent decks | AUDIO | Preset | — | **pending** | Integration test, Benchmark |
+| `AUDIO-002` | Sample-accurate transport | AUDIO | Preset | — | **pending** | Unit test |
+| `AUDIO-003` | Audio round-trip latency budget | AUDIO | Preset | — | **pending** | Benchmark |
+| `AUDIO-004` | Configurable buffer size and sample rate | AUDIO | Preset | — | **pending** | Integration test, Manual acceptance |
+| `AUDIO-005` | Realtime safety of the audio callback | AUDIO | Preset | — | **pending** | Unit test, Integration test |
+| `AUDIO-006` | Audio format support | AUDIO | Preset | — | **pending** | Unit test, Integration test |
+| `AUDIO-007` | Output device change and recovery | AUDIO | Preset | — | **pending** | Integration test, Device test |
+| `AUDIO-008` | Master output chain | AUDIO | Preset | — | **pending** | Unit test |
+| `AUDIO-009` | Cue and headphone output | AUDIO | Optional | — | **pending** | Manual acceptance, Device test |
+| `AUDIO-010` | Deterministic rendering | AUDIO | Preset | — | **pending** | Unit test |
+| `DECK-001` | Deck loading | DECK | Preset | — | **pending** | Integration test, Benchmark |
+| `DECK-002` | Transport controls per deck | DECK | Preset | — | **pending** | Unit test, Integration test |
+| `DECK-003` | Cue points | DECK | Preset | — | **pending** | Unit test, Integration test |
+| `DECK-004` | Loops | DECK | Preset | — | **pending** | Unit test, Integration test |
+| `DECK-005` | Synchronisation between decks | DECK | Preset | — | **pending** | Integration test, Benchmark |
+| `DECK-006` | Pitch control and key lock | DECK | Preset | — | **pending** | Unit test, Manual acceptance |
+| `DECK-007` | Waveform display | DECK | Preset | — | **pending** | Integration test, Benchmark |
+| `DECK-008` | Track information display | DECK | Preset | — | **pending** | Integration test, Manual acceptance |
+| `LIB-001` | Local SQLite database | LIB | Preset | — | **pending** | Integration test, Manual acceptance |
+| `LIB-002` | Files stay in place | LIB | Preset | — | **pending** | Integration test, Manual acceptance |
+| `LIB-003` | Import and scanning | LIB | Preset | — | **pending** | Integration test, Manual acceptance |
+| `LIB-004` | Schema versioning and migrations | LIB | Preset | — | **pending** | Integration test |
+| `LIB-005` | Search and filtering | LIB | Preset | — | **pending** | Integration test, Benchmark |
+| `LIB-006` | Crates and smart crates | LIB | Optional | — | **pending** | Unit test, Integration test |
+| `LIB-007` | Backup and integrity | LIB | Preset | — | **pending** | Integration test |
+| `LIB-008` | Scale | LIB | Preset | — | **pending** | Benchmark |
+| `LIB-009` | Analysis state persistence | LIB | Preset | — | **pending** | Integration test |
+| `BPM-001` | Tempo detection | BPM | Preset | — | **pending** | Integration test, Benchmark |
+| `BPM-002` | Beatgrid | BPM | Preset | — | **pending** | Unit test, Integration test |
+| `BPM-003` | Manual beatgrid override | BPM | Preset | — | **pending** | Integration test, Manual acceptance |
+| `BPM-004` | Phrase and section markers | BPM | Preset | — | **pending** | Integration test, Manual acceptance |
+| `BPM-005` | Key detection | BPM | Optional | — | **pending** | Integration test |
+| `BPM-006` | Energy estimate | BPM | Optional | — | **pending** | Integration test, Benchmark |
+| `BPM-007` | Synchronisation operates on the beatgrid | BPM | Preset | — | **pending** | Integration test |
+| `STEM-001` | Four-stem local separation | STEM | Preset | — | **pending** | Unit test, Integration test |
+| `STEM-002` | Audio never leaves the device | STEM | Preset | — | **pending** | Integration test |
+| `STEM-003` | Model weights are shipped and verified | STEM | Preset | — | **pending** | Unit test, Manual acceptance |
+| `STEM-004` | Separation performance budget | STEM | Preset | — | **pending** | Benchmark |
+| `STEM-005` | Stem cache and its budget | STEM | Preset | — | **pending** | Integration test, Manual acceptance |
+| `STEM-006` | Background job queue | STEM | Preset | — | **pending** | Integration test, Benchmark |
+| `STEM-007` | Stems are optional for playback | STEM | Preset | — | **pending** | Integration test, Manual acceptance |
+| `STEM-008` | Deterministic separation | STEM | Preset | — | **pending** | Unit test |
+| `MIXER-001` | Per-deck equaliser | MIXER | Preset | — | **pending** | Unit test, Integration test |
+| `MIXER-002` | Filter | MIXER | Preset | — | **pending** | Unit test, Integration test |
+| `MIXER-003` | Crossfader | MIXER | Preset | — | **pending** | Unit test, Integration test |
+| `MIXER-004` | Stem mixer | MIXER | Optional | — | **pending** | Unit test, Manual acceptance |
+| `MIXER-005` | Master gain and limiter | MIXER | Preset | — | **pending** | Unit test, Integration test |
+| `MIXER-006` | Click-free parameter changes | MIXER | Preset | — | **pending** | Unit test |
+| `MIXER-007` | Panic mute | MIXER | Preset | — | **pending** | Integration test, Manual acceptance |
+| `MACRO-001` | Recording of control events | MACRO | Preset | — | **pending** | Integration test |
+| `MACRO-002` | Macro storage format | MACRO | Preset | — | **pending** | Unit test, Integration test |
+| `MACRO-003` | Beat-relative anchoring | MACRO | Preset | — | **pending** | Integration test |
+| `MACRO-004` | Sample-accurate replay | MACRO | Preset | — | **pending** | Unit test, Integration test |
+| `MACRO-005` | Transition modes | MACRO | Optional | — | **pending** | Integration test, Manual acceptance |
+| `MACRO-006` | Macro editing | MACRO | Preset | — | **pending** | Integration test, Manual acceptance |
+| `MACRO-007` | Live user override | MACRO | Preset | — | **pending** | Integration test, Manual acceptance |
+| `MACRO-008` | Macro fidelity and portability | MACRO | Preset | — | **pending** | Integration test, Manual acceptance |
+| `LYR-001` | Lyrics resolution chain | LYR | Preset | — | **pending** | Integration test |
+| `LYR-002` | Source disclosure | LYR | Preset | — | **pending** | Integration test, Manual acceptance |
+| `LYR-003` | Network lookup is opt-in and audio-free | LYR | Preset | — | **pending** | Integration test, Manual acceptance |
+| `LYR-004` | Network request discipline | LYR | Preset | — | **pending** | Integration test |
+| `LYR-005` | Local forced alignment | LYR | Optional | — | **pending** | Integration test |
+| `LYR-006` | Lyrics display modes | LYR | Optional | — | **pending** | Integration test, Manual acceptance |
+| `LYR-007` | Lyrics never block playback | LYR | Preset | — | **pending** | Integration test, Manual acceptance |
+| `MIDI-001` | Complete operation without a controller | MIDI | Preset | — | **pending** | Manual acceptance |
+| `MIDI-002` | Configurable key map | MIDI | Preset | — | **pending** | Unit test, Integration test |
+| `MIDI-003` | MIDI input and device management | MIDI | Preset | — | **pending** | Integration test, Device test |
+| `MIDI-004` | MIDI learn | MIDI | Preset | — | **pending** | Integration test, Manual acceptance |
+| `MIDI-005` | MIDI latency | MIDI | Preset | — | **pending** | Benchmark |
+| `MIDI-006` | Controller profiles | MIDI | Optional | — | **pending** | Unit test, Device test |
+| `MIDI-007` | Soft takeover | MIDI | Preset | — | **pending** | Integration test, Device test |
+| `MIDI-008` | Mouse gestures with alternatives | MIDI | Preset | — | **pending** | Integration test, Manual acceptance |
+| `PLUG-001` | CLAP plugin host | PLUG | Preset | — | **pending** | Integration test, Manual acceptance |
+| `PLUG-002` | Plugin watchdog | PLUG | Preset | — | **pending** | Integration test |
+| `PLUG-003` | Built-in effect plugins | PLUG | Optional | — | **pending** | Unit test, Integration test |
+| `PLUG-004` | Failure isolation | PLUG | Preset | — | **pending** | Integration test |
+| `PLUG-005` | Script sandbox | PLUG | Optional | — | **pending** | Unit test |
+| `PLUG-006` | Script manifest and permissions | PLUG | Optional | — | **pending** | Integration test |
+| `PLUG-007` | MCP bridge for external agents | PLUG | Optional | — | **pending** | Integration test, Manual acceptance |
+| `PLUG-008` | Agent tool audit and rate limiting | PLUG | Optional | — | **pending** | Integration test |
+| `UI-001` | The interface is Rust only | UI | Preset | — | **pending** | Integration test, Device test |
+| `UI-002` | Quiet default surface | UI | Preset | — | **pending** | Integration test, Manual acceptance |
+| `UI-003` | Three working modes | UI | Preset | — | **pending** | Integration test, Manual acceptance |
+| `UI-004` | Non-blocking rendering | UI | Preset | — | **pending** | Integration test, Benchmark |
+| `UI-005` | Accessible controls | UI | Preset | — | **pending** | Integration test, Manual acceptance |
+| `UI-006` | Screen reader support | UI | Preset | — | **pending** | Manual acceptance, Device test |
+| `UI-007` | Appearance and motion preferences | UI | Optional | — | **pending** | Integration test, Manual acceptance |
+| `UI-008` | Settings, library browser and macro editor surfaces | UI | Preset | — | **pending** | Integration test, Manual acceptance |
+| `PERF-001` | Audio round-trip latency | PERF | Preset | — | **pending** | Benchmark |
+| `PERF-002` | Audio callback CPU budget | PERF | Preset | — | **pending** | Benchmark |
+| `PERF-003` | Interface frame time | PERF | Preset | — | **pending** | Benchmark |
+| `PERF-004` | Start-up time | PERF | Preset | — | **pending** | Benchmark, Device test |
+| `PERF-005` | Time to first sound | PERF | Preset | — | **pending** | Benchmark |
+| `PERF-006` | Library search latency | PERF | Preset | — | **pending** | Benchmark |
+| `PERF-007` | Memory budget | PERF | Preset | — | **pending** | Benchmark |
+| `PERF-008` | Benchmark gate | PERF | Preset | — | **pending** | Integration test |
+| `PERF-009` | Long-running stability | PERF | Preset | — | **pending** | Device test |
+| `QA-001` | Test layers and coverage targets | QA | Preset | — | **pending** | Integration test |
+| `QA-002` | Audio safety test suite | QA | Preset | — | **pending** | Unit test, Integration test |
+| `QA-003` | Determinism and golden-output tests | QA | Preset | — | **pending** | Unit test |
+| `QA-004` | Continuous integration gates | QA | Preset | — | **pending** | Integration test |
+| `QA-005` | Acceptance records per milestone | QA | Preset | — | **pending** | Manual acceptance |
+| `QA-006` | Requirement coverage is maintained | QA | Preset | — | **pending** | Integration test |
+| `QA-007` | Manual release checklist and test data | QA | Preset | — | **pending** | Integration test, Manual acceptance |
+| `SEC-001` | No telemetry, no analytics | SEC | Preset | — | **pending** | Integration test, Device test |
+| `SEC-002` | Single documented network exception | SEC | Preset | — | **pending** | Integration test, Manual acceptance |
+| `SEC-003` | Network transparency | SEC | Preset | — | **pending** | Integration test |
+| `SEC-004` | Least privilege for local data | SEC | Preset | — | **pending** | Unit test, Device test |
+| `SEC-005` | Agent access is explicit, bounded and audited | SEC | Preset | — | **pending** | Integration test, Manual acceptance |
+| `SEC-006` | Sandbox and safe mode | SEC | Preset | — | **pending** | Integration test, Device test |
+| `SEC-007` | Dependency supply chain | SEC | Preset | — | **pending** | Integration test |
+| `DOC-001` | English documentation set | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
+| `DOC-002` | Architecture decision records | DOC | Preset | — | **pending** | Manual acceptance |
+| `DOC-003` | API documentation | DOC | Preset | — | **pending** | Integration test |
+| `DOC-004` | Diagnostics and support information | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
+| `DOC-005` | Changelog and release notes | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
+| `DOC-006` | Contribution guide and third-party notices | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
+
+---
+
+## 2. Summary
+
+### 2.1 Requirements per area
+
+| Area | Count |
+|---|---:|
+| CORE | 8 |
+| PLATFORM | 8 |
+| AUDIO | 10 |
+| DECK | 8 |
+| LIB | 9 |
+| BPM | 7 |
+| STEM | 8 |
+| MIXER | 7 |
+| MACRO | 8 |
+| LYR | 7 |
+| MIDI | 8 |
+| PLUG | 8 |
+| UI | 8 |
+| PERF | 9 |
+| QA | 7 |
+| SEC | 7 |
+| DOC | 6 |
+| **Total** | **133** |
+
+### 2.2 Requirements per priority
+
+| Priority | Count |
+|---|---:|
+| Preset | 117 |
+| Later | 1 |
+| Optional | 15 |
+| **Total** | **133** |
+
+### 2.3 Status
+
+| Status | Count |
+|---|---:|
+| accepted | 0 |
+| pending | 132 |
+| later | 1 |
+| **Total** | **133** |
+
+### 2.4 Evidence kinds
+
+Evidence kinds are not exclusive: a requirement may name more than one verification method.
+
+| Evidence | Requirements |
+|---|---:|
+| Benchmark | 20 |
+| Device test | 15 |
+| Integration test | 100 |
+| Manual acceptance | 52 |
+| Unit test | 31 |
+
+---
+
+## 3. Change log of this table
+
+| Date | Change | Records added |
+|---|---|---|
+| 2026-12-21 | Baseline 0.1 created; coverage table initialised with all requirements of `REQUIREMENTS.md`. | none |
+
+Each later change adds a row naming the acceptance records that were added, so that the history of the acceptance state stays visible.

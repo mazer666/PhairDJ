@@ -1,0 +1,766 @@
+# PhairDJ - machine-readable project plan.
+#
+# The structured twin of ROADMAP.md. Every milestone, criterion, gate and risk
+# identifier used here is defined in exactly one place and referenced from the
+# human-readable documents.
+#
+# Validate with:
+#   python3 -c "import yaml,sys; yaml.safe_load(open('project/project.yaml'))"
+
+schema_version: 2
+
+project:
+  id: phairdj
+  name: PhairDJ
+  kind: desktop-application
+  category: professional-dj-tool
+  version: "0.1.0"
+  version_source: VERSION
+  license: AGPL-3.0-or-later
+  repository: https://github.com/mazer666/PhairDJ
+  default_branch: main
+  documentation_language: en
+  lifecycle: pre-1.0
+  requirements_baseline: "0.1"
+  description: >-
+    Clean-room reimplementation of a professional DJ application: two decks,
+    local analysis, local stem separation, transition macros, lyrics, MIDI,
+    a plugin host and an MCP bridge. Local-first, no cloud, no telemetry.
+  provenance:
+    type: clean-room
+    statement: >-
+      The implementation is independent work. No proprietary third-party source
+      code is consulted, copied, decompiled or linked. Only public standards
+      (CLAP, MIDI, LRC) and public model artefacts are used.
+    owner_confirmation_required: true
+    adr: ADR-0001
+  guarantees:
+    - local-first
+    - no-telemetry
+    - no-account
+    - no-subscription
+    - no-cloud-library
+    - no-video
+    - no-streaming-clients
+
+languages:
+  documentation:
+    primary: en
+    rule: Repository documentation and commit messages are written in English.
+  source:
+    rust:
+      role: primary
+      min_version: "1.82"
+      edition: "2021"
+    cpp:
+      role: provisional
+      scope: engines/phairdj-audio/native
+      exit_milestone: M3
+      exit_criteria: [AC-M3-01, AC-M3-02, AC-M3-03, AC-M3-04, AC-M3-05]
+      adr: ADR-0004
+  excluded:
+    - typescript
+    - javascript
+    - webview
+  rule: The user interface is implemented entirely in Rust (iced).
+
+roles:
+  source: AGENTS.md
+  list:
+  - {id: ROLE-01, name: Product & Requirements Steward, owns: requirements, milestones, scope}
+  - {id: ROLE-02, name: Chief Architect, owns: crate boundaries, dependency direction, ADRs}
+  - {id: ROLE-03, name: Rust Core Engineer, owns: core crates, database, macros}
+  - {id: ROLE-04, name: Audio Engine Engineer, owns: engines/phairdj-audio, latency budget}
+  - {id: ROLE-05, name: QA Engineer, owns: acceptance records, test suites, release gates}
+  - {id: ROLE-06, name: Security Engineer, owns: threat model, sandbox, network boundary, supply chain}
+  - {id: ROLE-07, name: Docs Lead, owns: documentation set and consistency}
+  - {id: ROLE-08, name: Platform Engineer, owns: desktop shell, plugin hosts, MIDI, packaging}
+  note: One person may hold several roles; the review perspectives still apply and are recorded.
+
+platforms:
+  order:
+    - macos
+    - linux
+    - windows
+  rule: >-
+    The Windows track starts only after the macOS and Linux tracks are green.
+    Windows is not part of 1.0.0 (PLATFORM-008, priority Later).
+  tracks:
+    - id: TRACK-MACOS
+      platform: macos
+      sequence: 1
+      entry_criteria: [AC-M2-01, AC-M2-03]
+      exit_criteria: [AC-M8-01, AC-M8-02, AC-M8-03, AC-M8-04]
+      requirements: [PLATFORM-002, PLATFORM-005]
+      notes:
+        - Apple Silicon primary, Intel secondary.
+        - Native system audio backend, CoreMIDI.
+        - Accelerated inference backend on Apple Silicon.
+        - Notarised app bundle and disk image.
+    - id: TRACK-LINUX
+      platform: linux
+      sequence: 2
+      entry_criteria: [AC-M2-01, AC-M2-03]
+      exit_criteria: [AC-M8-01, AC-M8-02, AC-M8-03, AC-M8-04]
+      requirements: [PLATFORM-003, PLATFORM-005]
+      notes:
+        - Portable audio backend with ALSA and PipeWire; JACK optional.
+        - X11 and Wayland.
+        - Portable inference path only.
+        - AppImage plus deb or Flatpak package.
+    - id: TRACK-WINDOWS
+      platform: windows
+      sequence: 3
+      deferred: true
+      requirement: PLATFORM-008
+      start_condition:
+        - TRACK-MACOS green for all milestone exit criteria
+        - TRACK-LINUX green for all milestone exit criteria
+        - 1.0.0 released
+        - Windows CI runner and MSVC toolchain path available
+        - Owner approved the additional maintenance surface
+      exit_criteria: [AC-WIN-01, AC-WIN-02, AC-WIN-03, AC-WIN-04]
+      notes:
+        - WASAPI; ASIO where licensing permits.
+        - Portable inference path only.
+        - Out of scope for 1.0.0.
+
+requirements:
+  file: REQUIREMENTS.md
+  id_scheme: AREA-NNN
+  id_note: The area prefix is fixed; the identifiers are CORE, PLATFORM, AUDIO, DECK, LIB, BPM, STEM, MIXER, MACRO, LYR, MIDI, PLUG, UI, PERF, QA, SEC, DOC.
+  count: 133
+  priorities: [Preset, Optional, Later]
+  acceptance_dir: docs/acceptance
+  coverage_table: docs/acceptance/REQUIREMENT-COVERAGE.md
+  ownership: ROLE-01
+  areas:
+    - {key: CORE, title: Product principles, scope, architecture, configuration, count: 8, milestones: [M0, M1]}
+    - {key: PLATFORM, title: Platform order, packaging, data locations, build, count: 8, milestones: [M0, M8]}
+    - {key: AUDIO, title: Audio engine, output path, realtime safety, count: 10, milestones: [M2, M3]}
+    - {key: DECK, title: Decks, transport, cue, loops, sync, waveform, count: 8, milestones: [M2, M4]}
+    - {key: LIB, title: Library, database, import, search, persistence, count: 9, milestones: [M1, M4, M8]}
+    - {key: BPM, title: Tempo, beatgrid, phrase, key, energy, count: 7, milestones: [M4]}
+    - {key: STEM, title: Stem separation, models, cache, queue, count: 8, milestones: [M5]}
+    - {key: MIXER, title: Equaliser, filter, crossfader, stem mixer, master, count: 7, milestones: [M2, M5]}
+    - {key: MACRO, title: Recording, storage, anchoring, replay, editing, count: 8, milestones: [M6]}
+    - {key: LYR, title: Lyrics resolution, display, network opt-in, count: 7, milestones: [M7]}
+    - {key: MIDI, title: Keymap, input, learn, latency, soft takeover, count: 8, milestones: [M7]}
+    - {key: PLUG, title: CLAP host, watchdog, sandbox, MCP bridge, count: 8, milestones: [M7]}
+    - {key: UI, title: Rust-only shell, modes, rendering, accessibility, count: 8, milestones: [M1, M2, M7]}
+    - {key: PERF, title: Latency, CPU, frame time, memory, stability, benchmarks, count: 9, milestones: [M1, M2, M3, M4, M5, M6, M8]}
+    - {key: QA, title: Test layers, safety suite, CI gates, acceptance records, count: 7, milestones: [M0, M1, M2, M3, M4, M5, M6, M7, M8]}
+    - {key: SEC, title: Telemetry, network boundary, data permissions, supply chain, count: 7, milestones: [M0, M1, M7, M8]}
+    - {key: DOC, title: Documentation set, ADRs, API docs, changelog, count: 6, milestones: [M0, M8]}
+
+gates:
+  - id: G-STRUCTURE
+    name: Structure
+    ci_job: Structure
+    workflow: .github/workflows/ci.yml
+    command: bash scripts/validate-repo.sh
+    runner: ubuntu-latest
+    requirements: [CORE-005, CORE-007, CORE-008]
+    checks:
+      - workspace topology present (core, engines, formats, platform, apps)
+      - retired top-level directories absent (crates, native, tools)
+      - dependency direction between layers
+      - workspace licence and publish inheritance
+      - SPDX licence headers in all sources
+      - no TypeScript sources
+      - no retired identifiers outside docs/legacy
+      - file length limits (target 600, hard maximum 900)
+      - version consistency between VERSION and Cargo.toml
+    blocks: [M0, M1, M2, M3, M4, M5, M6, M7, M8]
+    on_failure: milestone cannot exit
+  - id: G-RUST
+    name: Rust
+    ci_job: Rust
+    workflow: .github/workflows/ci.yml
+    commands:
+      - cargo fmt --all -- --check
+      - cargo clippy --workspace --all-targets --all-features -- -D warnings
+      - cargo test --workspace --all-features
+      - cargo doc --workspace --no-deps
+    runner: ubuntu-latest
+    requirements: [QA-001, QA-004, DOC-003]
+    blocks: [M0, M1, M2, M3, M4, M5, M6, M7, M8]
+    on_failure: milestone cannot exit
+  - id: G-NATIVE
+    name: Native engine
+    ci_job: Native engine
+    workflow: .github/workflows/ci.yml
+    commands:
+      - cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native -DCMAKE_BUILD_TYPE=Release
+      - cmake --build engines/phairdj-audio/native/build --parallel
+      - ctest --output-on-failure
+    runner: self-hosted macOS and Linux
+    requirements: [AUDIO-005, PLATFORM-005]
+    blocks: [M0, M2]
+    removal: Removed together with the last native source file, see AC-M3-01.
+    on_failure: milestone cannot exit
+  - id: G-LICENSES
+    name: Licences
+    ci_job: Licences
+    workflow: .github/workflows/ci.yml
+    command: cargo deny check licenses
+    runner: ubuntu-latest
+    requirements: [CORE-001, SEC-007]
+    blocks: [M0, M7, M8]
+    on_failure: milestone cannot exit
+  - id: G-SECURITY
+    name: Security audit
+    ci_job: Security audit
+    workflow: .github/workflows/ci.yml
+    command: cargo audit
+    runner: ubuntu-latest
+    requirements: [SEC-007]
+    blocks: [M0, M7, M8]
+    on_failure: milestone cannot exit
+  - id: G-MEASUREMENT
+    name: Measurement
+    ci_job: null
+    kind: manual-with-artefact
+    requirements: [PERF-001, PERF-002, PERF-004, PERF-005, PERF-006, PERF-007, PERF-009, QA-002]
+    description: >-
+      Hardware-dependent criteria (latency, underruns, separation quality, MIDI
+      behaviour, memory, upgrade) cannot be decided by CI alone. Each such
+      criterion names a measurement procedure, the machine and the command, and
+      the raw result is stored with the milestone acceptance record.
+    blocks: [M2, M3, M4, M5, M6, M7, M8]
+    on_failure: milestone cannot exit
+  - id: G-ACCEPTANCE
+    name: Acceptance record
+    ci_job: null
+    kind: document
+    requirements: [QA-005, QA-006]
+    description: >-
+      The milestone acceptance record exists, cites the requirement identifiers
+      it proves, lists the measurements with machine and method, contains no
+      unmeasured claim, and the coverage table reflects the status.
+    blocks: [M0, M1, M2, M3, M4, M5, M6, M7, M8]
+    on_failure: milestone cannot exit
+
+statuses:
+  milestone: [planned, in_progress, blocked, done, deferred]
+  criterion: [open, met, not_met, not_applicable]
+  risk: [open, monitoring, mitigating, occurred, closed]
+  release: [planned, alpha, beta, rc, stable]
+  gate: [green, red, not_applicable]
+  platform_track: [not_started, in_progress, green, blocked, deferred]
+  requirement: [accepted, pending, later]
+  definition: >-
+    A milestone status is "done" only when all of its exit criteria are met,
+    every blocking gate is green and the acceptance record exists.
+
+milestones:
+  - id: M0
+    title: Project Foundation
+    goal: >-
+      The repository is a coherent, gated, clean-room Rust workspace named
+      PhairDJ with every retired identifier removed outside the archive.
+    sequence: 0
+    depends_on: []
+    requirements: [CORE, QA-004, SEC-007, DOC-002, DOC-003, DOC-006, PLATFORM-001, PLATFORM-006]
+    status: in_progress
+    entry_criteria:
+      - {id: EC-M0-01, check: "Workspace members declared in Cargo.toml exist on branch main."}
+      - {id: EC-M0-02, check: "VERSION, workspace licence and the Cargo.toml version agree."}
+      - {id: EC-M0-03, check: "The legacy archive under docs/legacy is preserved read-only."}
+    exit_criteria:
+      - {id: AC-M0-01, check: "scripts/validate-repo.sh exits with status 0 on a clean checkout of main.", verified_by: G-STRUCTURE}
+      - {id: AC-M0-02, check: "The five CI jobs Structure, Rust, Native engine, Licences and Security audit are green on main.", verified_by: [G-STRUCTURE, G-RUST, G-NATIVE, G-LICENSES, G-SECURITY]}
+      - {id: AC-M0-03, check: "All nine workspace crates are members and the dependency-direction check reports no violation.", verified_by: G-STRUCTURE}
+      - {id: AC-M0-04, check: "Every .rs, .cpp, .hpp and .h file carries an AGPL-3.0-or-later SPDX header.", verified_by: G-STRUCTURE}
+      - {id: AC-M0-05, check: "No tracked file has a .ts, .tsx or .jsx extension.", verified_by: G-STRUCTURE}
+      - {id: AC-M0-06, check: "Zero occurrences of the retired product identifiers outside docs/legacy and Cargo.lock.", verified_by: G-STRUCTURE}
+      - {id: AC-M0-07, check: "VERSION, the Cargo.toml version and the release notes carry the same string.", verified_by: G-STRUCTURE}
+      - {id: AC-M0-08, check: "The plan artefacts exist and are mutually linked.", verified_by: G-ACCEPTANCE}
+      - {id: AC-M0-09, check: "No source file exceeds 600 lines; none exceeds 900.", verified_by: G-STRUCTURE}
+      - {id: AC-M0-10, check: "The provenance note exists and the owner confirmed the clean-room statement.", verified_by: G-ACCEPTANCE}
+      - {id: AC-M0-11, check: "REQUIREMENTS.md and docs/acceptance exist and use the AREA-NNN scheme.", verified_by: G-ACCEPTANCE}
+    evidence:
+      - CI run URL for the five jobs
+      - Raw output of scripts/validate-repo.sh
+      - Provenance note signed off by the owner
+      - Milestone acceptance record
+    risks: [R-001, R-011]
+
+  - id: M1
+    title: Shell and Library
+    goal: >-
+      A person can start the application, point it at a music folder and see a
+      real, searchable list of tracks, with no web view, no stub and no
+      placeholder data.
+    sequence: 1
+    depends_on: [M0]
+    requirements: [LIB, UI-001, UI-002, UI-008, CORE-003, CORE-006, PLATFORM-007, SEC-004, PERF-004, PERF-006, DOC-004]
+    status: planned
+    entry_criteria:
+      - {id: EC-M1-01, check: "All M0 exit criteria are met."}
+      - {id: EC-M1-02, check: "Reference machines are nominated and reachable (ASM-04)."}
+    exit_criteria:
+      - {id: AC-M1-01, check: "The release-profile shell starts on the macOS and Linux reference machines without panic.", verified_by: G-MEASUREMENT}
+      - {id: AC-M1-02, check: "Importing a fixture folder of N tracks yields N database rows, a second scan is idempotent, and the audio files are not modified.", verified_by: G-RUST}
+      - {id: AC-M1-03, check: "Search by known artist and title returns the expected row and the p99 latency target is measured on the reference dataset.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M1-04, check: "Settings load from config/defaults.toml and validate against config/schema.json; an invalid file yields a diagnosable error and no panic.", verified_by: G-RUST}
+      - {id: AC-M1-05, check: "The application contains no web view and no JavaScript bundle.", verified_by: [G-STRUCTURE, G-RUST]}
+      - {id: AC-M1-06, check: "cargo test --workspace --all-features and clippy with -D warnings are green.", verified_by: G-RUST}
+      - {id: AC-M1-07, check: "The database uses a versioned schema, a migration test runs from version 0, and backup plus integrity are tested.", verified_by: G-RUST}
+      - {id: AC-M1-08, check: "Data files and directories are created with the permissions required by SEC-004 and the resolved paths are shown in the diagnostics view.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M1-09, check: "No feature of the milestone is backed by a stub or a dummy return; the remaining stubs are listed in the acceptance record.", verified_by: G-ACCEPTANCE}
+    evidence:
+      - Milestone acceptance record
+      - Database fixture and migration test
+      - Screen recording of import and search
+      - Latency measurement of the search path
+    risks: [R-011, R-012, R-013]
+
+  - id: M2
+    title: Audio Engine - Latency, Mixer, Crossfader
+    goal: >-
+      Two decks produce real audio through the native core, the mixer surface is
+      complete, and the latency is measured with a documented method and a
+      recorded baseline so that M3 can be judged against it.
+    sequence: 2
+    depends_on: [M1]
+    requirements: [AUDIO-001, AUDIO-002, AUDIO-004, AUDIO-005, AUDIO-006, AUDIO-007, AUDIO-008, AUDIO-010, DECK, MIXER, PERF-001, PERF-002, PERF-003, PERF-005, PERF-008, PERF-009, QA-002, QA-003, PLATFORM-005]
+    status: planned
+    entry_criteria:
+      - {id: EC-M2-01, check: "All M1 exit criteria are met."}
+      - {id: EC-M2-02, check: "The native engine job is green on the macOS and Linux self-hosted runners."}
+      - {id: EC-M2-03, check: "Reference machines are documented and reachable."}
+    exit_criteria:
+      - {id: AC-M2-01, check: "The native engine builds from a clean checkout on macOS and Linux and ctest reports zero failing tests.", verified_by: G-NATIVE}
+      - {id: AC-M2-02, check: "The safe Rust facade exposes load, play, pause, cue, seek, fader, EQ and crossfader, and no C type leaks above the audio crate.", verified_by: G-RUST}
+      - {id: AC-M2-03, check: "The measurement harness produces a reproducible latency figure with a documented method, compared against the budget of AUDIO-003 and PERF-001.", verified_by: G-MEASUREMENT}
+      - {id: AC-M2-04, check: "Buffer sizes 64, 128 and 256 and the sample rate are selectable at runtime and the latency table is published.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M2-05, check: "A four-hour continuous session completes with zero underruns and zero dropouts.", verified_by: G-MEASUREMENT}
+      - {id: AC-M2-06, check: "Device hot-swap reconfigures the engine and restores playback, measured and recorded.", verified_by: G-MEASUREMENT}
+      - {id: AC-M2-07, check: "The mixer implements equaliser, filter, crossfader, master gain with limiter and panic mute, and a parameter change never produces a click.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M2-08, check: "The audio callback performs no allocation, no lock and no blocking system call.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M2-09, check: "Level meters and the transport reflect real engine state, not simulated values.", verified_by: G-RUST}
+      - {id: AC-M2-10, check: "The C++ baseline latency is recorded with the same harness and stored with the milestone report.", verified_by: G-MEASUREMENT}
+    evidence:
+      - Latency measurement report with method and machine
+      - Underrun log of the four-hour session
+      - ctest output
+      - Recorded C++ baseline
+      - Milestone acceptance record
+    risks: [R-002, R-003, R-006, R-012]
+
+  - id: M3
+    title: Rust Audio Core - Port of the C++ Engine
+    goal: >-
+      The entire realtime path is implemented in Rust, the native sources are
+      gone from the repository, and the Rust implementation is not worse than
+      the recorded C++ baseline on the same machine.
+    sequence: 3
+    depends_on: [M2]
+    requirements: [AUDIO, DECK, MIXER, PERF-001, PERF-002, PERF-008, QA-002, QA-003, PLATFORM-005, PLATFORM-006]
+    adr: ADR-0004
+    status: planned
+    entry_criteria:
+      - {id: EC-M3-01, check: "All M2 exit criteria are met, in particular AC-M2-10 (the recorded C++ baseline)."}
+      - {id: EC-M3-02, check: "The parity table between the former C ABI and the Rust API exists."}
+    exit_criteria:
+      - {id: AC-M3-01, check: "engines/phairdj-audio/native no longer exists and neither Makefile nor CI references CMake, ctest, PortAudio or libsndfile.", verified_by: [G-STRUCTURE, G-RUST]}
+      - {id: AC-M3-02, check: "cargo build -p phairdj-audio succeeds without CMake, a C++ compiler and the native development headers.", verified_by: G-MEASUREMENT}
+      - {id: AC-M3-03, check: "The parity table is complete and the behaviours covered by the former C++ tests exist as Rust tests.", verified_by: [G-RUST, G-ACCEPTANCE]}
+      - {id: AC-M3-04, check: "The same harness measures both implementations and the Rust implementation is not worse than the recorded C++ baseline.", verified_by: G-MEASUREMENT}
+      - {id: AC-M3-05, check: "The Rust audio crate contains no unsafe block outside a documented, separately audited module.", verified_by: G-RUST}
+      - {id: AC-M3-06, check: "The realtime invariants are reproduced and tested: no allocation, no lock, no blocking call in the callback.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M3-07, check: "The observable engine behaviour for apps and platform is unchanged: same facade API, same error semantics.", verified_by: [G-RUST, G-ACCEPTANCE]}
+    evidence:
+      - Milestone acceptance record with the parity table
+      - Before/after latency comparison
+      - Build proof from a machine without a C++ toolchain
+    risks: [R-002, R-003, R-010, R-012]
+
+  - id: M4
+    title: Beatgrid and BPM Analysis
+    goal: >-
+      Every imported track carries a beatgrid and a tempo value the user can
+      trust, and the analysis runs in the background without disturbing playback.
+    sequence: 4
+    depends_on: [M2]
+    requirements: [BPM, LIB-009, DECK-007, PERF-001, PERF-008, QA-003]
+    status: planned
+    entry_criteria:
+      - {id: EC-M4-01, check: "All M2 exit criteria are met."}
+      - {id: EC-M4-02, check: "A labelled evaluation corpus with manually verified tempo values exists under docs/acceptance."}
+    exit_criteria:
+      - {id: AC-M4-01, check: "Tempo detection runs over the evaluation corpus and the deviation distribution is published and compared with BPM-001.", verified_by: G-MEASUREMENT}
+      - {id: AC-M4-02, check: "The beatgrid is persisted, versioned with the schema and read back unchanged after a restart.", verified_by: G-RUST}
+      - {id: AC-M4-03, check: "A manual beatgrid override is possible and survives a restart.", verified_by: G-RUST}
+      - {id: AC-M4-04, check: "Phrase and section markers are produced and visible in the shell.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M4-05, check: "Analysis of a five-minute track running concurrently with playback produces zero underruns and no input delay beyond the budget.", verified_by: G-MEASUREMENT}
+      - {id: AC-M4-06, check: "The waveform overview renders from cached peak data computed in the background.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M4-07, check: "Golden-file tests prove that identical input yields a bit-identical result in two consecutive runs.", verified_by: G-RUST}
+      - {id: AC-M4-08, check: "The analysis cache is invalidated when the source file changes.", verified_by: G-RUST}
+      - {id: AC-M4-09, check: "Deck synchronisation operates on the beatgrid, not on a tempo estimate.", verified_by: G-RUST}
+    evidence:
+      - Evaluation report with the deviation distribution
+      - Golden files
+      - Underrun counter and interaction trace of the concurrent run
+      - Milestone acceptance record
+    risks: [R-006, R-012]
+
+  - id: M5
+    title: Stems
+    goal: >-
+      A track can be separated into four stems locally, queued in the
+      background, cached, and mixed back through the engine as four parallel
+      streams per deck.
+    sequence: 5
+    depends_on: [M4]
+    requirements: [STEM, MIXER-004, PERF-007]
+    status: planned
+    entry_criteria:
+      - {id: EC-M5-01, check: "All M4 exit criteria are met."}
+      - {id: EC-M5-02, check: "The model licence and the third-party notice entry exist."}
+      - {id: EC-M5-03, check: "The separation-quality metric and threshold are defined in the requirement baseline."}
+    exit_criteria:
+      - {id: AC-M5-01, check: "The portable inference backend produces four non-silent stems whose lengths match the source within the tolerance of STEM-001.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M5-02, check: "The accelerated backend either separates on Apple Silicon or reports itself unavailable; no path returns silence as a substitute.", verified_by: G-RUST}
+      - {id: AC-M5-03, check: "The model download verifies a checksum, is resumable and caches the model under the application data directory.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M5-04, check: "The job queue is bounded, cancellable, reports progress and survives a restart without losing or duplicating a job.", verified_by: G-RUST}
+      - {id: AC-M5-05, check: "Two decks playing four stems each produce no underrun on the reference machine.", verified_by: G-MEASUREMENT}
+      - {id: AC-M5-06, check: "The separation quality of the reference track meets the threshold of the requirement and the measured value is published.", verified_by: G-MEASUREMENT}
+      - {id: AC-M5-07, check: "The stem cache is reused after a restart and stays inside the budget of STEM-005; the memory budget of PERF-007 is measured during a separation.", verified_by: G-MEASUREMENT}
+      - {id: AC-M5-08, check: "Per-stem gain, mute and solo behave correctly and are reflected in the mixer surface.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M5-09, check: "The separation is deterministic within the documented tolerance.", verified_by: G-RUST}
+    evidence:
+      - Separation report with the quality metric
+      - Download and cache logs
+      - Underrun counter of the eight-stream test
+      - Memory measurement
+      - Milestone acceptance record
+    risks: [R-004, R-006, R-002]
+
+  - id: M6
+    title: Macros and Transitions
+    goal: >-
+      A performed transition can be recorded, stored, replayed exactly, and
+      offered as a semi-automatic action for the same track next time.
+    sequence: 6
+    depends_on: [M5]
+    requirements: [MACRO, CORE-003]
+    status: planned
+    entry_criteria:
+      - {id: EC-M6-01, check: "All M5 exit criteria are met."}
+      - {id: EC-M6-02, check: "The capturable control events are fixed and the macro storage format is specified."}
+    exit_criteria:
+      - {id: AC-M6-01, check: "A recorded session of the documented parameter set is replayed with the same trajectory within the tolerance of MACRO-004.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M6-02, check: "Macros are stored as plain documents that survive a restart, a library relocation and a move between machines.", verified_by: G-RUST}
+      - {id: AC-M6-03, check: "The macro store uses a versioned schema and a migration test runs from the initial to the current version.", verified_by: G-RUST}
+      - {id: AC-M6-04, check: "Macro events are anchored to the beatgrid and a replay follows the beatgrid rather than a wall clock.", verified_by: G-RUST}
+      - {id: AC-M6-05, check: "A manual override at any point takes precedence and aborts the remainder of the macro.", verified_by: G-RUST}
+      - {id: AC-M6-06, check: "Macros can be edited and the edit is validated against the schema.", verified_by: G-RUST}
+      - {id: AC-M6-07, check: "Recording and replaying concurrently with stems loaded produces no underrun and no click.", verified_by: G-MEASUREMENT}
+      - {id: AC-M6-08, check: "The transition modes are implemented or the requirement is explicitly marked as not accepted in the acceptance record.", verified_by: G-ACCEPTANCE}
+    evidence:
+      - Trajectory comparison report
+      - Migration test
+      - Underrun counter of the concurrent run
+      - Milestone acceptance record
+    risks: [R-006, R-012]
+
+  - id: M7
+    title: Lyrics, MIDI and Extensibility
+    goal: >-
+      The application shows synchronised lyrics, can be operated entirely from
+      MIDI controllers including MIDI learn, and can host CLAP plugins and
+      expose a controlled MCP tool set - the three integration surfaces of
+      PhairDJ, each with its own exit criteria.
+    sequence: 7
+    depends_on: [M6]
+    requirements: [LYR, MIDI, PLUG-001, PLUG-002, PLUG-004, PLUG-007, PLUG-008, UI-005, UI-006, SEC-003, SEC-005, SEC-006]
+    status: planned
+    entry_criteria:
+      - {id: EC-M7-01, check: "All M6 exit criteria are met."}
+      - {id: EC-M7-02, check: "The decision that the plugin host and the MCP bridge ship disabled by default is recorded in the decision log."}
+      - {id: EC-M7-03, check: "The stub list for the macro recorder and the plugin hosts is reduced to real implementations."}
+    exit_criteria:
+      - {id: AC-M7-01, check: "The LRC parser handles timestamps, multiple lines per timestamp and the offset tag; a malformed file yields an error, not a panic.", verified_by: G-RUST}
+      - {id: AC-M7-02, check: "Lyrics are resolved from local sources first, the active line is highlighted, and the source of every lyric is disclosed.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M7-03, check: "The network lookup is disabled by default, requires explicit consent, transmits no audio content, and every request is logged.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M7-04, check: "The lyrics surface never blocks playback.", verified_by: G-MEASUREMENT}
+      - {id: AC-M7-05, check: "MIDI devices are enumerated, removals disappear from the list, and a mid-session disconnect neither crashes nor leaves a control stuck.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M7-06, check: "MIDI learn binds a control to any keymap action, the binding persists, and soft takeover prevents a jump at capture.", verified_by: G-RUST}
+      - {id: AC-M7-07, check: "The round-trip control latency is measured on the reference machine and compared with the budget.", verified_by: G-MEASUREMENT}
+      - {id: AC-M7-08, check: "The CLAP host loads a plugin, exposes its parameters in the interface and processes audio through it.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M7-09, check: "A plugin that blocks or crashes is bypassed and the application stays usable.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M7-10, check: "The script sandbox denies filesystem, network and process access, escape attempts are blocked and logged, and the safe start mode loads no third-party component.", verified_by: G-RUST}
+      - {id: AC-M7-11, check: "The MCP bridge exposes exactly the curated tool set, is activated only deliberately, does not listen on a network interface, and every call is audited and rate-limited.", verified_by: [G-RUST, G-ACCEPTANCE]}
+      - {id: AC-M7-12, check: "The accessible controls and the screen reader support are implemented or the requirements are explicitly marked as not accepted.", verified_by: G-ACCEPTANCE}
+    evidence:
+      - Parser unit tests
+      - Consent and network-log evidence
+      - Device test log with the controller model list
+      - Scanner corpus results and sandbox escape log
+      - Audit log sample and threat model
+      - Milestone acceptance record
+    risks: [R-001, R-007, R-008, R-012]
+
+  - id: M8
+    title: Packaging, Releases and the Windows Track
+    goal: >-
+      PhairDJ is installable, signed and reproducible on macOS and Linux, the
+      release process is documented and repeatable, and the Windows track is
+      defined but not started.
+    sequence: 8
+    depends_on: [M7]
+    requirements: [PLATFORM-001, PLATFORM-002, PLATFORM-003, PLATFORM-005, PLATFORM-006, PLATFORM-007, PLATFORM-008, SEC-007, DOC-001, DOC-005, DOC-006, QA-005, QA-006, QA-007, PERF-009]
+    status: planned
+    entry_criteria:
+      - {id: EC-M8-01, check: "All M7 exit criteria are met."}
+      - {id: EC-M8-02, check: "The signing identities and the macOS notarisation account are available."}
+    exit_criteria:
+      - {id: AC-M8-01, check: "A release build is reproducible from a clean checkout per platform, the version comes from VERSION, and the build completes without network access.", verified_by: [G-RUST, G-MEASUREMENT]}
+      - {id: AC-M8-02, check: "Release artefacts are signed and the verification procedure is documented and executed at least once.", verified_by: G-MEASUREMENT}
+      - {id: AC-M8-03, check: "An SBOM is generated per release, lists every direct and transitive dependency with version and licence, and is archived with the artefacts.", verified_by: G-MEASUREMENT}
+      - {id: AC-M8-04, check: "The changelog carries one entry per user-visible change and VERSION, Cargo.toml and the notes agree.", verified_by: G-STRUCTURE}
+      - {id: AC-M8-05, check: "The manual release checklist is executed for the release candidate and every item has a recorded result.", verified_by: G-ACCEPTANCE}
+      - {id: AC-M8-06, check: "An upgrade from the previous release migrates settings and library without data loss and the rollback path is documented.", verified_by: G-MEASUREMENT}
+      - {id: AC-M8-07, check: "The 1.0.0 gate holds: every Preset requirement is listed once with status accepted, no finding of severity S2 or higher is open, and the milestone acceptance records exist.", verified_by: G-ACCEPTANCE}
+      - {id: AC-M8-08, check: "The Windows track has a written plan, a CI runner decision and a gate definition, and has not started.", verified_by: G-ACCEPTANCE}
+      - {id: AC-M8-09, check: "The support matrix and the diagnostics view describe the shipped artefact.", verified_by: G-ACCEPTANCE}
+    evidence:
+      - Release artefacts with signatures
+      - SBOM
+      - Executed release checklist
+      - Upgrade test report
+      - Coverage table and support matrix
+    risks: [R-009, R-010, R-011, R-013]
+
+release_plan:
+  version_scheme:
+    pre_1_0: "0.y.z"
+    stable: "1.0.0"
+    patch: "x.y.(z+1)"
+    rule: No API or file format stability promise before 1.0.0. Every schema change ships with a migration.
+  pre_release_tags:
+    - "0.y.0-alpha.N"
+    - "0.y.0-beta.N"
+    - "0.y.0-rc.N"
+  rule: >-
+    Pre-releases are built, signed and archived exactly like stable releases;
+    only the version string and the publication channel differ. No channel
+    pointer may silently replace a stable release with a pre-release.
+  ladder:
+    - version: "0.1.0"
+      stage: alpha
+      milestone: M0
+      trigger:
+        - All M0 exit criteria met.
+      builds:
+        - Signed source tag
+        - Workspace build verified by CI
+    - version: "0.2.0"
+      stage: alpha
+      milestone: M1
+      trigger:
+        - All M1 exit criteria met.
+        - A 100-track library imports and searches on the reference machines.
+      builds:
+        - Linux desktop binary (internal use)
+        - macOS desktop binary (internal use)
+    - version: "0.3.0"
+      stage: alpha
+      milestone: M2
+      trigger:
+        - All M2 exit criteria met.
+        - The latency measurement report and the recorded C++ baseline exist.
+      builds:
+        - Desktop binary with real playback
+    - version: "0.3.1"
+      stage: alpha
+      milestone: M3
+      trigger:
+        - All M3 exit criteria met.
+      builds:
+        - Desktop binary without the native core
+        - Native CI job removed
+    - version: "0.4.0"
+      stage: beta
+      milestone: M4
+      trigger:
+        - All M4 exit criteria met.
+        - The tempo evaluation report exists.
+      builds:
+        - Desktop binary with beatgrid analysis
+    - version: "0.5.0"
+      stage: beta
+      milestone: M5
+      trigger:
+        - All M5 exit criteria met.
+        - The separation quality report exists.
+      builds:
+        - Desktop binary with stem separation
+        - Model download enabled
+    - version: "0.6.0"
+      stage: beta
+      milestone: M6
+      trigger:
+        - All M6 exit criteria met.
+        - The macro trajectory report exists.
+      builds:
+        - Desktop binary with macros and transitions
+    - version: "0.7.0"
+      stage: beta
+      milestone: M7
+      trigger:
+        - All M7 exit criteria met.
+        - The threat model is published.
+      builds:
+        - Desktop binary with lyrics, MIDI, plugin host and MCP bridge (the latter two disabled by default)
+    - version: "0.9.0-rc.N"
+      stage: rc
+      milestone: M8
+      trigger:
+        - AC-M8-01, AC-M8-02, AC-M8-03, AC-M8-04, AC-M8-05, AC-M8-06 and AC-M8-09 met.
+        - AC-M8-07 still open.
+      builds:
+        - Signed release candidate
+        - SBOM
+        - Upgrade-tested artefacts
+    - version: "1.0.0"
+      stage: stable
+      milestone: M8
+      trigger:
+        - AC-M8-07 met.
+      builds:
+        - macOS stable release
+        - Linux stable release
+  stage_contents:
+    alpha:
+      signed_artifacts: true
+      sbom: false
+      upgrade_test: false
+      plugins_mcp_enabled_by_default: false
+      model_download_enabled: false
+      api_stability_promise: false
+    beta:
+      signed_artifacts: true
+      sbom: true
+      upgrade_test: partial
+      plugins_mcp_enabled_by_default: false
+      model_download_enabled: true
+      api_stability_promise: false
+    rc:
+      signed_artifacts: true
+      sbom: true
+      upgrade_test: true
+      plugins_mcp_enabled_by_default: false
+      model_download_enabled: true
+      api_stability_promise: false
+    stable:
+      signed_artifacts: true
+      sbom: true
+      upgrade_test: true
+      plugins_mcp_enabled_by_default: false
+      model_download_enabled: true
+      api_stability_promise: true
+
+engine_exit_criteria:
+  id: AC-M3
+  title: Exit criterion of the provisional C++ audio engine
+  adr: ADR-0004
+  decision: >-
+    The C++ audio core under engines/phairdj-audio/native is a time-boxed
+    provisional implementation. It is removed from the repository when the
+    conditions below hold; the port is milestone M3.
+  scheduled_in: [M3]
+  latest_milestone: M3
+  rule: >-
+    If the exit criterion is not met, the C++ engine stays and the milestone is
+    not closed. The provisional status is revisited at the review of M3 and is
+    never extended silently (ADR-0004 section 7).
+  criteria:
+    - {id: AC-M3-01, adr_clause: "6.1", check: "No native directory in the repository and no reference to CMake, ctest, PortAudio or libsndfile in Makefile or CI."}
+    - {id: AC-M3-02, adr_clause: "6.2", check: "The workspace builds without CMake, a C++ compiler and the native development headers."}
+    - {id: AC-M3-03, adr_clause: "6.3", check: "Parity table complete; the behaviours of the former C++ tests exist as Rust tests."}
+    - {id: AC-M3-04, adr_clause: "6.4", check: "The same harness measures both implementations; the Rust path is not worse than the recorded baseline."}
+    - {id: AC-M3-05, adr_clause: "6.5", check: "No unsafe block outside a documented, separately audited module."}
+    - {id: AC-M3-06, adr_clause: "roadmap addition", check: "The realtime invariants are reproduced and tested: no allocation, no lock, no blocking call."}
+    - {id: AC-M3-07, adr_clause: "roadmap addition", check: "The observable behaviour above the audio crate is unchanged."}
+
+risk_register:
+  file: docs/project/RISKS.md
+  scale:
+    likelihood: [low, medium, high]
+    impact: [low, medium, high, critical]
+    severity: [low, medium, high, critical]
+  finding_severity_source: QUALITY.md section 10
+  review_cadence: Every milestone review; additionally on every status change.
+  ids:
+    - {id: R-001, title: Licence interaction with AGPL-3.0-or-later, severity: critical, owner: ROLE-01, requirements: [CORE-001, SEC-007, DOC-006]}
+    - {id: R-002, title: Native audio engine unstable on real devices, severity: high, owner: ROLE-04, requirements: [AUDIO-005, AUDIO-007, PLATFORM-005]}
+    - {id: R-003, title: Latency budget unreachable, severity: high, owner: ROLE-04, requirements: [AUDIO-003, PERF-001]}
+    - {id: R-004, title: Stem models unavailable, slow or licence-encumbered, severity: medium, owner: ROLE-08, requirements: [STEM-001, STEM-003, STEM-004]}
+    - {id: R-005, title: Platform drift between macOS, Linux and Windows, severity: medium, owner: ROLE-02, requirements: [PLATFORM-001, PLATFORM-004]}
+    - {id: R-006, title: Insufficient performance on laptops, severity: high, owner: ROLE-04, requirements: [PERF-002, PERF-007, PERF-009, STEM-004]}
+    - {id: R-007, title: Third-party plugin licences conflict with AGPL, severity: medium, owner: ROLE-01, requirements: [PLUG-001, CORE-001, SEC-007]}
+    - {id: R-008, title: Maintenance load exceeds team capacity, severity: medium, owner: ROLE-02, requirements: [PLUG-003, PLUG-005, PLATFORM-008]}
+    - {id: R-009, title: Release signing and notarisation unavailable, severity: medium, owner: ROLE-02, requirements: [PLATFORM-002, PLATFORM-003, SEC-007]}
+    - {id: R-010, title: Team capacity and key-person dependency, severity: medium, owner: ROLE-01, requirements: [QA-005, DOC-002]}
+    - {id: R-011, title: Documentation drift, severity: low, owner: ROLE-02, requirements: [DOC-001, DOC-003, CORE-008]}
+    - {id: R-012, title: Insufficient test coverage of the hardware paths, severity: high, owner: ROLE-04, requirements: [QA-001, QA-002, QA-005]}
+    - {id: R-013, title: Library data loss, severity: critical, owner: ROLE-02, requirements: [LIB-004, LIB-007, CORE-003]}
+    - {id: R-014, title: Scope creep from the competitive reference product, severity: medium, owner: ROLE-01, requirements: [CORE-004]}
+
+assumptions:
+  - {id: ASM-01, statement: "The project is staffed by 2 to 4 engineers covering the roles of AGENTS.md, at least one able to work on the realtime audio path.", owner_confirmed: false}
+  - {id: ASM-02, statement: "Milestones are planned in relative weeks; no calendar start date exists.", owner_confirmed: false}
+  - {id: ASM-03, statement: "One milestone takes roughly 4 to 8 weeks with the assumed team size.", owner_confirmed: false}
+  - {id: ASM-04, statement: "Reference hardware is one mid-range Apple Silicon laptop and one x86_64 Linux laptop; QUALITY.md section 9 states that it is not fixed yet.", owner_confirmed: false}
+  - {id: ASM-05, statement: "The Rust port of the audio engine lands in M3, as decided in ADR-0004.", owner_confirmed: true}
+  - {id: ASM-06, statement: "The accelerated stem backend may stay unavailable without blocking 1.0.0; the portable path is the baseline.", owner_confirmed: false}
+  - {id: ASM-07, statement: "Model weights are fetched at install or first use and are not vendored in the repository.", owner_confirmed: false}
+  - {id: ASM-08, statement: "Windows is out of scope for 1.0.0 and starts only after the macOS and Linux tracks are green.", owner_confirmed: true}
+  - {id: ASM-09, statement: "Self-hosted macOS and Linux runners are available for the native engine job.", owner_confirmed: false}
+  - {id: ASM-10, statement: "No telemetry, no cloud account and no subscription at any time.", owner_confirmed: true}
+
+non_goals:
+  source: REQUIREMENTS.md section 3.2
+  list:
+  - Video mixing, video loops and VJ mode.
+  - Streaming service clients.
+  - Cloud library, cloud synchronisation, telemetry, analytics and crash reporting to a remote service.
+  - Accounts, subscriptions and paywalls.
+  - Social features.
+  - DRM handling.
+  - Mobile and tablet applications.
+  - Real-time collaborative editing and multi-user sessions.
+  - Multi-track recording and podcasting.
+  - A built-in effect catalogue beyond the mixer.
+  - CDJ and vinyl control protocols.
+  - Windows support in 1.0.0.
+  - A bundled web view or any JavaScript frontend.
+  - AI mixing that replaces the human.
+  - Automatic track downloading from online catalogues.
+
+change_control:
+  procedure: docs/project/PLAN.md section 9
+  requires:
+    - A written request with the reason and the expected user-visible effect.
+    - An impact analysis naming affected milestones, work packages, requirements and risks.
+    - A decision-log entry with the decision, the rationale and the consequence.
+  rules:
+    - A change that touches an exit criterion invalidates the milestone exit and requires a re-run of the gate.
+    - A change to a requirement threshold requires a new baseline version and an updated coverage table.
+    - A change that adds a Preset requirement must name the milestone that will deliver it.
+    - A change that adds a Later requirement is accepted only with an explicit note that it is not planned.
+
+artifacts:
+  - {path: ROADMAP.md, role: "Milestones, platform tracks, release ladder, engine exit criteria."}
+  - {path: project/project.yaml, role: "Machine-readable plan."}
+  - {path: docs/project/PLAN.md, role: "Phases, work packages, capacity, parallelism, definition of done."}
+  - {path: docs/project/RISKS.md, role: "Risk register."}
+  - {path: docs/project/DECISION-LOG.md, role: "Decision log."}
+  - {path: REQUIREMENTS.md, role: "Requirement identifiers, priorities and acceptance criteria (ROLE-01)."}
+  - {path: docs/acceptance/, role: "Acceptance records and the requirement coverage table (ROLE-05)."}
+  - {path: QUALITY.md, role: "Quality model, budget table and acceptance rules."}
+  - {path: docs/adr/, role: "Architecture decision records."}
+  - {path: docs/legacy/, role: "Archived specifications; historical input, not a contract."}
