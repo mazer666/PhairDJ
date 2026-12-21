@@ -2,7 +2,7 @@
 // Copyright (C) 2026 mazer666
 //
 use criterion::{criterion_group, criterion_main, Criterion};
-use phairdj_engine_bridge::{Engine, EngineConfig};
+use phairdj_audio::{Engine, EngineConfig};
 
 fn bench_control_latency(c: &mut Criterion) {
     let config = EngineConfig {
