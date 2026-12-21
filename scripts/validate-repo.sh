@@ -113,11 +113,21 @@ fi
 # The retired identifier prefix must not survive anywhere. The historical
 # product name may still appear in prose (the archive, the change log), but
 # never in code, configuration or the continuous integration.
-if git grep -In -E '\bpdj[_:-]' -- ':!docs/legacy' ':!Cargo.lock' ':!scripts/validate-repo.sh' >/dev/null 2>&1; then
-  git grep -In -E '\bpdj[_:-]' -- ':!docs/legacy' ':!Cargo.lock' ':!scripts/validate-repo.sh' >&2 || true
-  fail "retired identifier prefix pdj_ found outside docs/legacy"
+# The retired identifier prefix must not survive in code, in configuration
+# and in file names. The change log and the archive may name the old
+# identifiers on purpose.
+if git grep -In -E '\bpdj[_:-]' -- ':!docs/legacy' ':!Cargo.lock' ':!*.md'      ':!scripts/validate-repo.sh' >/dev/null 2>&1; then
+  git grep -In -E '\bpdj[_:-]' -- ':!docs/legacy' ':!Cargo.lock' ':!*.md'      ':!scripts/validate-repo.sh' >&2 || true
+  fail "retired identifier prefix pdj_ found in code or configuration"
 else
-  ok "no retired identifier prefix outside the legacy archive"
+  ok "no retired identifier prefix in code or configuration"
+fi
+
+if git ls-files | grep -E 'pdj[_:-]' >/dev/null 2>&1; then
+  git ls-files | grep -E 'pdj[_:-]' >&2 || true
+  fail "a file name still carries the retired identifier prefix"
+else
+  ok "no file name carries the retired identifier prefix"
 fi
 
 if git grep -In -E 'PhraseDJ|phrasedj' -- ':!docs/legacy' ':!Cargo.lock' ':!scripts/validate-repo.sh'      ':!*.md' >/dev/null 2>&1; then
