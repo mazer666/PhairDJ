@@ -47,6 +47,7 @@ environment used, and which defects the audit itself produced.
 7. **A SQLite vulnerability.** `libsqlite3-sys` 0.30.1 and 0.35.0 carry CVE-2026-119375. `rusqlite` 0.44 brings the patched bindings. The unsigned duration is converted at the database boundary, because SQLite stores integers as signed 64-bit values.
 8. **The structural gate was too strict.** It rejected the change log, which names the retired crate prefix on purpose. The rule now applies to code, configuration and file names.
 9. **A runner image flakiness.** The package update of the runner image failed with a 403 from an additional package source. The step tolerates it now; the distribution sources are what the job needs.
+10. **The macOS jobs are cancelled by the runner, not by the code.** The job *Native engine (macos-latest)* was cancelled twice by GitHub while it waited for a macOS runner. The native engine itself compiles on macOS — the job *Rust (macos-latest)* builds it before the Rust tests. What is therefore still missing is a macOS run of the C++ unit tests.
 
 ## 4. Open points
 
