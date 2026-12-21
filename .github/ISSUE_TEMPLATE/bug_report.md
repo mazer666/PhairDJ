@@ -24,7 +24,7 @@ labels: bug
 
 ## Environment
 
-- **PhraseDJ version:**
+- **PhairDJ version:**
 - **macOS version:**
 - **Hardware:** (e.g. M2 MacBook Pro)
 - **Audio device:**

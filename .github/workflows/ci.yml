@@ -1,10 +1,13 @@
 name: CI
 
+# The workflow reads the repository and nothing else. It needs no secret and
+# gets no write permission.
 permissions:
   contents: read
 
+# A new push makes the run of the old revision pointless.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 on:
@@ -12,197 +15,196 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always
   RUST_BACKTRACE: 1
+  # The native audio engine is built by the pipeline; the Rust facade links
+  # against it.
+  PHAIRDJ_AUDIO_LIB_DIR: ${{ github.workspace }}/engines/phairdj-audio/native/build
+  LD_LIBRARY_PATH: ${{ github.workspace }}/engines/phairdj-audio/native/build
+  DYLD_LIBRARY_PATH: ${{ github.workspace }}/engines/phairdj-audio/native/build
 
 jobs:
-  # -------------------------------------------------------------------------
-  # Rust: format, lint, test, coverage
-  # -------------------------------------------------------------------------
+  # ---------------------------------------------------------------------------
+  # Structure — topology, licences, headers, file length, version
+  # ---------------------------------------------------------------------------
+  structure:
+    name: Structure
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Run the structural gate
+        run: bash scripts/validate-repo.sh
+
+  # ---------------------------------------------------------------------------
+  # Rust — format, lint, test
+  # ---------------------------------------------------------------------------
   rust:
+    # The GitHub-hosted runners are used on purpose: the self-hosted runner
+    # of this account is not always online, and a pipeline that waits for an
+    # offline runner never produces a verdict.
     name: Rust (${{ matrix.os }})
-    runs-on: [self-hosted, "${{ matrix.os }}"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        os: [macOS, Linux]
-
-    env:
-      PDJ_AUDIO_LIB_DIR: ${{ github.workspace }}/native/audio/build
-      DYLD_LIBRARY_PATH: ${{ github.workspace }}/native/audio/build
-      LD_LIBRARY_PATH: ${{ github.workspace }}/native/audio/build
-      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
-
+        os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout the repository
+        uses: actions/checkout@v4
 
-      - name: Install Rust toolchain
+      - name: Install the Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy, llvm-tools-preview
+          components: rustfmt, clippy
 
-      - name: Cache Cargo registry
+      - name: Cache the Cargo registry
         uses: Swatinem/rust-cache@v2
 
-      - name: Install system dependencies (Ubuntu)
+      - name: Install the system dependencies (Ubuntu)
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libgtk-3-dev \
-            libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            libsoup-3.0-dev \
+          # The runner image carries additional package sources that are
+          # sometimes unreachable (a 403 from packages.microsoft.com). That
+          # must not fail the job, as long as the distribution sources work.
+          sudo apt-get update -o Acquire::Retries=3 || true
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            clang \
+            pkg-config \
+            libasound2-dev \
             portaudio19-dev \
-            libsndfile1-dev \
-            clang
+            libsndfile1-dev
 
-      - name: Install system dependencies (macOS)
+      - name: Install the system dependencies (macOS)
         if: runner.os == 'macOS'
-        run: brew install portaudio libsndfile
-
-      - name: Build C++ engine
-        working-directory: native/audio
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_COMPILER=clang++
-          cmake --build build --parallel
+          brew install cmake portaudio libsndfile pkg-config
 
-      - name: Check formatting
+      - name: Build the native audio engine
+        run: |
+          cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build engines/phairdj-audio/native/build --parallel
+
+      - name: Check the formatting
         run: cargo fmt --all -- --check
 
-      - name: Clippy (deny warnings)
+      - name: Lint (warnings are errors)
         run: cargo clippy --workspace --all-targets --all-features -- -D warnings
 
-      - name: Run tests
+      - name: Run the test suite
         run: cargo test --workspace --all-features
 
-      - name: Install cargo-llvm-cov
+      - name: Build the API documentation
+        run: cargo doc --workspace --no-deps
+
+      - name: Measure the test coverage
+        if: runner.os == 'Linux'
         uses: taiki-e/install-action@cargo-llvm-cov
 
-      - name: Generate coverage report
+      - name: Generate the coverage report
+        if: runner.os == 'Linux'
         run: |
-          cargo llvm-cov --workspace --all-features \
-            --ignore-filename-regex "apps/desktop/src-tauri/src/main.rs" \
-            --lcov --output-path lcov.info
+          cargo llvm-cov --workspace --all-features --lcov --output-path lcov.info
 
-      - name: Upload coverage to Codecov
-        if: matrix.os == 'macOS'
+      - name: Upload the coverage report
+        if: runner.os == 'Linux'
         uses: codecov/codecov-action@v4
         with:
           files: lcov.info
           fail_ci_if_error: false
 
-  # -------------------------------------------------------------------------
-  # TypeScript / React: lint, test
-  # -------------------------------------------------------------------------
-  frontend:
-    name: Frontend (Node ${{ matrix.node }})
-    runs-on: self-hosted
-    strategy:
-      matrix:
-        node: ["20"]
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node }}
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
-      - name: Install dependencies
-        working-directory: apps/desktop
-        run: pnpm install --frozen-lockfile
-
-      - name: Type-check
-        working-directory: apps/desktop
-        run: pnpm exec tsc --noEmit
-
-      - name: Run tests
-        working-directory: apps/desktop
-        run: pnpm test
-
-  # -------------------------------------------------------------------------
-  # C++ audio engine: build + test
-  # -------------------------------------------------------------------------
-  cpp:
-    name: C++ engine (${{ matrix.os }})
-    runs-on: [self-hosted, "${{ matrix.os }}"]
+  # ---------------------------------------------------------------------------
+  # Native audio engine — real build, real tests
+  # ---------------------------------------------------------------------------
+  native:
+    name: Native engine (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        os: [macOS, Linux]
-
+        os: [ubuntu-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout the repository
+        uses: actions/checkout@v4
 
-      - name: Install CMake
-        uses: jwlawson/actions-setup-cmake@v2
-        with:
-          cmake-version: "3.28"
-
-      - name: Install system dependencies (Ubuntu)
+      - name: Install the system dependencies (Ubuntu)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y portaudio19-dev libsndfile1-dev clang
-
-      - name: Install system dependencies (macOS)
-        if: runner.os == 'macOS'
-        run: brew install portaudio libsndfile
-
-      - name: Configure
-        working-directory: native/audio
-        # Note: GoogleTest is fetched from the internet during configure.
-        # In environments without internet, set FETCHCONTENT_FULLY_DISCONNECTED
-        # and provide a local mirror.
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_COMPILER=clang++
+          # The runner image carries additional package sources that are
+          # sometimes unreachable (a 403 from packages.microsoft.com). That
+          # must not fail the job, as long as the distribution sources work.
+          sudo apt-get update -o Acquire::Retries=3 || true
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            clang \
+            pkg-config \
+            libasound2-dev \
+            portaudio19-dev \
+            libsndfile1-dev
 
-      - name: Build
-        working-directory: native/audio
-        run: cmake --build build --parallel
+      - name: Install the system dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake portaudio libsndfile pkg-config
 
-      - name: Test
-        working-directory: native/audio/build
-        run: ctest --output-on-failure
+      - name: Build and test the native engine
+        run: |
+          cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build engines/phairdj-audio/native/build --parallel
+          cd engines/phairdj-audio/native/build && ctest --output-on-failure
 
-  # -------------------------------------------------------------------------
-  # File-length linter (600-line hard limit)
-  # -------------------------------------------------------------------------
-  file-length:
-    name: File length check
-    runs-on: self-hosted
-
+  # ---------------------------------------------------------------------------
+  # Licences — dependency licence compatibility with AGPL-3.0-or-later
+  # ---------------------------------------------------------------------------
+  licenses:
+    name: Licences
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout the repository
+        uses: actions/checkout@v4
 
-      - name: Run file-length linter
-        run: bash tools/check_file_size.sh
-
-  # -------------------------------------------------------------------------
-  # Dependency licence audit
-  # -------------------------------------------------------------------------
-  license:
-    name: License audit
-    runs-on: self-hosted
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Rust toolchain
+      - name: Install the Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install cargo-deny
-        uses: taiki-e/install-action@cargo-deny
+      - name: Cache the Cargo registry
+        uses: Swatinem/rust-cache@v2
 
-      - name: Check licenses
+      - name: Install cargo-deny
+        run: cargo install --locked cargo-deny --version 0.20.2
+
+      - name: Check the dependency licences
         run: cargo deny check licenses
+
+  # ---------------------------------------------------------------------------
+  # Security — known vulnerabilities in the dependency set
+  # ---------------------------------------------------------------------------
+  security:
+    name: Security audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Install the Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache the Cargo registry
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-audit
+        run: cargo install --locked cargo-audit
+
+      - name: Audit the dependency set
+        run: cargo audit

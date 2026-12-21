@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "io.phrasedj.settings",
-  "title": "PhraseDJ Settings",
-  "description": "Schema for PhraseDJ settings.toml and defaults.toml",
+  "$id": "io.phairdj.settings",
+  "title": "PhairDJ Settings",
+  "description": "Schema for PhairDJ settings.toml and defaults.toml",
   "type": "object",
   "additionalProperties": false,
   "properties": {

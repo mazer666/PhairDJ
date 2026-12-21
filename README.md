@@ -1,125 +1,128 @@
-# PhraseDJ
+# PhairDJ
 
-> A modern, AI-assisted, uncompromisingly clean open-source DJ application.
-> macOS-first, fully local, no subscriptions, no cloud lock-in.
+> An open-source DJ application: two decks, phrase-aware mixing, local AI stems,
+> and a workflow you can automate. Free, local, no subscriptions.
 
-**Status:** 🧪 Early Alpha — foundation and core prototypes are in active development
-**License:** MPL-2.0
-**Platform:** macOS 13+ (Apple Silicon optimized) · Linux/Windows from Phase 5
+**Status:** Pre-release — the project foundation is in place, the audio engine milestone follows.
+**Licence:** AGPL-3.0-or-later
+**Platforms:** macOS (Apple Silicon) and Linux first, Windows later.
 
 ---
 
-## Vision
+## What PhairDJ is
 
-PhraseDJ combines the visual clarity of Djay Pro with the functional depth of
-Virtual DJ on top of an open foundation inspired by Mixxx — without feature
-overload, without subscription pressure, without streaming lock-in. Local
-music, local AI, full control.
+PhairDJ is a DJ software written in Rust. It aims at the workflow of a
+professional DJ application — two decks, a mixer with EQ and filters, beat
+aligned transitions, hot cues, loops, local stem separation — with three
+commitments that the commercial tools in this space do not make:
 
-**Three guiding principles:**
+1. **Open.** The whole application, including the audio engine, is free and
+   open source under the AGPL-3.0-or-later licence.
+2. **Local.** Your library, your analysis, your AI models, your data. No
+   account, no cloud, no telemetry, no phone-home.
+3. **Scriptable.** Every manual transition can be recorded as a macro and
+   replayed later; an MCP bridge lets an AI agent drive the decks.
 
-1. **Uncluttered.** Every UI element must justify its existence.
-2. **Phrase-aware.** AI detects song structure (intro, drop, chorus, outro)
-   and surfaces the right transition moment visually.
-3. **Programmable.** Every manually performed transition can be saved as a
-   macro, edited, and recalled exactly or semi-automatically next time.
+## Clean-room origin
 
-## Core features (MVP)
+PhairDJ is an independent, clean-room implementation. It is **not** a port,
+a decompilation, or a re-skin of any commercial DJ product. Every behaviour
+is derived from public documentation, from observation of publicly documented
+behaviour, and from the requirements in this repository. No proprietary code,
+assets, artwork, or trademarks of third-party products are included.
 
-- **Two-deck engine** with low latency (< 10 ms target)
-- **Local stem separation** (HTDemucs on Apple MLX, ~30× realtime)
-- **Phrase and beatgrid analysis** in the background on import
-- **Transition recorder & macros** — manual mix → reusable macro
-- **Lyrics** with local LRC lookup and Whisper-based forced alignment
-- **MIDI learn** + full keyboard / mouse operation
-- **CLAP plugin host** + JavaScript scripting
-- **MCP bridge** for AI agents (Claude, Gemini, …)
+Algoriddim, DJ Pro and related names are trademarks of their respective
+owners. This project is not affiliated with, endorsed by, or derived from
+them; the name is used only to describe the category of software and the
+feature set that PhairDJ implements independently.
 
-## What PhraseDJ is **not**
+## Feature scope
 
-- Not a streaming-service client (Spotify, TIDAL, Beatport)
-- No video mixing
-- No cloud library, no telemetry
-- No subscription, ever
+| Area | Scope |
+| --- | --- |
+| Decks | Two decks, transport, cueing, loops, hot cues, pitch fader, key lock |
+| Mixer | Crossfader with configurable curves, three-band EQ, channel filters, master |
+| Analysis | Beatgrid and BPM detection, phrase and section markers |
+| Stems | Local stem separation (4/6 stems), no upload, cached locally |
+| Macros | Record a manual transition, edit it, replay it beat-locked or exactly |
+| Lyrics | Local LRC import, timed line display |
+| MIDI | MIDI learn, keyboard control, controller mapping |
+| Extensibility | CLAP plugin hosting, JavaScript scripting, MCP bridge for agents |
+| Library | Local SQLite library, folder import, search, analysis state |
+
+Deliberately out of scope: video mixing, streaming-service clients, cloud
+libraries, accounts, and subscriptions.
 
 ## Repository layout
 
+```text
+PhairDJ/
+├── core/            shared vocabulary: identifiers, settings, errors
+│   ├── phairdj-core
+│   ├── phairdj-library
+│   └── phairdj-macros
+├── engines/         media and protocol engines
+│   ├── phairdj-audio      mixer and playback engine (native core + Rust facade)
+│   ├── phairdj-midi
+│   └── phairdj-stems
+├── formats/         pure format transforms
+│   └── phairdj-lyrics
+├── platform/        host integrations
+│   └── phairdj-plugins    CLAP, JavaScript and MCP hosts
+├── apps/            executable shells
+│   └── desktop            the application (plain Rust user interface, iced)
+├── config/          shipped defaults, keymap, settings schema
+├── docs/            architecture, decisions, acceptance, project planning
+├── project/         machine-readable project plan
+└── scripts/         repository gates
 ```
-PhraseDJ/
-├── README.md            ← this file
-├── LLM.md               ← guide for AI agents (vibe-coding rules)
-├── PROJECT_PLAN.md      ← 18–24 month roadmap
-├── LICENSE              ← MPL-2.0
-└── specs/               ← full requirements specification (start at specs/00-overview.md)
-```
 
-Once code lands:
+The dependency direction is strictly downward: `core` depends on nothing,
+`formats` on `core`, `engines` on `core` and `formats`, `platform` on
+the layers below, and `apps` on everything. The rule is enforced by
+`scripts/validate-repo.sh` in CI.
 
-```
-├── apps/desktop/        ← Tauri app (Rust + TS/React)
-├── crates/              ← Rust modules (audio bridge, library, macros, …)
-├── native/audio/        ← C++ audio engine (CoreAudio + PortAudio)
-├── ml/                  ← MLX/ONNX models and inference wrappers
-├── plugins/             ← built-in CLAP plugins (EQ, filter, echo)
-└── tests/               ← unit, integration, and audio tests
-```
+## Documentation
 
-## Tech stack (short form)
+| Document | Purpose |
+| --- | --- |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | The requirements baseline with acceptance criteria |
+| [ROADMAP.md](ROADMAP.md) | Milestones, gates and the release plan |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | System architecture and module boundaries |
+| [QUALITY.md](QUALITY.md) | The acceptance model across all quality dimensions |
+| [AGENTS.md](AGENTS.md) | How agents and contributors work in this repository |
+| [GLOSSARY.md](GLOSSARY.md) | Domain vocabulary |
+| [WHERE_TO_CHANGE.md](WHERE_TO_CHANGE.md) | Where to change what |
+| [docs/adr/](docs/adr/) | Architecture decision records |
+| [docs/acceptance/](docs/acceptance/) | Acceptance protocol and coverage |
+| [docs/project/](docs/project/) | Project plan, risks, decision log |
+| [docs/legacy/](docs/legacy/) | Archive of the previous PhraseDJ documents |
 
-| Layer | Technology |
-|---|---|
-| UI | Tauri 2 + React + TypeScript + Vite |
-| App logic | Rust |
-| Audio engine | C++20 (CoreAudio on macOS, PortAudio elsewhere) |
-| AI inference | Apple MLX (macOS) · ONNX Runtime (cross-platform) |
-| Stem model | HTDemucs (4-stem default) |
-| Plugins | CLAP standard |
-| Scripting | QuickJS (embedded) |
-| Database | SQLite |
+## Building and testing
 
-Details: [`specs/01-architecture.md`](specs/01-architecture.md).
-
-## Quickstart (current development status)
-
-> Current state: frontend tests and multiple Rust/C++ modules exist, but full local setup still requires native system dependencies (see `CONTRIBUTING.md`).
+The repository uses a Rust toolchain (see `rust-toolchain.toml`).
 
 ```bash
-# Prerequisites
-brew install rustup node cmake
-rustup-init -y
-
-# Build
-git clone https://github.com/mazer666/phodj.git PhraseDJ
-cd PhraseDJ
-
-# 1. Build the native audio engine (Mandatory)
-make test-cpp
-
-# 2. Build and run the app
-pnpm install
-pnpm tauri dev
+make ci        # the full gate: structure, formatting, lint, tests, native tests, licences
+make ci-rust   # the gate without the native audio toolchain
+make test      # the Rust test suite
+make structure # the structural gate only
 ```
+
+Requirements for the full gate: a Rust toolchain, CMake and a C++ compiler,
+and the PortAudio development headers.
 
 ## Contributing
 
-PhraseDJ is developed AI-assisted ("vibe coding"). Read [`LLM.md`](LLM.md)
-before letting an AI agent touch the code — it defines code structure,
-mandatory tests, and style rules (including: max 600 lines per file, target
-400, settings externalised).
+See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are licensed under
+AGPL-3.0-or-later.
 
-Issues and PRs are welcome once Phase 1 begins.
+## Security and privacy
 
-## License
+See [SECURITY.md](SECURITY.md) and [PRIVACY.md](PRIVACY.md). PhairDJ sends no
+telemetry and requires no account.
 
-[Mozilla Public License 2.0](LICENSE) — open source with file-level copyleft.
-Plugins may ship under their own license.
+## Third-party components
 
-## Acknowledgements
-
-PhraseDJ stands on the shoulders of:
-
-- [Mixxx](https://mixxx.org/) — inspiration for the audio engine
-- [Demucs](https://github.com/facebookresearch/demucs) — stem separation
-- [Apple MLX](https://github.com/ml-explore/mlx) — on-device AI
-- [CLAP](https://cleveraudio.org/) — plugin standard
-- [Tauri](https://tauri.app/) — application framework
+See [THIRD_PARTY.md](THIRD_PARTY.md) for the dependency inventory and the
+licence compatibility statement.

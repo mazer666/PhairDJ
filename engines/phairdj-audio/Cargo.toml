@@ -1,0 +1,25 @@
+[package]
+name = "phairdj-audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+description = "Safe Rust facade over the native audio engine"
+build = "build.rs"
+
+[dependencies]
+phairdj-core = { path = "../../core/phairdj-core" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
+criterion = "0.5"
+
+[[bench]]
+name = "latency"
+harness = false

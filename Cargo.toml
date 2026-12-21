@@ -1,42 +1,66 @@
+# PhairDJ — Rust workspace manifest.
+#
+# The workspace is split into the four layers used across the project:
+#   core/     shared vocabulary, no I/O beyond configuration
+#   engines/  protocol and media engines (audio, MIDI, stems)
+#   formats/  pure byte/format transforms (lyrics, future media formats)
+#   platform/ host integrations (plugin hosts, MCP bridge)
+#   apps/     executable shells (desktop application)
+#
+# Dependency direction is strictly downward. See docs/design/BUILD-CONTRACT.md.
+
 [workspace]
 resolver = "2"
 members = [
-    "apps/desktop/src-tauri",
-    "crates/pdj-core",
-    "crates/pdj-library",
-    "crates/pdj-engine-bridge",
-    "crates/pdj-stems",
-    "crates/pdj-macros",
-    "crates/pdj-lyrics",
-    "crates/pdj-midi",
-    "crates/pdj-plugins",
+    "apps/desktop",
+    "core/phairdj-core",
+    "core/phairdj-library",
+    "core/phairdj-macros",
+    "engines/phairdj-audio",
+    "engines/phairdj-midi",
+    "engines/phairdj-stems",
+    "formats/phairdj-lyrics",
+    "platform/phairdj-plugins",
 ]
 
-# Workspace-wide dependency versions – individual crates inherit with
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.82"
+license = "AGPL-3.0-or-later"
+authors = ["mazer666"]
+repository = "https://github.com/mazer666/PhairDJ"
+publish = false
+
+# Workspace-wide dependency versions. Individual crates inherit with
 # `dependency = { workspace = true }` to keep versions in sync.
 [workspace.dependencies]
-tokio          = { version = "1", features = ["full"] }
-serde          = { version = "1", features = ["derive"] }
-serde_json     = "1"
-thiserror      = "1"
-anyhow         = "1"
-tracing        = "0.1"
+tokio            = { version = "1", features = ["full"] }
+serde            = { version = "1", features = ["derive"] }
+serde_json       = "1"
+thiserror        = "1"
+tracing          = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-toml           = "0.8"
-uuid           = { version = "1", features = ["v4", "serde"] }
-rusqlite         = { version = "0.32", features = ["bundled"] }
+toml             = "0.8"
+uuid             = { version = "1", features = ["v4", "serde"] }
+rusqlite         = { version = "0.44", features = ["bundled"] }
 directories      = "5"
 async-broadcast  = "0.7"
 num_cpus         = "1"
 hound            = "3"
 
-# Common profile tweaks.
+# The user interface is plain Rust — no TypeScript, no web view.
+# tiny-skia keeps the desktop shell buildable without a GPU stack, which
+# keeps CI reproducible on every runner (ADR-0005).
+iced             = { version = "0.13", default-features = false, features = ["tiny-skia", "advanced"] }
+
 [profile.dev]
-opt-level = 1      # faster incremental compile while keeping some optimisation
+opt-level = 1
 
 [profile.release]
 lto = true
 codegen-units = 1
 
 [patch.crates-io]
+# The Apple MLX bindings are pinned to the vendored copy in this repository.
 mlx-sys = { path = "vendor/mlx-sys" }

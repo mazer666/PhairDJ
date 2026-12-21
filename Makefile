@@ -1,49 +1,67 @@
-# PhraseDJ — top-level convenience targets.
-# These mirror what the CI runs so you can check locally before pushing.
+# PhairDJ — local developer entry points.
+#
+# Every target mirrors what the CI runs, so a developer can reproduce the
+# gate locally before pushing.
 
-.PHONY: ci ci-minimal fmt lint test test-cpp file-length license clean
-export PDJ_AUDIO_LIB_DIR=$(PWD)/native/audio/build
-export DYLD_LIBRARY_PATH=$(PWD)/native/audio/build
-export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+.PHONY: ci ci-rust fmt lint test test-native structure licenses audit docs build run clean
 
-# Run the full quality bar (same gates as CI).
-ci: fmt test-cpp lint test file-length license
+export PHAIRDJ_AUDIO_LIB_DIR := $(CURDIR)/engines/phairdj-audio/native/build
+export LD_LIBRARY_PATH := $(CURDIR)/engines/phairdj-audio/native/build
+export DYLD_LIBRARY_PATH := $(CURDIR)/engines/phairdj-audio/native/build
+export DEVELOPER_DIR := /Applications/Xcode.app/Contents/Developer
 
-# Minimal gates for environments without native audio/GTK system libs.
-ci-minimal: fmt
-	cargo test -p pdj-core -p pdj-library -p pdj-macros -p pdj-midi -p pdj-plugins
-	cd apps/desktop && pnpm test
+# Full gate, identical to the CI pipeline.
+ci: structure fmt-check lint test test-native licenses
 
-# Format all code.
+# Rust-only gate for environments without the native audio toolchain.
+ci-rust: structure fmt-check lint test
+
+# Format all sources.
 fmt:
 	cargo fmt --all
 
-# Lint all code.
+# Verify formatting without changing files.
+fmt-check:
+	cargo fmt --all -- --check
+
+# Lint with warnings as errors.
 lint:
 	cargo clippy --workspace --all-targets --all-features -- -D warnings
-	cd apps/desktop && pnpm exec tsc --noEmit
 
-# Run Rust + frontend tests.
+# Run the Rust test suite.
 test:
 	cargo test --workspace --all-features
-	cd apps/desktop && pnpm test
 
-# Build and run C++ tests (requires cmake).
-test-cpp:
-	cmake -B native/audio/build native/audio -DCMAKE_BUILD_TYPE=Release \
-	      -DCMAKE_CXX_COMPILER=clang++
-	cmake --build native/audio/build --parallel
-	cd native/audio/build && ctest --output-on-failure
+# Build and test the native audio engine.
+test-native:
+	cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native -DCMAKE_BUILD_TYPE=Release
+	cmake --build engines/phairdj-audio/native/build --parallel
+	cd engines/phairdj-audio/native/build && ctest --output-on-failure
 
-# File-length hard-limit check.
-file-length:
-	bash tools/check_file_size.sh
+# Structural gate: topology, licences, headers, file length, version.
+structure:
+	bash scripts/validate-repo.sh
 
-# Dependency license audit (requires cargo-deny).
-license:
+# Dependency licence audit (requires cargo-deny).
+licenses:
 	cargo deny check licenses
+
+# Vulnerability audit (requires cargo-audit).
+audit:
+	cargo audit
+
+# Build the API documentation.
+docs:
+	cargo doc --workspace --no-deps
+
+# Build the desktop application.
+build:
+	cargo build -p phairdj-desktop --release
+
+# Run the desktop application.
+run:
+	cargo run -p phairdj-desktop
 
 clean:
 	cargo clean
-	rm -rf apps/desktop/dist apps/desktop/node_modules
-	rm -rf native/audio/build
+	rm -rf engines/phairdj-audio/native/build
