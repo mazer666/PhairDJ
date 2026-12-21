@@ -172,7 +172,7 @@ impl Track {
             title: row.get(3)?,
             artist: row.get(4)?,
             album: row.get(5)?,
-            duration_ms: row.get(6)?,
+            duration_ms: row.get::<_, Option<i64>>(6)?.map(|value| value as u64),
             bpm: row.get(7)?,
             key: row.get(8)?,
             imported_at: row.get(9)?,

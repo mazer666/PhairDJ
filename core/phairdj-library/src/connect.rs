@@ -136,7 +136,10 @@ impl Library {
                     track.title,
                     track.artist,
                     track.album,
-                    track.duration_ms,
+                    // SQLite stores integers as 64-bit signed values; the
+                    // domain type is unsigned, so the conversion happens at
+                    // the boundary of the database.
+                    track.duration_ms.map(|value| value as i64),
                     track.bpm,
                     track.key,
                     track.imported_at,
