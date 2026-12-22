@@ -19,3 +19,6 @@ phairdj-core = { path = "../../core/phairdj-core" }
 phairdj-library = { path = "../../core/phairdj-library" }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

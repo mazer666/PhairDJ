@@ -202,6 +202,20 @@
 
 ---
 
+### D-0016 — The import source is the configured music root, not a native folder dialog
+
+| Field | Value |
+|---|---|
+| **Date** | 2026-12-22 |
+| **Status** | Accepted |
+| **Decision** | The music folder is chosen through the setting `library.music_root` and scanned from there; the shell does not open a native folder dialog in M1. |
+| **Rationale** | A native dialog needs a platform dialog dependency and a display, which makes the milestone untestable on a headless machine and on CI. The setting is testable, is the same value the diagnostics view shows, and the dialog can be added later without a change of the data model. |
+| **Consequence** | The import path is reproducible and scriptable; the user has to point at the folder in the settings panel once. The native dialog becomes a follow-up work package of M2. |
+| **Affected** | LIB-002, LIB-003, UI-008, ADR-0009, `core/phairdj-core/src/config.rs`, `apps/desktop/src/panels/settings.rs` |
+| **Superseded by** | — |
+
+---
+
 ## 3. Open questions for the owner
 
 These are decisions waiting to be taken. Each one blocks something specific.

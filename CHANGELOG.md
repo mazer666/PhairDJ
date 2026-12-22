@@ -53,3 +53,28 @@ professional DJ application; see [ADR-0001](docs/adr/ADR-0001-clean-room-reimple
 - `QUALITY.md`, `AGENTS.md`, `GLOSSARY.md`, `WHERE_TO_CHANGE.md` — the
   acceptance model, the working rules, the vocabulary and the change map.
 - `apps/desktop` — the desktop shell in plain Rust.
+
+### Added — M1: shell and library
+
+- `core/phairdj-core/src/config/` — the settings loader, the schema
+  validator (schema ↔ defaults ↔ Rust, both directions), the platform
+  location provider and the diagnostic report.
+- `core/phairdj-library/` — the SQLite library with the idempotent,
+  content-hash based import, the search API, the versioned schema with its
+  migration chain, the backup and integrity path and the analysis state.
+- `apps/desktop/` — the iced shell with the library browser, the settings
+  panel and the diagnostics panel, including the diagnostic dump export.
+- `core/phairdj-library/benches/search_latency.rs` — the PERF-006 latency
+  benchmark. It prints the query plan SQLite uses and fails when the p99
+  exceeds the budget.
+- `docs/acceptance/` — the acceptance records of M0 and M1, the index and
+  the requirement coverage table.
+
+### Fixed
+
+- The structural gate rejects `.js` sources in addition to `.ts`, `.tsx`
+  and `.jsx`.
+- A data file that is a symbolic link is refused instead of being written
+  through (SEC-004).
+- The settings carry a `schema_version`; an unknown version is reported by
+  name instead of being guessed.

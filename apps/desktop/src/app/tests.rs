@@ -1,0 +1,373 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! The tests of the application state.
+//!
+//! They live in their own file so that the module itself stays small
+//! and readable; the behaviour they cover is the behaviour of the
+//! application module.
+
+use super::*;
+use phairdj_core::TrackId;
+use phairdj_library::{AnalysisState, StemsState};
+
+/// The paths of a start-up in a temporary directory.
+fn temp_paths(directory: &Path) -> BootstrapPaths {
+    BootstrapPaths {
+        settings_file: directory.join("config").join("settings.toml"),
+        defaults_file: None,
+        schema_file: None,
+        library_db: directory.join("data").join("library.db"),
+        cache_root: directory.join("cache"),
+    }
+}
+
+/// A track for the list.
+fn track(title: &str, artist: &str) -> Track {
+    Track {
+        id: TrackId::new(),
+        path: format!("/music/{title}.flac"),
+        rel_path: None,
+        title: Some(title.to_string()),
+        artist: Some(artist.to_string()),
+        album: Some("Album".to_string()),
+        duration_ms: Some(180_000),
+        bpm: None,
+        key: None,
+        imported_at: 0,
+        analyzed_at: None,
+        analysis_state: AnalysisState::Pending,
+        stems_state: StemsState::Pending,
+        content_hash: None,
+        file_size_bytes: None,
+        file_mtime_ms: None,
+        notes: None,
+    }
+}
+
+#[test]
+fn a_missing_database_starts_the_application() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let state = bootstrap_with(&paths);
+    assert_eq!(state.track_count, 0);
+    assert!(state.tracks.is_empty());
+    // The database did not exist before the start; the library created
+    // it, so the application has a clean, empty state.
+    assert!(!state.database_present);
+    assert!(state.library_path.exists());
+}
+
+#[test]
+fn a_broken_database_is_reported_and_the_application_starts() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    std::fs::create_dir_all(paths.library_db.parent().unwrap()).unwrap();
+    std::fs::write(&paths.library_db, b"this is not a sqlite database").unwrap();
+
+    let state = bootstrap_with(&paths);
+    assert!(state
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("could not be opened")));
+    assert_eq!(state.track_count, 0);
+    assert!(state.tracks.is_empty());
+}
+
+#[test]
+fn a_broken_user_file_is_reported_and_the_application_starts() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
+    std::fs::write(&paths.settings_file, b"this is not = valid = toml").unwrap();
+
+    let state = bootstrap_with(&paths);
+    assert!(state
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("settings could not be loaded")));
+    assert_eq!(state.track_count, 0);
+}
+
+#[test]
+fn a_missing_music_folder_is_reported() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let state = bootstrap_with(&paths);
+    assert!(!state.music_root_present);
+    assert!(state
+        .warnings
+        .iter()
+        .any(|warning| warning.contains("does not exist yet")));
+}
+
+#[test]
+fn an_existing_music_folder_is_not_reported_as_missing() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let music = directory.path().join("music");
+    std::fs::create_dir_all(&music).unwrap();
+    std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
+    std::fs::write(
+        &paths.settings_file,
+        format!("[library]\nmusic_root = \"{}\"\n", music.display()),
+    )
+    .unwrap();
+
+    let state = bootstrap_with(&paths);
+    assert!(state.music_root_present);
+    assert_eq!(state.music_root, music);
+}
+
+#[test]
+fn an_empty_library_is_reported_as_empty() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let state = bootstrap_with(&paths);
+    let status = status_summary(&state);
+    assert!(status.contains("scan your music folder"), "{status}");
+}
+
+#[test]
+fn the_track_list_is_read_from_the_real_database() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    {
+        let library = Library::open(&paths.library_db).unwrap();
+        let mut value = track("Alpha", "Artist One");
+        value.path = "/music/alpha.flac".to_string();
+        library.insert_track(&value).unwrap();
+        let mut other = track("Beta", "Artist Two");
+        other.path = "/music/beta.flac".to_string();
+        library.insert_track(&other).unwrap();
+    }
+
+    let state = bootstrap_with(&paths);
+    assert_eq!(state.track_count, 2);
+    assert_eq!(state.tracks.len(), 2);
+    assert!(state.database_present);
+}
+
+#[test]
+fn the_search_field_filters_the_loaded_tracks() {
+    let mut state = bootstrap_with(&temp_paths(tempfile::tempdir().unwrap().path()));
+    state.tracks = vec![track("Alpha", "One"), track("Beta", "Two")];
+    state.set_filter("alph".to_string());
+    assert_eq!(state.visible_tracks.len(), 1);
+    assert_eq!(state.visible_tracks[0].title.as_deref(), Some("Alpha"));
+}
+
+#[test]
+fn the_sort_column_changes_the_order_of_the_list() {
+    let mut state = bootstrap_with(&temp_paths(tempfile::tempdir().unwrap().path()));
+    state.tracks = vec![track("Beta", "Zeta"), track("Alpha", "Alpha")];
+    state.set_sort(SortKey::Artist);
+    assert_eq!(state.visible_tracks[0].artist.as_deref(), Some("Alpha"));
+    state.set_sort(SortKey::Title);
+    assert_eq!(state.visible_tracks[0].title.as_deref(), Some("Alpha"));
+}
+
+#[test]
+fn a_scan_of_a_music_folder_reports_the_real_numbers() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let music = directory.path().join("music");
+    std::fs::create_dir_all(&music).unwrap();
+    std::fs::write(music.join("one.wav"), b"RIFFfake").unwrap();
+    std::fs::write(music.join("two.wav"), b"RIFFfake2").unwrap();
+    std::fs::write(music.join("notes.txt"), b"not audio").unwrap();
+
+    let report = scan_music_folder(&paths.library_db, &music, &ScanOptions::default())
+        .expect("the scan runs");
+    assert_eq!(report.scanned_files, 3);
+    assert_eq!(report.imported, 2);
+    assert_eq!(report.skipped, 1);
+    assert_eq!(report.duplicates, 0);
+    assert!(report.failed.is_empty());
+}
+
+#[test]
+fn a_second_scan_reports_the_files_as_duplicates() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let music = directory.path().join("music");
+    std::fs::create_dir_all(&music).unwrap();
+    std::fs::write(music.join("one.wav"), b"RIFFfake").unwrap();
+
+    let first = scan_music_folder(&paths.library_db, &music, &ScanOptions::default()).unwrap();
+    assert_eq!(first.imported, 1);
+    let second = scan_music_folder(&paths.library_db, &music, &ScanOptions::default()).unwrap();
+    assert_eq!(second.duplicates, 1);
+    assert_eq!(second.imported, 0);
+}
+
+#[test]
+fn a_scan_of_a_missing_folder_reports_the_reason() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let missing = directory.path().join("nowhere");
+    let error = scan_music_folder(&paths.library_db, &missing, &ScanOptions::default())
+        .expect_err("the scan fails");
+    assert!(error.contains("nowhere"), "{error}");
+}
+
+#[test]
+fn the_settings_are_written_to_the_user_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let mut settings = Settings::default();
+    settings.library.music_root = "/music/here".to_string();
+
+    save_settings(&settings, &paths.settings_file).expect("the settings are written");
+    let text = std::fs::read_to_string(&paths.settings_file).unwrap();
+    assert!(text.contains("/music/here"), "{text}");
+}
+
+#[test]
+fn a_failing_settings_write_is_reported() {
+    let directory = tempfile::tempdir().unwrap();
+    let blocker = directory.path().join("blocker");
+    std::fs::write(&blocker, b"not a directory").unwrap();
+    let error = save_settings(&Settings::default(), &blocker.join("settings.toml"))
+        .expect_err("the write fails");
+    assert!(!error.is_empty());
+}
+
+#[test]
+fn the_status_line_names_the_number_of_tracks() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+    state.track_count = 42;
+    let status = status_summary(&state);
+    assert!(status.contains("42 tracks"), "{status}");
+    assert!(status.contains("last scan: never"), "{status}");
+}
+
+#[test]
+fn the_status_line_names_the_last_scan_and_the_last_error() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+    state.track_count = 3;
+    state.last_scan_at_ms = Some(1_700_000_000_000);
+    state.last_error = Some("the scan failed".to_string());
+    let status = status_summary(&state);
+    assert!(status.contains("2023-11-14"), "{status}");
+    assert!(status.contains("last error: the scan failed"), "{status}");
+}
+
+#[test]
+fn the_diagnostics_panel_knows_every_resolved_path() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let state = bootstrap_with(&paths);
+    assert_eq!(state.diagnostics.settings_path, paths.settings_file);
+    assert_eq!(state.diagnostics.library_database_path, paths.library_db);
+    assert_eq!(state.diagnostics.directories.len(), 3);
+    assert!(state
+        .diagnostics
+        .directories
+        .iter()
+        .any(|directory| directory.purpose == DirectoryPurpose::Cache));
+}
+
+#[test]
+fn the_scan_options_follow_the_settings() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+    state.settings.library.follow_symlinks = true;
+    state.settings.library.ignore_files = vec!["*.tmp".to_string()];
+    let options = state.scan_options();
+    assert!(options.recursive);
+    assert!(options.follow_symlinks);
+    assert_eq!(options.ignore_globs, vec!["*.tmp".to_string()]);
+}
+
+#[test]
+fn the_diagnostic_report_names_everything_doc_004_asks_for() {
+    let directory = tempfile::tempdir().unwrap();
+    let state = bootstrap_with(&temp_paths(directory.path()));
+
+    let report = crate::app::diagnostic_report(&state);
+    let text = report.render();
+
+    for expected in [
+        "version:",
+        "platform:",
+        "audio backend:",
+        "inference backend:",
+        "configuration",
+        "data paths",
+        "library",
+        "tracks:",
+    ] {
+        assert!(
+            text.contains(expected),
+            "the report must contain {expected}: {text}"
+        );
+    }
+}
+
+#[test]
+fn the_exported_report_contains_no_track_path_and_no_audio_data() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+    state.tracks = vec![Track {
+        id: phairdj_core::TrackId::new(),
+        path: "/music/private/secret-track.wav".to_string(),
+        rel_path: None,
+        title: Some("Secret".to_string()),
+        artist: Some("Nobody".to_string()),
+        album: None,
+        duration_ms: Some(1000),
+        bpm: None,
+        key: None,
+        imported_at: 0,
+        analyzed_at: None,
+        analysis_state: phairdj_library::AnalysisState::Pending,
+        stems_state: phairdj_library::StemsState::Pending,
+        content_hash: None,
+        file_size_bytes: None,
+        file_mtime_ms: None,
+        notes: None,
+    }];
+
+    let report = crate::app::diagnostic_report(&state);
+    let target = directory.path().join("diagnostics");
+    let path = crate::app::write_diagnostic_dump(&report, &target).expect("the dump is written");
+
+    let text = std::fs::read_to_string(&path).expect("the dump can be read");
+    assert!(
+        !text.contains("secret-track.wav"),
+        "the report must not contain a track path: {text}"
+    );
+    assert!(
+        !text.contains("/music/private"),
+        "the report must not contain the folder of a track: {text}"
+    );
+    assert!(
+        text.contains("version:"),
+        "the report must name the version"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn the_exported_report_is_readable_by_the_owner_only() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let directory = tempfile::tempdir().unwrap();
+    let state = bootstrap_with(&temp_paths(directory.path()));
+    let report = crate::app::diagnostic_report(&state);
+    let target = directory.path().join("diagnostics");
+    let path = crate::app::write_diagnostic_dump(&report, &target).expect("the dump is written");
+
+    let mode = std::fs::metadata(&path)
+        .expect("the dump exists")
+        .permissions()
+        .mode()
+        & 0o777;
+    assert_eq!(
+        mode, 0o600,
+        "the dump must not be readable by other accounts"
+    );
+}

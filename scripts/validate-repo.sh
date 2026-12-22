@@ -99,12 +99,27 @@ if [[ "$missing_header" -eq 0 ]]; then
 fi
 
 # ---------------------------------------------------------------------------
+# 5. No web view in the desktop shell
+# ---------------------------------------------------------------------------
+# The interface is plain Rust. A web view would bring a browser runtime and a
+# script bundle into the application; neither is allowed.
+if grep -nE '^[[:space:]]*(wry|tauri|webkit2gtk|servo|electron|deno_core|boa_engine)[[:space:]]*='      apps/desktop/Cargo.toml >/dev/null 2>&1; then
+  grep -nE '^[[:space:]]*(wry|tauri|webkit2gtk|servo|electron|deno_core|boa_engine)[[:space:]]*='      apps/desktop/Cargo.toml >&2 || true
+  fail "the desktop shell must not depend on a web view"
+else
+  ok "the desktop shell has no web view dependency"
+fi
+
+# ---------------------------------------------------------------------------
 # 5. No TypeScript frontend
 # ---------------------------------------------------------------------------
-if git ls-files | grep -qE '\.(ts|tsx|jsx)$'; then
-  fail "TypeScript sources are not allowed in this repository"
+# UI-001 criterion 1 names the script bundle as well: the interface is Rust,
+# so no TypeScript and no JavaScript may enter the repository.
+if git ls-files | grep -qE '\.(ts|tsx|js|jsx|mjs|cjs)$'; then
+  git ls-files | grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' >&2 || true
+  fail "script sources are not allowed in this repository"
 else
-  ok "no TypeScript sources"
+  ok "no TypeScript or JavaScript sources"
 fi
 
 # ---------------------------------------------------------------------------

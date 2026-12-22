@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! report.rs — the diagnostic report of the running shell (DOC-004).
+//!
+//! The report names the version, the resolved paths, the effective
+//! configuration and the state of the library. It contains no track path
+//! and no audio data, and the export never leaves the machine.
+
+use std::path::{Path, PathBuf};
+
+use phairdj_core::config::DiagnosticReport;
+
+use super::AppState;
+use crate::model;
+
+// ---------------------------------------------------------------------------
+// The diagnostic report (DOC-004)
+// ---------------------------------------------------------------------------
+
+/// The diagnostic report of the running application.
+///
+/// The backends are named as they are: the audio engine is connected with
+/// the milestone M2, the inference with M5. A report that claims more than
+/// the application does would be a lie in a bug report.
+pub fn diagnostic_report(state: &AppState) -> DiagnosticReport {
+    let mut report = phairdj_core::config::diagnostic_report(
+        &state.settings,
+        &state.diagnostics,
+        "not connected yet (milestone M2)",
+        "onnx, not connected yet (milestone M5)",
+    );
+
+    report
+        .library_counts
+        .push(("tracks".into(), state.track_count.to_string()));
+    report.library_counts.push((
+        "shown after the filter".into(),
+        state.visible_tracks.len().to_string(),
+    ));
+    report.library_counts.push((
+        "last scan".into(),
+        match state.last_scan_at_ms {
+            Some(moment) => model::format_timestamp(moment),
+            None => "never".to_string(),
+        },
+    ));
+    report
+        .notes
+        .push("The report contains no track path and no audio data.".to_string());
+    for warning in &state.warnings {
+        report.notes.push(warning.clone());
+    }
+
+    report
+}
+
+/// Write the diagnostic report to a plain text file.
+///
+/// The file is written with the permissions SEC-004 demands and never
+/// leaves the machine.
+pub fn write_diagnostic_dump(
+    report: &DiagnosticReport,
+    directory: &Path,
+) -> Result<PathBuf, String> {
+    std::fs::create_dir_all(directory).map_err(|error| {
+        format!(
+            "The directory {} could not be created: {error}",
+            directory.display()
+        )
+    })?;
+    phairdj_core::config::ensure_private_dir(directory)
+        .map_err(|error| format!("The directory is not private: {error}"))?;
+
+    let name = format!("phairdj-diagnostics-{}.txt", model::now_unix_ms());
+    let path = directory.join(name);
+    let text = report.render();
+
+    std::fs::write(&path, text)
+        .map_err(|error| format!("The file {} could not be written: {error}", path.display()))?;
+    phairdj_core::config::ensure_private_file(&path)
+        .map_err(|error| format!("The file is not private: {error}"))?;
+
+    Ok(path)
+}

@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! The panels of the desktop shell.
+//!
+//! Every panel renders the state of the application; none of them reads
+//! the disk or writes to it.  The actions they offer are messages of the
+//! application module.
+
+pub mod diagnostics;
+pub mod library;
+pub mod settings;

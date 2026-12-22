@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! panels/diagnostics.rs — the state of the application.
+//!
+//! The panel lists every resolved path with the information DOC-004 asks
+//! for: the path itself, whether it exists and its permissions.  It
+//! shows the version of the application and the file the configuration is
+//! read from.
+//!
+//! Only paths are shown.  No token, no environment variable and no other
+//! secret is part of this view.
+
+use iced::widget::{button, column, container, row, text};
+use iced::{Element, Length};
+
+use phairdj_core::config::describe_permissions;
+
+use crate::app::{AppState, Message};
+
+/// The version of the application.
+pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The diagnostics panel.
+pub fn view(state: &AppState) -> Element<'_, Message> {
+    let version = column![
+        text("Application").size(16),
+        info_row("Version", VERSION),
+        info_row(
+            "Configuration file",
+            &state.settings_path.display().to_string(),
+        ),
+        info_row(
+            "Library database",
+            &state
+                .diagnostics
+                .library_database_path
+                .display()
+                .to_string(),
+        ),
+        info_row(
+            "Cache root",
+            &state.diagnostics.cache_root.display().to_string()
+        ),
+        info_row(
+            "Settings validated against the schema",
+            if state.schema_validated { "yes" } else { "no" },
+        ),
+        info_row(
+            "Shipped defaults",
+            &optional_path(state.defaults_path.as_deref()),
+        ),
+        info_row("Schema", &optional_path(state.schema_path.as_deref())),
+        info_row(
+            "Database at start-up",
+            if state.database_present {
+                "already present"
+            } else {
+                "created"
+            },
+        ),
+    ]
+    .spacing(4);
+
+    let mut directories: Vec<Element<'static, Message>> = vec![text("Directories").size(16).into()];
+    for directory in state.diagnostics.directories.iter() {
+        directories.push(directory_row(
+            directory.purpose.label(),
+            &directory.path.display().to_string(),
+            if directory.exists { "yes" } else { "no" },
+            &directory.permissions,
+        ));
+    }
+
+    let mut files: Vec<Element<'static, Message>> = vec![text("Files").size(16).into()];
+    files.push(file_row(
+        "Configuration file",
+        &state.settings_path.display().to_string(),
+    ));
+    files.push(file_row(
+        "Library database",
+        &state
+            .diagnostics
+            .library_database_path
+            .display()
+            .to_string(),
+    ));
+
+    let report = crate::app::diagnostic_report(state);
+
+    let mut configuration: Vec<Element<'static, Message>> =
+        vec![text("Configuration").size(16).into()];
+    for (key, value) in &report.settings {
+        configuration.push(info_row(key, value));
+    }
+
+    let mut library: Vec<Element<'static, Message>> = vec![text("Library").size(16).into()];
+    for (key, value) in &report.library_counts {
+        library.push(info_row(key, value));
+    }
+
+    let mut engines: Vec<Element<'static, Message>> = vec![text("Engines").size(16).into()];
+    engines.push(info_row("Audio backend", &report.audio_backend));
+    engines.push(info_row("Inference backend", &report.inference_backend));
+    engines.push(info_row("Platform", &report.platform));
+
+    let export = row![
+        button("Export diagnostic report").on_press(Message::ExportDiagnosticDump),
+        match state.dump_path.as_ref() {
+            Some(path) => text(format!("written to {}", path.display())).size(12),
+            None => text("the report contains no track path and no audio data").size(12),
+        },
+    ]
+    .spacing(10)
+    .align_y(iced::Center);
+
+    column![
+        version,
+        column(directories).spacing(4),
+        column(files).spacing(4),
+        column(configuration).spacing(4),
+        column(engines).spacing(4),
+        column(library).spacing(4),
+        export
+    ]
+    .spacing(14)
+    .width(Length::Fill)
+    .into()
+}
+
+/// One line of the header block.
+fn info_row(label: &str, value: &str) -> Element<'static, Message> {
+    row![
+        container(text(label.to_string()).size(13)).width(Length::Fixed(240.0)),
+        text(value.to_string()).size(13),
+    ]
+    .spacing(8)
+    .into()
+}
+
+/// One line of the directory list.
+fn directory_row(
+    label: &str,
+    path: &str,
+    exists: &str,
+    permissions: &str,
+) -> Element<'static, Message> {
+    row![
+        container(text(label.to_string()).size(13)).width(Length::Fixed(120.0)),
+        container(text(path.to_string()).size(13)).width(Length::Fixed(420.0)),
+        container(text(format!("exists: {exists}")).size(13)).width(Length::Fixed(120.0)),
+        text(format!("permissions: {permissions}")).size(13),
+    ]
+    .spacing(8)
+    .into()
+}
+
+/// One line of the file list.
+fn file_row(label: &str, path: &str) -> Element<'static, Message> {
+    row![
+        container(text(label.to_string()).size(13)).width(Length::Fixed(240.0)),
+        container(text(path.to_string()).size(13)).width(Length::Fixed(420.0)),
+        container(text(format!("exists: {}", path_exists(path))).size(13))
+            .width(Length::Fixed(120.0)),
+        text(format!(
+            "permissions: {}",
+            describe_permissions(std::path::Path::new(path))
+        ))
+        .size(13),
+    ]
+    .spacing(8)
+    .into()
+}
+
+/// Whether a path exists.
+fn path_exists(path: &str) -> bool {
+    std::path::Path::new(path).exists()
+}
+
+/// A path that may be absent.
+fn optional_path(path: Option<&std::path::Path>) -> String {
+    match path {
+        Some(path) => path.display().to_string(),
+        None => "not found".to_string(),
+    }
+}

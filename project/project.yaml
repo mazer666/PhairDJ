@@ -295,7 +295,7 @@ milestones:
     sequence: 1
     depends_on: [M0]
     requirements: [LIB, UI-001, UI-002, UI-008, CORE-003, CORE-006, PLATFORM-007, SEC-004, PERF-004, PERF-006, DOC-004]
-    status: planned
+    status: in_progress
     entry_criteria:
       - {id: EC-M1-01, check: "All M0 exit criteria are met."}
       - {id: EC-M1-02, check: "Reference machines are nominated and reachable (ASM-04)."}

@@ -21,3 +21,6 @@ uuid = { workspace = true }
 
 [dev-dependencies]
 tempfile = "3"
+# The contract test compares the shipped schema, the shipped defaults and the
+# Rust settings, so it needs the TOML document type as well.
+toml = { workspace = true }
