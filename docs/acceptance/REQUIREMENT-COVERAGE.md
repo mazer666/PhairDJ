@@ -10,13 +10,14 @@ Status values:
 | Status | Meaning |
 |---|---|
 | **accepted** | Proven by the acceptance record named in the *Acceptance record* column. |
+| **partially accepted** | The acceptance record proves some criteria of the requirement; the criteria that are not proven are named in that record (its sections 2.2 and 9). |
 | **pending** | The requirement exists and is not yet proven. |
 | **later** | The requirement is deferred to a later baseline (priority *Later*). |
 
 Rules:
 
 1. The set of identifiers in this table is identical to the set of identifiers in `REQUIREMENTS.md` — no identifier is missing, duplicated or invented (QA-006).
-2. The *Acceptance record* column carries the repository-relative path of the record that proves the requirement, or `—` while the requirement is pending or later.
+2. The *Acceptance record* column carries the repository-relative path of the record that proves the requirement, or `—` while the requirement is pending or later. A requirement that an acceptance record examined without proving it carries the path of that record as well; its status stays *pending* and the record names what is missing.
 3. The *Evidence* column names the kind of evidence that proves the requirement, as declared in its verification method.
 4. This table is updated in the same commit as the acceptance record it refers to.
 
@@ -28,10 +29,10 @@ Rules:
 |---|---|---|---|---|---|---|
 | `CORE-001` | Free and open source under AGPL-3.0-or-later | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
 | `CORE-002` | Local-first and offline by default | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
-| `CORE-003` | No lock-in | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
+| `CORE-003` | No lock-in | CORE | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `CORE-004` | Non-goals are enforced in code, not only in documentation | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
 | `CORE-005` | Layered architecture with one-way dependencies | CORE | Preset | — | **pending** | Integration test |
-| `CORE-006` | Externalised configuration without magic numbers | CORE | Preset | — | **pending** | Unit test, Integration test |
+| `CORE-006` | Externalised configuration without magic numbers | CORE | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `CORE-007` | Bounded files and documented public surfaces | CORE | Preset | — | **pending** | Integration test |
 | `CORE-008` | English documentation and commit messages | CORE | Preset | — | **pending** | Integration test, Manual acceptance |
 | `PLATFORM-001` | Platform track order is binding | PLATFORM | Preset | — | **pending** | Manual acceptance |
@@ -40,7 +41,7 @@ Rules:
 | `PLATFORM-004` | Platform abstraction instead of platform branches | PLATFORM | Preset | — | **pending** | Unit test, Integration test |
 | `PLATFORM-005` | No placeholder engine in a release build | PLATFORM | Preset | — | **pending** | Integration test, Device test |
 | `PLATFORM-006` | Build without network access | PLATFORM | Preset | — | **pending** | Integration test |
-| `PLATFORM-007` | Platform-neutral configuration and data locations | PLATFORM | Preset | — | **pending** | Integration test, Manual acceptance |
+| `PLATFORM-007` | Platform-neutral configuration and data locations | PLATFORM | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `PLATFORM-008` | Windows platform track (deferred) | PLATFORM | Later | — | **later** | Manual acceptance |
 | `AUDIO-001` | Two independent decks | AUDIO | Preset | — | **pending** | Integration test, Benchmark |
 | `AUDIO-002` | Sample-accurate transport | AUDIO | Preset | — | **pending** | Unit test |
@@ -60,15 +61,15 @@ Rules:
 | `DECK-006` | Pitch control and key lock | DECK | Preset | — | **pending** | Unit test, Manual acceptance |
 | `DECK-007` | Waveform display | DECK | Preset | — | **pending** | Integration test, Benchmark |
 | `DECK-008` | Track information display | DECK | Preset | — | **pending** | Integration test, Manual acceptance |
-| `LIB-001` | Local SQLite database | LIB | Preset | — | **pending** | Integration test, Manual acceptance |
-| `LIB-002` | Files stay in place | LIB | Preset | — | **pending** | Integration test, Manual acceptance |
-| `LIB-003` | Import and scanning | LIB | Preset | — | **pending** | Integration test, Manual acceptance |
-| `LIB-004` | Schema versioning and migrations | LIB | Preset | — | **pending** | Integration test |
-| `LIB-005` | Search and filtering | LIB | Preset | — | **pending** | Integration test, Benchmark |
+| `LIB-001` | Local SQLite database | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
+| `LIB-002` | Files stay in place | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
+| `LIB-003` | Import and scanning | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
+| `LIB-004` | Schema versioning and migrations | LIB | Preset | docs/acceptance/M1.md | **accepted** | Integration test (M1) |
+| `LIB-005` | Search and filtering | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `LIB-006` | Crates and smart crates | LIB | Optional | — | **pending** | Unit test, Integration test |
-| `LIB-007` | Backup and integrity | LIB | Preset | — | **pending** | Integration test |
-| `LIB-008` | Scale | LIB | Preset | — | **pending** | Benchmark |
-| `LIB-009` | Analysis state persistence | LIB | Preset | — | **pending** | Integration test |
+| `LIB-007` | Backup and integrity | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
+| `LIB-008` | Scale | LIB | Preset | docs/acceptance/M1.md | **pending** | Benchmark - not measured in M1 |
+| `LIB-009` | Analysis state persistence | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `BPM-001` | Tempo detection | BPM | Preset | — | **pending** | Integration test, Benchmark |
 | `BPM-002` | Beatgrid | BPM | Preset | — | **pending** | Unit test, Integration test |
 | `BPM-003` | Manual beatgrid override | BPM | Preset | — | **pending** | Integration test, Manual acceptance |
@@ -122,20 +123,20 @@ Rules:
 | `PLUG-006` | Script manifest and permissions | PLUG | Optional | — | **pending** | Integration test |
 | `PLUG-007` | MCP bridge for external agents | PLUG | Optional | — | **pending** | Integration test, Manual acceptance |
 | `PLUG-008` | Agent tool audit and rate limiting | PLUG | Optional | — | **pending** | Integration test |
-| `UI-001` | The interface is Rust only | UI | Preset | — | **pending** | Integration test, Device test |
-| `UI-002` | Quiet default surface | UI | Preset | — | **pending** | Integration test, Manual acceptance |
+| `UI-001` | The interface is Rust only | UI | Preset | docs/acceptance/M1.md | **accepted** | Integration test (M1) |
+| `UI-002` | Quiet default surface | UI | Preset | docs/acceptance/M1.md | **pending** | Integration test - not implemented in M1 |
 | `UI-003` | Three working modes | UI | Preset | — | **pending** | Integration test, Manual acceptance |
 | `UI-004` | Non-blocking rendering | UI | Preset | — | **pending** | Integration test, Benchmark |
 | `UI-005` | Accessible controls | UI | Preset | — | **pending** | Integration test, Manual acceptance |
 | `UI-006` | Screen reader support | UI | Preset | — | **pending** | Manual acceptance, Device test |
 | `UI-007` | Appearance and motion preferences | UI | Optional | — | **pending** | Integration test, Manual acceptance |
-| `UI-008` | Settings, library browser and macro editor surfaces | UI | Preset | — | **pending** | Integration test, Manual acceptance |
+| `UI-008` | Settings, library browser and macro editor surfaces | UI | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `PERF-001` | Audio round-trip latency | PERF | Preset | — | **pending** | Benchmark |
 | `PERF-002` | Audio callback CPU budget | PERF | Preset | — | **pending** | Benchmark |
 | `PERF-003` | Interface frame time | PERF | Preset | — | **pending** | Benchmark |
-| `PERF-004` | Start-up time | PERF | Preset | — | **pending** | Benchmark, Device test |
+| `PERF-004` | Start-up time | PERF | Preset | docs/acceptance/M1.md | **pending** | Benchmark - not measured in M1 |
 | `PERF-005` | Time to first sound | PERF | Preset | — | **pending** | Benchmark |
-| `PERF-006` | Library search latency | PERF | Preset | — | **pending** | Benchmark |
+| `PERF-006` | Library search latency | PERF | Preset | docs/acceptance/M1.md | **pending** | Benchmark - not measured in M1 |
 | `PERF-007` | Memory budget | PERF | Preset | — | **pending** | Benchmark |
 | `PERF-008` | Benchmark gate | PERF | Preset | — | **pending** | Integration test |
 | `PERF-009` | Long-running stability | PERF | Preset | — | **pending** | Device test |
@@ -149,14 +150,14 @@ Rules:
 | `SEC-001` | No telemetry, no analytics | SEC | Preset | — | **pending** | Integration test, Device test |
 | `SEC-002` | Single documented network exception | SEC | Preset | — | **pending** | Integration test, Manual acceptance |
 | `SEC-003` | Network transparency | SEC | Preset | — | **pending** | Integration test |
-| `SEC-004` | Least privilege for local data | SEC | Preset | — | **pending** | Unit test, Device test |
+| `SEC-004` | Least privilege for local data | SEC | Preset | docs/acceptance/M1.md | **partially accepted** | Unit test (M1) - partial |
 | `SEC-005` | Agent access is explicit, bounded and audited | SEC | Preset | — | **pending** | Integration test, Manual acceptance |
 | `SEC-006` | Sandbox and safe mode | SEC | Preset | — | **pending** | Integration test, Device test |
 | `SEC-007` | Dependency supply chain | SEC | Preset | — | **pending** | Integration test |
 | `DOC-001` | English documentation set | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
 | `DOC-002` | Architecture decision records | DOC | Preset | — | **pending** | Manual acceptance |
 | `DOC-003` | API documentation | DOC | Preset | — | **pending** | Integration test |
-| `DOC-004` | Diagnostics and support information | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
+| `DOC-004` | Diagnostics and support information | DOC | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `DOC-005` | Changelog and release notes | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
 | `DOC-006` | Contribution guide and third-party notices | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
 
@@ -200,8 +201,9 @@ Rules:
 
 | Status | Count |
 |---|---:|
-| accepted | 0 |
-| pending | 132 |
+| accepted | 2 |
+| partially accepted | 12 |
+| pending | 118 |
 | later | 1 |
 | **Total** | **133** |
 
@@ -224,5 +226,6 @@ Evidence kinds are not exclusive: a requirement may name more than one verificat
 | Date | Change | Records added |
 |---|---|---|
 | 2026-12-21 | Baseline 0.1 created; coverage table initialised with all requirements of `REQUIREMENTS.md`. | none |
+| 2026-12-22 | Milestone M1 examined. The 18 requirements of M1 now carry [`docs/acceptance/M1.md`](M1.md): 2 **accepted**, 12 **partially accepted**, 4 still **pending** (LIB-008, UI-002, PERF-004, PERF-006). Every other row is unchanged. | [`docs/acceptance/M1.md`](M1.md) |
 
 Each later change adds a row naming the acceptance records that were added, so that the history of the acceptance state stays visible.

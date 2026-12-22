@@ -8,6 +8,12 @@
 #
 # Never hard-code these values in source code. Always read from the
 # settings loader (phairdj-core::config).
+#
+# The schema version names the revision of this file. The loader refuses a
+# file whose version it does not know (CORE-006).
+
+# Revision of the settings schema this file belongs to.
+schema_version = 1
 
 # ---------------------------------------------------------------------------
 # Audio engine
@@ -37,8 +43,14 @@ pitch_range_pct = 8.0
 # ---------------------------------------------------------------------------
 [library]
 
-# Root folder used to compute portable relative paths.
+# Root folder the importer reads the music from.
+# A leading tilde is expanded to the home directory of the user.
 music_root = "~/Music"
+
+# Root directory of the stem and analysis cache.
+# Empty = the platform cache directory; the diagnostics view shows the
+# resolved path.  Set it to move the cache onto another drive.
+cache_root = ""
 
 # Whether to follow symbolic links when scanning folders.
 follow_symlinks = false

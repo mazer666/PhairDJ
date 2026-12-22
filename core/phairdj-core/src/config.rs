@@ -6,41 +6,82 @@
 /// # How settings work
 ///
 /// There are two layers:
-///   1. `config/defaults.toml` – shipped defaults, read-only at runtime.
-///   2. `<app-support>/PhairDJ/settings.toml` – user overrides, written
+///   1. `config/defaults.toml` - shipped defaults, read-only at runtime.
+///   2. `<app-support>/PhairDJ/settings.toml` - user overrides, written
 ///      when the user changes something in the Settings UI.
 ///
 /// This module merges the two layers.  User values win over defaults.
 /// Neither file is required; missing = use the other layer's values.
 ///
-/// All constants (buffer sizes, paths, colours, …) must come from here.
+/// Every layer is validated against `config/schema.json`, so a typo in the
+/// user file is reported instead of being silently ignored.  The schema is
+/// embedded at compile time (see [`schema::EMBEDDED_SCHEMA`]) and can also
+/// be loaded from disk for a validation run.
+///
+/// All constants (buffer sizes, paths, colours, ...) must come from here.
 /// Hard-coding a value in business logic is a spec violation.
-use std::path::PathBuf;
+pub mod diagnostics;
+pub mod schema;
 
-use directories::ProjectDirs;
+use std::path::{Path, PathBuf};
+
+use directories::UserDirs;
 use serde::{Deserialize, Serialize};
 use tracing::{debug, warn};
 
 use crate::{Error, Result};
 
+pub use diagnostics::{
+    describe_permissions, diagnostic_report, diagnostics, ensure_private_dir, ensure_private_file,
+    library_cache_root, refuse_symbolic_link, DiagnosticReport, Diagnostics, DirectoryPurpose,
+    ResolvedDirectory,
+};
+pub use schema::{Schema, SchemaViolation, ValidationMode};
+
 // ---------------------------------------------------------------------------
-// Settings struct — mirrors config/defaults.toml exactly.
+// Settings struct - mirrors config/defaults.toml exactly.
 // ---------------------------------------------------------------------------
 
 /// Top-level settings for PhairDJ.
 ///
-/// The fields are grouped by subsystem (audio, library, ui, …).
+/// The fields are grouped by subsystem (audio, library, ui, ...).
 /// Each field has a `#[serde(default)]` so that a partial user file still
-/// works — missing keys fall back to `Default::default()`.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+/// works - missing keys fall back to `Default::default()`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
+    /// Revision of the settings schema this document belongs to.
+    ///
+    /// CORE-006 asks for a versioned configuration file. A file whose
+    /// version the loader does not know is refused instead of being read
+    /// with a guess.
+    pub schema_version: u32,
     pub audio: AudioSettings,
     pub library: LibrarySettings,
     pub stems: StemsSettings,
     pub lyrics: LyricsSettings,
     pub ui: UiSettings,
     pub network: NetworkSettings,
+}
+
+/// The revision of the settings schema this build understands.
+///
+/// A settings file that declares a different version is refused; the
+/// loader does not guess what an unknown version means (CORE-006).
+pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            audio: AudioSettings::default(),
+            library: LibrarySettings::default(),
+            stems: StemsSettings::default(),
+            lyrics: LyricsSettings::default(),
+            ui: UiSettings::default(),
+            network: NetworkSettings::default(),
+        }
+    }
 }
 
 /// Audio engine configuration.
@@ -55,7 +96,7 @@ pub struct AudioSettings {
     pub output_device: String,
     /// Optional second device used for headphone cue output.
     pub cue_device: String,
-    /// Vinyl-style pitch range in percent.  Default ±8 %.
+    /// Vinyl-style pitch range in percent.  Default +-8 %.
     pub pitch_range_pct: f32,
 }
 
@@ -75,8 +116,14 @@ impl Default for AudioSettings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct LibrarySettings {
-    /// Root folder for relative path resolution.
+    /// Root folder the importer reads the music from.
     pub music_root: String,
+    /// Root directory of the stem and analysis cache.
+    ///
+    /// The empty value means the platform cache directory, which the
+    /// diagnostics view reports.  A user can point the cache somewhere else,
+    /// for example onto a big external drive.
+    pub cache_root: String,
     /// Follow symlinks when scanning folders.
     pub follow_symlinks: bool,
     /// Glob patterns for files to skip during scan.
@@ -91,6 +138,7 @@ impl Default for LibrarySettings {
     fn default() -> Self {
         Self {
             music_root: String::from("~/Music"),
+            cache_root: String::new(),
             follow_symlinks: false,
             ignore_files: vec!["*.tmp".into(), "*.part".into()],
             backup_count: 7,
@@ -111,7 +159,7 @@ pub struct StemsSettings {
     pub auto_analyse: bool,
     /// Maximum parallel analysis jobs.
     ///
-    /// `0` means "n_performance_cores − 1" (auto), which leaves one core
+    /// `0` means "n_performance_cores - 1" (auto), which leaves one core
     /// free for real-time audio playback.
     pub max_parallel_jobs: u8,
 }
@@ -183,8 +231,138 @@ pub struct NetworkSettings {
 // Loader
 // ---------------------------------------------------------------------------
 
-/// Loaded and merged settings.
+impl Settings {
+    /// Load the settings from the shipped defaults and the user override file.
+    ///
+    /// `defaults_path` points to `config/defaults.toml`.  Pass `None` to use
+    /// only the built-in default values.
+    ///
+    /// A broken file is reported as an error that names the file and the key;
+    /// the loader never panics.
+    pub fn load(defaults_path: Option<&Path>) -> Result<Self> {
+        let user_path = user_settings_path()?;
+        Self::load_with_user_file(defaults_path, &user_path)
+    }
+
+    /// Load the settings from a defaults file and a specific user file.
+    ///
+    /// The user file may be sparse: only the keys it mentions are taken over,
+    /// every other key keeps the value of the layer below.
+    pub fn load_with_user_file(defaults_path: Option<&Path>, user_path: &Path) -> Result<Self> {
+        let mut settings = Settings::default();
+        let schema = Schema::embedded()?;
+
+        if let Some(path) = defaults_path {
+            if path.exists() {
+                let document = read_settings_document(path)?;
+                let violations = schema::validate_document(
+                    &document,
+                    &schema,
+                    &path.display().to_string(),
+                    ValidationMode::Sparse,
+                );
+                if let Some(violation) = violations.first() {
+                    return Err(violation.clone().into_error());
+                }
+                merge_value(&mut settings, document)?;
+                check_schema_version(&settings, path)?;
+                debug!(?path, "Loaded shipped defaults");
+            } else {
+                warn!(
+                    ?path,
+                    "defaults.toml not found - using the built-in defaults"
+                );
+            }
+        }
+
+        if user_path.exists() {
+            let document = read_settings_document(user_path)?;
+            let violations = schema::validate_document(
+                &document,
+                &schema,
+                &user_path.display().to_string(),
+                ValidationMode::Sparse,
+            );
+            if let Some(violation) = violations.first() {
+                return Err(violation.clone().into_error());
+            }
+            merge_value(&mut settings, document)?;
+            check_schema_version(&settings, user_path)?;
+            debug!(?user_path, "Merged the user settings");
+        }
+
+        Ok(settings)
+    }
+
+    /// Write the settings to the user settings file.
+    pub fn save(&self) -> Result<()> {
+        let path = user_settings_path()?;
+        self.save_to(&path)
+    }
+
+    /// Write the settings to a specific file.
+    ///
+    /// The write is atomic (temporary file plus rename) and the file is
+    /// created with the permissions SEC-004 demands.
+    pub fn save_to(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            diagnostics::ensure_private_dir(parent)?;
+        }
+        let text = toml::to_string_pretty(self).map_err(|e| Error::Settings(e.to_string()))?;
+        let temporary = path.with_extension("toml.tmp");
+        write_private_file(&temporary, &text)?;
+        std::fs::rename(&temporary, path)?;
+        Ok(())
+    }
+
+    /// Validate the settings against a schema file.
+    ///
+    /// The settings are complete, so every section and every property of the
+    /// schema has to be present.
+    pub fn validate_against_schema(&self, schema_path: &Path) -> Result<()> {
+        let schema = Schema::from_path(schema_path)?;
+        let document = self.to_toml_value()?;
+        let file = schema_path.display().to_string();
+        let violations =
+            schema::validate_document(&document, &schema, &file, ValidationMode::Complete);
+        match violations.first() {
+            Some(violation) => {
+                for additional in violations.iter().skip(1) {
+                    warn!(violation = %additional, "Additional schema violation");
+                }
+                Err(violation.clone().into_error())
+            }
+            None => Ok(()),
+        }
+    }
+
+    /// The settings as a TOML document.
+    pub fn to_toml_value(&self) -> Result<toml::Value> {
+        let text = toml::to_string(self).map_err(|e| Error::Settings(e.to_string()))?;
+        toml::from_str(&text).map_err(Error::Toml)
+    }
+
+    /// The music root with the home directory expanded.
+    pub fn resolved_music_root(&self) -> Result<PathBuf> {
+        expand_home(&self.library.music_root)
+    }
+
+    /// The cache root with the home directory expanded.
+    ///
+    /// The empty value means the platform cache directory, so the platform
+    /// location is returned in that case.
+    pub fn resolved_cache_root(&self) -> Result<PathBuf> {
+        let configured = self.library.cache_root.trim();
+        if configured.is_empty() {
+            return library_cache_root();
+        }
+        expand_home(configured)
+    }
+}
+
+/// Loaded and merged settings together with the path they were read from.
 pub struct Config {
+    /// The merged settings.
     pub settings: Settings,
     /// Path to the user settings file (may or may not exist yet).
     pub user_path: PathBuf,
@@ -196,32 +374,9 @@ impl Config {
     /// `defaults_path` points to `config/defaults.toml` (relative to the
     /// binary's resource dir).  Pass `None` to use only built-in `Default`
     /// values (useful in tests).
-    pub fn load(defaults_path: Option<&std::path::Path>) -> Result<Self> {
-        // Start from Rust's Default, so we always have every field.
-        let mut settings = Settings::default();
-
-        // Layer 1: shipped defaults.toml (if provided).
-        if let Some(path) = defaults_path {
-            if path.exists() {
-                let text = std::fs::read_to_string(path)?;
-                let from_file: Settings = toml::from_str(&text)?;
-                settings = from_file;
-                debug!(?path, "Loaded shipped defaults");
-            } else {
-                warn!(?path, "defaults.toml not found – using built-in defaults");
-            }
-        }
-
-        // Layer 2: user overrides in app-support directory.
+    pub fn load(defaults_path: Option<&Path>) -> Result<Self> {
         let user_path = user_settings_path()?;
-        if user_path.exists() {
-            let text = std::fs::read_to_string(&user_path)?;
-            // Parse as a partial TOML value and merge field-by-field so a
-            // missing key in the user file keeps the default.
-            merge_user_overrides(&mut settings, &text)?;
-            debug!(?user_path, "Merged user settings");
-        }
-
+        let settings = Settings::load_with_user_file(defaults_path, &user_path)?;
         Ok(Config {
             settings,
             user_path,
@@ -230,25 +385,21 @@ impl Config {
 
     /// Write the current settings to the user override file atomically.
     pub fn save(&self) -> Result<()> {
-        if let Some(parent) = self.user_path.parent() {
-            std::fs::create_dir_all(parent)?;
-        }
-        let text =
-            toml::to_string_pretty(&self.settings).map_err(|e| Error::Settings(e.to_string()))?;
-        // Atomic write via a temp file + rename.
-        let tmp = self.user_path.with_extension("toml.tmp");
-        std::fs::write(&tmp, text)?;
-        std::fs::rename(&tmp, &self.user_path)?;
-        Ok(())
+        self.settings.save_to(&self.user_path)
     }
 }
 
-/// Return the path to the user settings file, creating intermediate
-/// directories if needed.
+// ---------------------------------------------------------------------------
+// Paths
+// ---------------------------------------------------------------------------
+
+/// Return the path to the user settings file, creating the parent
+/// directory if needed.
 pub fn user_settings_path() -> Result<PathBuf> {
-    let dirs = ProjectDirs::from("io", "PhairDJ", "PhairDJ")
-        .ok_or_else(|| Error::Settings("cannot determine app-support directory".into()))?;
-    Ok(dirs.config_local_dir().join("settings.toml"))
+    let dirs = diagnostics::project_dirs()?;
+    let directory = dirs.config_local_dir().to_path_buf();
+    diagnostics::ensure_private_dir(&directory)?;
+    Ok(directory.join("settings.toml"))
 }
 
 /// Return the path to the local library database.
@@ -257,22 +408,68 @@ pub fn user_settings_path() -> Result<PathBuf> {
 /// application data directory. It is the single source of truth for the
 /// imported tracks.
 pub fn library_database_path() -> Result<PathBuf> {
-    let dirs = ProjectDirs::from("io", "PhairDJ", "PhairDJ")
-        .ok_or_else(|| Error::Settings("cannot determine app-support directory".into()))?;
-    Ok(dirs.data_local_dir().join("library.db"))
+    let dirs = diagnostics::project_dirs()?;
+    let directory = dirs.data_local_dir().to_path_buf();
+    diagnostics::ensure_private_dir(&directory)?;
+    Ok(directory.join("library.db"))
 }
+
+/// Expand a leading tilde into the home directory of the user.
+pub fn expand_home(path: &str) -> Result<PathBuf> {
+    let trimmed = path.trim();
+    if trimmed == "~" {
+        return home_directory();
+    }
+    if let Some(rest) = trimmed.strip_prefix("~/") {
+        return Ok(home_directory()?.join(rest));
+    }
+    Ok(PathBuf::from(trimmed))
+}
+
+/// The home directory of the user running the application.
+fn home_directory() -> Result<PathBuf> {
+    UserDirs::new()
+        .map(|dirs| dirs.home_dir().to_path_buf())
+        .ok_or_else(|| Error::Settings("cannot determine the home directory".into()))
+}
+
+// ---------------------------------------------------------------------------
+// Merging
+// ---------------------------------------------------------------------------
 
 /// Merge a partial TOML string (user overrides) onto an existing Settings.
 ///
 /// Fields absent from `text` are left unchanged so the user file can be
 /// sparse.
+#[cfg(test)]
 fn merge_user_overrides(base: &mut Settings, text: &str) -> Result<()> {
-    // Parse into a generic Value so we only overwrite present keys.
-    let user_val: toml::Value = toml::from_str(text)?;
-    let base_str = toml::to_string(base).map_err(|e| Error::Settings(e.to_string()))?;
-    let mut base_val: toml::Value = toml::from_str(&base_str)?;
-    merge_toml(&mut base_val, user_val);
-    *base = base_val
+    let user_value: toml::Value = toml::from_str(text)?;
+    merge_value(base, user_value)
+}
+
+/// Refuse a settings document whose schema version this build does not know.
+///
+/// The version is the contract between the shipped file and the loader. An
+/// unknown version is an error with a named cause, never a guess.
+fn check_schema_version(settings: &Settings, path: &Path) -> Result<()> {
+    if settings.schema_version == CURRENT_SCHEMA_VERSION {
+        return Ok(());
+    }
+
+    Err(Error::Settings(format!(
+        "{} declares the settings schema version {} but this build understands version {}",
+        path.display(),
+        settings.schema_version,
+        CURRENT_SCHEMA_VERSION
+    )))
+}
+
+/// Merge an already parsed TOML document onto the settings.
+fn merge_value(base: &mut Settings, user_value: toml::Value) -> Result<()> {
+    let base_text = toml::to_string(base).map_err(|e| Error::Settings(e.to_string()))?;
+    let mut base_value: toml::Value = toml::from_str(&base_text)?;
+    merge_toml(&mut base_value, user_value);
+    *base = base_value
         .try_into()
         .map_err(|e: toml::de::Error| Error::Toml(e))?;
     Ok(())
@@ -290,274 +487,48 @@ fn merge_toml(dst: &mut toml::Value, src: toml::Value) {
     }
 }
 
+/// Read and parse a settings file.
+///
+/// A syntax error is reported with the name of the file and the position of
+/// the error, never as a panic.
+fn read_settings_document(path: &Path) -> Result<toml::Value> {
+    let text = std::fs::read_to_string(path)?;
+    toml::from_str(&text)
+        .map_err(|e| Error::Settings(format!("invalid TOML in {}: {}", path.display(), e)))
+}
+
+/// Write a file that only the owning user may read.
+fn write_private_file(path: &Path, contents: &str) -> Result<()> {
+    use std::io::Write;
+
+    // SEC-004 criterion 3: never write through a symbolic link.
+    diagnostics::refuse_symbolic_link(path)?;
+
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(diagnostics::file_mode());
+    }
+
+    let mut file = options.open(path)?;
+    file.write_all(contents.as_bytes())?;
+    file.sync_all()?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = diagnostics::file_mode();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))?;
+    }
+
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Text of the user override layer, if this machine happens to have one.
-    ///
-    /// The tests must not depend on the state of the developer machine, so
-    /// the user layer is read explicitly instead of being ignored.
-    fn user_layer_text() -> Option<String> {
-        let path = user_settings_path().ok()?;
-        if path.exists() {
-            std::fs::read_to_string(path).ok()
-        } else {
-            None
-        }
-    }
-
-    /// Recompute the expected result of a load: built-in defaults, then the
-    /// shipped defaults file, then the user override layer.
-    fn expected_settings(defaults_text: Option<&str>) -> Settings {
-        let mut settings = Settings::default();
-        if let Some(text) = defaults_text {
-            merge_user_overrides(&mut settings, text).expect("defaults merge");
-        }
-        if let Some(text) = user_layer_text() {
-            merge_user_overrides(&mut settings, &text).expect("user merge");
-        }
-        settings
-    }
-
-    #[test]
-    fn defaults_are_sensible() {
-        let cfg = Config::load(None).expect("load with no files");
-        let s = &cfg.settings;
-        // Audio defaults.
-        assert_eq!(s.audio.sample_rate, 44_100);
-        assert_eq!(s.audio.buffer_size, 128);
-        // Library defaults.
-        assert!(!s.library.follow_symlinks);
-        assert_eq!(s.library.backup_count, 7);
-        // Privacy defaults: network OFF by default.
-        assert!(!s.lyrics.online_lookup);
-        assert!(!s.network.update_check);
-    }
-
-    #[test]
-    fn user_override_merges_correctly() {
-        let user_toml = r#"
-[audio]
-buffer_size = 256
-"#;
-        let mut settings = Settings::default();
-        merge_user_overrides(&mut settings, user_toml).expect("merge");
-        // User value wins.
-        assert_eq!(settings.audio.buffer_size, 256);
-        // Unchanged field keeps default.
-        assert_eq!(settings.audio.sample_rate, 44_100);
-    }
-
-    #[test]
-    fn save_and_reload_is_roundtrip() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let path = dir.path().join("settings.toml");
-        let mut cfg = Config::load(None).expect("load");
-        // Mutate a value.
-        cfg.settings.audio.buffer_size = 512;
-        cfg = Config {
-            settings: cfg.settings,
-            user_path: path.clone(),
-        };
-        cfg.save().expect("save");
-        // Reload.
-        let text = std::fs::read_to_string(&path).expect("read");
-        let mut reloaded = Settings::default();
-        merge_user_overrides(&mut reloaded, &text).expect("merge");
-        assert_eq!(reloaded.audio.buffer_size, 512);
-    }
-
-    #[test]
-    fn merge_keeps_the_other_sections_untouched() {
-        let mut settings = Settings::default();
-        merge_user_overrides(&mut settings, "[audio]\nbuffer_size = 256\n").expect("merge");
-        assert_eq!(settings.audio.buffer_size, 256);
-        // Sections that the user did not mention keep their defaults.
-        assert_eq!(settings.library.backup_count, 7);
-        assert_eq!(settings.ui.target_fps, 60);
-        assert_eq!(settings.stems.model, "htdemucs");
-    }
-
-    #[test]
-    fn merge_overrides_values_in_every_section() {
-        let user_toml = r#"
-[audio]
-sample_rate = 48000
-[library]
-backup_count = 3
-[stems]
-stem_count = 6
-[lyrics]
-online_timeout_secs = 30
-[ui]
-target_fps = 120
-[network]
-update_check = true
-"#;
-        let mut settings = Settings::default();
-        merge_user_overrides(&mut settings, user_toml).expect("merge");
-        assert_eq!(settings.audio.sample_rate, 48_000);
-        assert_eq!(settings.library.backup_count, 3);
-        assert_eq!(settings.stems.stem_count, 6);
-        assert_eq!(settings.lyrics.online_timeout_secs, 30);
-        assert_eq!(settings.ui.target_fps, 120);
-        assert!(settings.network.update_check);
-        // Untouched fields of the same sections keep their defaults.
-        assert_eq!(settings.audio.buffer_size, 128);
-        assert_eq!(settings.stems.max_parallel_jobs, 0);
-    }
-
-    #[test]
-    fn merge_with_an_empty_document_keeps_the_defaults() {
-        let mut settings = Settings::default();
-        merge_user_overrides(&mut settings, "").expect("merge");
-        assert_eq!(settings.audio.sample_rate, 44_100);
-        assert_eq!(settings.library.backup_count, 7);
-    }
-
-    #[test]
-    fn merge_rejects_invalid_toml() {
-        let mut settings = Settings::default();
-        let err = merge_user_overrides(&mut settings, "not = = toml").expect_err("must fail");
-        assert!(matches!(err, Error::Toml(_)));
-    }
-
-    #[test]
-    fn merge_rejects_a_value_of_the_wrong_type() {
-        let mut settings = Settings::default();
-        let err = merge_user_overrides(&mut settings, "[audio]\nbuffer_size = \"big\"\n")
-            .expect_err("must fail");
-        assert!(matches!(err, Error::Toml(_)));
-    }
-
-    #[test]
-    fn merge_replaces_lists_instead_of_appending_them() {
-        let mut settings = Settings::default();
-        merge_user_overrides(&mut settings, "[library]\nignore_files = [\"*.tmp\"]\n")
-            .expect("merge");
-        assert_eq!(settings.library.ignore_files, vec!["*.tmp".to_string()]);
-    }
-
-    #[test]
-    fn load_without_a_defaults_file_uses_the_built_in_defaults() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let missing = dir.path().join("no-such-defaults.toml");
-        let cfg = Config::load(Some(&missing)).expect("load");
-        assert_eq!(
-            cfg.settings.audio.sample_rate,
-            expected_settings(None).audio.sample_rate
-        );
-        assert_eq!(
-            cfg.settings.library.backup_count,
-            expected_settings(None).library.backup_count
-        );
-    }
-
-    #[test]
-    fn load_applies_the_defaults_file_and_then_the_user_layer() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let defaults_path = dir.path().join("defaults.toml");
-        let text = "[library]\nbackup_count = 3\n[ui]\ntarget_fps = 120\n";
-        std::fs::write(&defaults_path, text).expect("write defaults");
-
-        let cfg = Config::load(Some(&defaults_path)).expect("load");
-        let expected = expected_settings(Some(text));
-        assert_eq!(
-            cfg.settings.library.backup_count,
-            expected.library.backup_count
-        );
-        assert_eq!(cfg.settings.ui.target_fps, expected.ui.target_fps);
-        assert_eq!(cfg.settings.audio.sample_rate, expected.audio.sample_rate);
-    }
-
-    #[test]
-    fn save_creates_the_missing_parent_directories() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let path = dir
-            .path()
-            .join("nested")
-            .join("deeper")
-            .join("settings.toml");
-        let cfg = Config {
-            settings: Settings::default(),
-            user_path: path.clone(),
-        };
-        cfg.save().expect("save");
-        assert!(path.exists(), "settings file must be written");
-    }
-
-    #[test]
-    fn save_removes_its_temporary_file() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let path = dir.path().join("settings.toml");
-        let cfg = Config {
-            settings: Settings::default(),
-            user_path: path.clone(),
-        };
-        cfg.save().expect("save");
-        let temp = path.with_extension("toml.tmp");
-        assert!(!temp.exists(), "the temporary file must be renamed away");
-    }
-
-    #[test]
-    fn save_round_trips_all_sections() {
-        let dir = tempfile::tempdir().expect("tmpdir");
-        let path = dir.path().join("settings.toml");
-        let mut settings = Settings::default();
-        settings.audio.buffer_size = 1024;
-        settings.library.backup_count = 2;
-        settings.stems.stem_count = 6;
-        settings.lyrics.online_lookup = true;
-        settings.ui.default_mode = "stem".into();
-        settings.network.update_check = true;
-        let cfg = Config {
-            settings: settings.clone(),
-            user_path: path.clone(),
-        };
-        cfg.save().expect("save");
-
-        let text = std::fs::read_to_string(&path).expect("read");
-        let mut reloaded = Settings::default();
-        merge_user_overrides(&mut reloaded, &text).expect("merge");
-        assert_eq!(reloaded.audio.buffer_size, 1024);
-        assert_eq!(reloaded.library.backup_count, 2);
-        assert_eq!(reloaded.stems.stem_count, 6);
-        assert!(reloaded.lyrics.online_lookup);
-        assert_eq!(reloaded.ui.default_mode, "stem");
-        assert!(reloaded.network.update_check);
-    }
-
-    #[test]
-    fn settings_round_trip_through_json() {
-        let settings = Settings::default();
-        let json = serde_json::to_string(&settings).expect("serialise");
-        let back: Settings = serde_json::from_str(&json).expect("deserialise");
-        assert_eq!(back.audio.sample_rate, settings.audio.sample_rate);
-        assert_eq!(back.library.ignore_files, settings.library.ignore_files);
-        assert_eq!(back.ui.default_mode, settings.ui.default_mode);
-    }
-
-    #[test]
-    fn user_settings_path_points_at_settings_toml() {
-        let path = user_settings_path().expect("user settings path");
-        assert_eq!(path.file_name().expect("file name"), "settings.toml");
-    }
-
-    #[test]
-    fn library_database_path_points_at_library_db() {
-        let path = library_database_path().expect("library database path");
-        assert_eq!(path.file_name().expect("file name"), "library.db");
-    }
-
-    #[test]
-    fn library_database_is_not_the_settings_file() {
-        let settings = user_settings_path().expect("user settings path");
-        let database = library_database_path().expect("library database path");
-        assert_ne!(settings, database);
-    }
-}
+mod tests;

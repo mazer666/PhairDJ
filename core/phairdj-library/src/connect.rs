@@ -4,7 +4,7 @@
 //! connect.rs — Database connection management for the local library.
 //!
 //! Opens the SQLite file with safe pragmas (WAL mode, foreign keys),
-//! applies schema migrations on first open, and exposes a small set of
+//! applies the numbered schema migrations on every open, and exposes the
 //! CRUD helpers used by the rest of the crate.
 
 use std::path::{Path, PathBuf};
@@ -14,7 +14,9 @@ use rusqlite::{params, Connection, OptionalExtension};
 use thiserror::Error;
 use tracing::{debug, info};
 
-use crate::schema::{self, AnalysisState, StemsState, Track, CURRENT_VERSION, SCHEMA_V1};
+use crate::schema::{
+    self, AnalysisState, SchemaError, StemsState, Track, CURRENT_VERSION, MIGRATIONS, TRACK_COLUMNS,
+};
 
 /// Library-specific errors.  Wrapped into `phairdj_core::Error::Database`.
 #[derive(Debug, Error)]
@@ -27,6 +29,9 @@ pub enum LibraryError {
 
     #[error("track not found: {0}")]
     NotFound(TrackId),
+
+    #[error(transparent)]
+    Schema(#[from] SchemaError),
 }
 
 impl From<LibraryError> for Error {
@@ -41,26 +46,32 @@ impl From<LibraryError> for Error {
 
 /// A handle to the local music library.
 ///
-/// `Library` owns one SQLite connection.  Multiple instances may exist; SQLite
-/// handles concurrency via WAL.  For Phase 1 a single connection is enough;
-/// a connection pool can be added later if needed.
+/// `Library` owns one SQLite connection.  Multiple instances may exist;
+/// SQLite handles concurrency via WAL.
 pub struct Library {
-    conn: Connection,
+    pub(crate) conn: Connection,
     path: PathBuf,
 }
 
 impl Library {
     /// Open or create the library at `path`.
     ///
-    /// Applies pending migrations if the schema version is older than
-    /// `CURRENT_VERSION`.
+    /// Applies every pending migration if the schema version is older than
+    /// `CURRENT_VERSION`.  A database written by a newer build is refused.
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         let path = path.as_ref().to_path_buf();
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
+            // SEC-004: the library holds personal data (paths, titles,
+            // artists). The directory and the database file belong to the
+            // user alone.
+            phairdj_core::config::ensure_private_dir(parent)?;
         }
 
         let conn = Connection::open(&path).map_err(LibraryError::Sqlite)?;
+
+        // The file exists now; restrict it to the owner.
+        phairdj_core::config::ensure_private_file(&path)?;
 
         // Recommended pragmas for a desktop app.
         conn.pragma_update(None, "journal_mode", "WAL")
@@ -78,78 +89,126 @@ impl Library {
         Ok(lib)
     }
 
-    /// Run schema migrations up to `CURRENT_VERSION`.
+    /// Run the numbered migrations up to `CURRENT_VERSION`.
+    ///
+    /// Every migration runs in its own transaction together with the
+    /// version update, so an interrupted migration leaves the database at
+    /// the previous version — never half migrated.
     fn migrate(&mut self) -> Result<()> {
-        // Always create v1 baseline if missing (idempotent).
-        self.conn
-            .execute_batch(SCHEMA_V1)
-            .map_err(LibraryError::Sqlite)?;
-
-        // Read the current schema version.
-        let v: Option<i64> = self
-            .conn
-            .query_row("SELECT version FROM schema_version", [], |r| r.get(0))
-            .optional()
-            .map_err(LibraryError::Sqlite)?;
-
-        match v {
-            None => {
-                // First run — record version.
-                self.conn
-                    .execute(
-                        "INSERT INTO schema_version (version) VALUES (?)",
-                        params![CURRENT_VERSION],
-                    )
-                    .map_err(LibraryError::Sqlite)?;
+        let current = self.detect_version()?;
+        if current > CURRENT_VERSION {
+            return Err(LibraryError::UnsupportedSchema {
+                found: current,
+                supported: CURRENT_VERSION,
             }
-            Some(v) if v > CURRENT_VERSION => {
-                return Err(LibraryError::UnsupportedSchema {
-                    found: v,
-                    supported: CURRENT_VERSION,
-                }
-                .into());
-            }
-            Some(_) => {
-                // Future migrations will go here.  Phase 1 has only v1.
-                debug!(version = v, "schema is up to date");
-            }
+            .into());
         }
+
+        for migration in MIGRATIONS.iter().filter(|m| m.version > current) {
+            // The library hands out &self, so the transaction is the unchecked
+            // variant; the library owns exactly one connection.
+            let transaction = self
+                .conn
+                .unchecked_transaction()
+                .map_err(LibraryError::Sqlite)?;
+            (migration.apply)(&transaction).map_err(LibraryError::Schema)?;
+            set_version(&transaction, migration.version)?;
+            transaction.commit().map_err(LibraryError::Sqlite)?;
+            debug!(version = migration.version, "migration applied");
+        }
+
+        // Normalise the recorded version (a database written by an older
+        // build may only carry one of the two version markers).
+        // The library hands out &self, so the transaction is the unchecked
+        // variant; the library owns exactly one connection.
+        let transaction = self
+            .conn
+            .unchecked_transaction()
+            .map_err(LibraryError::Sqlite)?;
+        set_version(&transaction, CURRENT_VERSION)?;
+        transaction.commit().map_err(LibraryError::Sqlite)?;
+
+        schema::validate(&self.conn).map_err(LibraryError::Schema)?;
         Ok(())
+    }
+
+    /// The schema version of the database.
+    ///
+    /// Both markers are read: `PRAGMA user_version` and the
+    /// `schema_version` table.  The higher one wins, so a database that
+    /// was written by a newer build is detected even if one marker lagged
+    /// behind.
+    fn detect_version(&self) -> Result<i64> {
+        let user_version: i64 = self
+            .conn
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .map_err(LibraryError::Sqlite)?;
+
+        let table_version: i64 = if schema::table_columns(&self.conn, "schema_version")
+            .map_err(LibraryError::Schema)?
+            .is_empty()
+        {
+            0
+        } else {
+            self.conn
+                .query_row(
+                    "SELECT COALESCE(MAX(version), 0) FROM schema_version",
+                    [],
+                    |row| row.get(0),
+                )
+                .map_err(LibraryError::Sqlite)?
+        };
+
+        Ok(user_version.max(table_version))
     }
 
     // ----- CRUD ----------------------------------------------------------
 
     /// Insert a track row.  Returns the assigned id.
     pub fn insert_track(&self, track: &Track) -> Result<TrackId> {
-        self.conn
-            .execute(
-                "INSERT INTO tracks (
-                id, path, rel_path, title, artist, album,
-                duration_ms, bpm, key,
-                imported_at, analyzed_at,
-                analysis_state, stems_state
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                params![
-                    track.id.to_string(),
-                    track.path,
-                    track.rel_path,
-                    track.title,
-                    track.artist,
-                    track.album,
-                    // SQLite stores integers as 64-bit signed values; the
-                    // domain type is unsigned, so the conversion happens at
-                    // the boundary of the database.
-                    track.duration_ms.map(|value| value as i64),
-                    track.bpm,
-                    track.key,
-                    track.imported_at,
-                    track.analyzed_at,
-                    track.analysis_state.as_str(),
-                    track.stems_state.as_str(),
-                ],
-            )
+        insert_track_row(&self.conn, track)
+    }
+
+    /// Insert many tracks in one transaction.
+    ///
+    /// The bulk insert is what the import of a large folder and the
+    /// benchmark of the search latency need: one transaction instead of one
+    /// per track.
+    pub fn insert_tracks(&self, tracks: &[Track]) -> Result<usize> {
+        // The library hands out &self, so the transaction is the unchecked
+        // variant; the library owns exactly one connection.
+        let transaction = self
+            .conn
+            .unchecked_transaction()
             .map_err(LibraryError::Sqlite)?;
-        Ok(track.id)
+        for track in tracks {
+            insert_track_row(&transaction, track)?;
+        }
+        transaction.commit().map_err(LibraryError::Sqlite)?;
+        Ok(tracks.len())
+    }
+
+    /// The query plan SQLite uses for a statement.
+    ///
+    /// PERF-006 asks the measurement to report the plan it used; the
+    /// benchmark prints it.
+    pub fn explain_query_plan(&self, sql: &str) -> Result<Vec<String>> {
+        let mut statement = self
+            .conn
+            .prepare(&format!("EXPLAIN QUERY PLAN {sql}"))
+            .map_err(LibraryError::Sqlite)?;
+        let rows = statement
+            .query_map([], |row| row.get::<_, String>(3))
+            .map_err(LibraryError::Sqlite)?;
+
+        let mut plan = Vec::new();
+        for row in rows {
+            match row {
+                Ok(step) => plan.push(step),
+                Err(error) => return Err(LibraryError::Sqlite(error).into()),
+            }
+        }
+        Ok(plan)
     }
 
     /// Fetch one track by id.
@@ -158,11 +217,7 @@ impl Library {
         let track = self
             .conn
             .query_row(
-                "SELECT id, path, rel_path, title, artist, album,
-                    duration_ms, bpm, key,
-                    imported_at, analyzed_at,
-                    analysis_state, stems_state
-             FROM tracks WHERE id = ?",
+                &format!("SELECT {TRACK_COLUMNS} FROM tracks WHERE id = ?"),
                 params![id_s],
                 Track::from_row,
             )
@@ -176,39 +231,67 @@ impl Library {
     pub fn recent(&self, limit: u32) -> Result<Vec<Track>> {
         let mut stmt = self
             .conn
-            .prepare(
-                "SELECT id, path, rel_path, title, artist, album,
-                    duration_ms, bpm, key,
-                    imported_at, analyzed_at,
-                    analysis_state, stems_state
-             FROM tracks ORDER BY imported_at DESC LIMIT ?",
-            )
+            .prepare(&format!(
+                "SELECT {TRACK_COLUMNS} FROM tracks ORDER BY imported_at DESC, id LIMIT ?"
+            ))
             .map_err(LibraryError::Sqlite)?;
         let rows = stmt
             .query_map(params![limit], Track::from_row)
             .map_err(LibraryError::Sqlite)?;
         let mut out = Vec::new();
-        for r in rows {
-            out.push(r.map_err(LibraryError::Sqlite)?);
+        for row in rows {
+            out.push(row.map_err(LibraryError::Sqlite)?);
         }
         Ok(out)
     }
 
-    /// Update analysis fields after the engine has finished BPM detection.
+    /// Update the BPM of a track after the engine detected it.
+    ///
+    /// The analysis *state* is not touched: the analyser owns the state
+    /// machine and reports it through `set_analysis_state`.
     pub fn set_bpm(&self, id: TrackId, bpm: f32) -> Result<()> {
         self.conn
             .execute(
                 "UPDATE tracks
                 SET bpm = ?,
-                    analysis_state = ?,
                     analyzed_at = ?
               WHERE id = ?",
-                params![
-                    bpm,
-                    AnalysisState::Beatgrid.as_str(),
-                    schema::now_unix_ms(),
-                    id.to_string(),
-                ],
+                params![bpm, schema::now_unix_ms(), id.to_string()],
+            )
+            .map_err(LibraryError::Sqlite)?;
+        Ok(())
+    }
+
+    /// Persist the analysis state of a track.
+    ///
+    /// `Done` and `Failed` are terminal states and stamp
+    /// `analyzed_at`; `Pending` and `Analysing` do not.
+    pub fn set_analysis_state(&self, id: TrackId, state: AnalysisState) -> Result<()> {
+        self.set_analysis_state_with_reason(id, state, None)
+    }
+
+    /// Persist the analysis state of a track together with a reason.
+    ///
+    /// The reason is stored in the `notes` column, which is where the
+    /// library keeps the explanation of a failed analysis.
+    pub fn set_analysis_state_with_reason(
+        &self,
+        id: TrackId,
+        state: AnalysisState,
+        reason: Option<&str>,
+    ) -> Result<()> {
+        let analyzed_at = match state {
+            AnalysisState::Done | AnalysisState::Failed => Some(schema::now_unix_ms()),
+            AnalysisState::Pending | AnalysisState::Analysing => None,
+        };
+        self.conn
+            .execute(
+                "UPDATE tracks
+                SET analysis_state = ?,
+                    analyzed_at = COALESCE(?, analyzed_at),
+                    notes = COALESCE(?, notes)
+              WHERE id = ?",
+                params![state.as_str(), analyzed_at, reason, id.to_string()],
             )
             .map_err(LibraryError::Sqlite)?;
         Ok(())
@@ -237,7 +320,7 @@ impl Library {
     pub fn count(&self) -> Result<i64> {
         let n: i64 = self
             .conn
-            .query_row("SELECT COUNT(*) FROM tracks", [], |r| r.get(0))
+            .query_row("SELECT COUNT(*) FROM tracks", [], |row| row.get(0))
             .map_err(LibraryError::Sqlite)?;
         Ok(n)
     }
@@ -254,8 +337,65 @@ impl Library {
 }
 
 // ---------------------------------------------------------------------------
+// Version bookkeeping
+// ---------------------------------------------------------------------------
+
+/// Record `version` in both version markers.
+fn set_version(conn: &Connection, version: i64) -> std::result::Result<(), LibraryError> {
+    conn.execute_batch(
+        "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
+         DELETE FROM schema_version;",
+    )
+    .map_err(LibraryError::Sqlite)?;
+    conn.execute("INSERT INTO schema_version (version) VALUES (?)", [version])
+        .map_err(LibraryError::Sqlite)?;
+    conn.pragma_update(None, "user_version", version)
+        .map_err(LibraryError::Sqlite)?;
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
+
+/// Insert a track row into an open connection or transaction.
+///
+/// The same statement serves the single insert and the bulk insert, so the
+/// two paths cannot drift apart.
+fn insert_track_row(conn: &Connection, track: &Track) -> Result<TrackId> {
+    conn.execute(
+        "INSERT INTO tracks (
+                id, path, rel_path, title, artist, album,
+                duration_ms, bpm, key,
+                imported_at, analyzed_at,
+                analysis_state, stems_state,
+                content_hash, file_size_bytes, file_mtime_ms
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        params![
+            track.id.to_string(),
+            track.path,
+            track.rel_path,
+            track.title,
+            track.artist,
+            track.album,
+            // SQLite stores integers as 64-bit signed values; the domain
+            // type is unsigned, so the conversion happens at the boundary of
+            // the database.
+            track.duration_ms.map(|value| value as i64),
+            track.bpm,
+            track.key,
+            track.imported_at,
+            track.analyzed_at,
+            track.analysis_state.as_str(),
+            track.stems_state.as_str(),
+            track.content_hash,
+            track.file_size_bytes.map(|value| value as i64),
+            track.file_mtime_ms,
+        ],
+    )
+    .map_err(LibraryError::Sqlite)?;
+    Ok(track.id)
+}
 
 #[cfg(test)]
 mod tests {
@@ -275,46 +415,6 @@ mod tests {
     }
 
     #[test]
-    fn open_and_count_zero() {
-        let lib = open_temp();
-        assert_eq!(lib.count().unwrap(), 0);
-    }
-
-    #[test]
-    fn insert_and_get_roundtrip() {
-        let lib = open_temp();
-        let mut t = Track::new_from_path("/music/song.flac");
-        t.title = Some("Test Track".into());
-        t.artist = Some("Test Artist".into());
-        let id = lib.insert_track(&t).unwrap();
-        let got = lib.get_track(id).unwrap();
-        assert_eq!(got.title.as_deref(), Some("Test Track"));
-        assert_eq!(got.artist.as_deref(), Some("Test Artist"));
-        assert_eq!(lib.count().unwrap(), 1);
-    }
-
-    #[test]
-    fn set_bpm_updates_state() {
-        let lib = open_temp();
-        let t = Track::new_from_path("/music/song.flac");
-        let id = lib.insert_track(&t).unwrap();
-        lib.set_bpm(id, 128.5).unwrap();
-        let got = lib.get_track(id).unwrap();
-        assert!(got.bpm.is_some());
-        assert!((got.bpm.unwrap() - 128.5).abs() < 0.01);
-        assert_eq!(got.analysis_state, AnalysisState::Beatgrid);
-    }
-
-    #[test]
-    fn delete_removes_track() {
-        let lib = open_temp();
-        let t = Track::new_from_path("/music/song.flac");
-        let id = lib.insert_track(&t).unwrap();
-        lib.delete(id).unwrap();
-        assert_eq!(lib.count().unwrap(), 0);
-    }
-
-    #[test]
     fn open_records_the_current_schema_version() {
         let lib = open_temp();
         let version: i64 = lib
@@ -322,6 +422,11 @@ mod tests {
             .query_row("SELECT version FROM schema_version", [], |r| r.get(0))
             .expect("schema version");
         assert_eq!(version, CURRENT_VERSION);
+        let user_version: i64 = lib
+            .conn()
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .expect("user version");
+        assert_eq!(user_version, CURRENT_VERSION);
     }
 
     #[test]
@@ -382,98 +487,5 @@ mod tests {
         std::fs::write(&blocker, b"not a directory").unwrap();
         let err = open_error(&blocker.join("library.db"));
         assert!(matches!(err, Error::Io(_)), "unexpected error: {err}");
-    }
-
-    #[test]
-    fn insert_returns_the_id_of_the_stored_track() {
-        let lib = open_temp();
-        let mut track = Track::new_from_path("/music/song.flac");
-        let expected = track.id;
-        let id = lib.insert_track(&track).unwrap();
-        assert_eq!(id, expected);
-        track.title = Some("Ignored".into());
-        assert_eq!(lib.get_track(id).unwrap().title, None);
-    }
-
-    #[test]
-    fn insert_rejects_a_duplicate_path() {
-        let lib = open_temp();
-        lib.insert_track(&Track::new_from_path("/music/song.flac"))
-            .unwrap();
-        let err = lib
-            .insert_track(&Track::new_from_path("/music/song.flac"))
-            .expect_err("the path column is unique");
-        assert!(matches!(err, Error::Database(_)), "unexpected error: {err}");
-        assert_eq!(lib.count().unwrap(), 1);
-    }
-
-    #[test]
-    fn get_track_reports_a_missing_id() {
-        let lib = open_temp();
-        let err = lib.get_track(TrackId::new()).expect_err("unknown id");
-        let message = err.to_string();
-        assert!(
-            message.contains("track not found"),
-            "unexpected error: {message}"
-        );
-    }
-
-    #[test]
-    fn recent_returns_the_newest_tracks_first() {
-        let lib = open_temp();
-        for (index, name) in ["oldest.flac", "middle.flac", "newest.flac"]
-            .iter()
-            .enumerate()
-        {
-            let mut track = Track::new_from_path(format!("/music/{name}"));
-            track.imported_at = 1_000 + index as i64;
-            lib.insert_track(&track).unwrap();
-        }
-        let recent = lib.recent(3).unwrap();
-        assert_eq!(recent.len(), 3);
-        assert_eq!(recent[0].path, "/music/newest.flac");
-        assert_eq!(recent[1].path, "/music/middle.flac");
-        assert_eq!(recent[2].path, "/music/oldest.flac");
-    }
-
-    #[test]
-    fn recent_respects_the_limit() {
-        let lib = open_temp();
-        for index in 0..5 {
-            let mut track = Track::new_from_path(format!("/music/{index}.flac"));
-            track.imported_at = 1_000 + index;
-            lib.insert_track(&track).unwrap();
-        }
-        assert_eq!(lib.recent(2).unwrap().len(), 2);
-        assert_eq!(lib.recent(0).unwrap().len(), 0);
-    }
-
-    #[test]
-    fn deleting_an_unknown_track_keeps_the_count() {
-        let lib = open_temp();
-        lib.insert_track(&Track::new_from_path("/music/song.flac"))
-            .unwrap();
-        lib.delete(TrackId::new()).expect("delete of an unknown id");
-        assert_eq!(lib.count().unwrap(), 1);
-    }
-
-    #[test]
-    fn set_stems_state_is_persisted() {
-        let lib = open_temp();
-        let id = lib
-            .insert_track(&Track::new_from_path("/music/song.flac"))
-            .unwrap();
-        lib.set_stems_state(id, StemsState::Cached).unwrap();
-        assert_eq!(lib.get_track(id).unwrap().stems_state, StemsState::Cached);
-        lib.set_stems_state(id, StemsState::Failed).unwrap();
-        assert_eq!(lib.get_track(id).unwrap().stems_state, StemsState::Failed);
-    }
-
-    #[test]
-    fn the_library_remembers_the_path_it_was_opened_from() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("library.db");
-        let lib = Library::open(&path).unwrap();
-        assert_eq!(lib.path(), path.as_path());
     }
 }

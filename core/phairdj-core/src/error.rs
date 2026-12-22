@@ -18,6 +18,18 @@ pub enum Error {
     #[error("settings error: {0}")]
     Settings(String),
 
+    /// A settings document violated the settings schema.
+    ///
+    /// The variant names the file, the key, the expected value and the value
+    /// that was found, so the user can repair the file without guessing.
+    #[error("schema violation in {file}: key '{key}' expects {expected}, but found {found}")]
+    Schema {
+        file: String,
+        key: String,
+        expected: String,
+        found: String,
+    },
+
     /// A required file was not found on disk.
     #[error("file not found: {path}")]
     FileNotFound { path: String },

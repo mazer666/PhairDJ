@@ -3,22 +3,30 @@
 //
 //! phairdj-library — Local music library backed by SQLite.
 //!
-//! Phase 1 scope:
-//!   - Open / create the database file with WAL mode.
-//!   - Insert and query tracks.
-//!   - Scan a folder for audio files (recursive, single-threaded).
-//!   - Search by title / artist (FTS5 added in Phase 2).
+//! Milestone M1 scope:
+//!   - Open / create the database file with WAL mode and apply the
+//!     numbered schema migrations.
+//!   - Import a folder into the library; the import is idempotent and
+//!     identifies files by the hash of their content.
+//!   - Search the library by title, artist and album.
+//!   - Back up the library and check its integrity.
 //!
 //! Files live where the user keeps them — the library only stores paths,
 //! metadata, and analysis state.  Stems, lyrics, etc. are tracked here
 //! but stored in the cache directory by other crates.
 
 pub mod connect;
+pub mod glob;
+pub mod hash;
 pub mod import;
+pub mod maintenance;
 pub mod schema;
 pub mod search;
 
-pub use connect::Library;
-pub use import::{import_file, scan_folder, ImportOutcome, ScanReport};
-pub use schema::{AnalysisState, StemsState, Track};
+pub use connect::{Library, LibraryError};
+pub use import::{
+    import_file, scan_folder, scan_folder_with_defaults, ImportOutcome, ScanOptions, ScanReport,
+};
+pub use maintenance::{FileIntegrityReport, IntegrityReport};
+pub use schema::{AnalysisState, StemsState, Track, CURRENT_VERSION, MIGRATIONS, SCHEMA_V1};
 pub use search::{search, Query};

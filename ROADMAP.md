@@ -130,30 +130,30 @@ DOC-003, DOC-006.
 
 **Entry criteria**
 
-- [ ] The workspace members declared in `Cargo.toml` exist on branch `main`.
-- [ ] `VERSION`, the workspace licence and the `Cargo.toml` version agree.
-- [ ] The legacy archive under `docs/legacy/` is preserved read-only.
+- [x] The workspace members declared in `Cargo.toml` exist on branch `main`.
+- [x] `VERSION`, the workspace licence and the `Cargo.toml` version agree.
+- [x] The legacy archive under `docs/legacy/` is preserved read-only.
 
 **Exit criteria**
 
-- [ ] **AC-M0-01** — `bash scripts/validate-repo.sh` exits with status 0 on a clean checkout of `main`
+- [x] **AC-M0-01** — `bash scripts/validate-repo.sh` exits with status 0 on a clean checkout of `main`
       (CORE-005, CORE-007).
-- [ ] **AC-M0-02** — The five CI jobs Structure, Rust, Native engine, Licences and Security audit are green on
+- [x] **AC-M0-02** — The five CI jobs Structure, Rust, Native engine, Licences and Security audit are green on
       the tip of `main` (QA-004).
-- [ ] **AC-M0-03** — All nine workspace crates are members of the workspace and the dependency-direction check
+- [x] **AC-M0-03** — All nine workspace crates are members of the workspace and the dependency-direction check
       reports no violation (CORE-005).
-- [ ] **AC-M0-04** — Every `.rs`, `.cpp`, `.hpp`, `.h` file under the five layers carries an
+- [x] **AC-M0-04** — Every `.rs`, `.cpp`, `.hpp`, `.h` file under the five layers carries an
       `SPDX-License-Identifier: AGPL-3.0-or-later` header (CORE-001).
-- [ ] **AC-M0-05** — No tracked file has a `.ts`, `.tsx` or `.jsx` extension (CORE-008, UI-001).
-- [ ] **AC-M0-06** — Zero occurrences of the retired product identifiers outside `docs/legacy/` and
+- [x] **AC-M0-05** — No tracked file has a `.ts`, `.tsx` or `.jsx` extension (CORE-008, UI-001).
+- [x] **AC-M0-06** — Zero occurrences of the retired product identifiers outside `docs/legacy/` and
       `Cargo.lock`; the check is the one in `scripts/validate-repo.sh`.
-- [ ] **AC-M0-07** — `VERSION`, the `version` field in the workspace `Cargo.toml` and the release notes carry
+- [x] **AC-M0-07** — `VERSION`, the `version` field in the workspace `Cargo.toml` and the release notes carry
       the same string.
-- [ ] **AC-M0-08** — The plan artefacts exist and are mutually linked: `ROADMAP.md`, `project/project.yaml`,
+- [x] **AC-M0-08** — The plan artefacts exist and are mutually linked: `ROADMAP.md`, `project/project.yaml`,
       `docs/project/PLAN.md`, `docs/project/RISKS.md`, `docs/project/DECISION-LOG.md`.
-- [ ] **AC-M0-09** — No source file exceeds 600 lines; none exceeds 900 (CORE-007).
+- [x] **AC-M0-09** — No source file exceeds 600 lines; none exceeds 900 (CORE-007).
 - [ ] **AC-M0-10** — The provenance note exists and the owner has confirmed the clean-room statement (ADR-0001).
-- [ ] **AC-M0-11** — `REQUIREMENTS.md` and `docs/acceptance/` exist, use the `AREA-NNN` scheme and are
+- [x] **AC-M0-11** — `REQUIREMENTS.md` and `docs/acceptance/` exist, use the `AREA-NNN` scheme and are
       referenced from the plan artefacts.
 
 **Dependencies:** none.  **Evidence:** CI run URL for the five jobs; raw output of the structural gate; the provenance note; the milestone acceptance record under `docs/acceptance/`.  **Risks:** R-001 (licence interaction), R-011 (documentation drift).
@@ -180,21 +180,21 @@ UI-008, CORE-003, CORE-006, PLATFORM-007, SEC-004, PERF-004, PERF-006, DOC-004.
 
 - [ ] **AC-M1-01** — The release-profile shell starts on the macOS and the Linux reference machine without
       panic; the startup regression test added for the known startup defect passes (UI-001).
-- [ ] **AC-M1-02** — Importing a fixture folder of *N* tracks yields *N* database rows; a second scan is
+- [x] **AC-M1-02** — Importing a fixture folder of *N* tracks yields *N* database rows; a second scan is
       idempotent with 0 duplicates; the user's audio files are not copied, moved or rewritten (LIB-002,
       LIB-003).
-- [ ] **AC-M1-03** — Search by known artist and by known title each return the expected row; the p99 latency
+- [ ] **AC-M1-03** — the latency is measured (p99 8,440 ms at 10 000 tracks, 87,554 ms at 100 000 tracks, both inside the budget of PERF-006), but only on the sandbox; the reference dataset of ASM-04 is still open — Search by known artist and by known title each return the expected row; the p99 latency
       target of PERF-006 is measured on the reference dataset.
-- [ ] **AC-M1-04** — Settings load from `config/defaults.toml` and validate against `config/schema.json`; an
+- [x] **AC-M1-04** — Settings load from `config/defaults.toml` and validate against `config/schema.json`; an
       invalid file produces a diagnosable error and no panic (CORE-006).
-- [ ] **AC-M1-05** — The application contains no web view and no JavaScript bundle; the dependency graph of
+- [x] **AC-M1-05** — The application contains no web view and no JavaScript bundle; the dependency graph of
       `apps/desktop` is Rust-only for the interface (UI-001).
-- [ ] **AC-M1-06** — `cargo test --workspace --all-features` and clippy with `-D warnings` are green (QA-004).
-- [ ] **AC-M1-07** — The database uses a versioned schema; a migration test runs from schema version 0 to the
+- [x] **AC-M1-06** — `cargo test --workspace --all-features` and clippy with `-D warnings` are green (QA-004).
+- [x] **AC-M1-07** — The database uses a versioned schema; a migration test runs from schema version 0 to the
       current version, and the backup and integrity path of LIB-007 is tested.
-- [ ] **AC-M1-08** — The data files and directories are created with the permissions required by SEC-004, and
+- [x] **AC-M1-08** — The data files and directories are created with the permissions required by SEC-004, and
       the resolved paths are shown in the diagnostics view (PLATFORM-007, DOC-004).
-- [ ] **AC-M1-09** — The shell contains no stub or dummy return that pretends to be a feature; the stub list of
+- [x] **AC-M1-09** — The shell contains no stub or dummy return that pretends to be a feature; the stub list of
       `QUALITY.md` §1 is reduced and the remaining stubs are listed in the acceptance record (QA-003).
 
 **Dependencies:** M0.  **Evidence:** milestone acceptance record; database fixture and migration test; screen recording of import and search; the latency measurement of PERF-006.  **Risks:** R-012 (test coverage of the hardware paths), R-011 (documentation drift), R-013 (library data loss).
