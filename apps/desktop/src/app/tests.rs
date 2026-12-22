@@ -93,6 +93,17 @@ fn a_broken_user_file_is_reported_and_the_application_starts() {
 fn a_missing_music_folder_is_reported() {
     let directory = tempfile::tempdir().unwrap();
     let paths = temp_paths(directory.path());
+    // The music root is named explicitly: the default of the platform
+    // (`~/Music`) exists on macOS and does not exist on Linux, and the
+    // behaviour under test must not depend on the machine.
+    let music = directory.path().join("music-that-does-not-exist");
+    std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
+    std::fs::write(
+        &paths.settings_file,
+        format!("[library]\nmusic_root = \"{}\"\n", music.display()),
+    )
+    .unwrap();
+
     let state = bootstrap_with(&paths);
     assert!(!state.music_root_present);
     assert!(state
