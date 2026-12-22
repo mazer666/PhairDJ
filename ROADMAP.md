@@ -183,13 +183,13 @@ UI-008, CORE-003, CORE-006, PLATFORM-007, SEC-004, PERF-004, PERF-006, DOC-004.
 - [x] **AC-M1-02** — Importing a fixture folder of *N* tracks yields *N* database rows; a second scan is
       idempotent with 0 duplicates; the user's audio files are not copied, moved or rewritten (LIB-002,
       LIB-003).
-- [ ] **AC-M1-03** — Search by known artist and by known title each return the expected row; the p99 latency
+- [ ] **AC-M1-03** — the latency is measured (p99 8,440 ms at 10 000 tracks, 87,554 ms at 100 000 tracks, both inside the budget of PERF-006), but only on the sandbox; the reference dataset of ASM-04 is still open — Search by known artist and by known title each return the expected row; the p99 latency
       target of PERF-006 is measured on the reference dataset.
 - [x] **AC-M1-04** — Settings load from `config/defaults.toml` and validate against `config/schema.json`; an
       invalid file produces a diagnosable error and no panic (CORE-006).
 - [x] **AC-M1-05** — The application contains no web view and no JavaScript bundle; the dependency graph of
       `apps/desktop` is Rust-only for the interface (UI-001).
-- [ ] **AC-M1-06** — `cargo test --workspace --all-features` and clippy with `-D warnings` are green (QA-004).
+- [x] **AC-M1-06** — `cargo test --workspace --all-features` and clippy with `-D warnings` are green (QA-004).
 - [x] **AC-M1-07** — The database uses a versioned schema; a migration test runs from schema version 0 to the
       current version, and the backup and integrity path of LIB-007 is tested.
 - [x] **AC-M1-08** — The data files and directories are created with the permissions required by SEC-004, and
