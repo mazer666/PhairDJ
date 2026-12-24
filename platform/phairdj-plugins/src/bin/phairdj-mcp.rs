@@ -78,6 +78,8 @@ struct Paths {
     macros: Option<PathBuf>,
     /// The file of the audit log.
     audit: Option<PathBuf>,
+    /// True when the server may write macros into the store.
+    allow_macro_writes: bool,
 }
 
 /// Read the arguments of the command line.
@@ -99,6 +101,9 @@ fn parse_arguments(arguments: &[String]) -> Result<Option<HeadlessServerOptions>
             "--audit" => {
                 paths.audit = Some(value_after(arguments, &mut index, "--audit")?);
             }
+            "--allow-macro-writes" => {
+                paths.allow_macro_writes = true;
+            }
             other => return Err(format!("the option '{other}' is not known")),
         }
         index += 1;
@@ -118,6 +123,7 @@ fn parse_arguments(arguments: &[String]) -> Result<Option<HeadlessServerOptions>
     };
 
     let mut options = HeadlessServerOptions::new(library, macros).with_audit_path(audit);
+    options.allow_macro_writes = paths.allow_macro_writes;
     options.client_id = format!("{PROGRAM}-stdio");
     Ok(Some(options))
 }
@@ -165,9 +171,12 @@ fn print_usage(stream: &mut dyn std::io::Write) {
          \x20 --macros <path>   the directory of the macro documents\n\
          \x20 --audit <path>    the file of the audit log\n\
          \x20 --help            write this text and stop\n\
+         \x20 --allow-macro-writes  let the server write macros into the store\n\
          \n\
          The server speaks JSON-RPC 2.0 over the standard input and the\n\
          standard output.  It is read-only: it offers the library and the\n\
-         macro store, never the decks."
+         macro store, never the decks.  With --allow-macro-writes it also\n\
+         writes new macros into the store of the user; it still never moves\n\
+         a deck."
     );
 }

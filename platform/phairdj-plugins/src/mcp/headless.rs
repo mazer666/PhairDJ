@@ -34,13 +34,14 @@ use std::path::{Path, PathBuf};
 use serde_json::{json, Value};
 
 use crate::mcp::arguments::{
-    GetDeckStateArguments, ListMacrosArguments, LoadTrackArguments, SearchLibraryArguments,
-    SetTempoRatioArguments, TriggerCueArguments,
+    ApplyMacroArguments, CreateMacroArguments, GetDeckStateArguments, ListMacrosArguments,
+    LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments, TriggerCueArguments,
 };
 use crate::mcp::audit::AuditLog;
 use crate::mcp::backend::McpBackend;
+use crate::mcp::macro_documents;
 use crate::mcp::stdio::{StdioError, StdioServer};
-use crate::mcp::tools::McpPolicy;
+use crate::mcp::tools::{McpPolicy, PermissionScope};
 use crate::mcp::{McpBridge, McpError, RateLimiter};
 
 /// The name of the audit file of the standalone server.
@@ -65,6 +66,12 @@ pub struct HeadlessBackend {
     library_path: PathBuf,
     /// The directory of the macro documents.
     macro_root: PathBuf,
+    /// True when the server may write into the macro store.
+    ///
+    /// The flag is off by default: a server that writes into the store of
+    /// the user changes the data of the user, and that needs the explicit
+    /// act of the user (SEC-005 criterion 1).
+    allow_macro_writes: bool,
 }
 
 impl HeadlessBackend {
@@ -73,7 +80,14 @@ impl HeadlessBackend {
         Self {
             library_path: library_path.into(),
             macro_root: macro_root.into(),
+            allow_macro_writes: false,
         }
+    }
+
+    /// Let the server write into the macro store.
+    pub fn with_macro_writes(mut self, allow: bool) -> Self {
+        self.allow_macro_writes = allow;
+        self
     }
 
     /// The database of the library.
@@ -170,6 +184,35 @@ impl McpBackend for HeadlessBackend {
 
         Ok(json!({ "count": rows.len(), "macros": rows }))
     }
+
+    fn create_macro(&self, arguments: &CreateMacroArguments) -> Result<Value, McpError> {
+        if !self.allow_macro_writes {
+            return Err(backend_error(
+                "create_macro",
+                "the standalone server does not write macros; start it with \
+                 --allow-macro-writes"
+                    .to_string(),
+            ));
+        }
+
+        let store = phairdj_macros::MacroStore::new(&self.macro_root)
+            .map_err(|error| backend_error("create_macro", error.to_string()))?;
+        let macro_ = macro_documents::save_agent_macro(&store, arguments)?;
+
+        Ok(json!({
+            "id": macro_.id,
+            "name": macro_.name,
+            "duration_bars": macro_.duration_bars(),
+            "event_count": macro_.event_count(),
+        }))
+    }
+
+    fn apply_macro(&self, _arguments: &ApplyMacroArguments) -> Result<Value, McpError> {
+        // The standalone server owns no studio: the replay belongs to the
+        // running application, which owns the decks and the engine
+        // (SEC-006 criterion 2).
+        Err(no_studio("apply_macro"))
+    }
 }
 
 /// The refusal of a tool that belongs to the running application.
@@ -205,6 +248,11 @@ pub struct HeadlessServerOptions {
     pub audit_path: Option<PathBuf>,
     /// The name of the client, used for the rate limit.
     pub client_id: String,
+    /// True when the server may write macros into the store of the user.
+    ///
+    /// The flag is off by default: writing changes the data of the user,
+    /// and that needs the explicit act of the user (SEC-005 criterion 1).
+    pub allow_macro_writes: bool,
 }
 
 impl HeadlessServerOptions {
@@ -215,7 +263,14 @@ impl HeadlessServerOptions {
             macro_root: macro_root.into(),
             audit_path: None,
             client_id: crate::mcp::stdio::STDIO_CLIENT_ID.to_string(),
+            allow_macro_writes: false,
         }
+    }
+
+    /// Let the server write macros into the store of the user.
+    pub fn with_macro_writes(mut self, allow: bool) -> Self {
+        self.allow_macro_writes = allow;
+        self
     }
 
     /// Write the audit log into a file.
@@ -233,17 +288,26 @@ impl HeadlessServerOptions {
 
 /// Build the bridge of the standalone server.
 ///
-/// The bridge is read-only: the policy grants the read-only scopes, so the
-/// tools that move the decks are refused and audited (SEC-006).
+/// The bridge is read-only by default: the policy grants the read-only
+/// scopes, so the tools that move the decks are refused and audited
+/// (SEC-006).  A server that was told to write macros gets the permission
+/// to write them — and only them: the decks stay out of reach.
 pub fn headless_bridge(options: &HeadlessServerOptions) -> Result<McpBridge, McpError> {
     let audit_log = match &options.audit_path {
         Some(path) => AuditLog::with_file(path)?,
         None => AuditLog::in_memory(),
     };
 
-    let backend = HeadlessBackend::new(&options.library_path, &options.macro_root);
+    let backend = HeadlessBackend::new(&options.library_path, &options.macro_root)
+        .with_macro_writes(options.allow_macro_writes);
+
+    let mut policy = McpPolicy::read_only();
+    if options.allow_macro_writes {
+        policy.grant(PermissionScope::MacroWrite);
+    }
+
     Ok(McpBridge::new(
-        McpPolicy::read_only(),
+        policy,
         RateLimiter::default(),
         audit_log,
         Box::new(backend),
@@ -308,5 +372,63 @@ mod tests {
         assert!(policy.allows(crate::mcp::tools::McpToolKind::ListMacros));
         assert!(!policy.allows(crate::mcp::tools::McpToolKind::LoadTrack));
         assert!(!policy.allows(crate::mcp::tools::McpToolKind::TriggerCue));
+        assert!(!policy.allows(crate::mcp::tools::McpToolKind::CreateMacro));
+        assert!(!policy.allows(crate::mcp::tools::McpToolKind::ApplyMacro));
+    }
+
+    #[test]
+    fn the_standalone_server_writes_a_macro_only_when_it_may() {
+        let root = tempfile::tempdir().expect("a temporary directory");
+        let options = HeadlessServerOptions::new("/tmp/does-not-matter.db", root.path())
+            .with_macro_writes(true);
+        let bridge = headless_bridge(&options).expect("the bridge is built");
+        assert!(
+            bridge
+                .policy()
+                .allows(crate::mcp::tools::McpToolKind::CreateMacro),
+            "the policy grants the permission to write a macro"
+        );
+
+        let backend =
+            HeadlessBackend::new("/tmp/does-not-matter.db", root.path()).with_macro_writes(true);
+
+        let arguments = CreateMacroArguments {
+            name: "Sweep".to_string(),
+            duration_beats: 16.0,
+            steps: vec![crate::mcp::macro_arguments::MacroStep {
+                beat_offset: 0.0,
+                channel: "crossfader".to_string(),
+                value: 0.5,
+            }],
+        };
+
+        let value = backend
+            .create_macro(&arguments)
+            .expect("the macro is written");
+        assert_eq!(value["name"], "Sweep");
+        assert!(root
+            .path()
+            .join(format!("{}.json", value["id"].as_str().unwrap()))
+            .exists());
+
+        // Without the permission the same call is refused.
+        let backend = HeadlessBackend::new("/tmp/does-not-matter.db", root.path());
+        let error = backend
+            .create_macro(&arguments)
+            .expect_err("the server does not write");
+        assert!(matches!(error, McpError::Backend { .. }));
+    }
+
+    #[test]
+    fn the_standalone_server_refuses_the_replay_of_a_macro() {
+        let backend = HeadlessBackend::new("/tmp/does-not-matter.db", "/tmp/does-not-matter");
+        let error = backend
+            .apply_macro(&ApplyMacroArguments {
+                macro_id: Some("agent-sweep".to_string()),
+                name: None,
+                deck: None,
+            })
+            .expect_err("there is no studio");
+        assert!(matches!(error, McpError::Backend { .. }));
     }
 }

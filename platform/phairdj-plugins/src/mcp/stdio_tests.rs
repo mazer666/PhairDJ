@@ -64,6 +64,20 @@ impl McpBackend for EmptyBackend {
     ) -> Result<Value, McpError> {
         Ok(json!({ "count": 0, "macros": [] }))
     }
+
+    fn create_macro(
+        &self,
+        _arguments: &crate::mcp::arguments::CreateMacroArguments,
+    ) -> Result<Value, McpError> {
+        Ok(json!({ "id": "agent-test", "name": "Test" }))
+    }
+
+    fn apply_macro(
+        &self,
+        _arguments: &crate::mcp::arguments::ApplyMacroArguments,
+    ) -> Result<Value, McpError> {
+        Ok(json!({ "status": "replaying" }))
+    }
 }
 
 /// The answer of a request, read from the document.

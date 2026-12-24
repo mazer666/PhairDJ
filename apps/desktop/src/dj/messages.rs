@@ -9,6 +9,7 @@
 //! the engine.
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 
 use phairdj_audio::WaveformPeaks;
 use phairdj_core::TrackId;
@@ -417,6 +418,26 @@ pub enum DjMessage {
     ///
     /// The message carries the identifier of the macro.
     DeleteMacro(String),
+    /// The replay of a macro was started on behalf of an external agent.
+    ///
+    /// The message carries the identifier of the macro, the deck the
+    /// replay is anchored to and the place where the studio writes the
+    /// outcome of the start.  The agent must know whether the replay
+    /// really began (PLUG-007 criterion 3).
+    StartMacroReplayForAgent {
+        /// The identifier of the macro.
+        id: String,
+        /// The deck the replay is anchored to; `None` lets the studio
+        /// choose the deck that plays.
+        deck: Option<u32>,
+        /// The outcome of the start, written by the studio.
+        outcome: Arc<Mutex<Option<Result<(), String>>>>,
+    },
+    /// The list of the macros of the store was read again.
+    ///
+    /// The message is sent after a macro was written into the store from
+    /// outside the studio, so that the macro strip of the user shows it.
+    RefreshMacroList,
     /// The clock of the interface ticked.
     Tick,
 }

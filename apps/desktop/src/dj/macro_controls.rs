@@ -16,6 +16,7 @@
 //!     interface never disagree about the mixer (MACRO-008).
 
 use phairdj_core::types::Deck;
+use phairdj_plugins::mcp::macro_channels;
 
 use super::{DjState, DECK_A, DECK_B};
 
@@ -24,14 +25,18 @@ use super::{DjState, DECK_A, DECK_B};
 // ---------------------------------------------------------------------------
 
 /// The channel of the crossfader of the mixer.
-pub const CHANNEL_CROSSFADER: &str = "crossfader";
+///
+/// The name lives in the plugin crate, where the bridge validates the
+/// steps of a macro an agent writes; the studio and the bridge must not
+/// disagree about the name of a control (PLUG-007, MACRO-008).
+pub const CHANNEL_CROSSFADER: &str = macro_channels::CROSSFADER;
 
 /// The name of the channel of the channel fader of a deck.
 ///
 /// The deck is named by its place in the studio: 0 = deck A, 1 = deck
 /// B.
 pub fn fader_channel(deck: u32) -> String {
-    format!("deck.{deck}.fader")
+    macro_channels::fader(deck)
 }
 
 /// The name of the channel of the channel trim of a deck.
@@ -39,24 +44,19 @@ pub fn fader_channel(deck: u32) -> String {
 /// The trim is the gain in front of the fader; a macro that moves the
 /// trim moves the level of the whole channel.
 pub fn trim_channel(deck: u32) -> String {
-    format!("deck.{deck}.trim")
+    macro_channels::trim(deck)
 }
 
 /// The name of the channel of a band of the equaliser of a deck.
 ///
 /// The band is 0 = low, 1 = mid, 2 = high.
 pub fn eq_channel(deck: u32, band: u32) -> String {
-    let name = match band {
-        0 => "low",
-        1 => "mid",
-        _ => "high",
-    };
-    format!("deck.{deck}.eq.{name}")
+    macro_channels::eq_band(deck, band)
 }
 
 /// The name of the channel of the filter of a deck.
 pub fn filter_channel(deck: u32) -> String {
-    format!("deck.{deck}.filter")
+    macro_channels::filter(deck)
 }
 
 /// The deck the macro is anchored to.

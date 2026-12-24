@@ -22,23 +22,27 @@ use std::collections::BTreeSet;
 /// A permission the agent needs in order to call a tool.
 ///
 /// The scopes form a ladder: a stronger scope covers the weaker ones.
-/// `TransportControl` therefore also covers `LibraryRead` and `ReadOnly`,
-/// because a caller that may move the decks may also look at them.
+/// `TransportControl` therefore also covers `MacroWrite`, `LibraryRead` and
+/// `ReadOnly`, because a caller that may move the decks may also write a
+/// macro and look at everything the application knows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum PermissionScope {
     /// Reading the state of the decks and the macro list.
     ReadOnly,
     /// Reading the library (search, metadata).
     LibraryRead,
-    /// Changing what the decks do (loading, tempo, cue).
+    /// Writing a macro into the store of the user.
+    MacroWrite,
+    /// Changing what the decks do (loading, tempo, cue) and firing a macro.
     TransportControl,
 }
 
 impl PermissionScope {
     /// Every scope, from the weakest to the strongest.
-    pub const ALL: [PermissionScope; 3] = [
+    pub const ALL: [PermissionScope; 4] = [
         PermissionScope::ReadOnly,
         PermissionScope::LibraryRead,
+        PermissionScope::MacroWrite,
         PermissionScope::TransportControl,
     ];
 
@@ -47,6 +51,7 @@ impl PermissionScope {
         match self {
             PermissionScope::ReadOnly => "read_only",
             PermissionScope::LibraryRead => "library_read",
+            PermissionScope::MacroWrite => "macro_write",
             PermissionScope::TransportControl => "transport_control",
         }
     }
@@ -60,12 +65,14 @@ impl PermissionScope {
 
     /// The height of the scope in the permission ladder.
     ///
-    /// `ReadOnly` is 0, `LibraryRead` is 1, `TransportControl` is 2.
+    /// `ReadOnly` is 0, `LibraryRead` is 1, `MacroWrite` is 2 and
+    /// `TransportControl` is 3.
     pub fn rank(self) -> u8 {
         match self {
             PermissionScope::ReadOnly => 0,
             PermissionScope::LibraryRead => 1,
-            PermissionScope::TransportControl => 2,
+            PermissionScope::MacroWrite => 2,
+            PermissionScope::TransportControl => 3,
         }
     }
 
@@ -90,17 +97,23 @@ pub enum McpToolKind {
     TriggerCue,
     /// List the macros of the user.
     ListMacros,
+    /// Write a macro into the store of the user.
+    CreateMacro,
+    /// Fire a macro of the store of the user.
+    ApplyMacro,
 }
 
 impl McpToolKind {
     /// Every tool of the curated set, in a stable order.
-    pub const ALL: [McpToolKind; 6] = [
+    pub const ALL: [McpToolKind; 8] = [
         McpToolKind::SearchLibrary,
         McpToolKind::GetDeckState,
         McpToolKind::LoadTrack,
         McpToolKind::SetTempoRatio,
         McpToolKind::TriggerCue,
         McpToolKind::ListMacros,
+        McpToolKind::CreateMacro,
+        McpToolKind::ApplyMacro,
     ];
 
     /// The stable name of the tool, as the agent sees it.
@@ -112,6 +125,8 @@ impl McpToolKind {
             McpToolKind::SetTempoRatio => "set_tempo_ratio",
             McpToolKind::TriggerCue => "trigger_cue",
             McpToolKind::ListMacros => "list_macros",
+            McpToolKind::CreateMacro => "create_macro",
+            McpToolKind::ApplyMacro => "apply_macro",
         }
     }
 
@@ -131,6 +146,8 @@ impl McpToolKind {
             McpToolKind::SetTempoRatio => PermissionScope::TransportControl,
             McpToolKind::TriggerCue => PermissionScope::TransportControl,
             McpToolKind::ListMacros => PermissionScope::ReadOnly,
+            McpToolKind::CreateMacro => PermissionScope::MacroWrite,
+            McpToolKind::ApplyMacro => PermissionScope::TransportControl,
         }
     }
 
@@ -202,6 +219,66 @@ impl McpToolKind {
                 vec!["deck", "cue"],
             ),
             McpToolKind::ListMacros => (json!({ "limit": limit }), Vec::new()),
+            McpToolKind::CreateMacro => (
+                json!({
+                    "name": {
+                        "type": "string",
+                        "description": "The name the user will see in the store of the macros.",
+                        "minLength": 1,
+                        "maxLength": crate::mcp::arguments::MAX_MACRO_NAME_LENGTH,
+                    },
+                    "duration_beats": {
+                        "type": "number",
+                        "description": "The length of the macro in beats.",
+                        "minimum": crate::mcp::arguments::MIN_DURATION_BEATS,
+                        "maximum": crate::mcp::arguments::MAX_DURATION_BEATS,
+                    },
+                    "steps": {
+                        "type": "array",
+                        "description": "The control changes of the macro.",
+                        "minItems": 1,
+                        "maxItems": crate::mcp::arguments::MAX_STEPS,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "beat_offset": {
+                                    "type": "number",
+                                    "description": "The position of the change in beats from the start of the macro.",
+                                    "minimum": 0.0,
+                                },
+                                "channel": {
+                                    "type": "string",
+                                    "description": "The control the change drives.",
+                                    "enum": crate::mcp::macro_channels::all(),
+                                },
+                                "value": {
+                                    "type": "number",
+                                    "description": "The value the control is set to.",
+                                    "minimum": crate::mcp::arguments::MIN_CONTROL_VALUE,
+                                    "maximum": crate::mcp::arguments::MAX_CONTROL_VALUE,
+                                },
+                            },
+                            "required": ["beat_offset", "channel", "value"],
+                            "additionalProperties": false,
+                        },
+                    },
+                }),
+                vec!["name", "duration_beats", "steps"],
+            ),
+            McpToolKind::ApplyMacro => (
+                json!({
+                    "macro_id": {
+                        "type": "string",
+                        "description": "The identifier of the macro, as list_macros reports it.",
+                    },
+                    "name": {
+                        "type": "string",
+                        "description": "The name of the macro, when the identifier is not known.",
+                    },
+                    "deck": deck,
+                }),
+                Vec::new(),
+            ),
         };
 
         json!({
@@ -227,6 +304,13 @@ impl McpToolKind {
             }
             McpToolKind::TriggerCue => "Trigger a hot cue of a deck or start its playback.",
             McpToolKind::ListMacros => "List the macros the user has recorded.",
+            McpToolKind::CreateMacro => {
+                "Write a transition macro into the store of the user: a name, a length in \
+                 beats and the control changes the macro makes."
+            }
+            McpToolKind::ApplyMacro => {
+                "Replay a macro of the store of the user, named by its identifier or its name."
+            }
         }
     }
 }
@@ -346,6 +430,7 @@ impl McpPolicy {
 mod tests {
     use super::*;
     use crate::mcp::McpError;
+    use serde_json::json;
 
     #[test]
     fn the_default_policy_refuses_every_tool() {
@@ -364,6 +449,8 @@ mod tests {
         assert_eq!(McpToolKind::SetTempoRatio.name(), "set_tempo_ratio");
         assert_eq!(McpToolKind::TriggerCue.name(), "trigger_cue");
         assert_eq!(McpToolKind::ListMacros.name(), "list_macros");
+        assert_eq!(McpToolKind::CreateMacro.name(), "create_macro");
+        assert_eq!(McpToolKind::ApplyMacro.name(), "apply_macro");
     }
 
     #[test]
@@ -439,5 +526,49 @@ mod tests {
             name: "drop_database".into(),
         };
         assert_eq!(error.code(), "unknown_tool");
+    }
+
+    #[test]
+    fn the_read_only_policy_reaches_neither_macro_tool() {
+        let policy = McpPolicy::read_only();
+        assert!(!policy.allows(McpToolKind::CreateMacro));
+        assert!(!policy.allows(McpToolKind::ApplyMacro));
+        assert!(policy.allows(McpToolKind::ListMacros));
+    }
+
+    #[test]
+    fn the_transport_scope_reaches_the_macro_tools() {
+        let policy = McpPolicy::transport_control();
+        assert!(policy.allows(McpToolKind::CreateMacro));
+        assert!(policy.allows(McpToolKind::ApplyMacro));
+    }
+
+    #[test]
+    fn the_macro_scope_covers_the_weaker_scopes() {
+        assert!(PermissionScope::MacroWrite.implies(PermissionScope::ReadOnly));
+        assert!(PermissionScope::MacroWrite.implies(PermissionScope::LibraryRead));
+        assert!(!PermissionScope::LibraryRead.implies(PermissionScope::MacroWrite));
+        assert!(!PermissionScope::ReadOnly.implies(PermissionScope::MacroWrite));
+    }
+
+    #[test]
+    fn the_schema_of_the_macro_tools_carries_their_contract() {
+        let schema = McpToolKind::CreateMacro.input_schema();
+        assert_eq!(
+            schema["required"],
+            json!(["name", "duration_beats", "steps"])
+        );
+        assert!(
+            schema["properties"]["steps"]["items"]["properties"]["channel"]["enum"]
+                .as_array()
+                .expect("the curated controls")
+                .iter()
+                .any(|name| name == "deck.0.fader")
+        );
+
+        let schema = McpToolKind::ApplyMacro.input_schema();
+        assert!(schema["properties"]["macro_id"].is_object());
+        assert!(schema["properties"]["name"].is_object());
+        assert!(schema["properties"]["deck"].is_object());
     }
 }

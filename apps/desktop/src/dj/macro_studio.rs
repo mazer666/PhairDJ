@@ -8,8 +8,30 @@
 //! store and it moves the running replay forward.  The state of the
 //! macro engine itself lives in `dj/macros.rs`.
 
+use std::path::{Path, PathBuf};
+
 use super::macro_controls::{anchor_deck, apply_event};
 use super::*;
+
+/// The name of the directory the macros live in, inside the data area of
+/// the user.
+pub const MACRO_DIRECTORY: &str = "macros";
+
+/// The message that tells the studio that a macro is already replaying.
+const MACRO_ALREADY_REPLAYING: &str = "A macro is already replaying.";
+
+/// The message that tells the studio that the tempo of the deck is not
+/// known, so that a macro cannot be replayed.
+const MACRO_TEMPO_UNKNOWN: &str =
+    "The tempo of the deck is not known; the macro cannot be replayed.";
+
+/// The directory the macros live in, inside the data area of the user.
+///
+/// The application names the directory of the studio and the agent bridge
+/// names it as well: one place, so that both write into the same store.
+pub fn macro_root_in(user_data_dir: &Path) -> PathBuf {
+    user_data_dir.join(MACRO_DIRECTORY)
+}
 
 /// The studio and the macro engine.
 ///
@@ -100,28 +122,52 @@ impl DjState {
 
     /// Start the replay of a macro of the store.
     pub(super) fn start_macro_replay(&mut self, id: &str) {
+        match self.start_macro_replay_for_agent(id, None) {
+            Ok(()) => {}
+            Err(error) => {
+                if error == MACRO_ALREADY_REPLAYING {
+                    self.notice = Some(error);
+                } else {
+                    self.errors.push(error);
+                }
+            }
+        }
+    }
+
+    /// Start the replay of a macro on behalf of an external agent.
+    ///
+    /// The function reports the outcome, so that the agent learns whether
+    /// the replay really began.  The deck names the deck the replay is
+    /// anchored to; without a deck the studio takes the deck that plays.
+    pub(super) fn start_macro_replay_for_agent(
+        &mut self,
+        id: &str,
+        deck: Option<u32>,
+    ) -> Result<(), String> {
         if self.macros.is_replaying() {
-            self.notice = Some("A macro is already replaying.".to_string());
-            return;
+            return Err(MACRO_ALREADY_REPLAYING.to_string());
         }
 
-        let tempo = anchor_deck(self).map(|(_, bpm)| bpm);
-        let Some(tempo) = tempo else {
-            self.errors.push(
-                "The tempo of the deck is not known; the macro cannot be replayed.".to_string(),
-            );
-            return;
+        let tempo = match deck {
+            Some(index) => {
+                let state = self.deck(index);
+                if state.bpm <= 0.0 {
+                    return Err(MACRO_TEMPO_UNKNOWN.to_string());
+                }
+                state.bpm * state.tempo_ratio
+            }
+            None => match anchor_deck(self) {
+                Some((_, bpm)) => bpm,
+                None => return Err(MACRO_TEMPO_UNKNOWN.to_string()),
+            },
         };
 
-        match self.macros.begin_replay(id, tempo) {
-            Ok(()) => {
-                self.notice = Some(format!(
-                    "The macro '{}' is replaying.",
-                    self.macros.replay_name().unwrap_or_default()
-                ))
-            }
-            Err(error) => self.errors.push(error),
-        }
+        self.macros.begin_replay(id, tempo)?;
+        self.notice = Some(format!(
+            "The macro '{}' is replaying.",
+            self.macros.replay_name().unwrap_or_default()
+        ));
+        Ok(())
     }
 
     /// Stop the running replay.

@@ -52,6 +52,9 @@ pub mod arguments;
 pub mod audit;
 pub mod backend;
 pub mod headless;
+pub mod macro_arguments;
+pub mod macro_channels;
+pub mod macro_documents;
 pub mod stdio;
 pub mod tools;
 
@@ -481,6 +484,12 @@ impl McpBridge {
             }
             (McpToolKind::ListMacros, ToolArguments::ListMacros(arguments)) => {
                 self.handler.list_macros(arguments)
+            }
+            (McpToolKind::CreateMacro, ToolArguments::CreateMacro(arguments)) => {
+                self.handler.create_macro(arguments)
+            }
+            (McpToolKind::ApplyMacro, ToolArguments::ApplyMacro(arguments)) => {
+                self.handler.apply_macro(arguments)
             }
             _ => Err(McpError::Backend {
                 tool: tool.name().to_string(),

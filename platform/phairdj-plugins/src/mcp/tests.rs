@@ -7,8 +7,8 @@
 //! audit log), SEC-005 (the access of the agent is explicit and audited).
 
 use crate::mcp::arguments::{
-    GetDeckStateArguments, ListMacrosArguments, LoadTrackArguments, SearchLibraryArguments,
-    SetTempoRatioArguments, TriggerCueArguments,
+    ApplyMacroArguments, CreateMacroArguments, GetDeckStateArguments, ListMacrosArguments,
+    LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments, TriggerCueArguments,
 };
 
 use super::*;
@@ -111,6 +111,14 @@ impl McpBackend for CountingBackend {
 
     fn list_macros(&self, _arguments: &ListMacrosArguments) -> Result<Value, McpError> {
         Ok(json!({ "macros": [] }))
+    }
+
+    fn create_macro(&self, _arguments: &CreateMacroArguments) -> Result<Value, McpError> {
+        Ok(json!({ "id": "agent-test", "name": "Test" }))
+    }
+
+    fn apply_macro(&self, _arguments: &ApplyMacroArguments) -> Result<Value, McpError> {
+        Ok(json!({ "status": "replaying" }))
     }
 }
 

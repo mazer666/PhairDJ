@@ -326,7 +326,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
 
     // The macros of the user live next to the library of the user, in
     // the application-support area (MACRO-002).
-    state.dj.set_macro_root(user_data_dir.join("macros"));
+    state
+        .dj
+        .set_macro_root(crate::dj::macro_root_in(&user_data_dir));
     state.dj.refresh_macro_list();
 
     state.resolve_music_root();

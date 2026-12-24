@@ -468,6 +468,12 @@ pub(super) fn handle(state: &mut DjState, message: DjMessage) -> Task<DjMessage>
         DjMessage::StartMacroReplay(id) => state.start_macro_replay(&id),
         DjMessage::StopMacroReplay => state.stop_macro_replay(),
         DjMessage::DeleteMacro(id) => state.delete_macro(&id),
+        DjMessage::StartMacroReplayForAgent { id, deck, outcome } => {
+            let result = state.start_macro_replay_for_agent(&id, deck);
+            let mut slot = outcome.lock().unwrap_or_else(|error| error.into_inner());
+            *slot = Some(result);
+        }
+        DjMessage::RefreshMacroList => state.refresh_macro_list(),
         _ => {}
     }
 

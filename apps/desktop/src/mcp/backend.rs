@@ -17,11 +17,14 @@ use std::path::{Path, PathBuf};
 use std::sync::{mpsc, Arc, Mutex};
 
 use phairdj_core::types::Deck;
+use phairdj_macros::{MacroStore, MacroSummary};
 use phairdj_plugins::mcp::arguments::{
-    CuePoint, GetDeckStateArguments, ListMacrosArguments, LoadTrackArguments,
-    SearchLibraryArguments, SetTempoRatioArguments, TriggerCueArguments,
+    ApplyMacroArguments, CreateMacroArguments, CuePoint, GetDeckStateArguments,
+    ListMacrosArguments, LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments,
+    TriggerCueArguments,
 };
 use phairdj_plugins::mcp::backend::McpBackend;
+use phairdj_plugins::mcp::macro_documents;
 use phairdj_plugins::mcp::McpError;
 use serde_json::{json, Value};
 
@@ -44,6 +47,8 @@ pub(super) struct AgentBackend {
     actions: Arc<Mutex<VecDeque<StudioAction>>>,
     /// The database of the library.
     library_path: PathBuf,
+    /// The directory of the macro documents.
+    macro_root: PathBuf,
 }
 
 impl AgentBackend {
@@ -52,11 +57,13 @@ impl AgentBackend {
         view: Arc<Mutex<StudioView>>,
         actions: Arc<Mutex<VecDeque<StudioAction>>>,
         library_path: &Path,
+        user_data_dir: &Path,
     ) -> Self {
         Self {
             view,
             actions,
             library_path: library_path.to_path_buf(),
+            macro_root: crate::dj::macro_root_in(user_data_dir),
         }
     }
 }
@@ -188,6 +195,50 @@ impl McpBackend for AgentBackend {
 
         Ok(json!({ "count": macros.len(), "macros": macros }))
     }
+
+    fn create_macro(&self, arguments: &CreateMacroArguments) -> Result<Value, McpError> {
+        let store = MacroStore::new(&self.macro_root)
+            .map_err(|error| backend_error("create_macro", error.to_string()))?;
+        let macro_ = macro_documents::save_agent_macro(&store, arguments)?;
+
+        // The studio reads the list of the store again, so that the macro
+        // appears in the macro strip of the user.
+        self.request("create_macro", DjMessage::RefreshMacroList)?;
+
+        Ok(json!({
+            "id": macro_.id,
+            "name": macro_.name,
+            "duration_bars": macro_.duration_bars(),
+            "event_count": macro_.event_count(),
+        }))
+    }
+
+    fn apply_macro(&self, arguments: &ApplyMacroArguments) -> Result<Value, McpError> {
+        let macro_ = self.find_macro(arguments)?;
+
+        // The studio reports the outcome of the start: the agent must not
+        // be told that a macro replays when it does not.
+        let outcome = Arc::new(Mutex::new(None));
+        self.request(
+            "apply_macro",
+            DjMessage::StartMacroReplayForAgent {
+                id: macro_.id.clone(),
+                deck: arguments.deck.map(index_of_deck),
+                outcome: Arc::clone(&outcome),
+            },
+        )?;
+
+        let reported = lock(&outcome)
+            .clone()
+            .unwrap_or_else(|| Err("the studio did not report the outcome of the replay".into()));
+        reported.map_err(|message| backend_error("apply_macro", message))?;
+
+        Ok(json!({
+            "macro": macro_.id,
+            "name": macro_.name,
+            "status": "replaying",
+        }))
+    }
 }
 
 impl AgentBackend {
@@ -215,6 +266,33 @@ impl AgentBackend {
                 Err(backend_error(tool, "the studio is gone".to_string()))
             }
         }
+    }
+
+    /// The macro the agent named, read from the store of the user.
+    ///
+    /// The identifier wins over the name; a name is matched without regard
+    /// to its case, because the agent reads it from the list of the macros.
+    fn find_macro(&self, arguments: &ApplyMacroArguments) -> Result<MacroSummary, McpError> {
+        let store = MacroStore::new(&self.macro_root)
+            .map_err(|error| backend_error("apply_macro", error.to_string()))?;
+        let macros = store
+            .list()
+            .map_err(|error| backend_error("apply_macro", error.to_string()))?;
+
+        let found = match (&arguments.macro_id, &arguments.name) {
+            (Some(id), _) => macros.into_iter().find(|macro_| &macro_.id == id),
+            (None, Some(name)) => macros
+                .into_iter()
+                .find(|macro_| macro_.name.eq_ignore_ascii_case(name)),
+            (None, None) => None,
+        };
+
+        found.ok_or_else(|| {
+            backend_error(
+                "apply_macro",
+                "the macro is not in the store of the user".to_string(),
+            )
+        })
     }
 
     /// The state of one deck, read from the published view.

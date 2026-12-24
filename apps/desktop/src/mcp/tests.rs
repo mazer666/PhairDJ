@@ -6,6 +6,7 @@
 //! The tests drive the bridge over a real library and a real studio:
 //! no mock stands in for the database or for the decks.
 
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -13,6 +14,9 @@ use std::time::Duration;
 
 use phairdj_library::Library;
 use serde_json::json;
+
+use crate::dj::LoadedTrack;
+use crate::dj::LoudnessMeasurement;
 
 use super::*;
 
@@ -42,8 +46,15 @@ fn bridge_with_track() -> (McpBridge, tempfile::TempDir) {
 /// the bridge, carries the actions out on a real studio and publishes
 /// the view of the studio afterwards.  The flag stops the thread, so the
 /// test does not leave a worker behind.
-fn studio(bridge: &McpBridge) -> (Arc<Mutex<DjState>>, Arc<AtomicBool>, JoinHandle<()>) {
-    let studio = Arc::new(Mutex::new(DjState::new()));
+fn studio(
+    bridge: &McpBridge,
+    user_data_dir: &Path,
+) -> (Arc<Mutex<DjState>>, Arc<AtomicBool>, JoinHandle<()>) {
+    let mut state = DjState::new();
+    // The macros of the studio live in the same directory as the ones of
+    // the bridge: the studio and the agent write into one store.
+    state.set_macro_root(crate::dj::macro_root_in(user_data_dir));
+    let studio = Arc::new(Mutex::new(state));
     let worker_studio = Arc::clone(&studio);
     let actions = Arc::clone(bridge.actions());
     let view = Arc::clone(bridge.view());
@@ -130,7 +141,7 @@ fn the_search_finds_the_track_of_the_library() {
 fn the_transport_tools_reach_the_studio() {
     let (mut bridge, _temp) = bridge_with_track();
     bridge.set_access(McpAccess::TransportControl);
-    let (studio, stop, worker) = studio(&bridge);
+    let (studio, stop, worker) = studio(&bridge, _temp.path());
 
     let outcome = bridge.invoke(
         "set_tempo_ratio",
@@ -171,4 +182,122 @@ fn the_audit_log_is_exported_as_a_private_text_file() {
             .mode();
         assert_eq!(mode & 0o777, 0o600, "the export belongs to the user alone");
     }
+}
+
+/// The arguments of a macro with one step.
+fn macro_arguments(name: &str) -> String {
+    json!({
+        "name": name,
+        "duration_beats": 16,
+        "steps": [
+            { "beat_offset": 0, "channel": "crossfader", "value": 0.5 },
+        ],
+    })
+    .to_string()
+}
+
+/// The agent writes a macro into the store of the user.
+#[test]
+fn the_agent_writes_a_macro_and_the_studio_lists_it() {
+    let (mut bridge, temp) = bridge_with_track();
+    bridge.set_access(McpAccess::TransportControl);
+    let (_studio, stop, worker) = studio(&bridge, temp.path());
+
+    let outcome = bridge.invoke("create_macro", &macro_arguments("Filter sweep"));
+    let value = outcome.expect("the macro is written");
+    assert_eq!(value["name"], "Filter sweep");
+
+    let id = value["id"].as_str().expect("the macro has an identifier");
+    let document = temp.path().join("macros").join(format!("{id}.json"));
+    assert!(document.exists(), "the macro must be a document on disk");
+
+    // The studio reads the list of the store again, so the agent sees the
+    // macro it has just written.
+    let listed = bridge.invoke("list_macros", "{}").expect("the list works");
+    let macros = listed["macros"].as_array().expect("a list of macros");
+    assert_eq!(macros.len(), 1);
+    assert_eq!(macros[0]["name"], "Filter sweep");
+
+    stop.store(true, Ordering::Relaxed);
+    worker.join().expect("the worker stops");
+}
+
+/// The agent fires a macro, and the studio replays it.
+#[test]
+fn the_agent_fires_a_macro_and_the_studio_replays_it() {
+    let (mut bridge, temp) = bridge_with_track();
+    bridge.set_access(McpAccess::TransportControl);
+    let (studio, stop, worker) = studio(&bridge, temp.path());
+
+    // The deck knows its tempo, so that the macro has an anchor.
+    {
+        let mut state = studio.lock().unwrap();
+        let _ = crate::dj::update(
+            &mut state,
+            DjMessage::LoadTrack {
+                deck: 0,
+                track: LoadedTrack {
+                    path: std::path::PathBuf::from("/music/Sweep.mp3"),
+                    title: "Sweep".to_string(),
+                    artist: "Artist".to_string(),
+                    bpm: Some(120.0),
+                    key: None,
+                    track_id: None,
+                    content_hash: None,
+                    loudness: LoudnessMeasurement::new(None, None, None),
+                },
+            },
+        );
+    }
+
+    let written = bridge
+        .invoke("create_macro", &macro_arguments("Sweep"))
+        .expect("the macro is written");
+    let id = written["id"].as_str().expect("an identifier").to_string();
+
+    let outcome = bridge.invoke("apply_macro", &json!({ "macro_id": id }).to_string());
+    let value = outcome.expect("the macro is replayed");
+    assert_eq!(value["status"], "replaying");
+
+    let state = studio.lock().unwrap();
+    assert!(
+        state.macros().is_replaying(),
+        "the studio must replay the macro the agent fired"
+    );
+    drop(state);
+
+    stop.store(true, Ordering::Relaxed);
+    worker.join().expect("the worker stops");
+}
+
+/// The safe mode keeps the macro tools out of reach.
+#[test]
+fn the_safe_mode_refuses_the_macro_tools() {
+    let (mut bridge, _temp) = bridge_with_track();
+    bridge.set_access(McpAccess::ReadOnly);
+
+    let written = bridge.invoke("create_macro", &macro_arguments("Sweep"));
+    assert!(written.is_err(), "the safe mode refuses to write a macro");
+
+    let fired = bridge.invoke("apply_macro", &json!({ "name": "Sweep" }).to_string());
+    assert!(fired.is_err(), "the safe mode refuses to fire a macro");
+
+    assert!(bridge.safe_mode(), "the safe mode is on");
+    assert!(
+        bridge.audit_entry_count() >= 2,
+        "both refusals are written into the audit log"
+    );
+}
+
+/// The default-deny mode refuses the macro tools as well.
+#[test]
+fn the_inactive_bridge_refuses_the_macro_tools() {
+    let (mut bridge, _temp) = bridge_with_track();
+
+    assert!(bridge
+        .invoke("create_macro", &macro_arguments("Sweep"))
+        .is_err());
+    assert!(bridge
+        .invoke("apply_macro", &json!({ "name": "Sweep" }).to_string())
+        .is_err());
 }

@@ -24,6 +24,11 @@ use serde_json::{Map, Value};
 use crate::mcp::tools::McpToolKind;
 use crate::mcp::McpError;
 
+pub use crate::mcp::macro_arguments::{
+    ApplyMacroArguments, CreateMacroArguments, MacroStep, MAX_CONTROL_VALUE, MAX_DURATION_BEATS,
+    MAX_MACRO_NAME_LENGTH, MAX_STEPS, MIN_CONTROL_VALUE, MIN_DURATION_BEATS,
+};
+
 /// The number of hot cue slots a deck has.
 pub const HOT_CUE_SLOTS: u8 = 4;
 
@@ -134,6 +139,10 @@ pub enum ToolArguments {
     TriggerCue(TriggerCueArguments),
     /// Arguments of `list_macros`.
     ListMacros(ListMacrosArguments),
+    /// Arguments of `create_macro`.
+    CreateMacro(CreateMacroArguments),
+    /// Arguments of `apply_macro`.
+    ApplyMacro(ApplyMacroArguments),
 }
 
 /// Parse the arguments of a tool into their typed form.
@@ -153,6 +162,12 @@ pub fn parse_arguments(tool: McpToolKind, args_json: &str) -> Result<ToolArgumen
         }
         McpToolKind::TriggerCue => parse_trigger_cue(&object).map(ToolArguments::TriggerCue),
         McpToolKind::ListMacros => parse_list_macros(&object).map(ToolArguments::ListMacros),
+        McpToolKind::CreateMacro => {
+            crate::mcp::macro_arguments::parse_create_macro(&object).map(ToolArguments::CreateMacro)
+        }
+        McpToolKind::ApplyMacro => {
+            crate::mcp::macro_arguments::parse_apply_macro(&object).map(ToolArguments::ApplyMacro)
+        }
     }
 }
 

@@ -83,7 +83,10 @@ pub enum McpAccess {
     /// of reach.
     ReadOnly,
     /// The agent may also load tracks, change the tempo and trigger
-    /// the cues of a deck.
+    /// the cues of a deck, write a macro and fire one.
+    ///
+    /// The permission to write a macro comes with the permission to move
+    /// the decks: the ladder of the scopes covers it (PLUG-007 criterion 3).
     TransportControl,
 }
 
@@ -100,7 +103,7 @@ impl McpAccess {
         match self {
             McpAccess::Inactive => "Inactive (default-deny)",
             McpAccess::ReadOnly => "Read-Only",
-            McpAccess::TransportControl => "Transport Control",
+            McpAccess::TransportControl => "Transport Control (with macros)",
         }
     }
 
@@ -223,7 +226,12 @@ impl McpBridge {
     fn with_audit_log(audit_log: AuditLog, user_data_dir: &Path, library_path: &Path) -> Self {
         let view = Arc::new(Mutex::new(StudioView::default()));
         let actions = Arc::new(Mutex::new(VecDeque::new()));
-        let backend = AgentBackend::new(Arc::clone(&view), Arc::clone(&actions), library_path);
+        let backend = AgentBackend::new(
+            Arc::clone(&view),
+            Arc::clone(&actions),
+            library_path,
+            user_data_dir,
+        );
 
         Self {
             bridge: CuratedBridge::new(

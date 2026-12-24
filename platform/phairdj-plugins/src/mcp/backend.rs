@@ -19,8 +19,8 @@
 use serde_json::Value;
 
 use crate::mcp::arguments::{
-    GetDeckStateArguments, ListMacrosArguments, LoadTrackArguments, SearchLibraryArguments,
-    SetTempoRatioArguments, TriggerCueArguments,
+    ApplyMacroArguments, CreateMacroArguments, GetDeckStateArguments, ListMacrosArguments,
+    LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments, TriggerCueArguments,
 };
 use crate::mcp::McpError;
 
@@ -48,4 +48,16 @@ pub trait McpBackend: Send + Sync {
 
     /// List the macros of the user (`list_macros`).
     fn list_macros(&self, arguments: &ListMacrosArguments) -> Result<Value, McpError>;
+
+    /// Write a macro into the store of the user (`create_macro`).
+    ///
+    /// The tool is a mutating one: it needs the permission to write, and
+    /// the refusal of the safe mode is audited like every other refusal.
+    fn create_macro(&self, arguments: &CreateMacroArguments) -> Result<Value, McpError>;
+
+    /// Replay a macro of the store of the user (`apply_macro`).
+    ///
+    /// The tool moves the decks, so it needs the permission to control the
+    /// transport; a host without a studio refuses it with a named error.
+    fn apply_macro(&self, arguments: &ApplyMacroArguments) -> Result<Value, McpError>;
 }

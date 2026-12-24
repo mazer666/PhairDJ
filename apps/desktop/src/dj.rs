@@ -41,6 +41,7 @@ pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use loaded_track::LoadedTrack;
 pub use loudness::LoudnessMeasurement;
 pub use lyrics::active_line_index;
+pub use macro_studio::macro_root_in;
 pub use macros::MacroState;
 pub use messages::DjMessage;
 pub use nudge::BEATGRID_NUDGE_MS;

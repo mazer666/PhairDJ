@@ -19,8 +19,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 use phairdj_plugins::mcp::arguments::{
-    GetDeckStateArguments, ListMacrosArguments, LoadTrackArguments, SearchLibraryArguments,
-    SetTempoRatioArguments, TriggerCueArguments,
+    ApplyMacroArguments, CreateMacroArguments, GetDeckStateArguments, ListMacrosArguments,
+    LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments, TriggerCueArguments,
 };
 use phairdj_plugins::mcp::audit::AuditLog;
 use phairdj_plugins::mcp::backend::McpBackend;
@@ -76,6 +76,14 @@ impl McpBackend for RecordingBackend {
 
     fn list_macros(&self, _arguments: &ListMacrosArguments) -> Result<Value, McpError> {
         self.record("list_macros")
+    }
+
+    fn create_macro(&self, _arguments: &CreateMacroArguments) -> Result<Value, McpError> {
+        self.record("create_macro")
+    }
+
+    fn apply_macro(&self, _arguments: &ApplyMacroArguments) -> Result<Value, McpError> {
+        self.record("apply_macro")
     }
 }
 

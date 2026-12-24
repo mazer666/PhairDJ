@@ -239,7 +239,9 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         | DjMessage::MacroNameChanged(_)
         | DjMessage::StartMacroReplay(_)
         | DjMessage::StopMacroReplay
-        | DjMessage::DeleteMacro(_) => macros::handle(state, message),
+        | DjMessage::DeleteMacro(_)
+        | DjMessage::StartMacroReplayForAgent { .. }
+        | DjMessage::RefreshMacroList => macros::handle(state, message),
         DjMessage::Tick => {
             state.tick();
             Task::none()
