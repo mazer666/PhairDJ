@@ -150,6 +150,17 @@ pub enum Message {
     HoverTrackLeft(TrackId),
     /// Analyse every track of the library that has no tempo yet.
     AnalysePending,
+    /// Read the numbers of the cache of the library again.
+    RefreshCacheStats,
+    /// The user asked to clear the waveform cache.
+    ///
+    /// The message only asks; the panel shows the warning and waits for
+    /// the answer of the user.
+    RequestClearWaveformCache,
+    /// The user keeps the waveform cache.
+    CancelClearWaveformCache,
+    /// The user confirmed that the waveform cache may be cleared.
+    ConfirmClearWaveformCache,
     /// The analysis of a track of the library finished.
     AnalysisFinished {
         /// The track that was analysed.

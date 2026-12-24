@@ -239,6 +239,10 @@ a latency measurement on the reference machine
   decks
 - `apps/desktop/src/dj/types.rs` — the values the studio hands around
 - `apps/desktop/src/dj/waveform.rs` — the waveform of a deck
+- `apps/desktop/src/dj/waveform_store.rs` — the waveform of a loaded track:
+  the cache of the library and its invalidation when the file changed
+- `apps/desktop/src/dj/macro_arm.rs` — the armed macro: the macro that
+  waits for the boundary of a phrase of a deck
 - `apps/desktop/src/platter.rs` — the jog wheel of a deck
 - `apps/desktop/src/waveform.rs` — the waveform of a deck and the peak
   meters
@@ -389,11 +393,16 @@ recorded and replayed transition on real hardware
 - `engines/phairdj-audio/src/lib.rs` — the façade of the analysis
 - `core/phairdj-library/src/beatgrid.rs` — the persistence of the beatgrid
   (schema version 3)
+- `core/phairdj-library/src/waveforms.rs` — the cached waveform of a track
+  (schema version 8)
 - `core/phairdj-library/src/schema.rs` — the schema and its version
 - `apps/desktop/src/analysis.rs` — the analysis of a track and the storage
   of its grid
-- `apps/desktop/src/app/analysis.rs` — the analysis of the tracks that have
-  no tempo yet
+- `apps/desktop/src/app/analysis.rs` — the analysis of the tracks that are
+  not finished yet: a track without a tempo, without a key or without a
+  loudness
+- `apps/desktop/src/dj/waveform_store.rs` — the waveform of a loaded track
+  and the cache of the library
 
 **Mandatory steps**
 
@@ -501,7 +510,7 @@ Architect and the Security Engineer
 **Where**
 
 - `core/phairdj-library/src/schema.rs` — the schema, the schema version
-  (currently 6), the `AnalysisState` and `StemsState` enumerations, and the
+  (currently 8), the `AnalysisState` and `StemsState` enumerations, and the
   loudness columns of schema version 4 (`loudness_lufs`, `peak_dbfs`,
   `true_peak_dbfs`)
 - `core/phairdj-library/src/beatgrid.rs` — the persistence of the beatgrid
@@ -515,12 +524,27 @@ Architect and the Security Engineer
 - `core/phairdj-library/src/manual_crates.rs` and
   `core/phairdj-library/src/manual_crates_store.rs` — the manual crates: the
   named, ordered membership the user fills by hand
+- `core/phairdj-library/src/phrases.rs` — the phrases and the sections of a
+  track (the phrase table of schema version 7)
+- `core/phairdj-library/src/waveforms.rs` — the cached waveform of a track
+  (the waveform table of schema version 8)
+- `core/phairdj-library/src/cache.rs` — the numbers of the cache of the
+  library and the explicit clear of the waveform cache
 - `core/phairdj-library/src/glob.rs` — the matching of the ignore patterns
 - `core/phairdj-library/src/hash.rs` — the content hash that identifies a
   duplicate
 - `core/phairdj-library/src/maintenance.rs` — the backup snapshot and the
   integrity check
 - `engines/phairdj-stems/src/paths.rs` — the layout of the stem cache
+- `apps/desktop/src/dj/waveform_store.rs` — the waveform of a loaded track:
+  the cache of the library and its invalidation when the file changed
+- `apps/desktop/src/dj/macro_arm.rs` — the armed macro: the macro that
+  waits for the boundary of a phrase of a deck
+- `apps/desktop/src/app/cache.rs` — the numbers of the cache and the clear
+  of the waveform cache in the shell
+- `apps/desktop/src/panels/settings/cache.rs` — the "Cache & Analysis"
+  section of the settings panel: the numbers, the analysis of the pending
+  tracks and the confirmed clear of the waveform cache
 - `core/phairdj-macros/src/store.rs` — the persistence of macros
 - `core/phairdj-macros/src/document.rs` — the document format of a macro
 - `core/phairdj-macros/src/config.rs` — the schema version of the macro
@@ -535,6 +559,10 @@ Architect and the Security Engineer
 2. The derived caches (stems, waveforms) may be regenerated and may be
    deleted; the macro store is user data and must never be lost.
 3. Add the round-trip test: write, reopen, read back.
+4. A clear of a cache touches the table of that cache and nothing else; the
+   tracks, the crates, the phrases, the beatgrids and the measurements of
+   the user survive it. The clear of the waveform cache is confirmed by
+   the user before it happens.
 
 **Gates**
 

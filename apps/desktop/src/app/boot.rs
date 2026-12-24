@@ -314,6 +314,12 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         stems_model_downloading: false,
         stems_model_progress: 0.0,
         stems_model_notice: None,
+        // The numbers of the cache are read when the settings panel asks
+        // for them; the panel shows that they are not known yet.
+        cache_stats: None,
+        stems_cache_bytes: 0,
+        cache_clear_confirmed: false,
+        cache_notice: None,
     };
 
     // The studio reads and writes the beatgrids of the library.

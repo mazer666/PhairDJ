@@ -8,16 +8,17 @@
 //! machine responsive, and the result of every track is stored as soon
 //! as it is there (BPM-001).
 //!
-//! A track is analysed when it has no tempo *or* no musical key: the
-//! badge of the Camelot wheel and the harmonic filter need the key, so
-//! a track without one is not finished yet.
+//! A track is analysed when it has no tempo *or* no musical key *or* no
+//! loudness: the badge of the Camelot wheel and the harmonic filter need
+//! the key, and the auto gain needs the loudness, so a track without one
+//! of them is not finished yet.
 
 use std::path::PathBuf;
 
 use iced::Task;
 use phairdj_audio::TrackAnalysis;
 use phairdj_core::TrackId;
-use phairdj_library::AnalysisState;
+use phairdj_library::{AnalysisState, Track};
 
 use crate::analysis::{self, AnalysisOutcome, TempoOutcome};
 
@@ -32,15 +33,24 @@ pub struct PendingAnalysis {
     pub path: PathBuf,
 }
 
-/// Analyse every track of the list that has no tempo or no key.
+/// Whether a track still misses one of the numbers the studio needs.
 ///
-/// The queue is filled with the tracks that are not finished yet; the
-/// analysis of the first one starts right away.
+/// A track is finished when it carries a tempo, a key and a loudness
+/// measurement.  The rule lives here, so that the button of the library
+/// panel and the count of the panel of the settings cannot drift apart.
+pub(super) fn needs_analysis(track: &Track) -> bool {
+    track.bpm.is_none() || track.key.is_none() || track.loudness_lufs.is_none()
+}
+
+/// Analyse every track of the list that is not finished yet.
+///
+/// The queue is filled with the tracks that miss a tempo, a key or a
+/// loudness; the analysis of the first one starts right away.
 pub(super) fn start_pending_analysis(state: &mut AppState) -> Task<Message> {
     let pending: Vec<PendingAnalysis> = state
         .tracks
         .iter()
-        .filter(|track| track.bpm.is_none() || track.key.is_none())
+        .filter(|track| needs_analysis(track))
         .map(|track| PendingAnalysis {
             track_id: track.id,
             path: PathBuf::from(track.path.clone()),
@@ -51,8 +61,9 @@ pub(super) fn start_pending_analysis(state: &mut AppState) -> Task<Message> {
     state.analysing = !state.analysis_queue.is_empty();
 
     if state.analysis_queue.is_empty() {
-        state.settings_notice =
-            Some("Every track of the library already has a tempo and a key.".to_string());
+        state.settings_notice = Some(
+            "Every track of the library already has a tempo, a key and a loudness.".to_string(),
+        );
     }
 
     next_analysis(state)

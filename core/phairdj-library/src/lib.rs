@@ -48,8 +48,16 @@
 //!     more.
 //!   - The cache carries the hash of the content it was computed from.
 //!     A file that changed invalidates the cache on its own.
+//!
+//! The cache of the library:
+//!   - The numbers of the cache are readable: the waveforms with their
+//!     exact size, the phrases and the beatgrids.
+//!   - The waveform cache can be cleared explicitly.  A clear touches
+//!     the waveforms and nothing else: the tracks, the crates, the
+//!     phrases, the beatgrids and the measurements of the user stay.
 
 pub mod beatgrid;
+pub mod cache;
 pub mod camelot;
 pub mod connect;
 pub mod glob;
@@ -67,6 +75,7 @@ pub mod smart_crates_store;
 pub mod waveforms;
 
 pub use beatgrid::BeatgridRecord;
+pub use cache::LibraryCacheStats;
 pub use camelot::{CamelotKey, CamelotLetter};
 pub use connect::{Library, LibraryError};
 pub use import::{

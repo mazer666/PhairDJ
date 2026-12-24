@@ -24,7 +24,7 @@ use iced::futures::channel::mpsc::UnboundedSender;
 use iced::Task;
 use phairdj_core::config::{Diagnostics, Settings};
 use phairdj_core::TrackId;
-use phairdj_library::{ManualCrate, ScanOptions, SmartCrate, Track};
+use phairdj_library::{LibraryCacheStats, ManualCrate, ScanOptions, SmartCrate, Track};
 
 use crate::dj::{DjMessage, DjState};
 use crate::midi::MidiHub;
@@ -34,6 +34,7 @@ mod analysis;
 mod audio_devices;
 mod auto_gain;
 mod boot;
+mod cache;
 mod drop;
 mod hotkeys;
 mod io;
@@ -223,6 +224,21 @@ pub struct AppState {
     pub stems_model_progress: f32,
     /// The message of the last action about the separation model.
     pub stems_model_notice: Option<String>,
+    /// The numbers of the cache of the library.
+    ///
+    /// The numbers are a snapshot: they are read again when the user
+    /// asks for them.
+    pub cache_stats: Option<LibraryCacheStats>,
+    /// The size of the stem cache of the user, in bytes.
+    pub stems_cache_bytes: u64,
+    /// True while the user is asked whether the waveform cache may be
+    /// cleared.
+    ///
+    /// The clear happens in two steps: the button asks first, and only
+    /// the answer of the user removes the waveforms.
+    pub cache_clear_confirmed: bool,
+    /// The message of the last action about the cache of the library.
+    pub cache_notice: Option<String>,
 }
 
 impl AppState {
@@ -269,14 +285,15 @@ impl AppState {
         }
     }
 
-    /// The number of tracks of the library that have no tempo or no key.
+    /// The number of tracks of the library that are not finished yet.
     ///
     /// A track without a key is not finished either: the badge of the
-    /// Camelot wheel and the harmonic filter need it.
+    /// Camelot wheel and the harmonic filter need it.  A track without a
+    /// loudness is not finished either: the auto gain needs it.
     pub fn pending_analysis_count(&self) -> usize {
         self.tracks
             .iter()
-            .filter(|track| track.bpm.is_none() || track.key.is_none())
+            .filter(|track| analysis::needs_analysis(track))
             .count()
     }
 
@@ -512,6 +529,10 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             Task::none()
         }
         Message::AnalysePending => analysis::start_pending_analysis(state),
+        Message::RefreshCacheStats => cache::refresh_stats(state),
+        Message::RequestClearWaveformCache => cache::request_clear(state),
+        Message::CancelClearWaveformCache => cache::cancel_clear(state),
+        Message::ConfirmClearWaveformCache => cache::clear_waveform_cache(state),
         Message::AnalysisFinished {
             track_id,
             path,
@@ -635,6 +656,8 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
 mod analysis_tests;
 #[cfg(test)]
 mod audio_devices_tests;
+#[cfg(test)]
+mod cache_tests;
 #[cfg(test)]
 mod drop_tests;
 #[cfg(test)]

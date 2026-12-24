@@ -144,6 +144,45 @@ milestones. Every entry names the module that carries the behaviour.
   - `apps/desktop/src/dj/macro_studio.rs` — the studio that replays the
     macro the agent fired.
 
+### Added — the phrases, the waveform cache and the management of the cache
+
+The features that give the DJ the phrases of a track, the cached waveform
+of a file and the numbers of the cache the application keeps.
+
+- **The phrases and the section markers (BPM-004, schema version 7)**
+  - `core/phairdj-library/src/phrases.rs` — the table of the phrases: every
+    section keeps its start, its end, its kind and the certainty of its
+    naming. The phrases of a track are replaced as a whole, so a track
+    never carries the phrases of two measurements at the same time.
+
+- **The cached waveform of a file (schema version 8)**
+  - `core/phairdj-library/src/waveforms.rs` — the table of the cached
+    waveforms. The cache carries the hash of the content it was computed
+    from, so a file that changed invalidates its waveform on its own.
+  - `apps/desktop/src/dj/waveform_store.rs` — the studio asks the library
+    for the waveform of the hash it has and gets nothing back when the
+    cached one belongs to another version of the file.
+
+- **The armed macro waits for a phrase (MACRO-003)**
+  - `apps/desktop/src/dj/macro_arm.rs` — a macro that is armed on a deck
+    fires at the next boundary of the track: the start of the next phrase,
+    or the next downbeat of the beatgrid when the track has no phrases.
+    The arming can be taken back at any time.
+
+- **The management of the cache (Library & Waveform Cache)**
+  - `core/phairdj-library/src/cache.rs` — `LibraryCacheStats` and
+    `Library::cache_stats()`: the number of the tracks, of the cached
+    waveforms with their exact size in bytes, of the phrases and of the
+    beatgrids. `Library::clear_waveform_cache()` deletes the rows of the
+    waveforms and nothing else; it answers how many rows it removed.
+  - `apps/desktop/src/app/cache.rs` and
+    `apps/desktop/src/panels/settings/cache.rs` — the new section "Cache &
+    Analysis" of the settings panel: the numbers of the cache, the size of
+    the stem cache, the button "Refresh Stats", the analysis of the tracks
+    that still miss a tempo, a key or a loudness, and the clear of the
+    waveform cache. The clear asks twice — the warning names what stays —
+    so the data of the user is never wiped by accident.
+
 ### Changed — the hot cues of the agent and of the controller
 
 - **The agent bridge reaches the eight hot cues (PLUG-007)**
@@ -158,6 +197,13 @@ milestones. Every entry names the module that carries the behaviour.
   - `apps/desktop/src/midi/profile.rs` — the pads five to eight are bound
     on the notes 53 to 56 of the channel of their deck; no other control
     of the preset shares one of these notes.
+- **A track without a loudness is not finished (MIXER-008)**
+  - `apps/desktop/src/app/analysis.rs` — the rule of the pending analysis
+    now covers the loudness as well: a track is finished when it carries a
+    tempo, a key *and* a loudness measurement. The auto gain needs the
+    loudness, so a track without one is analysed again. The rule lives in
+    one place, so the button of the library panel and the count of the
+    section "Cache & Analysis" cannot drift apart.
 
 ### Security — the separation model and the soft takeover
 

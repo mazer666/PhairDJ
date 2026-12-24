@@ -11,7 +11,8 @@ use std::path::Path;
 use phairdj_core::config::Settings;
 use phairdj_core::TrackId;
 use phairdj_library::{
-    Library, ManualCrate, Query, ScanOptions, ScanReport, SmartCrate, SmartCrateFilter,
+    Library, LibraryCacheStats, ManualCrate, Query, ScanOptions, ScanReport, SmartCrate,
+    SmartCrateFilter,
 };
 
 use super::{LoadedTracks, TRACK_LIST_LIMIT};
@@ -153,4 +154,30 @@ pub fn scan_music_folder(
 /// exactly the file the loader reads.
 pub fn save_settings(settings: &Settings, path: &Path) -> Result<(), String> {
     settings.save_to(path).map_err(|error| error.to_string())
+}
+
+/// Read the numbers of the cache of the library.
+pub fn load_cache_stats(library_path: &Path) -> Result<LibraryCacheStats, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library.cache_stats().map_err(|error| error.to_string())
+}
+
+/// Clear the waveform cache of the library.
+///
+/// Only the waveforms are deleted; the tracks, the crates, the phrases,
+/// the beatgrids and the measurements of the user stay.  The answer is
+/// the number of the removed waveforms.
+pub fn clear_waveform_cache(library_path: &Path) -> Result<usize, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .clear_waveform_cache()
+        .map_err(|error| error.to_string())
+}
+
+/// The size of the stem cache of the user, in bytes.
+///
+/// The size is measured on the disk, because the stems live in files and
+/// not in the database.
+pub fn stems_cache_size(cache_root: &Path) -> u64 {
+    phairdj_stems::paths::cache_size_bytes(&cache_root.join("stems"))
 }
