@@ -710,6 +710,17 @@ Downstream traceability rules:
 
 # 7. Stem separation
 
+### DECK-009 — Quantize mode per deck
+- **Statement.** Every deck shall offer a quantize mode that places the hot cues, the loops and the beat-rolls on the beatgrid of the deck instead of at the position of the press.
+- **Priority.** Preset
+- **Acceptance criteria.**
+  1. The quantize mode can be switched per deck and the state of the deck is visible in the interface.
+  2. A hot cue, a loop or a beat-roll that is triggered while the quantize mode is active is placed on the next boundary of the beatgrid of the deck.
+  3. With the quantize mode switched off, the action stays at the position of the press.
+  4. A controller can switch the quantize mode of a deck.
+- **Verification.** Unit-Test (the placement of the action) plus Integrationstest (the switch on the controller).
+- **Depends on.** DECK-003, DECK-007, BPM-003.
+
 ### STEM-001 — Four-stem local separation
 - **Statement.** The application shall separate an imported track into four stems — vocals, drums, bass and other — using a local model, and shall keep the stems aligned with the original track.
 - **Priority.** Preset
@@ -1744,7 +1755,7 @@ Downstream traceability rules:
 | CORE | 8 | CORE-001 … CORE-008 |
 | PLATFORM | 8 | PLATFORM-001 … PLATFORM-008 |
 | AUDIO | 10 | AUDIO-001 … AUDIO-010 |
-| DECK | 8 | DECK-001 … DECK-008 |
+| DECK | 9 | DECK-001 … DECK-009 |
 | LIB | 9 | LIB-001 … LIB-009 |
 | BPM | 7 | BPM-001 … BPM-007 |
 | STEM | 8 | STEM-001 … STEM-008 |
@@ -1760,7 +1771,7 @@ Downstream traceability rules:
 | DOC | 6 | DOC-001 … DOC-006 |
 | SAMPLER | 1 | SAMPLER-001 … SAMPLER-001 |
 | RECORD | 1 | RECORD-001 … RECORD-001 |
-| **Total** | **137** | |
+| **Total** | **138** | |
 
 
 

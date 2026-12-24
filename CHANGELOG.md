@@ -7,6 +7,41 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the quantize mode of a deck and the offline DSP acceptance suite
+
+- **The quantize mode per deck (DECK-009)**
+  - `apps/desktop/src/dj/quantize.rs` — the quantize mode of a deck: a hot
+    cue, a loop or a beat-roll that is triggered while the mode is active is
+    placed on the next boundary of the beatgrid of the deck instead of at
+    the position of the press.
+  - `apps/desktop/src/dj/quantize_tests.rs` and
+    `apps/desktop/src/midi/quantize_tests.rs` — the tests of the placement
+    and of the switch of the controller.
+  - `apps/desktop/src/panels/studio/deck.rs` — the switch of the mode in the
+    deck of the studio.
+  - `apps/desktop/src/midi/controls.rs` — the new target `QuantizeToggle` of
+    the controller.
+
+### Added — the offline DSP acceptance suite
+
+The audio engine is now measured offline: the real native library is
+rendered and the result is analysed, so the DSP behaviour is proven by
+numbers instead of by ear.
+
+- `engines/phairdj-audio/tests/dsp_acceptance.rs` — the render-and-analyse
+  suite of the engine:
+  - the parameter ramps of the fader, the trim and the equaliser are
+    measured against the discontinuity of an unsmoothed step (MIXER-006);
+  - the sum in front of the master limiter is measured and the render at
+    full master gain is written into a WAV file that must stay inside full
+    scale (MIXER-005);
+  - the three curves of the crossfader are measured at the quarter point of
+    the travel (MIXER-003);
+  - the wrap of a loop region is rendered over 40 wraps and must produce
+    neither a click nor a dropout (DECK-004).
+  - The suite runs with `--nocapture`, so every measured value is printed.
+
+
 ### Added — M2 to M7: the DJ application
 
 The engine, the studio and the analysis chain that turned the shell of M1

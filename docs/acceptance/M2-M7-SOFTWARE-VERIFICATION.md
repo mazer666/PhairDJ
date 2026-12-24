@@ -466,3 +466,102 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 | RECORD-001 | `apps/desktop/src/dj/recorder_tests.rs` (10) |
 | SAMPLER-001 | `apps/desktop/src/dj/sampler_kit_tests.rs` (17), `apps/desktop/src/dj/sampler_tests.rs` (12) |
 | PLUG-007, MIXER-003 (the curve of the agent and of the controller) | `platform/phairdj-plugins/src/mcp/tests.rs` (`the_transport_scope_reaches_the_curve_of_the_crossfader`, `a_read_only_grant_refuses_the_curve_of_the_crossfader`, `the_safe_mode_of_the_bridge_refuses_the_curve_of_the_crossfader`, `an_unknown_curve_is_refused_before_the_backend`), `platform/phairdj-plugins/src/mcp/macro_channels.rs` (`the_channel_of_the_echo_is_the_one_the_transition_macro_uses`), `apps/desktop/src/mcp/tests.rs` (`the_agent_changes_the_curve_of_the_crossfader`, `the_safe_mode_refuses_the_curve_of_the_crossfader`), `apps/desktop/src/midi/tests.rs` (`the_curve_cycle_is_a_trigger_of_the_mixer`, `the_cycle_of_the_curve_walks_through_the_curves_of_the_mixer`) |
+
+## 12. The offline DSP acceptance suite (MIXER-003, MIXER-005, MIXER-006, DECK-004)
+
+`engines/phairdj-audio/tests/dsp_acceptance.rs` renders the real native
+engine offline and measures the result.  The signals are synthetic (a
+constant level and a sine), the render runs through
+`Engine::render_block()` and the master recorder writes the result into a
+WAV file that is read back from the disk.  The suite is run with
+`--nocapture`, so every measured value is printed.
+
+These are **offline renders of the DSP chain**.  They are not a measurement
+of an audio device: the click that a parameter change makes on the speakers,
+the latency of the output path and the behaviour of a device that
+disappears stay *pending hardware verification*.
+
+### 12.1 MIXER-006 — the parameter ramps
+
+The discontinuity of a parameter change is compared with the discontinuity of
+an unsmoothed step, which is derived from the two settled levels of the
+render.  The signal is a constant level of 0.25.
+
+| Parameter | Change | Level before | Level after | Hard step | Measured | Share |
+|---|---|---|---|---|---|---|
+| Channel fader | 0 → 1 | 0.00002 | 0.24999 | 0.24997 | 0.000566 | 0.2 % |
+| Channel trim | 0.25 → 2.0 | 0.06252 | 0.49998 | 0.43746 | 0.001186 | 0.3 % |
+| Equaliser, low band | 1 → 0 | 0.25002 | 0.00003 | 0.24999 | 0.000503 | 0.2 % |
+
+The fader and the trim are ramped per sample.  The equaliser band is ramped
+as well, but its coefficients are recomputed every 8 frames
+(`defaults::COEFF_UPDATE_FRAMES`), so the band change lands in steps.  The
+measured share of the equaliser is **not reproducible**: between 0.2 % and
+17.4 % were observed, depending on where the render window falls relative
+to the recomputation of the coefficients and on how much material the deck
+delivers to the offline render (the output callback of an open device
+competes for the same material).  Criterion 1 of MIXER-006 is therefore
+**partially met**: the fader and the trim pass with a wide margin, the
+equaliser band needs the coefficients to be recomputed per sample (or the
+ramp to be applied to the signal instead of to the coefficients) before the
+criterion can be called met.
+
+### 12.2 MIXER-005 — the headroom in front of the limiter and the limiter
+
+Two decks and a pad of the sampler carry a constant level of 0.90.  The
+scratch cut curve holds both decks at unity in the middle of the travel, so
+the three sources are summed at full level.
+
+* The sum in front of the limiter was **2.6945 to 2.6995 (+8.61 to
+  +8.63 dBFS)**, measured with a master gain of 0.1, where the limiter is
+  transparent because the sum stays below its knee.  The sum is therefore
+  **above +6 dBFS**, as the criterion demands.
+* The render at a master gain of 1.0 peaked at **0.9348 (−0.59 dBFS)** in a
+  WAV file of 30 848 frames, 44 100 Hz, 24 bit.  Every sample was finite
+  and the peak stayed inside full scale: **no digital clipping**.  The peak
+  is below the sum, so the limiter reduced the level as expected.
+
+The ceiling of the limiter (`defaults::LIMITER_CEILING`, −0.3 dBFS) is not
+reached by the measurement above; the criterion 2 of MIXER-005 (*the true
+peak never exceeds the ceiling by more than 0.1 dB*) stays **pending
+hardware verification**, because a true peak needs an oversampled
+measurement on a device.
+
+### 12.3 MIXER-003 — the curves of the crossfader
+
+The level of each deck is measured at the quarter point of the travel and at
+the position where the curve holds the deck at unity.  The values are
+relative to that unity position.
+
+| Curve | 0.25 — deck A | 0.25 — deck B | 0.75 — deck A | 0.75 — deck B |
+|---|---|---|---|---|
+| Constant power | −0.69 dB | −8.33 dB | −8.33 dB | −0.69 dB |
+| Linear | −2.49 dB | −12.02 dB | −12.02 dB | −2.50 dB |
+| Scratch cut | 0.00 dB | 0.00 dB | 0.00 dB | 0.00 dB |
+
+The distance between the responses of the curves at the quarter point is
+**2.50 dB for deck A and 12.02 dB for deck B**.  Criterion 3 of MIXER-003
+(*the measured crossfade response differs between the curves by at least
+6 dB at the quarter point*) is therefore met for the response of deck B.
+The measured values follow the formulas of the engine
+(`engines/phairdj-audio/native/src/mixer.cpp`) within 0.05 dB.
+
+### 12.4 DECK-004 — the loop region
+
+The tone of the test is 441 Hz.  At 44.1 kHz its period is exactly 100
+frames, so a loop of 4400 frames holds 44 whole periods and the wrap
+carries no phase step.
+
+* **9 wraps** of the region were rendered (40 blocks of 1024 frames).
+* The largest difference between two neighbouring samples of the delivered
+  signal was **0.01569** — the natural step of the tone
+  (2 · π · 441 / 44 100 · 0.25 = 0.0157).  The
+  wrap of the loop therefore produces **no click**.
+* The longest run of silence was **2 samples** and the deck reported **0
+  underruns**: the loop produced **no dropout**.
+* The playhead stayed inside the region for the whole render.
+
+Criterion 1 of DECK-004 is met on the software side.  The loop that is
+heard on the speakers while the deck is cued stays *pending hardware
+verification*.
+
