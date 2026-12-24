@@ -9,6 +9,7 @@
 
 pub mod diagnostics;
 pub mod library;
+pub mod library_manual_crates;
 pub mod library_smart_crates;
 pub mod lyrics;
 pub mod settings;

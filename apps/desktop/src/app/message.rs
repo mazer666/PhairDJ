@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use iced::futures::channel::mpsc::UnboundedSender;
 use phairdj_core::config::Settings;
 use phairdj_core::TrackId;
-use phairdj_library::{ScanReport, SmartCrate};
+use phairdj_library::{ManualCrate, ScanReport, SmartCrate};
 
 use crate::analysis::AnalysisOutcome;
 use crate::app::hotkeys::Hotkey;
@@ -51,6 +51,33 @@ pub enum Message {
     BpmMinChanged(String),
     /// The upper bound of the tempo changed.
     BpmMaxChanged(String),
+    /// The name of the manual crate that is about to be written changed.
+    ManualCrateNameChanged(String),
+    /// A manual crate was written with the name of the field.
+    CreateManualCrate,
+    /// A manual crate was chosen.
+    ///
+    /// `None` stands for every track of the library.
+    SelectManualCrate(Option<i64>),
+    /// A manual crate was deleted.
+    DeleteManualCrate(i64),
+    /// A track was added to a manual crate.
+    AddTrackToManualCrate(TrackId),
+    /// A track was removed from a manual crate.
+    RemoveTrackFromManualCrate(TrackId),
+    /// A manual crate was written and the crates were read again.
+    ///
+    /// The write of a crate is answered with the list of the crates, so
+    /// that the chip of the new crate appears with the name it has in
+    /// the database.
+    ManualCrateCreated(Result<Vec<ManualCrate>, String>),
+    /// The manual crates of the library were read again.
+    ManualCratesLoaded(Result<Vec<ManualCrate>, String>),
+    /// The members of a manual crate were read again.
+    ///
+    /// The answer carries the number of the crate, so that the members
+    /// of two crates can never be mixed up.
+    ManualCrateMembersLoaded(Result<(i64, Vec<TrackId>), String>),
     /// The list is sorted by another column.
     SortBy(SortKey),
     /// Reload the track list from the database.

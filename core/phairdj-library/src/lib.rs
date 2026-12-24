@@ -29,6 +29,11 @@
 //!     evaluates those rules when the crate is opened.
 //!   - The Camelot wheel lives here and not in the interface, so that
 //!     the crates and the badges of the keys read the same wheel.
+//!
+//! Manual crates (LIB-006):
+//!   - A manual crate is a named, ordered collection of tracks that the
+//!     user fills by hand; the membership is stored with the tracks and
+//!     is removed with them, so no dangling reference is left behind.
 
 pub mod beatgrid;
 pub mod camelot;
@@ -37,6 +42,8 @@ pub mod glob;
 pub mod hash;
 pub mod import;
 pub mod maintenance;
+pub mod manual_crates;
+pub mod manual_crates_store;
 pub mod migrations;
 pub mod schema;
 pub mod search;
@@ -50,10 +57,12 @@ pub use import::{
     import_file, scan_folder, scan_folder_with_defaults, ImportOutcome, ScanOptions, ScanReport,
 };
 pub use maintenance::{FileIntegrityReport, IntegrityReport};
+pub use manual_crates::ManualCrate;
+pub use manual_crates_store::{apply_v6, SCHEMA_V6};
 pub use migrations::{Migration, MIGRATIONS};
 pub use schema::{
-    apply_v1, apply_v2, AnalysisState, StemsState, Track, CURRENT_VERSION, SCHEMA_V1, SCHEMA_V2,
-    SCHEMA_V3, SCHEMA_V4,
+    apply_v1, apply_v2, apply_v3, apply_v4, AnalysisState, StemsState, Track, CURRENT_VERSION,
+    SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4,
 };
 pub use search::{search, Query};
 pub use smart_crates::{SmartCrate, SmartCrateFilter};

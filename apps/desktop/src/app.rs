@@ -17,13 +17,14 @@
 //!   - every number the user sees comes from the real library, never from
 //!     a placeholder.
 
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 use iced::futures::channel::mpsc::UnboundedSender;
 use iced::Task;
 use phairdj_core::config::{Diagnostics, Settings};
 use phairdj_core::TrackId;
-use phairdj_library::{ScanOptions, SmartCrate, Track};
+use phairdj_library::{ManualCrate, ScanOptions, SmartCrate, Track};
 
 use crate::dj::{DjMessage, DjState};
 use crate::midi::MidiHub;
@@ -37,6 +38,7 @@ mod drop;
 mod hotkeys;
 mod io;
 mod library_filter;
+mod manual_crates;
 mod mcp;
 mod message;
 mod midi;
@@ -140,6 +142,23 @@ pub struct AppState {
     ///
     /// `None` stands for every track of the library.
     pub selected_smart_crate: Option<i64>,
+    /// The manual crates of the library.
+    ///
+    /// The crates are read from the database; the interface only shows
+    /// them and writes them back.
+    pub manual_crates: Vec<ManualCrate>,
+    /// The manual crate the list is filtered by.
+    ///
+    /// `None` stands for every track of the library.
+    pub selected_manual_crate: Option<i64>,
+    /// The name of the manual crate that is about to be written.
+    pub manual_crate_name_input: String,
+    /// The members of the manual crates that were read.
+    ///
+    /// The list of the window is filtered by these numbers; the tracks
+    /// themselves stay in the library.  The membership is kept per crate,
+    /// so that a crate the user returns to is filtered right away.
+    pub manual_crate_members: HashMap<i64, HashSet<TrackId>>,
     /// The lower bound of the tempo, as the user typed it.
     pub bpm_min_input: String,
     /// The upper bound of the tempo, as the user typed it.
@@ -227,6 +246,15 @@ impl AppState {
         self.smart_crates.iter().find(|value| value.id == selected)
     }
 
+    /// The manual crate the list is filtered by.
+    ///
+    /// `None` when every track is shown or when the crate was deleted
+    /// in the meantime.
+    pub fn selected_manual_crate(&self) -> Option<&ManualCrate> {
+        let selected = self.selected_manual_crate?;
+        self.manual_crates.iter().find(|value| value.id == selected)
+    }
+
     /// Filter and sort the loaded tracks.
     pub fn recompute_visible(&mut self) {
         library_filter::recompute_visible(self);
@@ -298,6 +326,39 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             smart_crates::set_bpm_max(state, text);
             Task::none()
         }
+        Message::ManualCrateNameChanged(text) => {
+            manual_crates::set_name(state, text);
+            Task::none()
+        }
+        Message::CreateManualCrate => manual_crates::create(state),
+        Message::SelectManualCrate(id) => manual_crates::select(state, id),
+        Message::DeleteManualCrate(id) => manual_crates::delete(state, id),
+        Message::AddTrackToManualCrate(track) => manual_crates::add_track(state, track),
+        Message::RemoveTrackFromManualCrate(track) => manual_crates::remove_track(state, track),
+        Message::ManualCrateCreated(Ok(crates)) => {
+            manual_crates::take_created_crates(state, crates);
+            Task::none()
+        }
+        Message::ManualCrateCreated(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::ManualCratesLoaded(Ok(crates)) => {
+            manual_crates::take_crates(state, crates);
+            Task::none()
+        }
+        Message::ManualCratesLoaded(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::ManualCrateMembersLoaded(Ok((crate_id, members))) => {
+            manual_crates::take_members(state, crate_id, members);
+            Task::none()
+        }
+        Message::ManualCrateMembersLoaded(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
         Message::SortBy(key) => {
             state.set_sort(key);
             Task::none()
@@ -305,6 +366,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::ReloadLibrary => {
             let path = state.library_path.clone();
             let crates_path = path.clone();
+            let manual_path = path.clone();
             Task::batch([
                 Task::perform(async move { load_tracks(&path) }, Message::TracksLoaded),
                 // The crates are read again: a library that was created
@@ -312,6 +374,12 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                 Task::perform(
                     async move { crate::app::io::load_smart_crates(&crates_path) },
                     Message::SmartCratesLoaded,
+                ),
+                // The manual crates belong to the user and are read from
+                // the same database.
+                Task::perform(
+                    async move { crate::app::io::load_manual_crates(&manual_path) },
+                    Message::ManualCratesLoaded,
                 ),
             ])
         }
@@ -571,6 +639,8 @@ mod audio_devices_tests;
 mod drop_tests;
 #[cfg(test)]
 mod library_filter_tests;
+#[cfg(test)]
+mod manual_crates_tests;
 #[cfg(test)]
 mod midi_tests;
 #[cfg(test)]

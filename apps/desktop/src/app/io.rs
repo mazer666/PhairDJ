@@ -9,7 +9,10 @@
 use std::path::Path;
 
 use phairdj_core::config::Settings;
-use phairdj_library::{Library, Query, ScanOptions, ScanReport, SmartCrate, SmartCrateFilter};
+use phairdj_core::TrackId;
+use phairdj_library::{
+    Library, ManualCrate, Query, ScanOptions, ScanReport, SmartCrate, SmartCrateFilter,
+};
 
 use super::{LoadedTracks, TRACK_LIST_LIMIT};
 
@@ -64,6 +67,71 @@ pub fn delete_smart_crate(library_path: &Path, id: i64) -> Result<Vec<SmartCrate
         .map_err(|error| error.to_string())?;
     library
         .list_smart_crates()
+        .map_err(|error| error.to_string())
+}
+
+/// Read the manual crates of the library.
+pub fn load_manual_crates(library_path: &Path) -> Result<Vec<ManualCrate>, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library.list_crates().map_err(|error| error.to_string())
+}
+
+/// Create a manual crate and read the crates of the library again.
+pub fn create_manual_crate(library_path: &Path, name: &str) -> Result<Vec<ManualCrate>, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .create_crate(name)
+        .map_err(|error| error.to_string())?;
+    library.list_crates().map_err(|error| error.to_string())
+}
+
+/// Delete a manual crate and read the crates of the library again.
+pub fn delete_manual_crate(library_path: &Path, id: i64) -> Result<Vec<ManualCrate>, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .delete_crate(id)
+        .map_err(|error| error.to_string())?;
+    library.list_crates().map_err(|error| error.to_string())
+}
+
+/// Read the members of a manual crate.
+pub fn load_manual_crate_members(
+    library_path: &Path,
+    crate_id: i64,
+) -> Result<Vec<TrackId>, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .list_crate_track_ids(crate_id)
+        .map_err(|error| error.to_string())
+}
+
+/// Add a track to a manual crate and read the members of the crate again.
+pub fn add_track_to_manual_crate(
+    library_path: &Path,
+    crate_id: i64,
+    track_id: TrackId,
+) -> Result<Vec<TrackId>, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .add_track_to_crate(crate_id, track_id)
+        .map_err(|error| error.to_string())?;
+    library
+        .list_crate_track_ids(crate_id)
+        .map_err(|error| error.to_string())
+}
+
+/// Remove a track from a manual crate and read the members again.
+pub fn remove_track_from_manual_crate(
+    library_path: &Path,
+    crate_id: i64,
+    track_id: TrackId,
+) -> Result<Vec<TrackId>, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .remove_track_from_crate(crate_id, track_id)
+        .map_err(|error| error.to_string())?;
+    library
+        .list_crate_track_ids(crate_id)
         .map_err(|error| error.to_string())
 }
 

@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use phairdj_core::config::{self, Diagnostics, DirectoryPurpose, ResolvedDirectory, Settings};
-use phairdj_library::{Library, Query, SmartCrate, Track};
+use phairdj_library::{Library, ManualCrate, Query, SmartCrate, Track};
 
 use super::{locate_config_file, AppState, Panel, TRACK_LIST_LIMIT};
 use crate::dj::{audio_configuration, DjState};
@@ -129,6 +129,7 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     let mut tracks: Vec<Track> = Vec::new();
     let mut track_count: i64 = 0;
     let mut smart_crates: Vec<SmartCrate> = Vec::new();
+    let mut manual_crates: Vec<ManualCrate> = Vec::new();
 
     match Library::open(&paths.library_db) {
         Ok(library) => {
@@ -152,6 +153,15 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
                 Ok(found) => smart_crates = found,
                 Err(error) => {
                     warnings.push(format!("The smart crates could not be read ({error})."))
+                }
+            }
+            // The manual crates belong to the user; they are read at the
+            // start as well, so that the chips of the library panel are
+            // there before the user asks for them.
+            match library.list_crates() {
+                Ok(found) => manual_crates = found,
+                Err(error) => {
+                    warnings.push(format!("The manual crates could not be read ({error})."))
                 }
             }
         }
@@ -260,6 +270,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         sort_key: SortKey::Title,
         smart_crates,
         selected_smart_crate: None,
+        manual_crates,
+        selected_manual_crate: None,
+        manual_crate_name_input: String::new(),
+        manual_crate_members: std::collections::HashMap::new(),
         bpm_min_input: String::new(),
         bpm_max_input: String::new(),
         track_count,

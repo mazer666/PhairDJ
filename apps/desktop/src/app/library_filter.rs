@@ -57,6 +57,16 @@ pub fn recompute_visible(state: &mut AppState) {
         visible.retain(|track| crate_.matches(track));
     }
 
+    // The members of a manual crate: the library owns the membership, so
+    // the window only knows the numbers of the tracks that are in it.
+    // A crate whose membership was not read yet holds no visible track.
+    if let Some(crate_id) = state.selected_manual_crate {
+        match state.manual_crate_members.get(&crate_id) {
+            Some(members) => visible.retain(|track| members.contains(&track.id)),
+            None => visible.clear(),
+        }
+    }
+
     if state.harmonic_filter {
         let references = state.dj.deck_keys();
         visible = model::filter_tracks_harmonically(&visible, &references);

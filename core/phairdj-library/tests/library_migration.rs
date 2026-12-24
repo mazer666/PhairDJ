@@ -266,3 +266,85 @@ fn the_migration_succeeds_after_the_fault_is_removed() {
     let library = Library::open(&path).expect("open after repair");
     assert_eq!(library.count().expect("count"), 1);
 }
+
+/// A database at version 5, written by the build before the manual
+/// crates existed.
+fn version_five_database(path: &std::path::Path) {
+    let conn = rusqlite::Connection::open(path).expect("open");
+    conn.execute_batch(phairdj_library::SCHEMA_V1)
+        .expect("schema v1");
+    phairdj_library::apply_v2(&conn).expect("schema v2");
+    conn.execute_batch(phairdj_library::SCHEMA_V3)
+        .expect("schema v3");
+    phairdj_library::apply_v4(&conn).expect("schema v4");
+    phairdj_library::apply_v5(&conn).expect("schema v5");
+    conn.execute(
+        "INSERT INTO tracks (id, path, imported_at, analysis_state, stems_state)
+         VALUES ('77777777-8888-9999-aaaa-bbbbbbbbbbbb', '/music/v5.flac', 9, 'pending', 'pending')",
+        [],
+    )
+    .expect("insert");
+    conn.execute_batch(
+        "INSERT INTO schema_version (version) VALUES (5);
+         PRAGMA user_version = 5;",
+    )
+    .expect("version");
+}
+
+#[test]
+fn a_database_at_version_five_is_migrated_to_the_current_version() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let path = dir.path().join("library.db");
+    version_five_database(&path);
+
+    let library = Library::open(&path).expect("open");
+
+    assert_eq!(library.count().expect("count"), 1);
+    let user_version: i64 = rusqlite::Connection::open(&path)
+        .expect("open")
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .expect("user version");
+    assert_eq!(user_version, CURRENT_VERSION);
+    assert_eq!(CURRENT_VERSION, 6);
+}
+
+#[test]
+fn the_migration_to_version_six_keeps_the_data_of_version_five() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let path = dir.path().join("library.db");
+    version_five_database(&path);
+
+    let library = Library::open(&path).expect("open");
+
+    // The tracks of the user are still there.
+    assert_eq!(library.count().expect("count"), 1);
+    let tracks = library.recent(10).expect("recent");
+    assert_eq!(tracks[0].path, "/music/v5.flac");
+
+    // The smart crates of the user are still there as well.
+    let smart_crates = library.list_smart_crates().expect("the crates are listed");
+    assert!(!smart_crates.is_empty(), "the smart crates must survive");
+
+    // The new tables exist and are empty.
+    assert!(library.list_crates().expect("listed").is_empty());
+}
+
+#[test]
+fn the_migration_to_version_six_creates_the_tables_of_the_manual_crates() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let path = dir.path().join("library.db");
+    version_five_database(&path);
+
+    Library::open(&path).expect("open");
+
+    let conn = rusqlite::Connection::open(&path).expect("open");
+    let tables: Vec<String> = conn
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .expect("prepare")
+        .query_map([], |row| row.get(0))
+        .expect("query")
+        .collect::<rusqlite::Result<Vec<String>>>()
+        .expect("rows");
+    assert!(tables.contains(&"crates".to_string()), "{tables:?}");
+    assert!(tables.contains(&"crate_tracks".to_string()), "{tables:?}");
+}

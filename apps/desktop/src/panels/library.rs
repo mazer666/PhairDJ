@@ -23,6 +23,7 @@ use crate::app::{AppState, Message};
 use crate::camelot;
 use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
 use crate::model::{self, SortKey};
+use crate::panels::library_manual_crates;
 use crate::panels::library_smart_crates;
 use crate::theme::{self, StatusBadge, TOKENS};
 
@@ -46,6 +47,8 @@ const STATE_WIDTH: f32 = 100.0;
 const LOAD_A_WIDTH: f32 = 34.0;
 /// The width of the button that loads a track onto deck B.
 const LOAD_B_WIDTH: f32 = 34.0;
+/// The width of the button that adds the track to a crate.
+const CRATE_WIDTH: f32 = 58.0;
 
 /// The library panel.
 pub fn view(state: &AppState) -> Element<'_, Message> {
@@ -104,9 +107,18 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
 
     let report = scan_report(state);
 
-    let mut crate_column = column![library_smart_crates::crate_chips(state)]
-        .spacing(6)
-        .width(Length::Fill);
+    // The manual crates of the user come first: they are the crates the
+    // user filled by hand.  The smart crates follow.
+    let mut crate_column = column![
+        library_manual_crates::crate_row(state),
+        library_smart_crates::crate_chips(state),
+    ]
+    .spacing(6)
+    .width(Length::Fill);
+
+    if let Some(hint) = library_manual_crates::crate_hint(state) {
+        crate_column = crate_column.push(hint);
+    }
 
     if let Some(hint) = library_smart_crates::crate_hint(state) {
         crate_column = crate_column.push(hint);
@@ -245,6 +257,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
             LOAD_A_WIDTH + LOAD_B_WIDTH + 8.0,
             TOKENS.text_muted
         ),
+        cell("Crate".to_string(), CRATE_WIDTH, TOKENS.text_muted),
     ]
     .spacing(8);
 
@@ -275,6 +288,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
             ),
             badge_cell(track.analysis_state, STATE_WIDTH),
             load_cell(track),
+            crate_cell(state, track),
         ]
         .spacing(8);
 
@@ -330,6 +344,29 @@ fn load_cell(track: &Track) -> Element<'static, Message> {
     row![load_a, load_b]
         .spacing(4)
         .width(Length::Fixed(LOAD_A_WIDTH + LOAD_B_WIDTH + 4.0))
+        .into()
+}
+
+/// The cell that holds the button that adds the track to a crate.
+///
+/// Inside a crate the button removes the track from it again, so the
+/// user does not have to leave the crate to take a track out of it.
+fn crate_cell(state: &AppState, track: &Track) -> Element<'static, Message> {
+    let message = if state.selected_manual_crate.is_some() {
+        Message::RemoveTrackFromManualCrate(track.id)
+    } else {
+        Message::AddTrackToManualCrate(track.id)
+    };
+    let label = if state.selected_manual_crate.is_some() {
+        "- Crate"
+    } else {
+        "+ Crate"
+    };
+
+    button(text(label).size(10).color(TOKENS.text_muted))
+        .on_press(message)
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(CRATE_WIDTH))
         .into()
 }
 
