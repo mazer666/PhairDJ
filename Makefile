@@ -3,7 +3,7 @@
 # Every target mirrors what the CI runs, so a developer can reproduce the
 # gate locally before pushing.
 
-.PHONY: ci ci-rust fmt lint test test-native structure licenses audit docs build run clean
+.PHONY: ci ci-rust fmt lint test test-native structure licenses audit docs build run package-macos clean
 
 export PHAIRDJ_AUDIO_LIB_DIR := $(CURDIR)/engines/phairdj-audio/native/build
 export LD_LIBRARY_PATH := $(CURDIR)/engines/phairdj-audio/native/build
@@ -62,6 +62,13 @@ build:
 run:
 	cargo run -p phairdj-desktop
 
+# Build the standalone macOS application bundle (PLATFORM-002).
+# The bundle is target/package/PhairDJ.app and starts from the Finder
+# without DYLD_LIBRARY_PATH.
+package-macos:
+	bash scripts/package-macos.sh
+
 clean:
 	cargo clean
 	rm -rf engines/phairdj-audio/native/build
+	rm -rf target/package
