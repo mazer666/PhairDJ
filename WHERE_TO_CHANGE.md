@@ -207,10 +207,17 @@ a latency measurement on the reference machine
   `apps/desktop/src/panels/studio/deck/loops.rs` and
   `apps/desktop/src/panels/studio/deck/mixer.rs` — the effect rack, the cue
   pads, the beat-roll pads, the auto loop and the mixer strip of a deck
+- `apps/desktop/src/panels/studio/deck/header.rs` — the readouts above the
+  platter of a deck: the beat counter, the time of the track and the pill
+  that names the deck with the focus
+- `apps/desktop/src/panels/studio/ending_alert.rs` — the alert of the mixer
+  about the deck whose track ends soon, and the gesture that rescues the set
+- `apps/desktop/src/panels/library.rs` — the load button of a track: it
+  loads onto the deck that has the focus
 - `apps/desktop/src/panels/studio/macros.rs` — the strip of the transition
   macros
 - `apps/desktop/src/panels/studio/quick_library.rs` — the compact library of
-  the studio
+  the studio; its load button loads onto the deck that has the focus
 - `apps/desktop/src/dj.rs` — the studio: two decks and the mixer, driven by
   the real engine
 - `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
@@ -319,7 +326,18 @@ accessibility review
   the platter of a deck: the LEDs of the beat counter, the bar number and
   the time of the track
 - `apps/desktop/src/panels/studio/ending_alert.rs` — the alert of the
-  mixer about the deck whose track ends soon
+  mixer about the deck whose track ends soon, and the *BLEND* gesture that
+  rescues the set
+- `apps/desktop/src/dj/focus.rs` — the focused deck of the studio: the deck
+  the next action belongs to (`focused_deck`, `focused_deck_label()`,
+  `set_focused_deck()`, `toggle_focused_deck()` and the notice of a refused
+  deck)
+- `apps/desktop/src/dj/macro_transition.rs` — the built-in transitions
+  (*Cut*, *Echo Out*, *Filter Sweep*, *SmoothBlend*) and the **rescue
+  blend** (`rescue_blend()`): the blend into the other deck because a track
+  runs out
+- `apps/desktop/src/dj/messages.rs` — the messages of the studio, among them
+  `RescueBlend`, `SetFocusedDeck` and `ToggleFocusedDeck`
 - `apps/desktop/src/dj/hot_cues.rs` — the eight hot cue pads of a deck, in
   two banks of four
 - `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes
@@ -401,6 +419,9 @@ walkthrough with a real audio device and a second pair of ears
 - `apps/desktop/src/dj/macros.rs` — the recording and the firing in the
   studio
 - `apps/desktop/src/dj/macro_controls.rs` — the controls that a macro drives
+- `apps/desktop/src/dj/macro_transition.rs` — the built-in transitions of the
+  mixer and the **rescue blend**: the blend into the other deck that the
+  track-ending alert offers
 - `apps/desktop/src/panels/studio/macros.rs` — the strip of the macros
 
 **Mandatory steps**
@@ -780,7 +801,8 @@ in the same change
 - `config/keymap.toml` — the shipped bindings and the intent-string format
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
-  and the takeover behaviour
+  and the takeover behaviour (among them `FocusDeckToggle`, the target that
+  moves the focus to the other deck)
 - `apps/desktop/src/midi/control_map.rs` — the binding of the notes and the
   continuous controls of a controller to those targets
 - `apps/desktop/src/midi/hub.rs` — the hub: the device session, the
@@ -799,6 +821,7 @@ in the same change
 - `apps/desktop/src/app/midi.rs` — what the window does with the events of
   the controller
 - `apps/desktop/src/app/hotkeys.rs` — the keyboard shortcuts of the studio
+  (among them `Tab`, which moves the focus from one deck to the other)
 - `apps/desktop/src/panels/settings.rs` — the presentation of the mapping
   and the MIDI learn action
 - `apps/desktop/src/panels/settings/midi.rs` — the mapping table, the learn

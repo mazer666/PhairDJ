@@ -42,6 +42,48 @@ marked `-alpha`, `-beta` or `-rc`.
   - `apps/desktop/src/dj/time_display.rs` — the text of the alert and the
     decision that a deck ends soon.
 
+### Added — the actionable track-ending alert (the rescue blend)
+
+The alert that names the deck whose track ends soon now carries the gesture
+that rescues the set: one click starts the other deck and sweeps the
+crossfader over to it.
+
+- `apps/desktop/src/dj/macro_transition.rs` — the **rescue blend**
+  (`rescue_blend()`): the deck that ends is the deck that leaves, the other
+  deck starts when it waits, and the blend is anchored to the playhead of the
+  deck that ends.  A deck that waits without a track is refused with a
+  notice — the studio does not pretend that a blend into an empty deck is a
+  blend.
+- `apps/desktop/src/panels/studio/ending_alert.rs` — the badge of the deck
+  whose track ends soon now stands above the gesture: "BLEND → B" when the
+  other deck waits with a track, "LOAD B — NO TRACK ON B" when it does not.
+  The gesture is never offered when it cannot run.
+- `apps/desktop/src/dj/messages.rs` — the message `RescueBlend`.
+- `apps/desktop/src/dj/focus_tests.rs` — the tests of the rescue.
+
+### Added — the focused deck of the studio
+
+The studio has two decks and one pair of hands: the deck that has the focus
+is the deck the DJ works with.  The focus is a property of the session, not
+a setting of the user, and it starts on deck A.
+
+- `apps/desktop/src/dj/focus.rs` — the focused deck (`focused_deck()`,
+  `focused_deck_label()`, `set_focused_deck()`, `toggle_focused_deck()`).  A
+  deck the studio does not have is refused, so a wrong message cannot move
+  the focus onto a deck that is not there.
+- `apps/desktop/src/app/hotkeys.rs` — the key `Tab` moves the focus to the
+  other deck.  `Tab` carries no text, so it never steals a character of the
+  search field.
+- `apps/desktop/src/midi/controls.rs` — the new target `FocusDeckToggle` of
+  the controller.
+- `apps/desktop/src/panels/studio/deck/header.rs` — the pill in the header
+  of a deck names the deck with the focus.
+- `apps/desktop/src/panels/library.rs` and
+  `apps/desktop/src/panels/studio/quick_library.rs` — the load button of a
+  track loads onto the deck that has the focus.
+- `apps/desktop/src/dj/focus_tests.rs` and `apps/desktop/src/midi/focus_tests.rs`
+  — the tests of the focus.
+
 ### Added — the quantize mode of a deck and the offline DSP acceptance suite
 
 - **The quantize mode per deck (DECK-009)**

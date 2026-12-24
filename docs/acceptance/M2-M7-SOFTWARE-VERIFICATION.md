@@ -10,17 +10,19 @@
   controller is closed by the evidence of §11. Every criterion that depends on real hardware is listed
   in §9 as **PENDING HARDWARE VERIFICATION** and is *not* claimed as accepted. The owner has not
   signed §10; per `docs/acceptance/README.md` §3.2 rule 2 a record without the owner sign-off has the
-  status *pending*, not *accepted*.
-- **Date:** 2026-12-24
+  status *pending*, not *accepted*. The re-verification of **25 December 2026** found **two flaky
+  failures of the offline DSP suite** (§13, findings 1 and 2, severity S2); the Rust workspace suite is
+  therefore **not** claimed as green.
+- **Date:** 2026-12-25
 - **Baseline version:** 0.1
-- **Branch / commit:** `main` @ `9f5d0339ce1b7ad0705ff395a023b8accc3b52ec` — **the working tree of this
-  record carries one uncommitted change** (`core/phairdj-library/tests/search_perf_10k.rs`, the
-  1 000-query sample count of PERF-006, criterion 1). Per `docs/acceptance/README.md` §4 rule 4 the
-  evidence of §11.1 was produced by a build that is not committed; the owner commits before this
-  record becomes evidence of a release.
+- **Branch / commit:** `main` @ `45408bd39c4c20d74ddd5f808b7560b11b0a8e14` — **the working tree of this
+  record carries the uncommitted documentation change** (`WHERE_TO_CHANGE.md`, `CHANGELOG.md` and this
+  record). The source code of the evidence of §11 is the committed state of `45408bd`; per
+  `docs/acceptance/README.md` §4 rule 4 the owner commits the change and this record together before
+  the record becomes evidence of a release.
 - **Build:** `cargo 1.100.1 (3acc79c0c 2026-11-05)`, `rustc 1.100.1 (20ddd0171 2026-11-25)`, debug
   profile for the Rust suites, `Release` profile for the native engine; GoogleTest v1.15.2 fetched at
-  configure time
+  configure time; CMake 4.5.2, AppleClang 21.0.0
 - **Protocol:** [`README.md`](README.md) — the sections below follow the mandatory form of §3; §0 and
   §11 are additions, no section was removed or reordered.
 
@@ -79,7 +81,7 @@ Every statement of this record carries one of these classes. They are never mixe
 | Manual crates: membership, order, persistence, removal with the track | `core/phairdj-library/src/manual_crates.rs`, `manual_crates_store.rs`, `core/phairdj-library/tests/library_manual_crates.rs` | **PASSED:** 15 tests of `library_manual_crates.rs`, 2 in-file tests of `manual_crates.rs` |
 | Smart crates: stored rules, evaluation to a member list, JSON round trip | `core/phairdj-library/src/smart_crates.rs`, `smart_crates_store.rs`, `smart_crates_tests.rs` | **PASSED:** 25 tests of `smart_crates_tests.rs` |
 | The crate surfaces of the shell (manual and smart) | `apps/desktop/src/app/manual_crates.rs`, `smart_crates.rs`, `apps/desktop/src/panels/library_*.rs` | **PASSED:** 14 + 13 tests of the two `*_crates_tests.rs` modules |
-| The channel trim of the engine (0.25 … 2.0, pre-EQ, pre-cue) | `engines/phairdj-audio/src/mixer.rs`, `engines/phairdj-audio/native/src/deck_chain.cpp`, `native/src/engine_defaults.hpp` | **PASSED:** 7 native tests of `Trim.*` (139/139 native tests green) and 10 tests of `apps/desktop/src/dj/trim_tests.rs` |
+| The channel trim of the engine (0.25 … 2.0, pre-EQ, pre-cue) | `engines/phairdj-audio/src/mixer.rs`, `engines/phairdj-audio/native/src/deck_chain.cpp`, `native/src/engine_defaults.hpp` | **PASSED:** 7 native tests of `Trim.*` (170/170 native tests green) and 10 tests of `apps/desktop/src/dj/trim_tests.rs` |
 | The BS.1770-4 loudness measurement (LUFS, sample peak, true peak) | `engines/phairdj-audio/native/src/loudness.{hpp,cpp}`, `engines/phairdj-audio/src/loudness.rs` | **PASSED:** 10 native tests of `LoudnessTest.*` / `LoudnessAbiTest.*` |
 | The loudness based auto gain | `engines/phairdj-audio/src/loudness.rs`, `apps/desktop/src/dj/auto_gain.rs`, `core/phairdj-core/src/config/auto_gain.rs` | **PASSED:** 9 in-file tests of `loudness.rs`, 8 of `auto_gain_tests.rs`, 9 of `config/auto_gain/tests.rs` |
 | The loudness columns of the library (schema v4) | `core/phairdj-library/src/schema.rs`, `core/phairdj-library/tests/library_loudness.rs` | **PASSED:** 7 tests of `library_loudness.rs` |
@@ -98,6 +100,8 @@ Every statement of this record carries one of these classes. They are never mixe
 | The recording of the master mix into a WAV file (RECORD-001) | `apps/desktop/src/dj/recorder.rs`, `engines/phairdj-audio/src/recorder.rs` | **PASSED:** 10 tests of `dj/recorder_tests.rs` — a real engine writes a readable 24-bit WAV file on the disk. The **mix of a live session** is **pending hardware verification** (§9) |
 | The kit of the performance sampler (SAMPLER-001) | `apps/desktop/src/dj/sampler_kit.rs` | **PASSED:** 17 tests of `dj/sampler_kit_tests.rs` — the kit is written atomically, private to the user, a symbolic link in its place is refused and the pads are restored at the start of the application. The **choke group heard by ear** is **pending hardware verification** (§9) |
 | The tool `set_crossfader_curve` of the agent bridge and the target `CrossfaderCurveCycle` of the MIDI controller (PLUG-007, MIXER-003, MIDI-007) | `platform/phairdj-plugins/src/mcp/tools.rs`, `apps/desktop/src/mcp/backend.rs`, `apps/desktop/src/midi/controls.rs` | **PASSED:** the tool is refused by the read-only grant and by the safe mode, the refusal is audited, an unknown curve is refused before the backend; the target of the controller walks through the three curves of the mixer |
+| The actionable track-ending alert and the **rescue blend** (the blend into the other deck) | `apps/desktop/src/dj/macro_transition.rs` (`rescue_blend`), `apps/desktop/src/panels/studio/ending_alert.rs`, `apps/desktop/src/dj/messages.rs` (`RescueBlend`) | **PASSED:** 4 tests of `apps/desktop/src/dj/focus_tests.rs` — the rescue starts the deck that comes in and blends over to it, it blends into the other deck of the ending deck, a deck without a track is refused and a deck that is not there is refused. The **audible** result of the rescue is **pending hardware verification** (§9) |
+| The focused deck of the studio (`focused_deck`, the key `Tab`, the target `FocusDeckToggle`) | `apps/desktop/src/dj/focus.rs`, `apps/desktop/src/app/hotkeys.rs`, `apps/desktop/src/midi/controls.rs`, `apps/desktop/src/panels/studio/deck/header.rs`, `apps/desktop/src/panels/library.rs` | **PASSED:** 4 tests of `apps/desktop/src/dj/focus_tests.rs`, 2 of `apps/desktop/src/app/hotkeys_tests.rs` and 2 of `apps/desktop/src/midi/focus_tests.rs` — the focus starts on deck A, the key and the target of the controller move it to the other deck, and a deck that does not exist cannot take the focus |
 | **Not delivered:** the Rust replacement of the C++ engine (M3) | — | **not implemented** — `engines/phairdj-audio/native/` still exists and the C ABI is still the boundary (`engines/phairdj-audio/src/ffi.rs`) |
 | **Not delivered:** the macro editor, the transition modes, the sample-accurate replay (MACRO-004, MACRO-005, MACRO-006) | — | **not implemented** — no editor, no mode concept, no engine-clock scheduler (§9) |
 | **Not delivered:** the model weights and their licence in the repository (STEM-003, criterion 4) | `LICENSES/` | **not implemented** — `LICENSES/` holds only `AGPL-3.0-or-later.txt`; the weights are downloaded on demand (§9) |
@@ -110,8 +114,8 @@ Every statement of this record carries one of these classes. They are never mixe
 
 | # | Requirement | Acceptance criterion (observable state + threshold) | Result | Evidence |
 |---|---|---|---|---|
-| 1 | **AC-M2-01** | the native engine builds from a clean checkout on macOS and on Linux, and `ctest` reports | **PASS** (macOS half) | `cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native -DCMAKE_BUILD_TYPE=Release` → configure and build green on macOS 27.3 / AppleClang 21; `ctest` → **100 % tests passed out of 139**. The Linux half is **not testable in this environment** (no Linux machine here). |
-| 2 | **AC-M2-02** | the safe Rust façade exposes load, play, pause, cue, seek, fader, EQ and crossfader; no C++ type leaks | **PASS** (by test) | `Abi.EqualiserAndFilterSettersValidateTheirArguments`, `Abi.LoopRefusesAnEmptyRegion`, `Abi.NewFunctionsHandleANullEngine`, `EngineLifecycle.CreateAndDestroy`, `DeckControl.PlayPauseOnEmptyDeckIsNoOp`, `DeckControl.LoadNonexistentFileReturnsIo`, `Cue.SetAndJumpToACuePoint`, `Loop.PlaybackRepeatsTheRegionAndStaysInsideIt`, `Mixer.FaderAndCrossfaderAreNoOp` — 139/139 native tests green; the façade is `engines/phairdj-audio/src/lib.rs`, the raw declarations `engines/phairdj-audio/src/ffi.rs` |
+| 1 | **AC-M2-01** | the native engine builds from a clean checkout on macOS and on Linux, and `ctest` reports | **PASS** (macOS half) | `cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native -DCMAKE_BUILD_TYPE=Release` → configure and build green on macOS 27.3 / AppleClang 21; `ctest` → **100 % tests passed out of 170**. The Linux half is **not testable in this environment** (no Linux machine here). |
+| 2 | **AC-M2-02** | the safe Rust façade exposes load, play, pause, cue, seek, fader, EQ and crossfader; no C++ type leaks | **PASS** (by test) | `Abi.EqualiserAndFilterSettersValidateTheirArguments`, `Abi.LoopRefusesAnEmptyRegion`, `Abi.NewFunctionsHandleANullEngine`, `EngineLifecycle.CreateAndDestroy`, `DeckControl.PlayPauseOnEmptyDeckIsNoOp`, `DeckControl.LoadNonexistentFileReturnsIo`, `Cue.SetAndJumpToACuePoint`, `Loop.PlaybackRepeatsTheRegionAndStaysInsideIt`, `Mixer.FaderAndCrossfaderAreNoOp` — 170/170 native tests green; the façade is `engines/phairdj-audio/src/lib.rs`, the raw declarations `engines/phairdj-audio/src/ffi.rs` |
 | 3 | **AC-M2-03** | the measurement harness produces a reproducible latency figure with the method documented | **PARTIAL** | `engines/phairdj-audio/benches/latency.rs` is the harness (criterion, `harness = false`) and documents its method, but it **panics without an audio device** (`panic!("Requires audio device to benchmark latency")`); it was **not run** here. The real PortAudio round-trip latency is **pending hardware verification** (§9). |
 | 4 | **AC-M2-04** | buffer sizes 64, 128 and 256 and the sample rate are selectable at runtime | **not measured** | The setters exist and are validated by `Abi.NewFunctionsHandleANullEngine` and the device tests; **no test covers the selection of the three buffer sizes**, and no run against a device was possible. |
 | 5 | **AC-M2-05** | a four-hour continuous session with zero underruns | **not measured** | `Underrun.CounterIncreasesWhenTheBufferRunsDry` proves the *counter*, not a four-hour session. A four-hour run is **pending hardware verification** (§9). |
@@ -230,7 +234,8 @@ criterion is in `REQUIREMENTS.md`; the numbers below are the criterion numbers o
 
 - Architecture boundaries respected (build-contract check): **yes** — `bash scripts/validate-repo.sh` (§11.3) reports every structural check green, including the layer direction `core` → `formats` → `engines` → `platform` → `apps` and the native audio façade.
 - Licence and third-party notice check: **yes** — every source file carries `SPDX-License-Identifier: AGPL-3.0-or-later`; the gate of `scripts/validate-repo.sh` reports it. `THIRD_PARTY.md` was audited against the manifests on 24 December 2026.
-- Tests green (unit, integration): **yes** for the Rust workspace (§11.2) and for the native suite (§11.1: **139 of 139** native tests green).
+- Tests green (unit, integration): **yes** for the native suite (§11.1: **170 of 170** native tests green) and **no** for the Rust workspace as it stands: the run of 25 December 2026 ends at **1 629 passed, 2 failed, 0 ignored**, and both failures are **not deterministic** — they are the two flaky targets of §13, finding 1. The suite is green in two of three repetitions, so the failures are not evidence of a regression, but they are also not closed.
+- The lint and the format of the same run: **yes** — `cargo clippy --workspace --all-targets -- -D warnings` and `cargo fmt --all -- --check` are green (§11.5.1).
 - Coverage targets met (QA-001): **not measured** — no coverage target is defined in the repository yet; the CI uploads a coverage report to Codecov without a gate.
 - Schema migration and versioning checked: **yes** — `library_migration.rs` (the chain to the current version, the idempotence, the refusal of a newer version), `the_migration_to_the_version_six_keeps_the_data_of_version_five`, `the_migration_to_version_six_creates_the_tables_of_the_manual_crates`; the macro store carries a version and refuses an unknown one.
 - Non-goals absent (CORE-004): **yes** — the CLAP host and the JavaScript sandbox are empty modules with a licence header and are named as such in `THIRD_PARTY.md`; no placeholder pretends to be a feature.
@@ -363,6 +368,7 @@ a guarantee for other hosts (`README.md` §4 rule 3).
 | 12 | PERF-006 C4, MIDI-005 C4 | **No `cargo bench` step runs in CI** (`.github/workflows/ci.yml` has no bench job, the Makefile has no bench target) | A latency regression does not fail the pipeline | A bench job on the reference hosts | M8 |
 | 13 | MIXER-008 C4 | The absolute agreement of the loudness measurement is asserted with 0.4 LU and 0.5 LU, not the 0.1 LU of the criterion | — | A test signal with the 0.1 LU tolerance | M2 |
 | 14 | The record itself | The evidence of §11 was produced by a build that is **not committed** (`README.md` §4 rule 4) | — | The owner commits the change and the record together | — |
+| 15 | MIXER-003, MIXER-006 (the offline DSP suite) | The offline DSP suite and the crossfader curve test are **flaky**: they fail when the filler thread of the engine has not delivered material in time, and the comparison of a 100 ms ramp with a 10 ms ramp is measured under different conditions | The gate of the DSP chain cannot be trusted as a release gate: a red run is not a regression and a green run is not a proof | The deterministic filling of the offline render and the correction of the pre-roll of the ramp comparison (§13, findings 1 and 2) | M2 |
 
 ---
 
@@ -373,13 +379,19 @@ a guarantee for other hosts (`README.md` §4 rule 3).
 - **QA** (ROLE-05): every statement of this record was checked against a named test, a named command or an
   explicit *not measured* / *not implemented*; no number was written that was not produced by a run of
   §11; the hardware criteria were kept apart from the software ones and none of them is claimed.
+  **The re-verification of 25 December 2026 found two flaky failures of the offline DSP suite and
+  wrote them down as S2 (§13, findings 1 and 2); the record does not claim that the Rust workspace
+  suite is green.**
 - **Docs Lead** (ROLE-07): the coverage table of `REQUIREMENT-COVERAGE.md` was updated in the same
   change; the index of the records was updated; the identifiers of `REQUIREMENTS.md` and of the table
-  stay identical (135 identifiers).
+  stay identical (135 identifiers). `WHERE_TO_CHANGE.md` and `CHANGELOG.md` were brought up to date
+  with the rescue blend and the focused deck in the same change.
 - **Product & Requirements** (ROLE-01): **the divergence of MACRO-007 (limitation 1) needs a decision**
   before the macro milestone can be accepted; the requirement text and the implemented behaviour differ.
-- **Audio Engine** (ROLE-04): the native suite is green (139/139) and the measurement of §4 was taken
-  with the documented method; the real-device figures remain **not measured**.
+- **Audio Engine** (ROLE-04): the native suite is green (170/170) and the measurement of §4 was taken
+  with the documented method; the real-device figures remain **not measured**. The two S2 findings of
+  §13 concern the *test* of the engine, not the engine itself, and belong to the Audio Engine
+  Engineer.
 - **Security** (ROLE-06): the new data paths, the opt-in paths and the negative tests of §7 are
   covered; the model download with its digest and its explicit consent is the only network path of the
   wave.
@@ -392,27 +404,146 @@ a guarantee for other hosts (`README.md` §4 rule 3).
 ### 11.1 The native engine suite
 
 ```
-$ cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native \
-        -DCMAKE_BUILD_TYPE=Release -DPHAIRDJ_FETCH_GTEST=ON
-$ cmake --build engines/phairdj-audio/native/build --parallel 2
+$ make test-native
+$ cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native -DCMAKE_BUILD_TYPE=Release
+$ cmake --build engines/phairdj-audio/native/build --parallel
 $ cd engines/phairdj-audio/native/build && ctest --output-on-failure
 …
-100% tests passed out of 139
-Total Test time (real) =  15.72 sec
+100% tests passed out of 170
+Total Test time (real) =  17.54 sec
 ```
 
 ### 11.2 The Rust workspace suite
 
 ```
-$ DYLD_LIBRARY_PATH="$PWD/engines/phairdj-audio/native/build" cargo test --workspace --jobs 2
+$ PHAIRDJ_AUDIO_LIB_DIR="$PWD/engines/phairdj-audio/native/build" \
+  DYLD_LIBRARY_PATH="$PWD/engines/phairdj-audio/native/build" \
+  cargo test --workspace -- --test-threads=1
 ```
 
-The result of this run is recorded in the table of §11.5 together with the number of tests per target.
+The result of this run is recorded in the table of §11.2.1 together with the number of tests per
+target; the state of the tree it was produced from is in §11.5.
+
+#### 11.2.1 The counts of the run of 2026-12-25
+
+The command above **aborts at the first failing test target**, so the complete picture was produced
+with a second, identical run plus `--no-fail-fast`.  The numbers below are the observed ones; no
+number was estimated.
+
+| Crate | Test target | Passed | Failed | Ignored |
+|---|---|---:|---:|---:|
+| `phairdj-audio` | `unittests src/lib.rs` | 16 | 0 | 0 |
+| `phairdj-audio` | `tests/dsp_acceptance.rs` | 3 | **1** | 0 |
+| `phairdj-audio` | `tests/m2_bridge.rs` | 37 | 0 | 0 |
+| `phairdj-audio` | `tests/m4_analysis.rs` | 10 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_loudness.rs` | 5 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_recorder.rs` | 5 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_sampler.rs` | 8 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_slip.rs` | 5 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_xfader_curve.rs` | 4 | **1** | 0 |
+| `phairdj-audio` | `tests/waveform_file.rs` | 4 | 0 | 0 |
+| `phairdj-core` | `unittests src/lib.rs` | 118 | 0 | 0 |
+| `phairdj-core` | `tests/api_contract.rs` | 3 | 0 | 0 |
+| `phairdj-core` | `tests/schema_contract.rs` | 11 | 0 | 0 |
+| `phairdj-desktop` | `unittests src/main.rs` | 776 | 0 | 0 |
+| `phairdj-library` | `unittests src/lib.rs` | 125 | 0 | 0 |
+| `phairdj-library` | `tests/library_beatgrid.rs` | 21 | 0 | 0 |
+| `phairdj-library` | `tests/library_contract.rs` | 7 | 0 | 0 |
+| `phairdj-library` | `tests/library_crud.rs` | 16 | 0 | 0 |
+| `phairdj-library` | `tests/library_hot_cues.rs` | 12 | 0 | 0 |
+| `phairdj-library` | `tests/library_loudness.rs` | 7 | 0 | 0 |
+| `phairdj-library` | `tests/library_maintenance.rs` | 7 | 0 | 0 |
+| `phairdj-library` | `tests/library_manual_crates.rs` | 14 | 0 | 0 |
+| `phairdj-library` | `tests/library_migration.rs` | 13 | 0 | 0 |
+| `phairdj-library` | `tests/library_permissions.rs` | 3 | 0 | 0 |
+| `phairdj-library` | `tests/library_phrases.rs` | 12 | 0 | 0 |
+| `phairdj-library` | `tests/library_scan.rs` | 18 | 0 | 0 |
+| `phairdj-library` | `tests/library_search.rs` | 11 | 0 | 0 |
+| `phairdj-library` | `tests/library_waveforms.rs` | 9 | 0 | 0 |
+| `phairdj-library` | `tests/search_perf_10k.rs` | 1 | 0 | 0 |
+| `phairdj-lyrics` | `unittests src/lib.rs` | 50 | 0 | 0 |
+| `phairdj-macros` | `unittests src/lib.rs` | 106 | 0 | 0 |
+| `phairdj-macros` | `tests/macro_flow.rs` | 7 | 0 | 0 |
+| `phairdj-midi` | `unittests src/lib.rs` | 17 | 0 | 0 |
+| `phairdj-plugins` | `unittests src/lib.rs` | 76 | 0 | 0 |
+| `phairdj-plugins` | `unittests src/bin/phairdj-mcp.rs` | 0 | 0 | 0 |
+| `phairdj-plugins` | `tests/mcp_bridge.rs` | 23 | 0 | 0 |
+| `phairdj-plugins` | `tests/mcp_macro_tools.rs` | 3 | 0 | 0 |
+| `phairdj-plugins` | `tests/mcp_stdio.rs` | 22 | 0 | 0 |
+| `phairdj-plugins` | `tests/mcp_stdio_binary.rs` | 4 | 0 | 0 |
+| `phairdj-stems` | `unittests src/lib.rs` | 39 | 0 | 0 |
+| doc-tests | `phairdj_stems` | 1 | 0 | 0 |
+| doc-tests | `phairdj_audio`, `phairdj_core`, `phairdj_library`, `phairdj_lyrics`, `phairdj_macros`, `phairdj_midi`, `phairdj_plugins` | 0 | 0 | 0 |
+| **Total** | | **1 629** | **2** | **0** |
+
+The two failures are **not deterministic**: they belong to the offline DSP suite and to the crossfader
+curve test of the engine, and both depend on the material the background filler thread of the engine
+delivers in time.  Three consecutive runs of the two targets were made; the first run failed
+(`the_crossfader_curves_are_separated_at_the_quarter_point` and
+`the_parameter_changes_are_ramped_and_not_stepped`), the second and the third passed completely
+(4/4 and 5/5).  The finding is written down in §13.
 
 ### 11.3 The structural gate
 
 ```
 $ bash scripts/validate-repo.sh
+…
+ok    layer present: core
+ok    layer present: engines
+ok    layer present: formats
+ok    layer present: platform
+ok    layer present: apps
+ok    all source files carry the AGPL licence header
+ok    the desktop shell has no web view dependency
+ok    no TypeScript or JavaScript sources
+ok    no retired identifier prefix in code or configuration
+ok    no file name carries the retired identifier prefix
+ok    no retired product name in code or configuration
+WARN  engines/phairdj-audio/native/include/phairdj_engine.h has      738 lines (target is at most 600)
+WARN  engines/phairdj-audio/native/src/deck.cpp has      667 lines (target is at most 600)
+WARN  engines/phairdj-audio/native/src/engine_dsp.cpp has      625 lines (target is at most 600)
+WARN  engines/phairdj-audio/native/tests/mixer_dsp_test.cpp has      801 lines (target is at most 600)
+WARN  engines/phairdj-audio/src/ffi.rs has      673 lines (target is at most 600)
+WARN  engines/phairdj-audio/tests/dsp_acceptance.rs has      899 lines (target is at most 600)
+ok    version consistent: 0.1.0
+
+All structural checks passed.
+```
+
+The gate is **green**; the six warnings name the files that are longer than the
+target of `CODE-001` (600 lines).  The hard maximum is 900 lines, and
+`engines/phairdj-audio/tests/dsp_acceptance.rs` is at **899** — one line of
+headroom (§13, finding 3).
+
+### 11.3.1 The lint, the format and the licences
+
+```
+$ PHAIRDJ_AUDIO_LIB_DIR="$PWD/engines/phairdj-audio/native/build" \
+  cargo clippy --workspace --all-targets -- -D warnings
+…
+    Finished `dev` profile [optimized + debuginfo] target(s) in 2.37s
+
+$ cargo fmt --all -- --check
+(no output — no diff)
+
+$ cargo deny check licenses
+warning[license-not-encountered]: license was not encountered
+  ┌─ /Users/volker/Documents/Repos/PhairDJ/deny.toml:9:6
+  │
+9 │     "AGPL-3.0-or-later",
+  │      ━━━━━━━━━━━━━━━━━ unmatched license allowance
+warning[license-not-encountered]: license was not encountered
+   ┌─ /Users/volker/Documents/Repos/PhairDJ/deny.toml:20:6
+   │
+20 │     "CC0-1.0",
+   │      ━━━━━━━ unmatched license allowance
+warning[license-not-encountered]: license was not encountered
+   ┌─ /Users/volker/Documents/Repos/PhairDJ/deny.toml:18:6
+   │
+18 │     "Unicode-DFS-2016",
+   │      ━━━━━━━━━━━━━━━━ unmatched license allowance
+
+licenses ok
 ```
 
 ### 11.4 The two measurements of §4
@@ -444,10 +575,23 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 | Property | Value |
 |---|---|
 | Branch | `main` |
-| Commit | `9f5d0339ce1b7ad0705ff395a023b8accc3b52ec` |
-| Working tree | **one uncommitted change** — `core/phairdj-library/tests/search_perf_10k.rs` |
-| Date of the runs | 24 December 2026 |
+| Commit | `45408bd39c4c20d74ddd5f808b7560b11b0a8e14` |
+| Working tree | **the uncommitted documentation change of this record** — `WHERE_TO_CHANGE.md`, `CHANGELOG.md`, `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md`. No source file of the workspace is modified |
+| Date of the runs | 25 December 2026 |
 | Machine | Apple M5, 10 cores, 32 GiB, macOS 27.3 |
+| Rust | `cargo 1.100.1`, `rustc 1.100.1` |
+| Native toolchain | CMake 4.5.2, AppleClang 21.0.0, GoogleTest v1.15.2 |
+
+### 11.5.1 The result of every gate of the run of 2026-12-25
+
+| Gate | Command | Result |
+|---|---|---|
+| The native engine | `make test-native` | **PASS** — `100% tests passed out of 170`, 17.54 s |
+| The Rust workspace | `cargo test --workspace -- --test-threads=1` | **FAIL** — the run aborted at `tests/dsp_acceptance.rs` (1 of 4 failed); with `--no-fail-fast` the suite ends at **1 629 passed, 2 failed, 0 ignored** (§11.2.1) |
+| The lint | `cargo clippy --workspace --all-targets -- -D warnings` | **PASS** — no warning on any of the nine crates |
+| The format | `cargo fmt --all -- --check` | **PASS** — no diff |
+| The licences | `cargo deny check licenses` | **PASS** — `licenses ok`; three *unmatched licence allowance* warnings (`AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016` — allowances that no dependency carries) |
+| The structure | `bash scripts/validate-repo.sh` | **PASS** — `All structural checks passed.`; six warnings on the length of a file (§13, finding 3) |
 
 ### 11.6 The software evidence per requirement
 
@@ -466,6 +610,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 | RECORD-001 | `apps/desktop/src/dj/recorder_tests.rs` (10) |
 | SAMPLER-001 | `apps/desktop/src/dj/sampler_kit_tests.rs` (17), `apps/desktop/src/dj/sampler_tests.rs` (12) |
 | PLUG-007, MIXER-003 (the curve of the agent and of the controller) | `platform/phairdj-plugins/src/mcp/tests.rs` (`the_transport_scope_reaches_the_curve_of_the_crossfader`, `a_read_only_grant_refuses_the_curve_of_the_crossfader`, `the_safe_mode_of_the_bridge_refuses_the_curve_of_the_crossfader`, `an_unknown_curve_is_refused_before_the_backend`), `platform/phairdj-plugins/src/mcp/macro_channels.rs` (`the_channel_of_the_echo_is_the_one_the_transition_macro_uses`), `apps/desktop/src/mcp/tests.rs` (`the_agent_changes_the_curve_of_the_crossfader`, `the_safe_mode_refuses_the_curve_of_the_crossfader`), `apps/desktop/src/midi/tests.rs` (`the_curve_cycle_is_a_trigger_of_the_mixer`, `the_cycle_of_the_curve_walks_through_the_curves_of_the_mixer`) |
+| The rescue blend and the focused deck (new in `45408bd`, no requirement ID of its own yet) | `apps/desktop/src/dj/focus_tests.rs` (8), `apps/desktop/src/app/hotkeys_tests.rs` (2 of 3), `apps/desktop/src/midi/focus_tests.rs` (2) |
 
 ## 12. The offline DSP acceptance suite (MIXER-003, MIXER-005, MIXER-006, DECK-004)
 
@@ -493,6 +638,14 @@ render.  The signal is a constant level of 0.25.
 | Channel trim | 0.25 → 2.0 | 0.06252 | 0.49998 | 0.43746 | 0.001186 | 0.3 % |
 | Equaliser, low band | 1 → 0 | 0.25002 | 0.00003 | 0.24999 | 0.000503 | 0.2 % |
 
+The same three cases were measured again on **25 December 2026** (the run of §11.2.1):
+
+| Parameter | Change | Level before | Level after | Hard step | Measured | Share |
+|---|---|---|---|---|---|---|
+| Channel fader | 0 → 1 | 0.00000 | 0.24999 | 0.24999 | 0.000565 | 0.2 % |
+| Channel trim | 0.25 → 2 | 0.06250 | 0.49998 | 0.43748 | 0.000989 | 0.2 % |
+| Equaliser, low band | 1 → 0 | 0.25000 | 0.00003 | 0.24997 | 0.000503 | 0.2 % |
+
 The fader and the trim are ramped per sample.  The equaliser band is ramped
 as well, but its coefficients are recomputed every 8 frames
 (`defaults::COEFF_UPDATE_FRAMES`), so the band change lands in steps.  The
@@ -505,6 +658,17 @@ competes for the same material).  Criterion 1 of MIXER-006 is therefore
 equaliser band needs the coefficients to be recomputed per sample (or the
 ramp to be applied to the signal instead of to the coefficients) before the
 criterion can be called met.
+
+The test carries **one further assertion** that compares a ramp of 100 ms with
+a ramp of 10 ms: *"a longer ramp must measure a smaller discontinuity"*.  In
+the run of 25 December 2026 it failed with **15.55 %** for the long ramp
+against **0.23 %** for the short one; in the two following runs of the same
+target it passed.  The measurement window of the helper is 8 192 frames
+(≈ 170 ms at 48 kHz) while the pre-roll in front of it is 8 blocks
+(≈ 85 ms) — **shorter than the 100 ms smoothing time**.  The level "before" of
+the long ramp is therefore taken while the fader is still moving, the
+denominator of the share is too small and the comparison is not made between
+equal conditions.  The finding is written down in §13.
 
 ### 12.2 MIXER-005 — the headroom in front of the limiter and the limiter
 
@@ -546,6 +710,13 @@ The distance between the responses of the curves at the quarter point is
 The measured values follow the formulas of the engine
 (`engines/phairdj-audio/native/src/mixer.cpp`) within 0.05 dB.
 
+The same measurement is run a second time by
+`engines/phairdj-audio/tests/dsp_acceptance.rs`
+(`the_crossfader_curves_are_separated_at_the_quarter_point`) and a third
+time by `engines/phairdj-audio/tests/m5_xfader_curve.rs`
+(`the_three_curves_shape_the_output_differently`).  Both are **not
+deterministic** — see §13, finding 1.
+
 ### 12.4 DECK-004 — the loop region
 
 The tone of the test is 441 Hz.  At 44.1 kHz its period is exactly 100
@@ -564,4 +735,28 @@ carries no phase step.
 Criterion 1 of DECK-004 is met on the software side.  The loop that is
 heard on the speakers while the deck is cued stays *pending hardware
 verification*.
+
+---
+
+## 13. The findings of the re-verification of 25 December 2026
+
+The whole software gate was run again on the tree of `45408bd`.  The native
+engine (170/170), the lint, the format, the licences and the structure gate
+are green.  The Rust workspace suite ended with **two failures**, and both of
+them are **not deterministic**.  The findings are written down as they were
+observed.  **No source file of the workspace was touched by this change**:
+the fix belongs to the Audio Engine Engineer, not to the documentation.
+
+| # | Severity | Finding | Evidence | Impact | Remedy |
+|---|---|---|---|---|---|
+| 1 | **S2** | The offline DSP suite and the crossfader curve test of the engine depend on the real-time scheduling of the filler thread: they fail when the deck has not delivered material in time. | Three consecutive runs of `tests/dsp_acceptance.rs` and `tests/m5_xfader_curve.rs`: run 1 failed (`the_crossfader_curves_are_separated_at_the_quarter_point`, `the_parameter_changes_are_ramped_and_not_stepped`), runs 2 and 3 passed completely (4/4 and 5/5).  In the run of the whole workspace `the_three_curves_shape_the_output_differently` failed with *"constant power 0 and linear 0 must differ"* — **both** curves measured 0, i.e. no material at all. | A green pipeline does not mean that the DSP gate is met, and a red pipeline does not mean a regression.  The gate cannot be trusted as a release gate as it is. | The offline render is filled deterministically (a deterministic source instead of the background filler thread), or the measurement waits for the material with a deadline instead of a fixed number of blocks. |
+| 2 | **S2** | The assertion that compares a ramp of 100 ms with a ramp of 10 ms measures the two ramps under different conditions: the pre-roll in front of the measurement (8 blocks ≈ 85 ms) is **shorter than the 100 ms smoothing time**, so the level "before" of the long ramp is taken while the fader still moves and the denominator of the share is too small. | `engines/phairdj-audio/tests/dsp_acceptance.rs:503` — *"a longer ramp must measure a smaller discontinuity, got 15.5531 % and 0.2260 %"* | The assertion fails about a measurement artefact, not about the engine; the evidence of MIXER-006 depends on it. | The pre-roll is at least as long as the smoothing time under test, or the share is normalised on the settled levels of the same ramp. |
+| 3 | **S1** | `engines/phairdj-audio/tests/dsp_acceptance.rs` has **899 lines**; the hard maximum of `CODE-001` is 900 lines. | `bash scripts/validate-repo.sh` → `WARN engines/phairdj-audio/tests/dsp_acceptance.rs has 899 lines (target is at most 600)` | The next line that is added fails the structural gate. | The suite is split into two files (the measurements and the helpers), which also serves finding 1. |
+| 4 | **S1** | Three licence allowances of `deny.toml` match no dependency: `AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016`. | `cargo deny check licenses` → three `license-not-encountered` warnings, `licenses ok` | The allow list names licences that are not in the dependency set; a licence that arrives later is allowed without a decision of the Security Engineer. | The allow list is reduced to the licences the dependency set really carries, or every allowance carries a comment with the reason it is kept. |
+| 5 | **S1** | No test of the workspace is marked as flaky, and the pipeline runs the suite once. | §11.2.1, §11.5.1 | A single flaky failure blocks the pipeline, and a developer cannot tell a flaky test from a regression. | A documented list of the flaky tests and a job that repeats the two targets of finding 1 and reports them separately. |
+
+**Severity** follows the scale of `QUALITY.md` §10 (S1 … S4).  Finding 1 and
+finding 2 are **S2**: they block the acceptance of the evidence of MIXER-003
+and MIXER-006 that this record carries.  No finding of S3 or S4 was observed
+in this run.
 
