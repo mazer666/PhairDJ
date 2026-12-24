@@ -19,6 +19,7 @@ mod app;
 mod camelot;
 mod dj;
 mod drop;
+mod mcp;
 mod midi;
 mod model;
 mod panels;

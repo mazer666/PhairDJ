@@ -23,6 +23,8 @@ use crate::dj::{
 use crate::midi::MidiCommand;
 use crate::theme::{self, StatusBadge, TOKENS};
 
+mod mcp;
+
 /// The sample rates the user can choose for the audio stream.
 const SAMPLE_RATE_CHOICES: [u32; 3] = [44_100, 48_000, 96_000];
 
@@ -108,6 +110,11 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         audio_section(state),
         text("MIDI").size(15).color(TOKENS.text_bright).into(),
         midi_section(state),
+        text("MCP Agent Bridge")
+            .size(15)
+            .color(TOKENS.text_bright)
+            .into(),
+        mcp::view(state),
     ];
 
     if let Some(notice) = state.settings_notice.as_ref() {
@@ -435,10 +442,7 @@ fn chip_row(choices: Vec<(String, bool, Message)>, width: f32) -> Element<'stati
     row(buttons).spacing(6).into()
 }
 
-/// The MIDI section of the settings panel.
-///
-/// The section lists the devices of the system, lets the user read the
-/// list again and open the session of a device.
+/// The section of the MIDI devices.
 fn midi_section(state: &AppState) -> Element<'_, Message> {
     let toolbar = row![
         button(text("Refresh").size(13))

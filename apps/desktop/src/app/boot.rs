@@ -185,6 +185,20 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // settings panel reads them again when the user asks for it.
     let output_devices = phairdj_audio::list_output_devices();
 
+    // The agent bridge: the audit log lives in the user data directory
+    // next to the library of the user.  A log that cannot be written
+    // does not stop the application; the calls are still audited for
+    // the session.
+    let mcp = match crate::mcp::McpBridge::new(&user_data_dir, &paths.library_db) {
+        Ok(bridge) => bridge,
+        Err(error) => {
+            warnings.push(format!(
+                "The audit log of the agent could not be prepared ({error}). The log stays in memory."
+            ));
+            crate::mcp::McpBridge::in_memory(&user_data_dir, &paths.library_db)
+        }
+    };
+
     let mut state = AppState {
         music_root: PathBuf::new(),
         music_root_input: settings.library.music_root.clone(),
@@ -213,6 +227,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         panel: Panel::Studio,
         busy: false,
         dump_path: None,
+        // The bridge of the agent starts in the default-deny mode: no
+        // tool is reachable until the user grants an access.
+        mcp,
+        mcp_audit_export: None,
         hovered_track: None,
         // The studio starts its own engine; a machine without an audio
         // device gets a studio without sound, never a crash.  The

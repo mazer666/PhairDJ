@@ -295,6 +295,16 @@ impl McpBridge {
         &self.policy
     }
 
+    /// Replace the policy of the bridge.
+    ///
+    /// The host grants the permissions of the user; the bridge keeps its
+    /// rate limiter, its audit log and its backend, so the change of the
+    /// policy does not lose the history of the calls and does not interrupt
+    /// a running session (SEC-005 criterion 1).
+    pub fn set_policy(&mut self, policy: McpPolicy) {
+        self.policy = policy;
+    }
+
     /// The audit log of the bridge.
     pub fn audit_log(&self) -> &AuditLog {
         &self.audit_log
@@ -500,79 +510,5 @@ fn now_ms() -> u64 {
         .unwrap_or(0)
 }
 
-// ---------------------------------------------------------------------------
-// Tests
-// ---------------------------------------------------------------------------
-
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_default_limiter_allows_ten_calls_per_second() {
-        let limiter = RateLimiter::default();
-        assert_eq!(limiter.limit(), DEFAULT_REQUESTS_PER_SECOND);
-        assert_eq!(limiter.window_ms(), DEFAULT_RATE_LIMIT_WINDOW_MS);
-    }
-
-    #[test]
-    fn the_limiter_refuses_the_eleventh_call_inside_the_window() {
-        let mut limiter = RateLimiter::new(3, 1_000);
-        for second in 0..3 {
-            assert!(limiter.check("client", second * 100).is_ok());
-        }
-        let error = limiter.check("client", 300).expect_err("too many");
-        assert!(matches!(error, McpError::RateLimited { limit: 3, .. }));
-    }
-
-    #[test]
-    fn the_window_slides() {
-        let mut limiter = RateLimiter::new(2, 1_000);
-        assert!(limiter.check("client", 0).is_ok());
-        assert!(limiter.check("client", 100).is_ok());
-        assert!(limiter.check("client", 200).is_err());
-        // After a second the first calls have left the window.
-        assert!(limiter.check("client", 1_000).is_ok());
-        assert!(limiter.check("client", 1_100).is_ok());
-    }
-
-    #[test]
-    fn every_client_has_its_own_window() {
-        let mut limiter = RateLimiter::new(1, 1_000);
-        assert!(limiter.check("first", 0).is_ok());
-        assert!(limiter.check("second", 0).is_ok());
-        assert!(limiter.check("first", 10).is_err());
-    }
-
-    #[test]
-    fn the_error_codes_are_stable() {
-        assert_eq!(
-            McpError::UnknownTool { name: "x".into() }.code(),
-            "unknown_tool"
-        );
-        assert_eq!(
-            McpError::PermissionDenied {
-                tool: "x".into(),
-                scope: "read_only".into()
-            }
-            .code(),
-            "permission_denied"
-        );
-        assert_eq!(
-            McpError::RateLimited {
-                limit: 10,
-                window_ms: 1000
-            }
-            .code(),
-            "rate_limited"
-        );
-        assert_eq!(
-            McpError::InvalidArgs {
-                tool: "x".into(),
-                message: "y".into()
-            }
-            .code(),
-            "invalid_arguments"
-        );
-    }
-}
+mod tests;

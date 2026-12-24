@@ -37,6 +37,7 @@ mod drop;
 mod hotkeys;
 mod io;
 mod library_filter;
+mod mcp;
 mod midi;
 mod panel;
 mod paths;
@@ -137,6 +138,10 @@ pub enum Message {
     ExportDiagnosticDump,
     /// The diagnostic dump was written.
     DiagnosticDumpExported(Result<PathBuf, String>),
+    /// The access the user granted to the agent.
+    McpAccessSelected(crate::mcp::McpAccess),
+    /// Write the audit log of the agent into a text file.
+    ExportMcpAuditLog,
     /// The mouse entered the row of a track.
     HoverTrackEntered(TrackId),
     /// The mouse left the row of a track.
@@ -253,6 +258,13 @@ pub struct AppState {
     pub busy: bool,
     /// The file the last diagnostic dump was written to.
     pub dump_path: Option<PathBuf>,
+    /// The bridge of the agent.
+    ///
+    /// The bridge starts in the default-deny mode: no tool is reachable
+    /// until the user grants an access (SEC-005 criterion 1).
+    pub mcp: crate::mcp::McpBridge,
+    /// The file the audit log of the agent was written into.
+    pub mcp_audit_export: Option<PathBuf>,
     /// The track whose row is under the mouse.
     pub hovered_track: Option<TrackId>,
     /// The DJ studio: two decks, the mixer and the audio engine.
@@ -526,13 +538,20 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
 
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
 
+            // The agent bridge: the studio carries out the actions of
+            // the agent itself, so the engine and the interface never
+            // disagree.  The view of the studio is published for the
+            // next call of an agent.
+            let agent = state.mcp.apply_actions(&mut state.dj).map(Message::Dj);
+            state.mcp.publish_view(&state.dj);
+
             // The tempo and the key of an analysed track belong into the
             // list, not only onto the deck.
             if let Some((track_id, result, key)) = outcome {
                 analysis::apply_deck_analysis(state, track_id, result, key);
             }
 
-            task
+            Task::batch([task, agent])
         }
         Message::Hotkey(hotkey) => {
             // A shortcut is only a shortcut of the studio; the window
@@ -541,6 +560,8 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
 
             crate::dj::update(&mut state.dj, message).map(Message::Dj)
         }
+        Message::McpAccessSelected(access) => mcp::handle_access_selected(state, access),
+        Message::ExportMcpAuditLog => mcp::handle_export_audit_log(state),
         Message::HoverTrackLeft(track) => {
             // The row is only cleared when it is still the hovered one:
             // moving up the list enters the next row before it leaves

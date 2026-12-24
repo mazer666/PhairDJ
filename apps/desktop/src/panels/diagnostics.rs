@@ -152,6 +152,32 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         &state.midi.bindings().len().to_string(),
     ));
 
+    let mut agent: Vec<Element<'static, Message>> = vec![text("Agent bridge (MCP)")
+        .size(15)
+        .color(TOKENS.text_bright)
+        .into()];
+    agent.push(info_row("Access mode", state.mcp.access().label()));
+    agent.push(info_row(
+        "Safe mode",
+        if state.mcp.safe_mode() {
+            "on — the tools that move the decks are out of reach"
+        } else {
+            "off — the transport tools are reachable"
+        },
+    ));
+    agent.push(info_row(
+        "Reachable tools",
+        &tool_list(state.mcp.reachable_tools()),
+    ));
+    agent.push(info_row(
+        "Audited calls",
+        &state.mcp.audit_entry_count().to_string(),
+    ));
+    agent.push(info_row(
+        "Audit log",
+        &optional_path(state.mcp.audit_log_path()),
+    ));
+
     let export = row![
         button(text("Export diagnostic report").size(13))
             .on_press(Message::ExportDiagnosticDump)
@@ -175,6 +201,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         column(configuration).spacing(4),
         column(engines).spacing(4),
         column(midi).spacing(4),
+        column(agent).spacing(4),
         column(library).spacing(4),
         export
     ]
@@ -301,4 +328,16 @@ fn optional_path(path: Option<&std::path::Path>) -> String {
         Some(path) => path.display().to_string(),
         None => "not found".to_string(),
     }
+}
+
+/// The tools the agent may call, as a readable list.
+///
+/// An empty list means that the bridge is in the default-deny mode and
+/// that no tool is reachable at all.
+fn tool_list(tools: Vec<&'static str>) -> String {
+    if tools.is_empty() {
+        return "none — the bridge is in the default-deny mode".to_string();
+    }
+
+    tools.join(", ")
 }
