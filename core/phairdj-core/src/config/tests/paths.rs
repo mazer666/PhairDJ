@@ -19,3 +19,13 @@ fn the_recordings_folder_of_the_user_is_an_absolute_path() {
         "the recordings folder must be named after its purpose"
     );
 }
+
+#[test]
+fn the_settings_path_lies_inside_the_user_config_directory() {
+    let report = diagnostics().expect("diagnostics");
+    assert!(report.settings_path.starts_with(&report.user_config_dir));
+    assert_eq!(
+        report.settings_path.file_name().expect("file name"),
+        "settings.toml"
+    );
+}

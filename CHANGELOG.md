@@ -271,6 +271,30 @@ the recording in its name and is never changed by the application again.
     application when the machine has no music folder. The folder appears
     when the first recording starts.
 
+### Added — the curves of the crossfader
+
+The crossfader of the mixer no longer blends the two decks in one fixed way:
+the DJ chooses the curve of the blend and the choice is remembered.
+
+- **The curves of the crossfader (MIXER-003)**
+  - `core/phairdj-core/src/config/crossfader_curve.rs` — the curve of the
+    crossfader as a setting of the user: the constant-power curve, the
+    linear blend and the scratch cut.  The name of the curve lives in
+    `config/defaults.toml` and in `config/schema.json`; a settings file
+    of an older build does not name it and is read with the constant-power
+    curve.
+  - `apps/desktop/src/dj/crossfader.rs` — the curve of the session: it is
+    given to the engine when the application starts and again whenever
+    the audio streams are opened anew, so a new engine mixes the same
+    way the old one did.
+  - `apps/desktop/src/panels/studio/crossfader.rs` — the three pills
+    POWER, LINEAR and CUT under the crossfader of the mixer; the pill of
+    the curve that is active carries the accent of the interface.
+  - `apps/desktop/src/panels/settings.rs` — the curve of the crossfader
+    in the section "Audio" of the settings, next to the sample rate and
+    the buffer size.  The curve applies live and is written into the
+    settings file right away.
+
 ### Changed — the hot cues of the agent and of the controller
 
 - **The agent bridge reaches the eight hot cues (PLUG-007)**

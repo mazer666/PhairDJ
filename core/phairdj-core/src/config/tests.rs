@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod crossfader_curve;
 mod fallback_bpm;
 mod paths;
 mod version;
@@ -531,16 +532,6 @@ fn the_diagnostics_permissions_are_octal_text() {
             "the permissions must be octal text: {entry:?}"
         );
     }
-}
-
-#[test]
-fn the_settings_path_lies_inside_the_user_config_directory() {
-    let report = diagnostics().expect("diagnostics");
-    assert!(report.settings_path.starts_with(&report.user_config_dir));
-    assert_eq!(
-        report.settings_path.file_name().expect("file name"),
-        "settings.toml"
-    );
 }
 
 #[test]

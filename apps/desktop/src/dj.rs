@@ -27,7 +27,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use iced::Task;
-use phairdj_audio::{Engine, EqBand, StereoLevels};
+use phairdj_audio::{CrossfaderCurve, Engine, EqBand, StereoLevels};
 use phairdj_core::config::AutoGainSettings;
 use phairdj_core::StemsSettings;
 
@@ -37,6 +37,7 @@ pub use audio_config::{
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use commands::EngineCommand;
+pub use crossfader::{config_curve, curve_label, curve_name, engine_curve};
 pub use engine_status::EngineStatus;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use loaded_track::LoadedTrack;
@@ -116,6 +117,12 @@ pub struct DjState {
     waveform_requests: [waveform::WaveformCell; 2],
     /// The mixer.
     mixer: MixerState,
+    /// The curve the crossfader follows (MIXER-003).
+    ///
+    /// The curve belongs to the session of the user: it comes from the
+    /// settings at the start of the application and is sent to the engine
+    /// again whenever the audio streams are opened anew.
+    crossfader_curve: CrossfaderCurve,
     /// The performance sampler: four pads of short samples.
     sampler: SamplerState,
     /// The file the kit of the performance sampler is written to.
@@ -480,6 +487,7 @@ mod beatgrid;
 mod commands;
 mod constructors;
 mod content_id;
+mod crossfader;
 mod engine_status;
 mod fx;
 mod handles;
@@ -525,6 +533,8 @@ mod beatgrid_tests;
 mod content_id_tests;
 #[cfg(test)]
 mod controls_tests;
+#[cfg(test)]
+mod crossfader_tests;
 #[cfg(test)]
 mod cue_tests;
 #[cfg(test)]

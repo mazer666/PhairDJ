@@ -17,7 +17,7 @@ use phairdj_core::config::{self, Diagnostics, DirectoryPurpose, ResolvedDirector
 use phairdj_library::{Library, ManualCrate, Query, SmartCrate, Track};
 
 use super::{locate_config_file, AppState, Panel, TRACK_LIST_LIMIT};
-use crate::dj::{audio_configuration, DjState};
+use crate::dj::{audio_configuration, engine_curve, DjState};
 use crate::model::SortKey;
 
 /// The paths the start-up needs.
@@ -252,6 +252,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     let pitch_range_pct = settings.audio.pitch_range_pct;
     let mut dj = DjState::with_audio(&audio, pitch_range_pct);
     warnings.extend(dj.warnings().iter().cloned());
+
+    // The curve of the crossfader belongs to the settings of the user
+    // (MIXER-003): the engine gets it right away, so the session starts
+    // with the curve the DJ mixes with.
+    dj.set_crossfader_curve(engine_curve(settings.audio.crossfader_curve));
 
     // The lyrics cache lives in the cache folder of the user, next to
     // the other data of the application.  The folder belongs to the user

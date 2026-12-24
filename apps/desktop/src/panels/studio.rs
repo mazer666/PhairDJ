@@ -24,6 +24,7 @@ use crate::phase_waveform::{PhaseDeck, PhaseWaveformProgram, PHASE_WINDOW_SECOND
 use crate::theme::{self, TOKENS};
 use crate::waveform::MeterProgram;
 
+mod crossfader;
 mod deck;
 mod macros;
 mod quick_library;
@@ -363,6 +364,7 @@ fn crossfader_row(state: &AppState) -> Element<'_, Message> {
         ]
         .spacing(6),
         crossfader,
+        crossfader::curve_selector(state),
         centre,
     ]
     .spacing(4)

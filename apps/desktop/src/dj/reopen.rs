@@ -14,8 +14,9 @@
 //! is opened a second time.
 //!
 //! The new engine knows nothing about the session, so the state of the
-//! mixer and of the decks is sent to it again: the crossfader, the
-//! master gain, the cue bus and the panic mute, and — for every deck —
+//! mixer and of the decks is sent to it again: the crossfader, the curve
+//! of the crossfader, the master gain, the cue bus and the panic mute,
+//! and — for every deck —
 //! the file, the position, the fader, the equaliser, the filter, the
 //! playback speed, the key lock, the effects, the cue points, the loop,
 //! the slip mode and the cue source.  A deck that played before plays
@@ -165,6 +166,18 @@ impl DjState {
         self.dispatched.push(EngineCommand::SetCrossfader {
             value: mixer.crossfader,
         });
+
+        // The new engine starts with the equal-power curve; the curve of
+        // the session is sent to it again (MIXER-003).
+        let curve = self.crossfader_curve;
+        match engine.set_crossfader_curve(curve) {
+            Ok(()) => self.dispatched.push(EngineCommand::SetCrossfaderCurve {
+                curve: curve.code() as u8,
+            }),
+            Err(error) => self.errors.push(format!(
+                "The curve of the crossfader could not be set ({error})."
+            )),
+        }
 
         engine.set_master_gain(mixer.master_gain);
         self.dispatched.push(EngineCommand::SetMasterGain {

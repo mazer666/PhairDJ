@@ -16,6 +16,7 @@
         "output_device":   { "type": "string" },
         "cue_device":      { "type": "string" },
         "pitch_range_pct": { "type": "number", "minimum": 1, "maximum": 100 },
+        "crossfader_curve": { "type": "string", "enum": ["constant_power", "linear", "scratch_cut"] },
         "auto_gain_enabled": { "type": "boolean" },
         "auto_gain_target_lufs": { "type": "number", "minimum": -24, "maximum": -6 },
         "auto_gain_headroom_dbfs": { "type": "number", "minimum": -6, "maximum": 0 },

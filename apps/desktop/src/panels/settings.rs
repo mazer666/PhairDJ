@@ -13,10 +13,12 @@
 use iced::widget::{button, column, container, horizontal_space, row, text, text_input};
 use iced::{Alignment, Element, Length};
 
+use phairdj_core::config::CrossfaderCurve;
+
 use crate::app::{AppState, Message};
 use crate::dj::{
-    configured_cue_device, configured_output_device, AudioPreset, SUPPORTED_BUFFER_SIZES,
-    SUPPORTED_SAMPLE_RATES,
+    configured_cue_device, configured_output_device, curve_name, engine_curve, AudioPreset,
+    DjMessage, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
 use crate::theme::{self, StatusBadge, TOKENS};
 
@@ -192,7 +194,6 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
     // The presets are the named ways a DJ chooses a buffer size: the
     // preset that is active carries the accent of the interface.
     let active = AudioPreset::for_buffer_size(state.settings.audio.buffer_size);
-
     let presets = row![
         text("Latency preset").size(12).color(TOKENS.text_muted),
         horizontal_space(),
@@ -204,6 +205,29 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
                         preset.label().to_string(),
                         active == Some(*preset),
                         Message::AudioPresetSelected(*preset),
+                    )
+                })
+                .collect(),
+            132.0,
+        ),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+
+    // The curve of the crossfader belongs to the mixer, not to the
+    // stream: it applies live and is written into the settings file
+    // right away (MIXER-003).
+    let curve = row![
+        text("Crossfader curve").size(12).color(TOKENS.text_muted),
+        horizontal_space(),
+        chip_row(
+            CrossfaderCurve::ALL
+                .iter()
+                .map(|curve| {
+                    (
+                        curve_name(*curve).to_string(),
+                        state.settings.audio.crossfader_curve == *curve,
+                        Message::Dj(DjMessage::SetCrossfaderCurve(engine_curve(*curve))),
                     )
                 })
                 .collect(),
@@ -254,6 +278,7 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
         sample_rate,
         buffer_size,
         presets,
+        curve,
         supported,
         running,
         output_device_section(state),

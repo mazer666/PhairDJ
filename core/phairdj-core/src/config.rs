@@ -21,6 +21,7 @@
 /// All constants (buffer sizes, paths, colours, ...) must come from here.
 /// Hard-coding a value in business logic is a spec violation.
 pub mod auto_gain;
+pub mod crossfader_curve;
 pub mod diagnostics;
 pub mod fallback_bpm;
 pub mod paths;
@@ -39,6 +40,7 @@ pub use auto_gain::{
     AUTO_GAIN_MAX_HEADROOM_DBFS, AUTO_GAIN_MAX_TARGET_LUFS, AUTO_GAIN_MIN_HEADROOM_DBFS,
     AUTO_GAIN_MIN_TARGET_LUFS, AUTO_GAIN_PRESETS, AUTO_GAIN_TRIM_MAX, AUTO_GAIN_TRIM_MIN,
 };
+pub use crossfader_curve::CrossfaderCurve;
 pub use diagnostics::{
     describe_permissions, diagnostic_report, diagnostics, ensure_private_dir, ensure_private_file,
     library_cache_root, refuse_symbolic_link, DiagnosticReport, Diagnostics, DirectoryPurpose,
@@ -128,6 +130,13 @@ pub struct AudioSettings {
     /// is done; this value is used until then.  See
     /// [`fallback_bpm::FALLBACK_BPM_DEFAULT`].
     pub default_fallback_bpm: f32,
+    /// The curve the crossfader follows (MIXER-003).
+    ///
+    /// The curve is the shape of the blend between the two decks.  A
+    /// settings file of an older build does not name it; the loader then
+    /// uses the constant-power curve.
+    #[serde(default)]
+    pub crossfader_curve: CrossfaderCurve,
 }
 
 impl Default for AudioSettings {
@@ -142,6 +151,7 @@ impl Default for AudioSettings {
             auto_gain_target_lufs: AUTO_GAIN_DEFAULT_TARGET_LUFS,
             auto_gain_headroom_dbfs: AUTO_GAIN_DEFAULT_HEADROOM_DBFS,
             default_fallback_bpm: FALLBACK_BPM_DEFAULT,
+            crossfader_curve: CrossfaderCurve::default(),
         }
     }
 }

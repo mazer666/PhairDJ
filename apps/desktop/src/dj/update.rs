@@ -180,6 +180,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.set_crossfader(value);
             Task::none()
         }
+        DjMessage::SetCrossfaderCurve(curve) => {
+            state.set_crossfader_curve(curve);
+            Task::none()
+        }
         DjMessage::SetMasterGain { value } => {
             state.set_master_gain(value);
             Task::none()

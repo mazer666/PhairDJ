@@ -19,7 +19,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use phairdj_audio::EngineConfig;
+use phairdj_audio::{CrossfaderCurve, EngineConfig};
 
 use super::audio_config::{start_engine, AudioConfiguration, EngineStart};
 use super::engine_status::EngineStatus;
@@ -108,6 +108,9 @@ impl DjState {
             // Neither deck waits for a waveform yet.
             waveform_requests: [super::waveform::new_cell(), super::waveform::new_cell()],
             mixer: MixerState::new(),
+            // The curve of the crossfader is the one of the engine until
+            // the application hands over the curve of the settings.
+            crossfader_curve: CrossfaderCurve::default(),
             sampler: super::sampler::SamplerState::default(),
             // The kit of the performance sampler is written into the
             // configuration directory of the platform; the application
@@ -179,6 +182,9 @@ impl DjState {
             phrases: [Vec::new(), Vec::new()],
             waveform_requests: [super::waveform::new_cell(), super::waveform::new_cell()],
             mixer: MixerState::new(),
+            // The curve of the crossfader is the one of the engine until
+            // the application hands over the curve of the settings.
+            crossfader_curve: CrossfaderCurve::default(),
             sampler: super::sampler::SamplerState::default(),
             // The kit of the performance sampler is written into the
             // configuration directory of the platform; the application

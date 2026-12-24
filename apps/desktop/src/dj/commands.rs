@@ -145,6 +145,12 @@ pub enum EngineCommand {
         /// The new position, 0.0 = deck A, 1.0 = deck B.
         value: f32,
     },
+    /// The curve of the crossfader was changed.
+    SetCrossfaderCurve {
+        /// The code of the curve: 0 = constant power, 1 = linear,
+        /// 2 = scratch cut.
+        curve: u8,
+    },
     /// The master gain was changed.
     SetMasterGain {
         /// The new gain, 0.0 … 1.0.

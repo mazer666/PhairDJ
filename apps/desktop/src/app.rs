@@ -35,6 +35,7 @@ mod audio_devices;
 mod auto_gain;
 mod boot;
 pub(crate) mod cache;
+mod crossfader;
 mod drop;
 mod hotkeys;
 mod io;
@@ -325,6 +326,8 @@ mod analysis_tests;
 mod audio_devices_tests;
 #[cfg(test)]
 mod cache_tests;
+#[cfg(test)]
+mod crossfader_tests;
 #[cfg(test)]
 mod drop_tests;
 #[cfg(test)]

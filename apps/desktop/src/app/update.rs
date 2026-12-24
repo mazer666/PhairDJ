@@ -259,6 +259,14 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                 _ => None,
             };
 
+            // The curve of the crossfader is a setting of the user: it is
+            // written into the settings file, so the next start of
+            // PhairDJ mixes with the same curve (MIXER-003).
+            let curve = match &message {
+                DjMessage::SetCrossfaderCurve(curve) => Some(*curve),
+                _ => None,
+            };
+
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
 
             // The agent bridge: the studio carries out the actions of
@@ -274,7 +282,12 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                 analysis::apply_deck_analysis(state, track_id, result, key);
             }
 
-            Task::batch([task, agent])
+            let saved = match curve {
+                Some(curve) => crossfader::persist_curve(state, curve),
+                None => Task::none(),
+            };
+
+            Task::batch([task, agent, saved])
         }
         Message::Hotkey(hotkey) => {
             // A shortcut is only a shortcut of the studio; the window

@@ -11,7 +11,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use phairdj_audio::WaveformPeaks;
+use phairdj_audio::{CrossfaderCurve, WaveformPeaks};
 use phairdj_core::TrackId;
 use phairdj_stems::StemPaths;
 
@@ -34,9 +34,7 @@ pub enum DjMessage {
     },
     /// The waveform of a deck was measured in the background.
     ///
-    /// The deck is only filled when it still holds the track of the
-    /// request: a waveform that arrives after another track was loaded
-    /// changes nothing.
+    /// The deck is only filled when it still holds the track of the request.
     WaveformReady {
         /// The track the waveform was measured for.
         request: WaveformRequest,
@@ -45,9 +43,7 @@ pub enum DjMessage {
     },
     /// The offline analysis of a track finished.
     ///
-    /// The deck is only filled when it still holds the analysed track:
-    /// an analysis that finishes after another track was loaded changes
-    /// nothing.
+    /// The deck is only filled when it still holds the analysed track.
     AnalysisReady {
         /// The deck the analysis was started for.
         deck: u32,
@@ -66,9 +62,7 @@ pub enum DjMessage {
     },
     /// The lyrics of a track were resolved.
     ///
-    /// The deck is only filled when it still holds that track: a
-    /// resolution that finishes after another track was loaded changes
-    /// nothing (LYR-001).
+    /// The deck is only filled when it still holds that track (LYR-001).
     LyricsReady {
         /// The deck the resolution was started for.
         deck: u32,
@@ -344,6 +338,11 @@ pub enum DjMessage {
         /// The new position, 0.0 = deck A, 1.0 = deck B.
         value: f32,
     },
+    /// The curve of the crossfader was changed.
+    ///
+    /// The curve is the shape of the blend between the two decks
+    /// (MIXER-003).
+    SetCrossfaderCurve(CrossfaderCurve),
     /// The master gain was set.
     SetMasterGain {
         /// The new gain, 0.0 … 1.0.

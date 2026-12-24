@@ -38,6 +38,12 @@ cue_device = ""
 # Vinyl-style pitch fader range in percent (symmetric around 0).
 pitch_range_pct = 8.0
 
+# The curve the crossfader follows (MIXER-003):
+#   constant_power - the perceived volume stays constant (the default)
+#   linear         - the decks are faded with the position of the fader
+#   scratch_cut    - a steep cut in the outer region of the travel
+crossfader_curve = "constant_power"
+
 # Loudness based auto gain: move the channel trim of a deck when a track
 # is loaded, so that tracks mastered differently play at the same level.
 # Switch it off to mix by ear.
