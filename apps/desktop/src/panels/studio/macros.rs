@@ -11,7 +11,7 @@
 //! colour and every style comes from the token set of the `theme`
 //! module.
 
-use iced::widget::{button, container, row, scrollable, text};
+use iced::widget::{button, container, row, scrollable, text, text_input};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
@@ -29,6 +29,9 @@ const PROGRESS_HEIGHT: f32 = 8.0;
 /// The height of the row of the saved macros.
 const CHIPS_HEIGHT: f32 = 30.0;
 
+/// The width of the field that names the macro.
+const NAME_FIELD_WIDTH: f32 = 160.0;
+
 /// The strip of the transition macros.
 pub fn macro_strip(state: &AppState) -> Element<'_, Message> {
     let macros = state.dj.macros();
@@ -37,6 +40,7 @@ pub fn macro_strip(state: &AppState) -> Element<'_, Message> {
     // running replay always stands at the right edge.
     let body = row![
         title_chip(),
+        name_field(macros),
         record_button(macros.is_recording()),
         saved_macros(macros.saved_macros()),
         replay_status(macros),
@@ -48,6 +52,18 @@ pub fn macro_strip(state: &AppState) -> Element<'_, Message> {
         .padding(8)
         .style(theme::card_style())
         .width(Length::Fill)
+        .into()
+}
+
+/// The field that names the macro that is recorded.
+///
+/// The name the user types is the name the macro is saved under; an
+/// empty field leaves the name to the studio ("Macro N").
+fn name_field(macros: &MacroState) -> Element<'_, Message> {
+    text_input("Transition name...", macros.macro_name_input())
+        .on_input(|name| Message::Dj(DjMessage::MacroNameChanged(name)))
+        .style(theme::text_input_style())
+        .width(Length::Fixed(NAME_FIELD_WIDTH))
         .into()
 }
 

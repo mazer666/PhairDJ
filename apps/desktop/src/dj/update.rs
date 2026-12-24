@@ -47,6 +47,14 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             beatgrid::double_bpm(state, deck);
             Task::none()
         }
+        DjMessage::NudgeBeatgrid { deck, delta_ms } => {
+            nudge::nudge_beatgrid(state, deck, delta_ms);
+            Task::none()
+        }
+        DjMessage::TapBpm(deck) => {
+            tap::tap_bpm(state, deck);
+            Task::none()
+        }
         DjMessage::TogglePlay { deck } => {
             state.toggle_play(deck);
             Task::none()
@@ -211,6 +219,7 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         }
         DjMessage::StartMacroRecord
         | DjMessage::StopMacroRecord
+        | DjMessage::MacroNameChanged(_)
         | DjMessage::StartMacroReplay(_)
         | DjMessage::StopMacroReplay
         | DjMessage::DeleteMacro(_) => macros::handle(state, message),

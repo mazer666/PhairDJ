@@ -232,6 +232,32 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
         .style(theme::secondary_button_style())
         .width(Length::Fixed(30.0));
 
+    // The nudge of the beatgrid: the two buttons move the first beat of
+    // the grid a little to the left or to the right.  They are the fine
+    // correction of a grid that is a little off.
+    let nudge_grid_back = button(text("<").size(10))
+        .on_press(Message::Dj(DjMessage::NudgeBeatgrid {
+            deck: index as usize,
+            delta_ms: -crate::dj::BEATGRID_NUDGE_MS,
+        }))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(26.0));
+
+    let nudge_grid_forward = button(text(">").size(10))
+        .on_press(Message::Dj(DjMessage::NudgeBeatgrid {
+            deck: index as usize,
+            delta_ms: crate::dj::BEATGRID_NUDGE_MS,
+        }))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(26.0));
+
+    // The tap tempo: the user taps the beat of the track and the studio
+    // reads the tempo out of the gaps between the taps.
+    let tap = button(text("TAP").size(10))
+        .on_press(Message::Dj(DjMessage::TapBpm(index as usize)))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(40.0));
+
     // The sync of the deck: the button latches while the deck follows
     // the other deck, so the DJ sees at a glance that the two decks
     // are locked (DECK-005).
@@ -304,8 +330,11 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
     column![
         row![
             text(bpm).size(11).color(TOKENS.text),
+            tap,
             halve,
             double,
+            nudge_grid_back,
+            nudge_grid_forward,
             sync,
             range,
             key_lock,

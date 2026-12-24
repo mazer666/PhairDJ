@@ -39,6 +39,7 @@ pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use lyrics::active_line_index;
 pub use macros::MacroState;
 pub use messages::{DjMessage, EngineCommand};
+pub use nudge::BEATGRID_NUDGE_MS;
 pub use reopen::ReopenOutcome;
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
@@ -391,12 +392,15 @@ mod key_lock;
 mod loops;
 mod lyrics;
 mod macro_controls;
+mod macro_studio;
 mod macros;
 mod messages;
+mod nudge;
 mod pitch;
 mod reopen;
 mod stems;
 mod sync;
+mod tap;
 mod types;
 mod update;
 mod waveform;
@@ -431,5 +435,9 @@ mod reopen_tests;
 mod stems_tests;
 #[cfg(test)]
 mod sync_tests;
+#[cfg(test)]
+mod tap_tests;
+#[cfg(test)]
+mod test_support;
 #[cfg(test)]
 mod tests;

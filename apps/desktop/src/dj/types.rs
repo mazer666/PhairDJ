@@ -350,6 +350,13 @@ pub struct DeckState {
     /// The notice tells the user that no local lyrics were found, or
     /// why the resolution failed (LYR-002).
     pub lyrics_notice: Option<String>,
+    /// The moments the user tapped the tempo button, in milliseconds.
+    ///
+    /// The list holds the taps of the user that are still in reach: the
+    /// oldest tap falls out of the list when there are more taps than
+    /// the studio keeps.  The tempo of the deck is read from the gaps
+    /// between the taps (see the `tap` module).
+    pub tap_timestamps_ms: Vec<u64>,
     /// True while the deck is locked to the other deck (DECK-005).
     ///
     /// A locked deck follows the tempo of the other deck: every change
@@ -413,6 +420,7 @@ impl DeckState {
             reverb_decay: DEFAULT_REVERB_DECAY,
             fx_expanded: false,
             key_lock: false,
+            tap_timestamps_ms: Vec::new(),
             sync_locked: false,
             lyrics: None,
             lyrics_notice: None,

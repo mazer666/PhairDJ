@@ -212,8 +212,6 @@ pub enum EngineCommand {
     /// The audio streams were opened again.
     ///
     /// The record names the configuration the streams were opened with.
-    /// It is written even when the engine could not be opened, so the
-    /// trace shows that the reopening was tried.
     ReopenAudio {
         /// The sample rate the streams were opened with.
         sample_rate: u32,
@@ -245,10 +243,9 @@ pub enum DjMessage {
     },
     /// The offline analysis of a track finished.
     ///
-    /// The message carries the deck the analysis was started for, the
-    /// track it belongs to and the file that was analysed.  The deck is
-    /// only filled when it still holds that track: an analysis that
-    /// finishes after another track was loaded changes nothing.
+    /// The deck is only filled when it still holds the analysed track:
+    /// an analysis that finishes after another track was loaded changes
+    /// nothing.
     AnalysisReady {
         /// The deck the analysis was started for.
         deck: u32,
@@ -267,10 +264,9 @@ pub enum DjMessage {
     },
     /// The lyrics of a track were resolved.
     ///
-    /// The message carries the deck the resolution was started for and
-    /// the track the lyrics belong to.  The deck is only filled when it
-    /// still holds that track: a resolution that finishes after another
-    /// track was loaded changes nothing (LYR-001).
+    /// The deck is only filled when it still holds that track: a
+    /// resolution that finishes after another track was loaded changes
+    /// nothing (LYR-001).
     LyricsReady {
         /// The deck the resolution was started for.
         deck: u32,
@@ -305,6 +301,22 @@ pub enum DjMessage {
         /// The deck.
         deck: u32,
     },
+    /// The beatgrid of a deck was nudged.
+    ///
+    /// The nudge moves the first beat of the grid by a number of
+    /// milliseconds: a positive delta moves the grid later, a negative
+    /// delta moves it earlier.  The shift is stored as a manual
+    /// beatgrid override (BPM-003).
+    NudgeBeatgrid {
+        /// The deck, named by its place in the studio.
+        deck: usize,
+        /// The step in milliseconds.
+        delta_ms: f32,
+    },
+    /// The tempo of a deck was tapped.
+    ///
+    /// The tempo is read out of the gaps between the taps of the user.
+    TapBpm(usize),
     /// The play button of a deck was pressed.
     TogglePlay {
         /// The deck.
@@ -436,13 +448,10 @@ pub enum DjMessage {
     /// The user asked for the stems of the track on a deck.
     ///
     /// The separation runs in the background; the deck stays playable
-    /// while it runs.  The deck is named by its place in the studio:
-    /// 0 = deck A, 1 = deck B.
+    /// while it runs.
     SeparateStems(usize),
     /// The separation of a track finished.
     ///
-    /// The message carries the deck the separation was started for, the
-    /// track the stems belong to and the file they were separated from.
     /// The deck is only filled when it still holds that track: a
     /// separation that finishes after another track was loaded changes
     /// nothing.
@@ -479,10 +488,8 @@ pub enum DjMessage {
     ToggleDeckCue(usize),
     /// The key lock of a deck was switched.
     ///
-    /// The deck is named by its place in the studio: 0 = deck A,
-    /// 1 = deck B.  With the key lock engaged the tempo fader of the
-    /// deck changes the tempo without changing the musical key of the
-    /// track (DECK-006).
+    /// With the key lock engaged the tempo fader of the deck changes the
+    /// tempo without changing the musical key of the track (DECK-006).
     ToggleKeyLock(usize),
     /// The blend of the cue bus was set.
     ///
@@ -572,6 +579,11 @@ pub enum DjMessage {
     ///
     /// The macro is written into the store of the macros (MACRO-002).
     StopMacroRecord,
+    /// The name of the macro that is recorded was changed.
+    ///
+    /// The name the user typed is the name of the macro that is saved;
+    /// without a name the macro keeps the name of the studio.
+    MacroNameChanged(String),
     /// The replay of a macro of the store was started.
     ///
     /// The message carries the identifier of the macro.

@@ -32,8 +32,8 @@ use phairdj_macros::{
     MacroSummary,
 };
 
-use super::macro_controls::{anchor_deck, apply_event, deck_of};
-use super::{DjMessage, DjState, DECK_A, DECK_B};
+use super::macro_controls::deck_of;
+use super::{DjMessage, DjState};
 
 // ---------------------------------------------------------------------------
 // The state
@@ -75,6 +75,11 @@ pub struct MacroState {
     /// The number names the macros the studio saves: the first macro of
     /// a session is "Macro 1".
     recorded_macros: u32,
+    /// The name the user gave to the macro that is recorded.
+    ///
+    /// The name is empty while the user writes none; the macro is then
+    /// named by the studio ("Macro N").
+    macro_name_input: String,
     /// The clock of the studio, used for the length of the tick.
     last_tick: Instant,
 }
@@ -92,6 +97,7 @@ impl MacroState {
             applying: false,
             replay_finished: false,
             recorded_macros: 0,
+            macro_name_input: String::new(),
             last_tick: Instant::now(),
         }
     }
@@ -193,6 +199,38 @@ impl MacroState {
     /// The name the next macro gets.
     fn next_name(&self) -> String {
         format!("Macro {}", self.recorded_macros + 1)
+    }
+
+    /// The name the user gave to the macro that is recorded.
+    pub fn macro_name_input(&self) -> &str {
+        &self.macro_name_input
+    }
+
+    /// Write the name the user gave to the macro that is recorded.
+    pub fn set_macro_name_input(&mut self, name: String) {
+        self.macro_name_input = name;
+    }
+
+    /// The name the macro that is recorded gets.
+    ///
+    /// The name the user typed wins; a name that is empty or only holds
+    /// spaces leaves the name to the studio ("Macro N").
+    pub fn recording_name(&self) -> String {
+        let typed = self.macro_name_input.trim();
+
+        if typed.is_empty() {
+            self.next_name()
+        } else {
+            typed.to_string()
+        }
+    }
+
+    /// Forget the name the user gave.
+    ///
+    /// The name is forgotten when the macro is saved: the next recording
+    /// starts with an empty name again.
+    pub fn clear_macro_name_input(&mut self) {
+        self.macro_name_input.clear();
     }
 
     /// Open the store of the macros.
@@ -415,158 +453,6 @@ impl Default for MacroState {
 }
 
 // ---------------------------------------------------------------------------
-// The studio
-// ---------------------------------------------------------------------------
-
-impl DjState {
-    /// The macro state of the studio.
-    pub fn macros(&self) -> &MacroState {
-        &self.macros
-    }
-
-    /// Tell the macro engine about a change of a control.
-    ///
-    /// The change of the user is written into the running recording and
-    /// takes the channel away from a running macro, so that the user
-    /// has the control of it (MACRO-007).
-    pub(super) fn note_macro_control(&mut self, channel: &str, value: f32) {
-        if let Some(error) = self.macros.note_control(channel, value) {
-            self.errors.push(error);
-        }
-    }
-
-    /// Name the directory the macros live in.
-    pub fn set_macro_root(&mut self, root: PathBuf) {
-        self.macros.set_root(root);
-    }
-
-    /// Read the list of the macros of the store.
-    pub fn refresh_macro_list(&mut self) {
-        if let Err(error) = self.macros.refresh_saved() {
-            self.errors.push(error);
-        }
-    }
-
-    /// Start a recording of the control changes of the user.
-    pub(super) fn start_macro_record(&mut self) {
-        if self.macros.is_recording() {
-            self.notice = Some("A recording is already running.".to_string());
-            return;
-        }
-
-        if self.macros.is_replaying() {
-            self.notice = Some("A macro is replaying; stop it before recording.".to_string());
-            return;
-        }
-
-        let anchor = anchor_deck(self);
-        let tracks = [self.deck(DECK_A).track_id, self.deck(DECK_B).track_id];
-
-        match self.macros.begin_recording(anchor, tracks) {
-            Ok(()) => {
-                self.notice = Some(
-                    "The macro recorder is running: move a fader, the crossfader, \
-                     an equaliser band or a filter."
-                        .to_string(),
-                )
-            }
-            Err(error) => self.errors.push(error),
-        }
-    }
-
-    /// Stop the recording and save the macro in the store.
-    pub(super) fn stop_macro_record(&mut self) {
-        if !self.macros.is_recording() {
-            self.notice = Some("No recording is running.".to_string());
-            return;
-        }
-
-        let name = self.macros.next_name();
-        match self.macros.end_recording(&name) {
-            Ok(summary) => {
-                self.notice = Some(format!(
-                    "The macro '{}' was saved ({} event(s)).",
-                    summary.name, summary.event_count
-                ))
-            }
-            Err(error) => self.errors.push(error),
-        }
-    }
-
-    /// Start the replay of a macro of the store.
-    pub(super) fn start_macro_replay(&mut self, id: &str) {
-        if self.macros.is_replaying() {
-            self.notice = Some("A macro is already replaying.".to_string());
-            return;
-        }
-
-        let tempo = anchor_deck(self).map(|(_, bpm)| bpm);
-        let Some(tempo) = tempo else {
-            self.errors.push(
-                "The tempo of the deck is not known; the macro cannot be replayed.".to_string(),
-            );
-            return;
-        };
-
-        match self.macros.begin_replay(id, tempo) {
-            Ok(()) => {
-                self.notice = Some(format!(
-                    "The macro '{}' is replaying.",
-                    self.macros.replay_name().unwrap_or_default()
-                ))
-            }
-            Err(error) => self.errors.push(error),
-        }
-    }
-
-    /// Stop the running replay.
-    pub(super) fn stop_macro_replay(&mut self) {
-        if !self.macros.is_replaying() {
-            self.notice = Some("No macro is replaying.".to_string());
-            return;
-        }
-
-        self.macros.end_replay();
-        self.notice = Some("The macro replay was stopped.".to_string());
-    }
-
-    /// Remove a macro from the store.
-    pub(super) fn delete_macro(&mut self, id: &str) {
-        match self.macros.remove(id) {
-            Ok(()) => self.notice = Some("The macro was deleted.".to_string()),
-            Err(error) => self.errors.push(error),
-        }
-    }
-
-    /// Move the replay of the macro forward and apply the due events.
-    ///
-    /// The call is the tick of the studio: every 33 ms the replay is
-    /// asked which events are due, and the events are handed to the
-    /// very handlers the messages of the interface use.
-    pub(super) fn tick_macros(&mut self, delta: f32) {
-        let due = self.macros.poll_due(delta);
-        if due.is_empty() {
-            return;
-        }
-
-        self.macros.begin_applying();
-        for event in due {
-            apply_event(self, &event.channel, event.value);
-        }
-        self.macros.end_applying();
-    }
-
-    /// The tick of the studio.
-    ///
-    /// The tick reads the engine and moves the running macro forward.
-    pub(super) fn tick(&mut self) {
-        self.refresh();
-        let delta = self.macros.tick_delta();
-        self.tick_macros(delta);
-    }
-}
-
-// ---------------------------------------------------------------------------
 // The helpers
 // ---------------------------------------------------------------------------
 
@@ -578,6 +464,7 @@ pub(super) fn handle(state: &mut DjState, message: DjMessage) -> Task<DjMessage>
     match message {
         DjMessage::StartMacroRecord => state.start_macro_record(),
         DjMessage::StopMacroRecord => state.stop_macro_record(),
+        DjMessage::MacroNameChanged(name) => state.set_macro_name(name),
         DjMessage::StartMacroReplay(id) => state.start_macro_replay(&id),
         DjMessage::StopMacroReplay => state.stop_macro_replay(),
         DjMessage::DeleteMacro(id) => state.delete_macro(&id),

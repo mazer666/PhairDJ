@@ -6,59 +6,14 @@
 //! They cover the analysis of a loaded track, the storage of the grid in
 //! the library and the manual correction of the tempo.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use phairdj_audio::TrackAnalysis;
 use phairdj_core::TrackId;
-use phairdj_library::{AnalysisState, Library, StemsState, Track};
+use phairdj_library::Library;
 
+use super::test_support::{library_with_track, studio_with_library, CONTENT_HASH, TRACK_PATH};
 use super::*;
-
-/// The file of the track of the tests.
-const TRACK_PATH: &str = "/music/blue-monday.flac";
-
-/// The hash of the content of the track of the tests.
-const CONTENT_HASH: &str = "hash-of-blue-monday";
-
-/// A library in a temporary directory with one track in it.
-///
-/// The library is closed before it is returned: the studio opens the
-/// database itself, exactly as the application does.
-fn library_with_track(directory: &Path) -> (PathBuf, TrackId) {
-    let path = directory.join("library.db");
-    let library = Library::open(&path).expect("the library opens");
-
-    let track = Track {
-        id: TrackId::new(),
-        path: TRACK_PATH.to_string(),
-        rel_path: None,
-        title: Some("Blue Monday".to_string()),
-        artist: Some("Artist".to_string()),
-        album: None,
-        duration_ms: Some(180_000),
-        bpm: None,
-        key: None,
-        imported_at: 0,
-        analyzed_at: None,
-        analysis_state: AnalysisState::Pending,
-        stems_state: StemsState::Pending,
-        content_hash: Some(CONTENT_HASH.to_string()),
-        file_size_bytes: None,
-        file_mtime_ms: None,
-        notes: None,
-    };
-
-    let track_id = library.insert_track(&track).expect("the track is stored");
-    (path, track_id)
-}
-
-/// A studio that knows the library of the tests.
-fn studio_with_library(library_path: &Path, track_id: TrackId) -> DjState {
-    let mut state = DjState::without_engine();
-    state.set_library_path(library_path.to_path_buf());
-    state.deck_mut(DECK_A).unwrap().track_id = Some(track_id);
-    state
-}
 
 /// The track as the library panel hands it to the studio.
 fn loaded(track_id: TrackId) -> LoadedTrack {
@@ -261,4 +216,123 @@ fn a_deck_without_a_tempo_says_so() {
     assert_eq!(state.deck(DECK_A).bpm, 0.0);
     let notice = state.last_notice().expect("the studio says why");
     assert!(notice.contains("unknown"), "the notice was: {notice}");
+}
+
+// ---------------------------------------------------------------------------
+// The nudge of the beatgrid
+// ---------------------------------------------------------------------------
+
+/// A studio with a beatgrid on deck A.
+///
+/// The grid lies at the frame 44_100, which is one second after the
+/// start of the track in the rate of the grid.
+fn studio_with_a_grid() -> DjState {
+    let mut state = DjState::without_engine();
+
+    let deck = state.deck_mut(DECK_A).unwrap();
+    deck.bpm = 128.0;
+    deck.first_beat_frame = Some(44_100);
+    deck.sample_rate = 44_100;
+
+    state
+}
+
+#[test]
+fn nudging_the_beatgrid_forward_moves_the_first_beat_later() {
+    let mut state = studio_with_a_grid();
+
+    let _ = update(
+        &mut state,
+        DjMessage::NudgeBeatgrid {
+            deck: DECK_A as usize,
+            delta_ms: 10.0,
+        },
+    );
+
+    // Ten milliseconds at 44 100 frames per second are 441 frames.
+    assert_eq!(state.deck(DECK_A).first_beat_frame, Some(44_541));
+}
+
+#[test]
+fn nudging_the_beatgrid_backward_moves_the_first_beat_earlier() {
+    let mut state = studio_with_a_grid();
+
+    let _ = update(
+        &mut state,
+        DjMessage::NudgeBeatgrid {
+            deck: DECK_A as usize,
+            delta_ms: -10.0,
+        },
+    );
+
+    assert_eq!(state.deck(DECK_A).first_beat_frame, Some(43_659));
+}
+
+#[test]
+fn the_first_beat_never_falls_behind_the_start_of_the_track() {
+    let mut state = studio_with_a_grid();
+
+    {
+        let deck = state.deck_mut(DECK_A).unwrap();
+        deck.first_beat_frame = Some(100);
+    }
+
+    let _ = update(
+        &mut state,
+        DjMessage::NudgeBeatgrid {
+            deck: DECK_A as usize,
+            delta_ms: -10.0,
+        },
+    );
+
+    assert_eq!(state.deck(DECK_A).first_beat_frame, Some(0));
+}
+
+#[test]
+fn a_nudged_beatgrid_is_stored_as_a_manual_override() {
+    let directory = tempfile::tempdir().unwrap();
+    let (library_path, track_id) = library_with_track(directory.path());
+
+    let mut state = studio_with_library(&library_path, track_id);
+
+    {
+        let deck = state.deck_mut(DECK_A).unwrap();
+        deck.bpm = 128.0;
+        deck.first_beat_frame = Some(44_100);
+        deck.sample_rate = 44_100;
+    }
+
+    let _ = update(
+        &mut state,
+        DjMessage::NudgeBeatgrid {
+            deck: DECK_A as usize,
+            delta_ms: 10.0,
+        },
+    );
+
+    let library = Library::open(&library_path).expect("the library opens");
+    let record = library
+        .get_beatgrid(track_id)
+        .expect("the grid is read")
+        .expect("the grid is stored");
+    assert_eq!(record.first_beat_frame, 44_541);
+    assert_eq!(record.bpm, 128.0);
+    assert!(record.manual_override);
+}
+
+#[test]
+fn a_deck_without_a_beatgrid_says_so() {
+    let mut state = DjState::without_engine();
+
+    let _ = update(
+        &mut state,
+        DjMessage::NudgeBeatgrid {
+            deck: DECK_A as usize,
+            delta_ms: 10.0,
+        },
+    );
+
+    assert_eq!(state.deck(DECK_A).first_beat_frame, None);
+    let notice = state.last_notice().expect("the studio says why");
+    assert!(notice.contains("not known"), "the notice was: {notice}");
 }

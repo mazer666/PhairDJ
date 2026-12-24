@@ -371,3 +371,97 @@ fn the_name_of_a_channel_names_the_deck_and_the_control() {
     assert_eq!(filter_channel(DECK_A), "deck.0.filter");
     assert_eq!(CHANNEL_CROSSFADER, "crossfader");
 }
+
+// ---------------------------------------------------------------------------
+// The name of the macro
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_name_the_user_typed_is_the_name_of_the_macro() {
+    let root = TempDir::new().expect("a temporary directory");
+    let mut state = studio(&root);
+
+    let _ = update(
+        &mut state,
+        DjMessage::MacroNameChanged("Filter sweep".to_string()),
+    );
+    assert_eq!(state.macros().macro_name_input(), "Filter sweep");
+
+    let _ = update(&mut state, DjMessage::StartMacroRecord);
+    let _ = update(
+        &mut state,
+        DjMessage::SetFader {
+            deck: DECK_A,
+            value: 0.25,
+        },
+    );
+    let _ = update(&mut state, DjMessage::StopMacroRecord);
+
+    let macros = saved(&state);
+    let macro_ = macros.first().expect("the macro of the recording");
+    assert_eq!(macro_.name, "Filter sweep");
+}
+
+#[test]
+fn a_macro_without_a_name_is_named_by_the_studio() {
+    let root = TempDir::new().expect("a temporary directory");
+    let mut state = studio(&root);
+
+    let _ = update(&mut state, DjMessage::StartMacroRecord);
+    let _ = update(
+        &mut state,
+        DjMessage::SetFader {
+            deck: DECK_A,
+            value: 0.25,
+        },
+    );
+    let _ = update(&mut state, DjMessage::StopMacroRecord);
+
+    let macros = saved(&state);
+    let macro_ = macros.first().expect("the macro of the recording");
+    assert_eq!(macro_.name, "Macro 1");
+}
+
+#[test]
+fn a_name_that_holds_only_spaces_is_no_name() {
+    let root = TempDir::new().expect("a temporary directory");
+    let mut state = studio(&root);
+
+    let _ = update(&mut state, DjMessage::MacroNameChanged("   ".to_string()));
+
+    let _ = update(&mut state, DjMessage::StartMacroRecord);
+    let _ = update(
+        &mut state,
+        DjMessage::SetFader {
+            deck: DECK_A,
+            value: 0.25,
+        },
+    );
+    let _ = update(&mut state, DjMessage::StopMacroRecord);
+
+    let macros = saved(&state);
+    let macro_ = macros.first().expect("the macro of the recording");
+    assert_eq!(macro_.name, "Macro 1");
+}
+
+#[test]
+fn the_name_is_forgotten_when_the_macro_is_saved() {
+    let root = TempDir::new().expect("a temporary directory");
+    let mut state = studio(&root);
+
+    let _ = update(
+        &mut state,
+        DjMessage::MacroNameChanged("Filter sweep".to_string()),
+    );
+    let _ = update(&mut state, DjMessage::StartMacroRecord);
+    let _ = update(
+        &mut state,
+        DjMessage::SetFader {
+            deck: DECK_A,
+            value: 0.25,
+        },
+    );
+    let _ = update(&mut state, DjMessage::StopMacroRecord);
+
+    assert_eq!(state.macros().macro_name_input(), "");
+}
