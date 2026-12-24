@@ -4,15 +4,20 @@
 //! The measurement of the search latency at the reference size of the
 //! library (LIB-005 AC4, PERF-006).
 //!
-//! The test fills a temporary library with 10 000 tracks, runs 50 search
-//! queries and 50 evaluations of a smart crate over it and reports the
-//! *measured* median and 99th percentile in milliseconds.  The numbers
-//! are printed, so that the run itself carries the evidence; nothing
-//! here is a placeholder.
+//! The test fills a temporary library with 10 000 tracks, runs **1 000**
+//! search queries — the sample count PERF-006, criterion 1 names — and 200
+//! evaluations of a smart crate over it, and reports the *measured* median
+//! and 99th percentile in milliseconds.  The numbers are printed, so that
+//! the run itself carries the evidence; nothing here is a placeholder.
 //!
-//! The budget the test enforces is the one of PERF-006 (50 ms at the
-//! 99th percentile for 10 000 tracks) with the headroom the sandbox
-//! needs: a regression beyond 100 ms fails the test.
+//! The budget the test enforces is the one of PERF-006, criterion 1: 50 ms
+//! at the 99th percentile for 10 000 tracks.  The median is asserted
+//! against the same budget, so that a regression that only shows in the
+//! typical query cannot pass unnoticed.
+//!
+//! PERF-006, criterion 2 (100 000 tracks, ≤ 200 ms) is **not** measured
+//! here; it belongs to the large-library benchmark of LIB-008 and stays
+//! *pending* until it exists.
 
 use std::time::Instant;
 
@@ -21,15 +26,14 @@ use phairdj_library::{Library, Query, SmartCrateFilter, Track};
 /// The number of tracks of the reference dataset.
 const TRACK_COUNT: usize = 10_000;
 
-/// The number of queries of one kind.
-const QUERY_COUNT: usize = 50;
+/// The number of search queries — PERF-006, criterion 1.
+const QUERY_COUNT: usize = 1_000;
 
-/// The budget the test enforces at the 99th percentile, in milliseconds.
-///
-/// PERF-006 asks for 50 ms; the test fails above 100 ms, so that a
-/// regression of the order of magnitude is caught and not a jitter of
-/// the machine.
-const BUDGET_MS: f64 = 100.0;
+/// The number of evaluations of a smart crate over the same library.
+const CRATE_COUNT: usize = 200;
+
+/// The budget PERF-006, criterion 1 sets for 10 000 tracks, in milliseconds.
+const BUDGET_MS: f64 = 50.0;
 
 #[test]
 fn the_search_of_a_library_with_ten_thousand_tracks_stays_fast() {
@@ -43,6 +47,20 @@ fn the_search_of_a_library_with_ten_thousand_tracks_stays_fast() {
         TRACK_COUNT as i64
     );
 
+    // The query plan the search uses — PERF-006, criterion 3. The statement
+    // is prepared once and cached by the library, so the plan is the one of
+    // the cached statement.
+    let plan = library
+        .explain_query_plan(
+            "SELECT id FROM tracks WHERE LOWER(title) LIKE '%track 1%' ESCAPE '\\' \
+             OR LOWER(artist) LIKE '%track 1%' ESCAPE '\\'",
+        )
+        .expect("the query plan is readable");
+    println!("query plan:");
+    for step in &plan {
+        println!("  {step}");
+    }
+
     // The warm-up: the first query would otherwise carry the first parse
     // of the statement and the first read of the pages.
     for index in 0..5 {
@@ -51,7 +69,7 @@ fn the_search_of_a_library_with_ten_thousand_tracks_stays_fast() {
     }
 
     let mut search_samples: Vec<f64> = Vec::with_capacity(QUERY_COUNT);
-    let mut crate_samples: Vec<f64> = Vec::with_capacity(QUERY_COUNT);
+    let mut crate_samples: Vec<f64> = Vec::with_capacity(CRATE_COUNT);
     let mut hits = 0usize;
 
     for index in 0..QUERY_COUNT {
@@ -60,7 +78,9 @@ fn the_search_of_a_library_with_ten_thousand_tracks_stays_fast() {
         let found = library.search(&query).expect("the search answers");
         search_samples.push(elapsed_ms(start));
         hits += found.len();
+    }
 
+    for index in 0..CRATE_COUNT {
         let filter = filter_for(index);
         let start = Instant::now();
         let members = library
@@ -79,7 +99,7 @@ fn the_search_of_a_library_with_ten_thousand_tracks_stays_fast() {
     let crate_p99 = percentile(&mut crate_samples, 0.99);
 
     println!(
-        "library: {TRACK_COUNT} tracks, {QUERY_COUNT} search queries, {QUERY_COUNT} smart-crate evaluations, {hits} rows found"
+        "library: {TRACK_COUNT} tracks, {QUERY_COUNT} search queries, {CRATE_COUNT} smart-crate evaluations, {hits} rows found"
     );
     println!(
         "search:        median {search_median:.3} ms | p99 {search_p99:.3} ms | budget {BUDGET_MS:.0} ms"
@@ -89,8 +109,16 @@ fn the_search_of_a_library_with_ten_thousand_tracks_stays_fast() {
     );
 
     assert!(
+        search_median <= BUDGET_MS,
+        "the median of the search is {search_median:.3} ms and is beyond the budget of {BUDGET_MS:.0} ms"
+    );
+    assert!(
         search_p99 <= BUDGET_MS,
         "the p99 of the search is {search_p99:.3} ms and is beyond the budget of {BUDGET_MS:.0} ms"
+    );
+    assert!(
+        crate_median <= BUDGET_MS,
+        "the median of the smart crate is {crate_median:.3} ms and is beyond the budget of {BUDGET_MS:.0} ms"
     );
     assert!(
         crate_p99 <= BUDGET_MS,

@@ -66,7 +66,7 @@ Rules:
 | `LIB-003` | Import and scanning | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `LIB-004` | Schema versioning and migrations | LIB | Preset | docs/acceptance/M1.md | **accepted** | Integration test (M1) |
 | `LIB-005` | Search and filtering | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
-| `LIB-006` | Crates and smart crates | LIB | Optional | — | **pending** | Unit test, Integration test - implemented, not yet accepted |
+| `LIB-006` | Crates and smart crates | LIB | Optional | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
 | `LIB-007` | Backup and integrity | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `LIB-008` | Scale | LIB | Preset | docs/acceptance/M1.md | **pending** | Benchmark - not measured in M1 |
 | `LIB-009` | Analysis state persistence | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
@@ -79,7 +79,7 @@ Rules:
 | `BPM-007` | Synchronisation operates on the beatgrid | BPM | Preset | — | **pending** | Integration test |
 | `STEM-001` | Four-stem local separation | STEM | Preset | — | **pending** | Unit test, Integration test |
 | `STEM-002` | Audio never leaves the device | STEM | Preset | — | **pending** | Integration test |
-| `STEM-003` | Model weights are shipped and verified | STEM | Preset | — | **pending** | Unit test, Manual acceptance |
+| `STEM-003` | Model weights are shipped and verified | STEM | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test (M2-M7) - partial |
 | `STEM-004` | Separation performance budget | STEM | Preset | — | **pending** | Benchmark |
 | `STEM-005` | Stem cache and its budget | STEM | Preset | — | **pending** | Integration test, Manual acceptance |
 | `STEM-006` | Background job queue | STEM | Preset | — | **pending** | Integration test, Benchmark |
@@ -90,18 +90,18 @@ Rules:
 | `MIXER-003` | Crossfader | MIXER | Preset | — | **pending** | Unit test, Integration test |
 | `MIXER-004` | Stem mixer | MIXER | Optional | — | **pending** | Unit test, Manual acceptance |
 | `MIXER-005` | Master gain and limiter | MIXER | Preset | — | **pending** | Unit test, Integration test |
-| `MIXER-006` | Click-free parameter changes | MIXER | Preset | — | **pending** | Unit test |
+| `MIXER-006` | Click-free parameter changes | MIXER | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test (M2-M7) - partial |
 | `MIXER-007` | Panic mute | MIXER | Preset | — | **pending** | Integration test, Manual acceptance |
-| `MIXER-008` | Channel trim and loudness based auto gain | MIXER | Preset | — | **pending** | Unit test, Integration test, Manual acceptance |
-| `MIXER-009` | Per-deck DJ effect rack | MIXER | Optional | — | **pending** | Unit test, Integration test |
-| `MACRO-001` | Recording of control events | MACRO | Preset | — | **pending** | Integration test |
-| `MACRO-002` | Macro storage format | MACRO | Preset | — | **pending** | Unit test, Integration test |
-| `MACRO-003` | Beat-relative anchoring | MACRO | Preset | — | **pending** | Integration test |
-| `MACRO-004` | Sample-accurate replay | MACRO | Preset | — | **pending** | Unit test, Integration test |
-| `MACRO-005` | Transition modes | MACRO | Optional | — | **pending** | Integration test, Manual acceptance |
-| `MACRO-006` | Macro editing | MACRO | Preset | — | **pending** | Integration test, Manual acceptance |
-| `MACRO-007` | Live user override | MACRO | Preset | — | **pending** | Integration test, Manual acceptance |
-| `MACRO-008` | Macro fidelity and portability | MACRO | Preset | — | **pending** | Integration test, Manual acceptance |
+| `MIXER-008` | Channel trim and loudness based auto gain | MIXER | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test, Integration test (M2-M7) - partial |
+| `MIXER-009` | Per-deck DJ effect rack | MIXER | Optional | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test, Integration test (M2-M7) - partial |
+| `MACRO-001` | Recording of control events | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
+| `MACRO-002` | Macro storage format | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test, Integration test (M2-M7) - partial |
+| `MACRO-003` | Beat-relative anchoring | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
+| `MACRO-004` | Sample-accurate replay | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **pending** | not implemented - see M2-M7 record |
+| `MACRO-005` | Transition modes | MACRO | Optional | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **pending** | not implemented - see M2-M7 record |
+| `MACRO-006` | Macro editing | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **pending** | not implemented - see M2-M7 record |
+| `MACRO-007` | Live user override | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
+| `MACRO-008` | Macro fidelity and portability | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
 | `LYR-001` | Lyrics resolution chain | LYR | Preset | — | **pending** | Integration test |
 | `LYR-002` | Source disclosure | LYR | Preset | — | **pending** | Integration test, Manual acceptance |
 | `LYR-003` | Network lookup is opt-in and audio-free | LYR | Preset | — | **pending** | Integration test, Manual acceptance |
@@ -113,9 +113,9 @@ Rules:
 | `MIDI-002` | Configurable key map | MIDI | Preset | — | **pending** | Unit test, Integration test |
 | `MIDI-003` | MIDI input and device management | MIDI | Preset | — | **pending** | Integration test, Device test |
 | `MIDI-004` | MIDI learn | MIDI | Preset | — | **pending** | Integration test, Manual acceptance |
-| `MIDI-005` | MIDI latency | MIDI | Preset | — | **pending** | Benchmark |
+| `MIDI-005` | MIDI latency | MIDI | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Benchmark (M2-M7) - partial |
 | `MIDI-006` | Controller profiles | MIDI | Optional | — | **pending** | Unit test, Device test |
-| `MIDI-007` | Soft takeover | MIDI | Preset | — | **pending** | Integration test, Device test |
+| `MIDI-007` | Soft takeover | MIDI | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
 | `MIDI-008` | Mouse gestures with alternatives | MIDI | Preset | — | **pending** | Integration test, Manual acceptance |
 | `PLUG-001` | CLAP plugin host | PLUG | Preset | — | **pending** | Integration test, Manual acceptance |
 | `PLUG-002` | Plugin watchdog | PLUG | Preset | — | **pending** | Integration test |
@@ -123,8 +123,8 @@ Rules:
 | `PLUG-004` | Failure isolation | PLUG | Preset | — | **pending** | Integration test |
 | `PLUG-005` | Script sandbox | PLUG | Optional | — | **pending** | Unit test |
 | `PLUG-006` | Script manifest and permissions | PLUG | Optional | — | **pending** | Integration test |
-| `PLUG-007` | MCP bridge for external agents | PLUG | Optional | — | **pending** | Integration test, Manual acceptance - implemented, not yet accepted |
-| `PLUG-008` | Agent tool audit and rate limiting | PLUG | Optional | — | **pending** | Integration test |
+| `PLUG-007` | MCP bridge for external agents | PLUG | Optional | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
+| `PLUG-008` | Agent tool audit and rate limiting | PLUG | Optional | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
 | `UI-001` | The interface is Rust only | UI | Preset | docs/acceptance/M1.md | **accepted** | Integration test (M1) |
 | `UI-002` | Quiet default surface | UI | Preset | docs/acceptance/M1.md | **pending** | Integration test - not implemented in M1 |
 | `UI-003` | Three working modes | UI | Preset | — | **pending** | Integration test, Manual acceptance |
@@ -138,7 +138,7 @@ Rules:
 | `PERF-003` | Interface frame time | PERF | Preset | — | **pending** | Benchmark |
 | `PERF-004` | Start-up time | PERF | Preset | docs/acceptance/M1.md | **pending** | Benchmark - not measured in M1 |
 | `PERF-005` | Time to first sound | PERF | Preset | — | **pending** | Benchmark |
-| `PERF-006` | Library search latency | PERF | Preset | docs/acceptance/M1.md | **pending** | Benchmark - measured on 24 December 2026, see section 3 |
+| `PERF-006` | Library search latency | PERF | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Benchmark (M2-M7) - criterion 1 measured |
 | `PERF-007` | Memory budget | PERF | Preset | — | **pending** | Benchmark |
 | `PERF-008` | Benchmark gate | PERF | Preset | — | **pending** | Integration test |
 | `PERF-009` | Long-running stability | PERF | Preset | — | **pending** | Device test |
@@ -204,8 +204,8 @@ Rules:
 | Status | Count |
 |---|---:|
 | accepted | 2 |
-| partially accepted | 12 |
-| pending | 120 |
+| partially accepted | 29 |
+| pending | 103 |
 | later | 1 |
 | **Total** | **135** |
 
@@ -233,36 +233,43 @@ without a command is not evidence.
 
 - **Command.** `cargo test -p phairdj-library --test search_perf_10k -- --nocapture`
 - **Date.** 24 December 2026.
-- **Dataset.** 10 000 tracks in a temporary library, 50 search queries and
-  50 evaluations of a smart crate over it.
+- **Dataset.** 10 000 tracks in a temporary library, **1 000** search queries and
+  **200** evaluations of a smart crate over it — the sample count of PERF-006,
+  criterion 1.
 - **Result.**
 
 | Measurement | Value | Budget |
 |---|---:|---:|
-| Search, median | 1.918 ms | — |
-| Search, 99th percentile | 2.771 ms | 50 ms (PERF-006) |
-| Smart crate, median | 3.019 ms | — |
-| Smart crate, 99th percentile | 4.561 ms | 50 ms (PERF-006) |
+| Search, median | 1.828 ms | — |
+| Search, 99th percentile | 1.907 ms | 50 ms (PERF-006, criterion 1) |
+| Smart crate, median | 2.854 ms | — |
+| Smart crate, 99th percentile | 4.359 ms | 50 ms (PERF-006, criterion 1) |
 
-**What this proves and what it does not.** The measured p99 of the search
-is far below the budget of PERF-006, criterion 1. Two points are open:
-the criterion asks for **1 000 queries**, while the benchmark runs 50, and
-the criterion of PERF-006, criterion 2 (100 000 tracks, ≤ 200 ms) is not
-measured at all. The criterion is therefore **not yet proven**, and
-`PERF-006` stays *pending*. The numbers depend on the machine; the run
-above is the reference for this repository, not a guarantee for other
-hosts.
+**What this proves and what it does not.** The measured p99 of the search is
+far below the budget of PERF-006, criterion 1, and the criterion's sample
+count — 1 000 queries — is now met; the query plan (`SCAN tracks`) is printed by
+the test, which covers criterion 3. Two points are open: the criterion of
+PERF-006, criterion 2 (100 000 tracks, ≤ 200 ms) is **not measured at all** and
+the fixture of that size does not exist, and criterion 4 (a regression beyond
+the budget fails the benchmark job) is only half met: the test and
+`core/phairdj-library/benches/search_latency.rs` fail, but **no `cargo bench`
+step runs in CI**. The criterion is therefore **partially accepted**, and
+`PERF-006` stays *partially accepted* in the table above. The numbers depend
+on the machine; the run above is the reference for this repository, not a
+guarantee for other hosts. The full record is
+[`M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) §4.
 
 ### 3.2 The features that are implemented but not yet accepted
 
 | Requirement | What is implemented | What is missing for the acceptance |
 |---|---|---|
-| `LIB-006` | Manual crates (`core/phairdj-library/src/manual_crates*.rs`) with their round trip and the removal of a track from every crate; smart crates (`core/phairdj-library/src/smart_crates*.rs`) with the round trip of the saved filter | An acceptance record that names the criteria of LIB-006 it proves; criterion 2 asks for the evaluation of a smart crate after an import, which no test covers yet |
-| `PLUG-007` | The JSON-RPC transport over standard input/output (`platform/phairdj-plugins/src/mcp/stdio.rs`), the standalone server (`platform/phairdj-plugins/src/bin/phairdj-mcp.rs`), the macro tools `create_macro` and `apply_macro`, and the eight hot cues of `trigger_cue` | An acceptance record; the *local socket as an option* of the statement is not implemented, so the statement is met for the standard input/output only |
-| `PLUG-008` | The audit log, the export as a plain text file and the rate limit of 10 calls per second and client | An acceptance record |
-| `DECK-003` | The eight cue points of a deck, the two banks of four pads in the interface, the eight pads over MCP and the second bank of the pads in the DDJ-FLX4 style preset | An acceptance record; the persistence in the library and the restoration after a restart are not proven |
-
----
+| `LIB-006` | Manual crates with their round trip and the removal of a track from every crate; smart crates with the round trip of the saved filter | An acceptance record now exists — [`M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) §2.7. It names criterion 2 (the evaluation of a smart crate **after an import**) as unproven; no such test exists |
+| `PLUG-007` | The JSON-RPC transport over standard input/output, the standalone server, the macro tools `create_macro` and `apply_macro`, and the eight hot cues of `trigger_cue` | The record exists — [`M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) §2.7. It names the *visible indicator that an agent is connected* as missing and the *local socket as an option* of the statement as not implemented, so the statement is met for the standard input/output only |
+| `PLUG-008` | The audit log, the export as a plain text file and the rate limit of 10 calls per second and client | The record exists — the rate limit is configurable **in code only** and the "the application stays responsive" half is not measured |
+| `DECK-003` | The eight cue points of a deck, the two banks of four pads in the interface, the eight pads over MCP and the second bank of the pads in the DDJ-FLX4 style preset | The persistence in the library and the restoration after a restart are not proven; no acceptance record covers DECK-003 yet |
+| `MACRO-004`, `MACRO-005`, `MACRO-006` | The replay on the musical position, the recorder, the store | The **sample-accurate replay**, the **transition modes** and the **macro editor do not exist** — the replay runs on a UI tick. The record names them *not implemented* (§2.7) and lists the remedy with its milestone (§9) |
+| `STEM-003` | The SHA-256 verification of the model weights, the refusal of a tampered download | The **model version is stored nowhere** and the weight file and its licence are **not in the repository**; the job-level behaviour of criterion 2 is not covered |
+| `MIDI-005` | The in-shell dispatch measurement over a 10 000-event synthetic stream | The **event-to-setter** path — the operating-system receive and the engine setter — is outside the measured segment; the measurement was taken off the reference host and no `cargo bench` step runs in CI |
 
 ## 4. Change log of this table
 
@@ -270,6 +277,7 @@ hosts.
 |---|---|---|
 | 2026-12-21 | Baseline 0.1 created; coverage table initialised with all requirements of `REQUIREMENTS.md`. | none |
 | 2026-12-22 | Milestone M1 examined. The 18 requirements of M1 now carry [`docs/acceptance/M1.md`](M1.md): 2 **accepted**, 12 **partially accepted**, 4 still **pending** (LIB-008, UI-002, PERF-004, PERF-006). Every other row is unchanged. | [`docs/acceptance/M1.md`](M1.md) |
+| 2026-12-24 | The milestones M2 to M7 examined. 17 requirements now carry [`docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) — the software criteria are proven by named tests, the hardware-dependent criteria are listed as *pending hardware verification* and are **not** accepted. `PERF-006` criterion 1 is closed by the 1 000-query measurement of §3.1; `MACRO-004`, `MACRO-005` and `MACRO-006` are named *not implemented*. The status counts of §2.3 changed: 29 **partially accepted**, 103 **pending**. The identifier set of `REQUIREMENTS.md` and of this table stays identical (135 identifiers). | [`docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) |
 | 2026-12-24 | Documentation audit. Two requirements added to the draft baseline 0.1 — `MIXER-008` (channel trim and loudness based auto gain) and `MIXER-009` (per-deck DJ effect rack) — for behaviour that is implemented but had no identifier. Both rows are **pending**: no acceptance record covers them yet. No existing criterion was changed. The identifier set of `REQUIREMENTS.md` and of this table stays identical (135 identifiers). | none — the state of M2 … M7 is documented in [`docs/audit/2026-12-24-feature-and-documentation-audit.md`](../../docs/audit/2026-12-24-feature-and-documentation-audit.md) |
 | 2026-12-24 | Documentation sync of the eight hot cues, the crates and the agent transport. The rows of `LIB-006` and `PLUG-007` now name the state of their implementation, `PERF-006` names the measurement of section 3.1. **No status changed and no criterion was weakened**: every requirement without an acceptance record stays *pending*. `REQUIREMENTS.md` gained one criterion for the JSON-RPC transport of `PLUG-007` (a strengthening) and the wording of `LIB-006` now names the manual crates. The identifier set stays identical (135 identifiers). | none |
 

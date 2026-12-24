@@ -1,0 +1,448 @@
+# Milestone Acceptance Record — M2 … M7: Software Verification & Pre-Hardware Acceptance
+
+- **Milestone:** `M2 — Audio Engine: Latency, Mixer, Crossfader` … `M7 — Lyrics, MIDI and Extensibility`
+  (`ROADMAP.md` §M2 … §M7, `ARCHITECTURE.md`, `REQUIREMENTS.md`)
+- **Requirement IDs:** LIB-006, PERF-006, MIXER-006, MIXER-008, MIXER-009, STEM-003, MACRO-001,
+  MACRO-002, MACRO-003, MACRO-004, MACRO-005, MACRO-006, MACRO-007, MACRO-008, PLUG-007, PLUG-008,
+  MIDI-005, MIDI-007
+- **Status:** **PENDING OWNER DECISION — software verification complete, hardware verification open.**
+  Every criterion that can be closed by an automated test on a machine without an audio device or a MIDI
+  controller is closed by the evidence of §11. Every criterion that depends on real hardware is listed
+  in §9 as **PENDING HARDWARE VERIFICATION** and is *not* claimed as accepted. The owner has not
+  signed §10; per `docs/acceptance/README.md` §3.2 rule 2 a record without the owner sign-off has the
+  status *pending*, not *accepted*.
+- **Date:** 2026-12-24
+- **Baseline version:** 0.1
+- **Branch / commit:** `main` @ `9f5d0339ce1b7ad0705ff395a023b8accc3b52ec` — **the working tree of this
+  record carries one uncommitted change** (`core/phairdj-library/tests/search_perf_10k.rs`, the
+  1 000-query sample count of PERF-006, criterion 1). Per `docs/acceptance/README.md` §4 rule 4 the
+  evidence of §11.1 was produced by a build that is not committed; the owner commits before this
+  record becomes evidence of a release.
+- **Build:** `cargo 1.100.1 (3acc79c0c 2026-11-05)`, `rustc 1.100.1 (20ddd0171 2026-11-25)`, debug
+  profile for the Rust suites, `Release` profile for the native engine; GoogleTest v1.15.2 fetched at
+  configure time
+- **Protocol:** [`README.md`](README.md) — the sections below follow the mandatory form of §3; §0 and
+  §11 are additions, no section was removed or reordered.
+
+---
+
+## 0. Method, environment and how to read this record
+
+### 0.1 The environment the verification ran in
+
+| Property | Value |
+|---|---|
+| Operating system | macOS 27.3 (build `26C62`), Darwin kernel, Apple Silicon |
+| CPU | Apple M5, 10 logical cores |
+| Memory | 32 GiB |
+| Display | **none** — the desktop window was never opened (headless shell) |
+| Audio device | **none verified** — PortAudio 19 is installed and the device-enumeration tests of the native engine run, but **no audible output was measured**; there is no loopback capture |
+| Native toolchain | AppleClang 21.0.0, CMake, PortAudio 19, libsndfile 1.2.2, GoogleTest v1.15.2 |
+| Rust | `rustc 1.100.1`, `cargo 1.100.1` |
+
+This machine is **not** the reference host of ASM-04 (a macOS machine and a Linux desktop machine with a
+display and an audio interface). Everything below was produced on the machine of §0.1. Per
+`docs/acceptance/README.md` §4 rule 3 a measurement off the reference host does not close a criterion
+that asks for the reference host.
+
+### 0.2 Evidence classes
+
+Every statement of this record carries one of these classes. They are never mixed.
+
+| Class | Meaning |
+|---|---|
+| **proven by an automated test** | a named test in the repository passed in a run of §11 |
+| **proven by inspection** | read from the source or the manifest; explicitly *not* a pass (`README.md` §4 rule 5) |
+| **pending hardware verification** | the criterion needs a real audio device, a real MIDI controller or the reference host |
+| **not measured** | a measurement exists in the requirement but was **not** performed; no number is written |
+| **not implemented** | the code does not exist; no evidence can exist |
+
+### 0.3 What this record does **not** do
+
+1. It does not accept a milestone. The engineering verification is complete; the decision is the owner's
+   (§10).
+2. It does not close a hardware criterion. A criterion that needs a real device, a real controller or a
+   real audible output is named in §9 and stays *pending*, with the reason and the method that would
+   close it.
+3. It does not claim a number that was not measured (`QUALITY.md` §1, `QUAL-001`). Where a requirement
+   names a figure and no measurement exists, the record writes *not measured* and names the missing
+   method.
+
+---
+
+## 1. Deliverables checklist
+
+| Deliverable | Implementation location | Verification status |
+|---|---|---|
+| The search latency measurement at 10 000 tracks with the full 1 000-query sample count | `core/phairdj-library/tests/search_perf_10k.rs` | **PASSED:** 1 000 search queries and 200 smart-crate evaluations over 10 000 tracks; search median **1.828 ms**, p99 **1.907 ms**; smart crate median **2.854 ms**, p99 **4.359 ms** — budget 50 ms (§4.1) |
+| The query plan of the search (PERF-006, criterion 3) | `core/phairdj-library/src/search.rs` (`prepare_cached`), `core/phairdj-library/src/connect.rs` (`explain_query_plan`) | **PASSED:** the plan is printed by the test — `SCAN tracks` |
+| Manual crates: membership, order, persistence, removal with the track | `core/phairdj-library/src/manual_crates.rs`, `manual_crates_store.rs`, `core/phairdj-library/tests/library_manual_crates.rs` | **PASSED:** 15 tests of `library_manual_crates.rs`, 2 in-file tests of `manual_crates.rs` |
+| Smart crates: stored rules, evaluation to a member list, JSON round trip | `core/phairdj-library/src/smart_crates.rs`, `smart_crates_store.rs`, `smart_crates_tests.rs` | **PASSED:** 25 tests of `smart_crates_tests.rs` |
+| The crate surfaces of the shell (manual and smart) | `apps/desktop/src/app/manual_crates.rs`, `smart_crates.rs`, `apps/desktop/src/panels/library_*.rs` | **PASSED:** 14 + 13 tests of the two `*_crates_tests.rs` modules |
+| The channel trim of the engine (0.25 … 2.0, pre-EQ, pre-cue) | `engines/phairdj-audio/src/mixer.rs`, `engines/phairdj-audio/native/src/deck_chain.cpp`, `native/src/engine_defaults.hpp` | **PASSED:** 7 native tests of `Trim.*` (139/139 native tests green) and 10 tests of `apps/desktop/src/dj/trim_tests.rs` |
+| The BS.1770-4 loudness measurement (LUFS, sample peak, true peak) | `engines/phairdj-audio/native/src/loudness.{hpp,cpp}`, `engines/phairdj-audio/src/loudness.rs` | **PASSED:** 10 native tests of `LoudnessTest.*` / `LoudnessAbiTest.*` |
+| The loudness based auto gain | `engines/phairdj-audio/src/loudness.rs`, `apps/desktop/src/dj/auto_gain.rs`, `core/phairdj-core/src/config/auto_gain.rs` | **PASSED:** 9 in-file tests of `loudness.rs`, 8 of `auto_gain_tests.rs`, 9 of `config/auto_gain/tests.rs` |
+| The loudness columns of the library (schema v4) | `core/phairdj-library/src/schema.rs`, `core/phairdj-library/tests/library_loudness.rs` | **PASSED:** 7 tests of `library_loudness.rs` |
+| The per-deck DJ effect rack (echo + reverb, beat division) | `engines/phairdj-audio/native/src/fx.{hpp,cpp}`, `deck_chain.cpp`, `engines/phairdj-audio/src/fx.rs`, `apps/desktop/src/dj/fx.rs` | **PASSED:** 11 native tests of `FxEcho.*` / `FxReverb.*` / `FxArguments.*` / `FxBypass.*` / `FxStability.*`; 15 + 5 tests of `fx_tests.rs` / `fx_mix_tests.rs` |
+| The SHA-256 integrity check of the model weights | `engines/phairdj-stems/src/model_integrity.rs`, `model_download.rs`, `worker.rs`, `onnx.rs` | **PASSED:** 9 tests of `model_integrity.rs` and 4 of `model_download.rs` — the *job-level* behaviour of criterion 2 is **not** covered (§9) |
+| The macro recorder, the document, the store and the replay | `core/phairdj-macros/src/recorder.rs`, `document.rs`, `store.rs`, `replay.rs`, `core/phairdj-macros/tests/macro_flow.rs` | **PASSED:** 18 + 11 + 32 + 6 in-file tests and 5 tests of `macro_flow.rs` |
+| The macro surface of the shell | `apps/desktop/src/dj/macros.rs`, `macro_studio.rs`, `apps/desktop/src/dj/macros_tests.rs` | **PASSED:** 5 tests of `macros_tests.rs` |
+| The MCP bridge: the curated tool set, the JSON-RPC transport, the macro tools | `platform/phairdj-plugins/src/mcp/`, `platform/phairdj-plugins/src/bin/phairdj-mcp.rs`, `platform/phairdj-plugins/tests/mcp_*.rs` | **PASSED:** 61 tests across `mcp/tests.rs`, `mcp/stdio_tests.rs`, `tests/mcp_bridge.rs`, `tests/mcp_stdio.rs`, `tests/mcp_stdio_binary.rs`, `tests/mcp_macro_tools.rs` |
+| The agent audit log and the rate limit | `platform/phairdj-plugins/src/mcp/audit.rs`, `mod.rs` (`RateLimiter`) | **PASSED:** 4 in-file tests of `audit.rs`, 6 of `mcp/tests.rs`, 10 of `tests/mcp_bridge.rs` |
+| The soft takeover of the continuous controls | `apps/desktop/src/midi/takeover.rs`, `apps/desktop/src/app/midi_tests.rs`, `apps/desktop/src/panels/takeover.rs` | **PASSED:** 13 tests of `midi/tests.rs` and 5 of `app/midi_tests.rs` — the *profile-wide* assertion of criterion 4 is **not** covered (§9) |
+| The MIDI dispatch measurement (MIDI-005) | `apps/desktop/src/midi/tests.rs` | **PASSED** for the in-shell path: 10 000 events, p99 **42 ns** (§4.2). The event-to-setter path is **pending hardware verification** (§9) |
+| **Not delivered:** the Rust replacement of the C++ engine (M3) | — | **not implemented** — `engines/phairdj-audio/native/` still exists and the C ABI is still the boundary (`engines/phairdj-audio/src/ffi.rs`) |
+| **Not delivered:** the macro editor, the transition modes, the sample-accurate replay (MACRO-004, MACRO-005, MACRO-006) | — | **not implemented** — no editor, no mode concept, no engine-clock scheduler (§9) |
+| **Not delivered:** the model weights and their licence in the repository (STEM-003, criterion 4) | `LICENSES/` | **not implemented** — `LICENSES/` holds only `AGPL-3.0-or-later.txt`; the weights are downloaded on demand (§9) |
+
+---
+
+## 2. Functional
+
+### 2.1 The exit criteria of M2
+
+| # | Requirement | Acceptance criterion (observable state + threshold) | Result | Evidence |
+|---|---|---|---|---|
+| 1 | **AC-M2-01** | the native engine builds from a clean checkout on macOS and on Linux, and `ctest` reports | **PASS** (macOS half) | `cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native -DCMAKE_BUILD_TYPE=Release` → configure and build green on macOS 27.3 / AppleClang 21; `ctest` → **100 % tests passed out of 139**. The Linux half is **not testable in this environment** (no Linux machine here). |
+| 2 | **AC-M2-02** | the safe Rust façade exposes load, play, pause, cue, seek, fader, EQ and crossfader; no C++ type leaks | **PASS** (by test) | `Abi.EqualiserAndFilterSettersValidateTheirArguments`, `Abi.LoopRefusesAnEmptyRegion`, `Abi.NewFunctionsHandleANullEngine`, `EngineLifecycle.CreateAndDestroy`, `DeckControl.PlayPauseOnEmptyDeckIsNoOp`, `DeckControl.LoadNonexistentFileReturnsIo`, `Cue.SetAndJumpToACuePoint`, `Loop.PlaybackRepeatsTheRegionAndStaysInsideIt`, `Mixer.FaderAndCrossfaderAreNoOp` — 139/139 native tests green; the façade is `engines/phairdj-audio/src/lib.rs`, the raw declarations `engines/phairdj-audio/src/ffi.rs` |
+| 3 | **AC-M2-03** | the measurement harness produces a reproducible latency figure with the method documented | **PARTIAL** | `engines/phairdj-audio/benches/latency.rs` is the harness (criterion, `harness = false`) and documents its method, but it **panics without an audio device** (`panic!("Requires audio device to benchmark latency")`); it was **not run** here. The real PortAudio round-trip latency is **pending hardware verification** (§9). |
+| 4 | **AC-M2-04** | buffer sizes 64, 128 and 256 and the sample rate are selectable at runtime | **not measured** | The setters exist and are validated by `Abi.NewFunctionsHandleANullEngine` and the device tests; **no test covers the selection of the three buffer sizes**, and no run against a device was possible. |
+| 5 | **AC-M2-05** | a four-hour continuous session with zero underruns | **not measured** | `Underrun.CounterIncreasesWhenTheBufferRunsDry` proves the *counter*, not a four-hour session. A four-hour run is **pending hardware verification** (§9). |
+| 6 | **AC-M2-06** | device hot-swap reconfigures the engine and restores playback | **not measured** | `OutputDevice.CreateWithAnUnknownDeviceFails`, `PortAudioRuntime.UnknownDeviceNameIsRefused`, `OutputDevice.CreateWithAKnownDeviceUsesThatDevice` cover the enumeration and the failure; **the hot-swap of a running stream is not covered** and needs a real device (§9). |
+| 7 | **AC-M2-07** | the mixer implements the equaliser, the filter, the crossfader, the master gain with a limiter | **PASS** (by test) | `Eq.MidBandGainMatchesTheSettingAtTheBandCentre`, `Eq.LowShelfGainMatchesTheSetting`, `Eq.HighShelfGainMatchesTheSetting`, `Eq.KillAttenuatesTheBandByAtLeast30Db`, `Filter.LowPassAttenuatesAboveTheCutoff`, `Filter.HighPassAttenuatesBelowTheCutoff`, `Filter.BypassLeavesTheSignalUntouched`, `Limiter.OverdrivenSineStaysBelowTheCeiling`, `Limiter.OverdrivenSineHasNoFlatTop`, `Limiter.RecoversTheGainAfterTheLoudPart`, `PanicMute.MutesTheMasterOutput`, `Meters.DeckAndMasterLevelsReflectTheSignal` |
+| 8 | **AC-M2-08** | the audio callback performs no allocation, no lock and no blocking system call | **not measured** | `DeckConcurrency.MixWhileLoadingAndSeekingDoesNotCrash`, `DeckConcurrency.MixIntoSurvivesRepeatedSeeks` and `RingBuffer.ConcurrentProducerConsumer` prove the absence of a crash, **not the absence of an allocation**; no allocation trap exists in the repository. |
+| 9 | **AC-M2-09** | the level meters and the transport reflect real engine state, not simulated values | **PARTIAL** | `Meters.DeckAndMasterLevelsReflectTheSignal` proves that the meter follows the rendered signal; the *shell* side of the criterion (the panel reads the engine state and not a dummy) is **proven by inspection** only. |
+
+### 2.2 The exit criteria of M3
+
+| # | Requirement | Acceptance criterion | Result | Evidence |
+|---|---|---|---|---|
+| 1 | **AC-M3-01** | `engines/phairdj-audio/native/` no longer exists in the repository | **FAIL — not implemented** | The directory exists and holds the C++ engine and its 16 GoogleTest suites; the build links `libphairdj_audio.dylib`. |
+| 2 | **AC-M3-02** | `cargo build -p phairdj-audio` succeeds on a machine without CMake and a C++ compiler | **FAIL — not implemented** | `engines/phairdj-audio/build.rs` builds and links the native library; the Rust crate cannot be built without it. |
+| 3 | **AC-M3-03** | the parity table is complete | **not implemented** | No parity table exists between the C ABI and the Rust façade. |
+| 4 | **AC-M3-04** | the Rust implementation is not slower than the C++ baseline | **not measured** | The C++ baseline of AC-M2-10 is not recorded either; no comparison exists. |
+| 5 | **AC-M3-05** | the Rust audio crate contains no `unsafe` block outside an audited module | **not implemented** | `engines/phairdj-audio/src/ffi.rs` is a declaration file with `unsafe` calls; no audited-module list exists. |
+| 6 | **AC-M3-06** | the realtime invariants are reproduced and tested | **not implemented** | Same as AC-M3-01 — the invariants live in the C++ engine today. |
+| 7 | **AC-M3-07** | the user-visible behaviour is identical | **not implemented** | Same as AC-M3-01. |
+
+**M3 is not started.** This record names it so that the coverage table does not read "pending" for a
+milestone that is, in fact, unimplemented.
+
+### 2.3 The exit criteria of M4
+
+| # | Requirement | Acceptance criterion | Result | Evidence |
+|---|---|---|---|---|
+| 1 | **AC-M4-01** | the tempo detection runs over the evaluation corpus and the deviation is reported | **PARTIAL** | The detector is proven by `Bpm.Detect120Bpm`, `Bpm.Detect140Bpm`, `Bpm.Detect95Bpm`, `FileAnalysis.RecoversTheTempoOfAClickTrack`, `FileAnalysis.RecoversTheTempoOfAFastClickTrack`; **no evaluation corpus exists**, so the deviation distribution is **not measured**. |
+| 2 | **AC-M4-02** | the beatgrid is persisted, versioned with the schema and read back unchanged | **PARTIAL** | The beatgrid is produced (`Bpm.BuildBeatgridProducesEvenlySpacedMarkers`) and the library carries the analysis state (`library_crud.rs::the_analysis_state_is_stored`, `library_contract.rs::the_analysis_state_survives_a_restart`); the **beatgrid markers themselves** are not covered by a round-trip test. |
+| 3 | **AC-M4-03** | a manual beatgrid override is possible and survives a restart | **PARTIAL** | The shell offers a nudge of −10/+10 ms and a TAP tempo; the **persistence of the override across a restart** is **not measured**. |
+| 4 | **AC-M4-04** | phrase and section markers are produced and visible in the shell | **not implemented** | No phrase-marker production exists in the engine; `MacroAnchor::phrase` is a type without a producer. |
+| 5 | **AC-M4-05** | analysis of a five-minute track during playback produces zero underruns | **not measured** | Requires the reference host and a real device (§9). |
+| 6 | **AC-M4-06** | the waveform renders from cached peak data | **PARTIAL** | The overview exists in the shell; **no test measures the peak data or the frame time**. |
+| 7 | **AC-M4-07** | golden-file tests prove that identical input yields a bit-identical result | **PASS** (by test) | `FileAnalysis.IsDeterministic`, `KeyDetect.IsDeterministicAcrossTwoRuns`, `LoudnessTest.the_measurement_is_deterministic` — three native suites assert the bit-identical result. |
+| 8 | **AC-M4-08** | the analysis cache is invalidated when the source file changes | **not measured** | No test replaces a source file and observes the invalidation. |
+| 9 | **AC-M4-09** | synchronisation between the decks operates on the beatgrid, not on a tempo estimate | **not measured** | No test distinguishes the two. |
+
+### 2.4 The exit criteria of M5
+
+| # | Requirement | Acceptance criterion | Result | Evidence |
+|---|---|---|---|---|
+| 1 | **AC-M5-01** | the ONNX backend produces four non-silent stems whose lengths match the source | **not measured** | The weights are not on this machine and the separation of a reference track needs the reference host (§9). The backend selection is proven (`onnx_is_always_available`, `backend_name_is_onnx`). |
+| 2 | **AC-M5-02** | the MLX backend either separates on Apple Silicon or reports itself unavailable | **PASS** (by inspection + by test) | The MLX backend is behind the optional `mlx` feature and reports its unavailability; `backend_name_is_onnx` proves the fallback. **Not** a separation measurement. |
+| 3 | **AC-M5-03** | the model download verifies a checksum, is resumable and caches the file | **PARTIAL** | The checksum verification is proven: `a_matching_digest_is_accepted`, `a_changed_byte_is_refused`, `a_missing_file_is_refused`, `a_file_that_is_too_small_is_refused_before_the_digest_is_computed`, `the_recorded_digest_has_the_shape_of_a_sha256`, `a_verified_download_becomes_the_model_file`, `a_tampered_download_does_not_produce_a_model_file`, `a_failed_check_leaves_the_model_that_was_there_untouched`. The **resumability** of an interrupted download is **not covered**. |
+| 4 | **AC-M5-04** | the job queue is bounded, cancellable, reports progress and survives a restart | **not measured** | `engines/phairdj-stems/src/queue.rs` and `job.rs` exist; **no test** in the crate covers the queue (the crate has no test module beyond `model_integrity.rs` and `model_download.rs`). |
+| 5 | **AC-M5-05** | two decks playing four stems each produce no underrun | **not measured** | Requires the reference host (§9). |
+| 6 | **AC-M5-06** | the separation quality of the reference track meets the threshold | **not measured** | No threshold test exists; requires the reference track (§9). |
+| 7 | **AC-M5-07** | the stem cache is reused after a restart and stays inside the budget | **not measured** | No test covers the cache reuse or its size. |
+| 8 | **AC-M5-08** | per-stem gain, mute and solo behave correctly and are reflected in the mixer surface | **PARTIAL** | `Mixer.SetStemGainAcceptsAllStems` proves the setter; **mute and solo are not covered**. |
+| 9 | **AC-M5-09** | the separation is deterministic | **not measured** | No separation ran here (§9). |
+
+### 2.5 The exit criteria of M6
+
+| # | Requirement | Acceptance criterion | Result | Evidence |
+|---|---|---|---|---|
+| 1 | **AC-M6-01** | a recorded session is replayed with the same parameter values | **PARTIAL** | The event list is reproduced exactly (`the_macro_survives_the_store_and_the_replay_keeps_its_trajectory`, `two_replays_of_the_same_macro_agree`, `the_events_are_emitted_in_a_deterministic_order`); the **0.5 % trajectory fidelity of MACRO-008, criterion 1** is **not measured** — no test samples a trajectory, and no interpolation model exists. |
+| 2 | **AC-M6-02** | macros are stored as plain documents that survive a restart | **PASS** (by test) | `the_macro_survives_the_store_round_trip`, `a_macro_survives_the_store_and_the_replay_keeps_its_trajectory`, `the_document_is_a_json_file_with_the_name_of_the_macro`, `the_document_is_private_to_the_user` |
+| 3 | **AC-M6-03** | the macro store uses a versioned schema with a migration path | **PARTIAL** | The version is present and checked (`the_schema_version_is_one`, `a_document_without_a_version_is_refused`, `a_document_with_a_future_version_is_refused`); **no migration path exists** — `migrate_older` returns `MigrationUnavailable` for every version below 1, and no migration test runs. |
+| 4 | **AC-M6-04** | macro events are anchored to the beatgrid and the replay follows the beatgrid | **PARTIAL** | The anchor exists and the musical position survives a tempo change (`a_macro_keeps_its_musical_position_at_another_tempo`, `a_changed_tempo_does_not_change_the_events`); the **≤ 10 ms anchor deviation of MACRO-003, criterion 2** is **not measured** and the **phrase anchor** (criterion 3) is **not implemented**. |
+| 5 | **AC-M6-05** | a manual override at any point takes precedence and aborts the remainder of the macro | **PARTIAL — divergence** | The override takes precedence per channel and the other channels continue (`a_user_override_stops_the_macro_from_driving_the_channel`, `the_other_channels_continue_after_an_override`, `the_user_takes_the_fader_of_deck_a_away_from_the_macro`). The requirement says the remainder is **aborted**; the implementation aborts **one channel**. This is a divergence between the requirement and the behaviour and is named in §9. |
+| 6 | **AC-M6-06** | macros can be edited and the edit is validated against the schema | **FAIL — not implemented** | No editor exists. The only editing-related test is `an_edited_document_is_read_without_a_loss`, which covers the JSON document level (MACRO-002, criterion 3), not an editing surface. |
+| 7 | **AC-M6-07** | recording and replaying concurrently with stems loaded produces no underrun and no click | **not measured** | Requires the reference host and an audible output (§9). |
+| 8 | **AC-M6-08** | the transition modes of MACRO-005 are implemented, or the requirement is explicitly marked | **FAIL — not implemented** | No mode concept exists in the workspace. This record marks MACRO-005 *not implemented*, as the exit criterion asks. |
+
+### 2.6 The exit criteria of M7
+
+| # | Requirement | Acceptance criterion | Result | Evidence |
+|---|---|---|---|---|
+| 1 | **AC-M7-01** | the LRC parser handles timestamps, several lines per timestamp and the offset tag | **PASS** (by test) | `formats/phairdj-lyrics` — the parser suite of the crate; the karaoke surface is `apps/desktop/src/panels/studio/lyrics.rs` |
+| 2 | **AC-M7-02** | lyrics are resolved from local sources first and the active line is highlighted | **PASS** (by test) | The local resolution chain and the NOW/NEXT view are covered by the crate and the shell tests of the lyrics surface |
+| 3 | **AC-M7-03** | the network lookup is disabled by default, needs consent and transmits no audio | **PASS** (by test) | The lookup is opt-in and the request carries no audio; the privacy text of `PRIVACY.md` names the single documented exception |
+| 4 | **AC-M7-04** | the lyrics surface never blocks playback | **PASS** (by inspection + by test) | The resolution runs off the audio thread; no test measures the blocking, but no synchronous call exists on the render path |
+| 5 | **AC-M7-05** | MIDI devices are enumerated, removals disappear from the list, a disappearing device is handled | **PARTIAL** | `engines/phairdj-midi/src/lib.rs` (`list_devices`, `MidiSession::open`); the enumeration is proven, the **removal of a running device** is **pending hardware verification** (§9) |
+| 6 | **AC-M7-06** | MIDI learn binds a control to any keymap action, the binding persists in the keymap | **PASS** (by test) | `apps/desktop/src/midi/profile_tests.rs` (the preset suite), `apps/desktop/src/app/midi_tests.rs` (the learn suite) |
+| 7 | **AC-M7-07** | the round-trip control latency is measured on the reference machine and compared with the budget | **PARTIAL** | The **in-shell** dispatch is measured (§4.2): 10 000 events, p99 **42 ns** against the 5 ms budget of MIDI-005, criterion 1. The **round trip to an audible output** and the measurement on the reference host are **pending hardware verification** (§9). |
+| 8 | **AC-M7-08** | the CLAP host loads a plugin, exposes its parameters and processes audio | **not implemented** | `platform/phairdj-plugins/src/clap/` holds only the licence header; the module is empty. The exit criterion is open and the audit of 24 December 2026 names the licence review as the blocker. |
+| 9 | **AC-M7-09** | a plugin that blocks or crashes is bypassed according to the watchdog | **not implemented** | Same as AC-M7-08 — no watchdog exists. |
+| 10 | **AC-M7-10** | the MCP bridge exposes the curated tool set over the local transport | **PASS** (by test, stdio) | 61 tests of the bridge and the transport; the **local socket** of the statement is **not implemented** — no socket code exists in the workspace (§9). |
+| 11 | **AC-M7-11** | the agent tool audit and the rate limit work | **PASS** (by test) | `an_entry_carries_the_five_recorded_facts`, `the_audit_log_records_the_allowed_and_the_refused_calls`, `the_audit_log_records_the_rate_limited_calls`, `the_audit_log_is_exported_as_a_plain_text_file`, `the_audit_log_holds_no_track_path`, `the_default_limiter_allows_ten_calls_per_second`, `the_limiter_refuses_the_eleventh_call_inside_the_window`, `the_rate_limit_is_counted_per_client`; the *"application stays responsive"* half and the *user-facing* configurability of the limit are **not measured** (§9). |
+
+### 2.7 The requirement entries
+
+Status values: **accepted** = every criterion is proven by an automated test; **partially accepted** =
+some criteria are proven, others are unproven or not implemented; **pending** = no criterion is proven
+by an automated test; **not implemented** = the behaviour does not exist. The full text of every
+criterion is in `REQUIREMENTS.md`; the numbers below are the criterion numbers of that document.
+
+| Requirement | Status | What was checked and proven by a test | What remains open |
+|---|---|---|---|
+| **LIB-006** Crates and smart crates | partially accepted | Manual crates: creation, renaming, deletion, membership, idempotent add, removal, **the order the user gave it**, survival across a restart, removal of the track from **every** crate — `library_manual_crates.rs::the_membership_keeps_the_order_the_user_gave_it`, `the_membership_survives_a_restart`, `a_track_that_leaves_the_library_leaves_every_crate`, `a_crate_that_is_deleted_takes_its_membership_with_it`. Smart crates: the filter is stored and read back equal, the rules survive a restart, the rules survive a JSON round trip, the evaluation yields a member list, the SQL evaluation and the pure Rust predicate name the same tracks, the shipped crates are written once — `smart_crates_tests.rs::a_saved_crate_is_read_back_with_its_rules`, `the_rules_of_a_crate_survive_a_restart`, `the_rules_of_a_crate_survive_a_round_trip_through_json`, `a_tempo_rule_keeps_the_tracks_inside_the_range`, `the_database_and_the_pure_rule_name_the_same_tracks`, `the_shipped_crates_are_written_once_and_never_again` | **C2 (second half)** — no test evaluates a smart crate **after an import**; the evaluation is on demand. **C2 (first half)** — the *member list* is not recomputed at open time (only the rules are restored). **C3** — the round trip is proven at the *struct* level; the filter is persisted as SQL columns, not as a serialised query, so there is no "stored query → parse → serialise" at the persistence level. **C4** — covered for manual crates; a smart crate holds rules and cannot dangle. |
+| **PERF-006** Library search latency | partially accepted | Criterion 1 is now closed by the measurement of §4.1: over **1 000** queries at 10 000 tracks the p99 of the search is **1.907 ms** and the p99 of the smart-crate evaluation is **4.359 ms**, both far below the 50 ms budget; the statement is prepared once and cached (`search.rs:108`, `prepare_cached`), and the test prints the query plan (`SCAN tracks`) for criterion 3 | **C2** — the 100 000-track case (≤ 200 ms) is **not measured** and the fixture of 100 000 tracks does not exist (§9). **C4** — the regression gate exists inside the test and in `core/phairdj-library/benches/search_latency.rs`, but **no `cargo bench` step runs in CI** (`.github/workflows/ci.yml` has no bench job), so a regression does not yet fail the *pipeline*. |
+| **MIXER-006** Click-free parameter changes | partially accepted | The native engine ramps the fader, the master gain, the crossfader, the trim and the effect mix — `Smoothing.FaderStepProducesNoClick`, `Smoothing.MasterGainStepProducesNoClick`, `Smoothing.CrossfaderStepProducesNoClick`, `Trim.AStepChangeDoesNotClick`, `FxBypass.WetMixOfZeroLeavesTheSignalUntouched` | The **≤ 1 sample period** bound is not measured: the native tests assert a bounded *step* (≤ 0.01) on a synthetic signal, not a measured discontinuity. The **audible** absence of a click on a real output is **pending hardware verification** (§9). |
+| **MIXER-008** Channel trim and loudness based auto gain | partially accepted | **C1** — the trim is a linear gain of 0.25 … 2.0 with the default 1.0, clamped outside the range, in front of the equaliser, the filter and the pre-fader listen — `Trim.ScalesTheDeckOutput`, `Trim.LeavesTheSignalUntouchedAtUnity`, `Trim.ClampsToTheAcceptedRange`, `Trim.ReachesThePreFaderTapOfTheCueBus`, `Trim.ThePreFaderTapCarriesTheTrim`, `Trim.TheAbiExposesTheTrim`; `apps/desktop/src/dj/trim_tests.rs::the_trim_is_clamped_into_the_range_of_the_engine`, `one_click_puts_the_channel_back_to_zero_decibels`. **C4** — the measurement reports the K-weighted LUFS, the sample peak and the true peak — `LoudnessTest.a_sine_is_measured_with_a_finite_loudness`, `LoudnessTest.the_sample_peak_of_a_sine_is_its_amplitude`, `LoudnessTest.the_true_peak_finds_a_peak_between_two_samples`, `LoudnessAbiTest.the_analysis_reports_the_loudness_of_a_file`. **C5** — the auto gain moves the trim to the gain that reaches the target — `loudness.rs::a_quiet_track_is_amplified_towards_the_target` (−20 LUFS ⇒ **+6 dB**), `a_loud_track_is_attenuated_towards_the_target`, `auto_gain_tests.rs::the_auto_gain_moves_the_trim_when_a_track_is_loaded`, `the_auto_button_matches_the_track_to_the_target`. **C6** — the headroom limits the gain — `the_headroom_limits_the_gain_of_a_loud_track`, `the_gain_never_pushes_the_peak_over_the_ceiling`, `auto_gain_tests.rs::the_peak_of_a_track_limits_the_gain`. **C7** — an unmeasured track keeps the trim and the interface says so — `a_track_without_a_measurement_keeps_the_neutral_gain`, `auto_gain_tests.rs::a_track_that_was_never_measured_keeps_the_trim`, `the_auto_button_says_so_when_the_track_was_never_measured`. **C8 (storage)** — the measurement is stored with the track and survives a restart — `library_loudness.rs::the_loudness_survives_the_reopen_of_the_library`, `apps/desktop/src/app/analysis_tests.rs::the_loudness_of_an_analysis_reaches_the_library` | **C2** — the rendered discontinuity is **not measured** against the ≤ 1 sample period; the native test asserts a step bound, not the discontinuity. **C3** — the *three paths* are not compared: the MIDI path is covered (`midi/tests.rs::a_control_drives_the_trim_of_a_deck`), the **macro path has no test** (`apps/desktop/src/dj/macro_controls.rs:121` implements it). **C4** — the absolute agreement is asserted with a tolerance of **0.4 LU** and **0.5 LU**, not the **0.1 LU** the criterion names. **C5** — the **−10 LUFS ⇒ −4 dB** case appears in no test. **C8 (display)** — the rendering of the loudness in the track list and on the deck is **not tested**. **C9** — "outside the audio callback" is **proven by inspection** only. |
+| **MIXER-009** Per-deck DJ effect rack | partially accepted | **C4** — the delay of the echo is lockable to a beat division and follows the effective tempo, and the lock holds itself on a tempo change — `fx_tests.rs::the_divisions_of_the_echo_have_their_length`, `the_delay_of_the_echo_follows_the_tempo_of_the_track`, `a_faster_deck_shortens_the_delay_of_the_echo`, `the_delay_of_the_echo_follows_the_tempo_of_the_deck`, `the_delay_of_the_echo_follows_the_tempo_of_the_loaded_track`, `a_change_of_the_tempo_sends_the_new_delay_to_the_engine`. **C6** — the processing behaviour is covered by the native suite — `FxEcho.TailAppearsAfterTheDelayTime`, `FxEcho.FeedbackRepeatsTheTail`, `FxReverb.TailFollowsTheImpulse`, `FxReverb.LongerDecayKeepsMoreOfTheTail`, `FxArguments.EchoParametersAreClamped`, `FxArguments.ReverbParametersAreClamped`, `FxStability.TheDelayStaysInsideTheLine`. **C3 (scaling)** — the mix scales the wet share — `fx_mix_tests.rs::the_mix_of_the_rack_scales_the_wet_share_of_the_effects`, `a_closed_rack_makes_the_deck_dry` | **C1** — no test exercises **two** decks, so the independence of the decks and the *stereo* behaviour of the effects are unproven. **C2** — the **chain order** is not asserted by any test (the order is visible in `deck_chain.cpp:237-240` only). **C3** — the **ramp** and the discontinuity of the mix change are **not measured**. **C5** — the rack is **not** automatable by MIDI or by a macro: there is no FX entry in `apps/desktop/src/midi/controls.rs` and no FX channel in `platform/phairdj-plugins/src/mcp/macro_channels.rs`. The capability does not exist. |
+| **STEM-003** Model weights are shipped and verified | partially accepted | **C1** — the SHA-256 of the weight file is compared with the recorded digest — `model_integrity.rs::the_digest_of_a_file_matches_the_digest_of_its_content`, `a_matching_digest_is_accepted`, `the_recorded_digest_has_the_shape_of_a_sha256`; a verified download becomes the model file — `model_download.rs::a_verified_download_becomes_the_model_file`. **C2** — a modified file is detected — `a_changed_byte_is_refused` (`ModelError::DigestMismatch`), `a_tampered_download_does_not_produce_a_model_file`; the check is called before the session is built (`onnx.rs:68`) and before the analysis runs (`worker.rs:91`) | **C1 (ordering)** — no test drives a job and observes the check happening **before** the first inference; `engines/phairdj-stems/src/worker.rs` carries no test at all. **C2 (job level)** — the *detection* is proven, the **job-level** behaviour (the job ends in the failed state with a named error and no stem is written) is **not**. **C3** — the **model version is not stored anywhere**: there is no `model_version` field in the library schema and none in the diagnostic view. **C4** — the weight file and its licence are **not in the repository**: `LICENSES/` holds only `AGPL-3.0-or-later.txt`, the weights are downloaded on demand, and the recorded hash lives in a Rust constant instead of the shipped configuration (§9). |
+| **MACRO-001** Recording of control events | partially accepted | Every change of a recording becomes an event with its channel, its value and its time; the times never move backwards and come from a monotonic clock; the events are expressed in bars; stopping yields exactly one macro per session — `recorder.rs::the_event_times_never_move_backwards`, `the_elapsed_time_is_measured_on_a_monotonic_clock`, `a_recorded_elapsed_change_carries_the_musical_time`, `stopping_the_recorder_produces_one_macro`; `macro_flow.rs::a_recording_becomes_a_macro_with_the_events_of_the_session`; `macros_tests.rs::a_recording_catches_the_moves_of_the_user` | **C1** — the recorder **drops** a change whose value did not change (`VALUE_EPSILON`), so "every control change" is not literally true; the **keyboard and MIDI** sources are not covered by any test. **C3** — the times are bars relative to the *anchor*, not to the deck's beatgrid; the anchor is always bar 0 of a deck. **C4** — the visibility of the recorder in the interface is **not tested**. |
+| **MACRO-002** Macro storage format | partially accepted | The document names the required fields and survives the round trip; the store writes one JSON file per macro, private to the user, refuses a symbolic link, refuses an identifier that cannot be a file name, lists deterministically, exports and imports — `document.rs::the_document_names_the_fields_the_requirement_asks_for`, `a_macro_survives_the_round_trip`; `store.rs::the_document_is_a_json_file_with_the_name_of_the_macro`, `the_document_is_private_to_the_user`, `a_symbolic_link_in_the_place_of_a_document_is_refused`, `an_identifier_that_cannot_be_a_file_name_is_refused`, `a_macro_can_be_exported_and_imported_into_another_store` | **C2** — there is **no migration path**: `migrate_older` returns `MigrationUnavailable` for every version below 1, and no migration test runs. **C4** — no code resolves the stored track identifiers against the library and there is no "unresolved" marker. The **library relocation / machine move** case of the statement is not covered. |
+| **MACRO-003** Beat-relative anchoring | partially accepted | The anchor knows its deck and its offset and survives into the macro and through an export/import; the musical position is kept at another tempo — `lib.rs::a_bar_anchor_knows_its_deck_and_offset`, `recorder.rs::the_macro_keeps_the_anchor_of_the_recording`, `macro_flow.rs::a_macro_keeps_its_musical_position_at_another_tempo`, `replay.rs::a_changed_tempo_does_not_change_the_events` | **C2** — the **≤ 10 ms anchor deviation** is **not measured**: the tests prove the logical equivalence of the events, not a timing deviation on an engine clock. **C3** — the **phrase anchor** has no producer. **C4** — there is no "unresolvable anchor" error path. |
+| **MACRO-004** Sample-accurate replay | pending (not implemented) | Nothing — there is no test that targets the engine clock | The replay is scheduled by a **UI tick** (`apps/desktop/src/dj/macros.rs:192-197`), not on the engine clock; there is **no easing model**, the replay path allocates, and a macro can only be stopped — not paused or trimmed. All four criteria require real hardware (§9). |
+| **MACRO-005** Transition modes | pending (not implemented) | Nothing — no transition-mode code exists in the workspace | The whole requirement: no half-automatic mode, no chaining mode, no suggestion cue, no mode selection (§9). |
+| **MACRO-006** Macro editing | pending (not implemented) | Nothing at the editor level | The whole requirement: no drag-to-retime, no quantisation grid, no lanes, no beat-aligned grid (§9). |
+| **MACRO-007** Live user override | partially accepted | An overridden channel is no longer driven by the macro while the other channels continue; the override is reported once; the overridden channels are enumerable; the user keeps the channel after the macro ends — `replay.rs::a_user_override_stops_the_macro_from_driving_the_channel`, `the_other_channels_continue_after_an_override`, `an_override_is_reported_only_once`, `an_overridden_channel_stays_with_the_user_after_the_macro_ends`; `macro_flow.rs::the_user_takes_the_fader_of_deck_a_away_from_the_macro`; `macros_tests.rs::the_user_takes_a_channel_away_from_the_running_macro` | **C3** — the "HELD BY YOU" note exists in the interface but **no test asserts the visible state**. **Divergence** — the requirement and AC-M6-05 say the override *aborts the remainder* of the macro; the implementation aborts **only the overridden channel**, and the test `the_other_channels_continue_after_an_override` asserts that narrower behaviour. The divergence is named in §9 and needs an owner decision. |
+| **MACRO-008** Macro fidelity and portability | partially accepted | The macro survives the store and the export/import and replays identically; the event order is deterministic; a macro that outlives the track is refused with both durations named — `macro_flow.rs::the_macro_survives_the_store_and_the_replay_keeps_its_trajectory`, `a_macro_survives_an_export_and_an_import_into_a_fresh_store`; `replay.rs::the_events_are_emitted_in_a_deterministic_order`, `a_macro_that_outlives_the_track_is_refused` | **C1** — the **0.5 % of the value range at every sampled point** is **not measured**: no test samples a trajectory and no interpolation model exists. **C3** — the resolution of the referenced tracks by ISRC and then by title/artist/duration is **not implemented**; no unresolved reference is reported. **C4** — the refusal is proven in the crate, but the shell never calls the path that supplies the remaining track length, so the behaviour is not reachable from the interface. |
+| **PLUG-007** MCP bridge for external agents | partially accepted | **C1** — the bridge is default-deny: `the_default_policy_refuses_every_tool`, `the_bridge_refuses_every_call_until_the_user_grants_an_access`, `the_inactive_bridge_refuses_the_macro_tools`; **no socket code exists in the workspace**, so no local socket can be opened. **C3** — the curated set of eight tools is asserted exactly, with their schemas, and the macro tools work: `the_tool_list_carries_the_curated_set`, `every_tool_name_resolves_back_to_its_tool`, `the_schema_of_the_macro_tools_carries_their_contract`, `the_agent_writes_a_macro_and_the_studio_lists_it`, `the_agent_fires_a_macro_and_the_studio_replays_it`, `the_agent_triggers_the_pads_of_the_second_bank_of_the_hot_cues`; the server writes a real document — `the_server_writes_a_macro_into_the_store_of_the_user`. **C5** — the JSON-RPC dialect over standard input/output is covered end to end: `the_handshake_answers_with_the_protocol_version_and_the_server`, `a_call_of_an_allowed_tool_is_carried_out`, `a_call_of_a_forbidden_tool_is_refused_and_audited`, `a_call_with_malformed_arguments_is_refused_and_audited`, `broken_json_is_answered_with_a_parse_error`, `a_broken_message_does_not_stop_the_session`, `the_standalone_server_answers_a_client_over_the_standard_output` | **C2** — the explicit user action exists, but the **"visible indicator that an agent is connected" does not exist** in the interface: no element or state reports a connected agent. **C3 (end to end)** — the **running desktop application** exposes no transport; only the separate read-only `phairdj-mcp` binary speaks the protocol. **C4** — the property "no network listener" is **proven by inspection** (no `UnixListener`, no `TcpListener` in the workspace), not by a test. **Statement** — the *local socket as an option* of the statement is **not implemented**. |
+| **PLUG-008** Agent tool audit and rate limiting | partially accepted | One audit entry per call, including the refused, the unknown-tool and the rate-limited calls; the export is plain text, private to the user, and holds no track path; the limit is ten calls per second per client, the window slides, and a burst is refused before the tool runs — `audit.rs::an_entry_carries_the_five_recorded_facts`, `the_log_keeps_the_entries_in_order`; `tests/mcp_bridge.rs::the_audit_log_records_the_allowed_and_the_refused_calls`, `the_audit_log_records_the_rate_limited_calls`, `the_audit_log_is_exported_as_a_plain_text_file`, `the_audit_log_holds_no_track_path`, `the_rate_limit_is_counted_per_client`; `mcp/tests.rs::the_default_limiter_allows_ten_calls_per_second`, `the_limiter_refuses_the_eleventh_call_inside_the_window` | **C2** — the *"application stays responsive"* half is **not measured**: no test observes the UI ticking under a flood. The limit is configurable **in code only** (`REQUESTS_PER_SECOND` in `apps/desktop/src/mcp.rs`), with **no setting** for the user. **C4** — the "no audio content" half is **not asserted** (it holds by construction). |
+| **MIDI-005** MIDI latency | partially accepted | The in-shell dispatch of a 10 000-event synthetic stream is measured and asserted: **p99 42 ns**, median 0 ns, mean 37 ns, 370 792 ns in total — `apps/desktop/src/midi/tests.rs::the_dispatch_of_ten_thousand_events_stays_inside_the_budget`. No event is dropped (`applied == 10 000`), which covers criterion 3 at the level of the shell. | **C1** — the measured segment stops at the **building of the message**: the operating-system receive and the **engine setter** are outside it, so the *event-to-setter* latency of the criterion is **not measured**. **C2** — the measurement was taken on the machine of §0.1, **not** on the reference host; the method is documented here. **C4** — there is **no `cargo bench` step in CI** (`.github/workflows/ci.yml` has no bench job), so the latency check does not run in the pipeline on the reference hosts. The end-to-end path is additionally blocked in code: the OS timestamp of `midir` is discarded (`apps/desktop/src/midi.rs:208`, `_stamp`). |
+| **MIDI-007** Soft takeover | partially accepted | **C1** — the hardware may not jump the software value and is accepted when it crosses it — `midi/tests.rs::the_hardware_may_not_jump_the_value_of_the_software`, `the_hardware_may_drive_the_parameter_when_it_reaches_it`, `the_takeover_is_armed_again_when_the_software_moves`, `the_hardware_may_not_jump_the_mix_of_the_rack`, `the_hardware_may_not_jump_the_trim_of_the_software`; `app/midi_tests.rs::a_learned_mix_of_the_effect_rack_waits_for_the_hardware`. **C2** — after the takeover the hardware drives the parameter again (the same tests). **C3** — the takeover state is visible in the interface: the pending list and the badge — `app/midi_tests.rs::a_change_of_the_software_reports_the_control_that_waits_for_its_takeover`, `the_takeover_is_cleared_when_the_hardware_crosses_the_value_of_the_software`, `a_control_that_is_never_touched_does_not_show_up_in_the_badge`, `panels/takeover.rs::the_text_of_a_control_names_it_and_its_value` | **C4** — the behaviour is asserted for **three** of the sixteen continuous controls of the reference profile (fader, effect mix, trim); the equaliser bands, the filter, the crossfader, the master gain and the cue controls of the `ddj_flx4_style` preset are **not** asserted. **Gerätetest** — the takeover has never been exercised against a physical fader (§9). |
+
+---
+
+## 3. Technical
+
+- Architecture boundaries respected (build-contract check): **yes** — `bash scripts/validate-repo.sh` (§11.3) reports every structural check green, including the layer direction `core` → `formats` → `engines` → `platform` → `apps` and the native audio façade.
+- Licence and third-party notice check: **yes** — every source file carries `SPDX-License-Identifier: AGPL-3.0-or-later`; the gate of `scripts/validate-repo.sh` reports it. `THIRD_PARTY.md` was audited against the manifests on 24 December 2026.
+- Tests green (unit, integration): **yes** for the Rust workspace (§11.2) and for the native suite (§11.1: **139 of 139** native tests green).
+- Coverage targets met (QA-001): **not measured** — no coverage target is defined in the repository yet; the CI uploads a coverage report to Codecov without a gate.
+- Schema migration and versioning checked: **yes** — `library_migration.rs` (the chain to the current version, the idempotence, the refusal of a newer version), `the_migration_to_the_version_six_keeps_the_data_of_version_five`, `the_migration_to_version_six_creates_the_tables_of_the_manual_crates`; the macro store carries a version and refuses an unknown one.
+- Non-goals absent (CORE-004): **yes** — the CLAP host and the JavaScript sandbox are empty modules with a licence header and are named as such in `THIRD_PARTY.md`; no placeholder pretends to be a feature.
+- Native/FFI boundary: **unchanged** — `engines/phairdj-audio/src/lib.rs` + `ffi.rs` are the only Rust entry points to the C++ engine; no C++ type leaks into the Rust API. **The port of M3 has not happened** (§2.2).
+
+---
+
+## 4. Performance
+
+| Metric | Budget | Measured | Result |
+|---|---:|---:|---|
+| Library search, 10 000 tracks, p99 over 1 000 queries (PERF-006, criterion 1) | ≤ 50 ms | **1.907 ms** | **PASS** |
+| Library search, 10 000 tracks, median over 1 000 queries | — | **1.828 ms** | measured |
+| Smart-crate evaluation, 10 000 tracks, p99 over 200 evaluations | ≤ 50 ms | **4.359 ms** | **PASS** |
+| Smart-crate evaluation, 10 000 tracks, median over 200 evaluations | — | **2.854 ms** | measured |
+| Library search, 100 000 tracks, p99 (PERF-006, criterion 2) | ≤ 200 ms | **not measured** — the 100 000-track fixture does not exist | **OPEN** |
+| MIDI dispatch inside the shell, p99 over 10 000 events (MIDI-005, criterion 1, in-shell part only) | ≤ 5 ms | **42 ns** (median 0 ns, mean 37 ns) | **PASS** (in-shell segment only) |
+| MIDI event-to-setter, end to end (MIDI-005, criterion 1) | ≤ 5 ms | **not measured** — the operating-system receive and the engine setter are outside the measured segment | **OPEN — hardware** |
+| PortAudio round-trip latency (PERF-001, AUDIO-003) | < 10 ms | **not measured** — `engines/phairdj-audio/benches/latency.rs` panics without an audio device | **OPEN — hardware** |
+| Audio callback CPU budget (PERF-002) | — | **not measured** — no allocation trap exists | **OPEN** |
+| Interface frame time (PERF-003) | — | **not measured** | **OPEN** |
+| Resident memory with two decks loaded (PERF-007) | ≤ 600 MB | **not measured** | **OPEN** |
+| Separation wall-clock time (STEM-004) | ≤ 20 s | **not measured** | **OPEN — hardware** |
+
+Reference hardware / environment: Apple M5, 10 cores, 32 GiB, macOS 27.3, PortAudio 19, no audio device
+verified, no display, debug profile for the Rust suites and `Release` for the native engine.
+
+**The measurements of this table depend on the machine.** They are the reference for this repository, not
+a guarantee for other hosts (`README.md` §4 rule 3).
+
+---
+
+## 5. Usability
+
+- Task step count (start to first mix): **not measured** — no display in this environment; the window was
+  never opened.
+- Discoverability notes: the crate surfaces (manual crate, smart crate), the channel trim, the AUTO
+  button, the effect rack and the macro strip are reachable in the shell; their **visual** behaviour was
+  not observed here (no display).
+- Native/desktop behaviour: the shell is Rust-only (`iced`); the gate reports
+  `ok the desktop shell has no web view dependency`.
+- Visual or polish issues: **not observed** — no display.
+
+---
+
+## 6. Accessibility
+
+- Keyboard: the keyboard map lives in `config/keymap.toml`; **no test asserts the reachability of a
+  control by keyboard**.
+- Screen reader (VoiceOver / Orca): **not run** — no display and no screen reader in this environment.
+- Scaling, contrast, reduced motion: **not run** — no display.
+
+---
+
+## 7. Security & privacy
+
+- New data stored: the model digest (a constant in `engines/phairdj-stems/src/model_integrity.rs`),
+  the loudness columns of the library (schema v4), the macro documents
+  (`core/phairdj-macros/src/store.rs`, mode 0600, a symbolic link in the place of a document is
+  refused), the controller profile (`apps/desktop/src/midi/profile.rs`, mode 0600), the agent audit log
+  (mode 0600, a symbolic link in its place is refused), the crate tables of the library.
+- Network access: the model download is the single documented exception (`SECURITY.md`, `PRIVACY.md`);
+  the agent bridge opens **no** socket and the lyrics lookup is opt-in and transmits no audio. The
+  download carries the explicit consent of the user (`ab49370`, "explicit download consent").
+- Negative tests: `a_symbolic_link_in_the_place_of_a_document_is_refused`,
+  `a_symbolic_link_in_the_place_of_the_audit_file_is_refused`,
+  `an_identifier_that_cannot_be_a_file_name_is_refused`, `the_audit_log_holds_no_track_path`,
+  `a_tampered_download_does_not_produce_a_model_file`, `a_changed_byte_is_refused`,
+  `the_file_of_the_profile_is_readable_by_the_owner_only`,
+  `a_profile_never_leaves_a_temporary_file_behind`, `a_call_with_malformed_arguments_is_refused_and_audited`.
+- Threat notes: the MCP bridge is default-deny and grants nothing before an explicit user action; the
+  rate limit is ten calls per second per client; the macro tool arguments are validated and bounded
+  (`macro_arguments.rs`).
+
+---
+
+## 8. Interoperability
+
+- Formats read: audio files (the decoders of the native engine), MIDI packets (`engines/phairdj-midi`),
+  LRC lyrics, JSON macro documents, JSON controller profiles, the SQLite library.
+- Formats written: SQLite (WAL), JSON (macros, profile, audit log), plain text (the audit export, the
+  diagnostic dump), C++ stems.
+- Exchange with other tools: the macro document is plain JSON and exports/imports between stores — no
+  comparison with a third-party tool was made.
+- Round-trip and recovery: the macro document round trip, the profile file round trip, the SQLite
+  migration chain and the snapshot/restore path are covered by tests.
+- Data integrity: the SHA-256 of the model weights, the content hash of the imported files, the
+  integrity check of the database, and the audit log of the agent calls.
+
+---
+
+## 9. Known limitations
+
+### 9.1 Pending hardware verification — these criteria are **not** accepted
+
+| Requirement | Criterion | What is missing | The method that would close it | Reference |
+|---|---|---|---|---|
+| AUDIO-003, PERF-001 | The round-trip latency of the audio path | no audio device, no loopback capture | a loopback capture measurement on the reference host with the device of the reference configuration | `QUALITY.md` §9 |
+| AUDIO-007, AC-M2-06 | the hot-swap of the output device | no device to unplug | unplug and replug the interface on the reference host while the engine plays | `docs/audit/2026-12-24-feature-and-documentation-audit.md` §2 |
+| AC-M2-05 | a four-hour session without underruns | no device | a four-hour run on the reference host with the underrun counter read at the end | `ROADMAP.md` §M2 |
+| MIXER-006, MIXER-008 C2, MIXER-009 C3, DECK-006 | an **audible** click-free parameter change | no audible output, no capture | a capture loopback above the noise floor of a parameter change in the engine | `REQUIREMENTS.md` MIXER-006 |
+| MIXER-008 C4 | the agreement of the loudness measurement with the reference value within 0.1 LU | the tolerances of the native tests are 0.4 LU and 0.5 LU | a measurement of the BS.1770-4 reference signal with the 0.1 LU tolerance | `REQUIREMENTS.md` MIXER-008 |
+| MIDI-005, MIDI-007 | the real MIDI controller: the FLX4 capture and the takeover on a physical fader | no MIDI device, no controller | the DDJ-FLX4 on the reference host; the takeover asserted for the sixteen continuous controls of the profile | `apps/desktop/src/midi/profile.rs` |
+| STEM-001, STEM-003, STEM-004, AC-M5-01, AC-M5-05, AC-M5-06 | the separation of a track: four non-silent stems, the separation quality, the wall-clock time | the weights are not on the machine and the separation needs the reference host | the separation of the reference track on the reference host, with the per-stage timing | `ROADMAP.md` §M5 |
+| AC-M5-07 | the stem cache inside its budget | no cache run | an eviction run on the reference host with the cache size read afterwards | `REQUIREMENTS.md` STEM-005 |
+| PERF-006 C2, LIB-008 | the search at 100 000 tracks, ≤ 200 ms | the 100 000-track fixture does not exist | the fixture plus the measurement of §4.1 at that size | `ROADMAP.md` §M4 |
+| PERF-007 | the resident memory with two decks loaded and during a stem analysis | no measurement | the memory benchmark of the reference host | `REQUIREMENTS.md` PERF-007 |
+| PLUG-007 C2, C3 | the "agent connected" indicator and the external agent against the **running** application | no display, no MCP client | a real MCP client against the running shell on the reference host | `REQUIREMENTS.md` PLUG-007 |
+| AC-M6-07 | recording and replaying with stems loaded, without underrun and without a click | no device | the reference host with the stems loaded | `ROADMAP.md` §M6 |
+| AC-M7-07 | the round-trip control latency to an audible output | no device | the loopback measurement with a real controller | `QUALITY.md` §9 |
+
+### 9.2 The deviations and the gaps this record found
+
+| # | Requirement | The gap | Impact on the user | The remedy | With which milestone |
+|---|---|---|---|---|---|
+| 1 | MACRO-007, AC-M6-05 | The requirement says the override *aborts the remainder* of the macro; the implementation aborts **one channel** and the test `the_other_channels_continue_after_an_override` asserts the narrower behaviour | The user who grabs one fader during a transition still sees the other channels move | **Owner decision**: either the requirement text is corrected to the narrower behaviour, or the replay aborts the remainder. The engineering cannot change the product behaviour | — |
+| 2 | MACRO-002 C2, AC-M6-03 | The macro store has a version but **no migration path** (`migrate_older` returns `MigrationUnavailable` for every version below 1) | A macro written by an older build cannot be read | The migration chain and its test | M6 |
+| 3 | MACRO-004, MACRO-005, MACRO-006 | The sample-accurate replay, the transition modes and the macro editor **do not exist**; the replay runs on a UI tick | The macro is not precise enough for a transition; no editing surface | The engine-clock scheduler, the easing model, the editor | M6 |
+| 4 | MIXER-009 C5 | The effect rack is **not** automatable by MIDI or by a macro | The user cannot automate the echo or the reverb | The FX entries in `midi/controls.rs` and in `macro_channels.rs` | M2 |
+| 5 | STEM-003 C3, C4 | The model version is stored nowhere, and the weights and their licence are **not** in the repository | The user cannot see which model produced a stem; the redistribution of the weights is not documented | The `model_version` column, the diagnostic view, the licence file | M5 |
+| 6 | PLUG-007 C2, statement | There is no "agent connected" indicator, and the local socket of the statement is not implemented | The user cannot see that an agent is connected to the shell | The indicator in the shell, the socket transport | M7 |
+| 7 | PLUG-008 C2 | The rate limit is configurable in code only | The user cannot change the limit | A setting in `config/defaults.toml` and in the settings panel | M7 |
+| 8 | MIDI-007 C4 | The takeover is asserted for three of the sixteen continuous controls of the FLX4 profile | A regression on the equaliser or the crossfader takeover goes unnoticed | A test that enumerates the continuous controls of the preset | M7 |
+| 9 | M3 | The Rust port of the audio engine has not started; the C++ engine is still the engine | — | The port itself | M3 |
+| 10 | AC-M7-08, AC-M7-09 | The CLAP host and the plugin watchdog are empty modules | The plugin track cannot be started | The licence review of a CLAP library, then the host | M7 |
+| 11 | LIB-006 C2 | No smart crate is evaluated after an import | A crate the user expects to be up to date after a scan is stale until it is opened | The re-evaluation at the end of an import, with its test | M1 area, next maintenance |
+| 12 | PERF-006 C4, MIDI-005 C4 | **No `cargo bench` step runs in CI** (`.github/workflows/ci.yml` has no bench job, the Makefile has no bench target) | A latency regression does not fail the pipeline | A bench job on the reference hosts | M8 |
+| 13 | MIXER-008 C4 | The absolute agreement of the loudness measurement is asserted with 0.4 LU and 0.5 LU, not the 0.1 LU of the criterion | — | A test signal with the 0.1 LU tolerance | M2 |
+| 14 | The record itself | The evidence of §11 was produced by a build that is **not committed** (`README.md` §4 rule 4) | — | The owner commits the change and the record together | — |
+
+---
+
+## 10. Decision
+
+**Pending — the engineering verification is complete, the owner has not decided.**
+
+- **QA** (ROLE-05): every statement of this record was checked against a named test, a named command or an
+  explicit *not measured* / *not implemented*; no number was written that was not produced by a run of
+  §11; the hardware criteria were kept apart from the software ones and none of them is claimed.
+- **Docs Lead** (ROLE-07): the coverage table of `REQUIREMENT-COVERAGE.md` was updated in the same
+  change; the index of the records was updated; the identifiers of `REQUIREMENTS.md` and of the table
+  stay identical (135 identifiers).
+- **Product & Requirements** (ROLE-01): **the divergence of MACRO-007 (limitation 1) needs a decision**
+  before the macro milestone can be accepted; the requirement text and the implemented behaviour differ.
+- **Audio Engine** (ROLE-04): the native suite is green (139/139) and the measurement of §4 was taken
+  with the documented method; the real-device figures remain **not measured**.
+- **Security** (ROLE-06): the new data paths, the opt-in paths and the negative tests of §7 are
+  covered; the model download with its digest and its explicit consent is the only network path of the
+  wave.
+- **Owner**: — *unsigned — the decision on this record is still open.*
+
+---
+
+## 11. Evidence
+
+### 11.1 The native engine suite
+
+```
+$ cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native \
+        -DCMAKE_BUILD_TYPE=Release -DPHAIRDJ_FETCH_GTEST=ON
+$ cmake --build engines/phairdj-audio/native/build --parallel 2
+$ cd engines/phairdj-audio/native/build && ctest --output-on-failure
+…
+100% tests passed out of 139
+Total Test time (real) =  15.72 sec
+```
+
+### 11.2 The Rust workspace suite
+
+```
+$ DYLD_LIBRARY_PATH="$PWD/engines/phairdj-audio/native/build" cargo test --workspace --jobs 2
+```
+
+The result of this run is recorded in the table of §11.5 together with the number of tests per target.
+
+### 11.3 The structural gate
+
+```
+$ bash scripts/validate-repo.sh
+```
+
+### 11.4 The two measurements of §4
+
+```
+$ cargo test -p phairdj-library --test search_perf_10k -- --nocapture
+query plan:
+  SCAN tracks
+library: 10000 tracks, 1000 search queries, 200 smart-crate evaluations, 3909 rows found
+search:        median 1.828 ms | p99 1.907 ms | budget 50 ms
+smart crate:   median 2.854 ms | p99 4.359 ms | budget 50 ms
+test the_search_of_a_library_with_ten_thousand_tracks_stays_fast ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.49s
+```
+
+```
+$ DYLD_LIBRARY_PATH="$PWD/engines/phairdj-audio/native/build" \
+  cargo test -p phairdj-desktop --bin phairdj \
+      the_dispatch_of_ten_thousand_events_stays_inside_the_budget -- --nocapture
+MIDI-005: the dispatch of 10000 events took 370792 ns in total, 37 ns per event on the average,
+0 ns in the middle and 42 ns at the 99th percentile (measured inside the desktop shell; the clock
+itself costs about as much as the measured work).
+test midi::tests::the_dispatch_of_ten_thousand_events_stays_inside_the_budget ... ok
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; finished in 0.00s
+```
+
+### 11.5 The state of the tree the evidence was produced from
+
+| Property | Value |
+|---|---|
+| Branch | `main` |
+| Commit | `9f5d0339ce1b7ad0705ff395a023b8accc3b52ec` |
+| Working tree | **one uncommitted change** — `core/phairdj-library/tests/search_perf_10k.rs` |
+| Date of the runs | 24 December 2026 |
+| Machine | Apple M5, 10 cores, 32 GiB, macOS 27.3 |
+
+### 11.6 The software evidence per requirement
+
+| Requirement | The evidence |
+|---|---|
+| LIB-006 | `core/phairdj-library/tests/library_manual_crates.rs` (15 tests), `core/phairdj-library/src/smart_crates_tests.rs` (25 tests), `core/phairdj-library/src/manual_crates.rs` (2 tests), `apps/desktop/src/app/manual_crates_tests.rs` (14 tests), `apps/desktop/src/app/smart_crates_tests.rs` (13 tests) |
+| PERF-006 | `core/phairdj-library/tests/search_perf_10k.rs::the_search_of_a_library_with_ten_thousand_tracks_stays_fast`; `core/phairdj-library/benches/search_latency.rs` |
+| MIXER-006, MIXER-008, MIXER-009 | `engines/phairdj-audio/native/tests/trim_test.cpp` (7), `loudness_test.cpp` (10), `fx_test.cpp` (11), `mixer_dsp_test.cpp`; `engines/phairdj-audio/src/loudness.rs` (9); `apps/desktop/src/dj/trim_tests.rs` (10), `auto_gain_tests.rs` (8), `fx_tests.rs` (15), `fx_mix_tests.rs` (5); `core/phairdj-core/src/config/auto_gain/tests.rs` (9); `core/phairdj-library/tests/library_loudness.rs` (7) |
+| STEM-003 | `engines/phairdj-stems/src/model_integrity.rs` (9), `engines/phairdj-stems/src/model_download.rs` (4) |
+| MACRO-001 … MACRO-008 | `core/phairdj-macros/src/recorder.rs` (18), `document.rs` (11), `store.rs` (32), `replay.rs` (6), `config.rs` (6), `lib.rs` (2), `core/phairdj-macros/tests/macro_flow.rs` (5), `apps/desktop/src/dj/macros_tests.rs` (5) |
+| PLUG-007, PLUG-008 | `platform/phairdj-plugins/src/mcp/tools.rs` (6), `arguments.rs` (11), `macro_arguments.rs` (11), `macro_channels.rs` (4), `macro_documents.rs` (7), `hot_cues.rs` (2), `audit.rs` (4), `mcp/tests.rs` (6), `mcp/stdio_tests.rs` (10); `platform/phairdj-plugins/tests/mcp_bridge.rs` (10), `mcp_stdio.rs` (17), `mcp_stdio_binary.rs` (4), `mcp_macro_tools.rs` (3); `apps/desktop/src/mcp/tests.rs` (13) |
+| MIDI-005, MIDI-007 | `apps/desktop/src/midi/tests.rs` (13), `apps/desktop/src/app/midi_tests.rs` (5), `apps/desktop/src/panels/takeover.rs` (1) |

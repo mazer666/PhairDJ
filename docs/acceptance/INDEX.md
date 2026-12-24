@@ -9,7 +9,12 @@ This directory holds the acceptance records of PhairDJ: the proof that a require
 |---|---|---|---|---|
 | [`M0.md`](M0.md) | M0 — Project Foundation | accepted (with one criterion partially accepted) | — (the record of the foundation; the coverage table of baseline 0.1 carries no record path for it) | The foundation: gates, licence, documentation set. It is the first record of the directory and sets the house style. |
 | [`M1.md`](M1.md) | M1 — Shell & Library | **pending owner decision** | LIB-001, LIB-002, LIB-003, LIB-004, LIB-005, LIB-007, LIB-008, LIB-009, UI-001, UI-002, UI-008, CORE-003, CORE-006, PLATFORM-007, SEC-004, PERF-004, PERF-006, DOC-004 | 2 requirements **accepted**, 12 **partially accepted**, 4 still **pending**. The record names the open points and the owner decision it needs. |
+| [`M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) | M2 … M7 — Audio Engine, Rust Core, Beatgrid, Stems, Macros, Lyrics/MIDI/Extensibility | **pending owner decision** | LIB-006, PERF-006, MIXER-006, MIXER-008, MIXER-009, STEM-003, MACRO-001 … MACRO-008, PLUG-007, PLUG-008, MIDI-005, MIDI-007 | 17 requirements **partially accepted**; every criterion that needs real hardware is named as *pending hardware verification* and is **not** accepted. The record also names MACRO-004/005/006 as *not implemented* and the M3 Rust port as *not started*. |
 | [`REQUIREMENT-COVERAGE.md`](REQUIREMENT-COVERAGE.md) | — | — | all 135 | The index of the acceptance state of every requirement of baseline 0.1. |
+
+The M2 … M7 record is **not** an acceptance of the milestones: it is the software verification of the
+implementation, with the hardware-dependent criteria kept apart and pending. The milestones are
+accepted by the owner, in the record itself, and only after the hardware evidence of §9 exists.
 
 **Not in this directory:** the milestone map. The requirements per milestone live in `ROADMAP.md`
 (§M1 and the crosswalk in §"Which requirements belong to which milestone") and the raw material of the
