@@ -246,6 +246,34 @@ pub fn meter_style() -> impl Fn(&Theme) -> container::Style + 'static {
     }
 }
 
+/// The style of one LED of the meter of the master.
+///
+/// A lit LED wears the colour of the state it names: the danger colour
+/// of the token set, because a peak that reaches the ceiling of the
+/// output is a bad state.  An LED that is not lit keeps the raised
+/// surface and a quiet text, so the strip of the LEDs reads the same
+/// way whether the LEDs burn or not.
+pub fn meter_led_style(lit: bool, color: Color) -> impl Fn(&Theme) -> container::Style + 'static {
+    move |_theme| container::Style {
+        text_color: Some(if lit {
+            TOKENS.background
+        } else {
+            TOKENS.text_subtle
+        }),
+        background: Some(Background::Color(if lit {
+            color
+        } else {
+            TOKENS.surface_raised
+        })),
+        border: Border {
+            color: if lit { color } else { TOKENS.border },
+            width: 1.0,
+            radius: iced::border::radius(3.0),
+        },
+        shadow: Shadow::default(),
+    }
+}
+
 /// The style of one LED of the beat counter of a deck.
 ///
 /// The LED is a small square of the colour it carries: the colour of the

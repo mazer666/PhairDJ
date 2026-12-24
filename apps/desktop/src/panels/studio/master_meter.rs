@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! panels/studio/master_meter.rs — the level meter of the master output.
+//!
+//! The meter shows what the engine measures behind the limiter of the
+//! master output: a bar for every channel, the peak that was held, the
+//! level of the louder channel in dBFS and the state of the limiter.
+//!
+//! The numbers come from the mixer state of the studio and the colours
+//! from the token set of the theme, so that the meter never names a
+//! colour of its own.
+
+use iced::widget::canvas;
+use iced::widget::canvas::Text as CanvasText;
+use iced::widget::{column, container, horizontal_space, row, text};
+use iced::{
+    alignment, mouse, Element, Font, Length, Pixels, Point, Rectangle, Renderer, Size, Theme,
+};
+
+use crate::app::{AppState, Message};
+use crate::dj::{
+    is_clipping, is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, MeterZone,
+    METER_AMBER_DBFS, METER_RED_DBFS,
+};
+use crate::theme::{self, TOKENS};
+
+// The text of a canvas is the text of the graphics of the renderer; the
+// name of the widget of the same purpose would shadow it.
+use iced::advanced::graphics::core::text::{LineHeight, Shaping};
+
+/// The height of one bar of the meter.
+const BAR_HEIGHT: f32 = 11.0;
+
+/// The gap between the two bars.
+const BAR_GAP: f32 = 5.0;
+
+/// The height of the whole meter.
+const METER_HEIGHT: f32 = BAR_HEIGHT * 2.0 + BAR_GAP;
+
+/// The space at the left of the bars for the name of the channel.
+const LABEL_GUTTER: f32 = 13.0;
+
+/// The level meter of the master output.
+pub fn master_meter(state: &AppState) -> Element<'_, Message> {
+    let mixer = state.dj.mixer();
+    let peak = mixer.master_levels.peak();
+    let decibels = linear_to_dbfs(peak);
+    let hold_decibels = linear_to_dbfs(mixer.master_peak_hold);
+
+    // The readout wears the colour of the zone the level is in: the
+    // number is then the one the DJ has to act on.
+    let readout_color = match meter_zone(decibels) {
+        MeterZone::Normal => TOKENS.text_bright,
+        MeterZone::High => TOKENS.warning,
+        MeterZone::Critical => TOKENS.danger,
+    };
+
+    let bars = container(
+        canvas(MasterMeterProgram {
+            left: mixer.master_levels.left,
+            right: mixer.master_levels.right,
+            peak_hold: mixer.master_peak_hold,
+        })
+        .width(Length::Fill)
+        .height(Length::Fixed(METER_HEIGHT)),
+    )
+    .padding(1)
+    .style(theme::meter_style())
+    .width(Length::Fill);
+
+    column![
+        row![
+            text("MASTER OUT").size(9).color(TOKENS.text_muted),
+            horizontal_space(),
+            text(format!("{decibels:.1} dBFS"))
+                .size(13)
+                .color(readout_color),
+        ]
+        .spacing(6),
+        bars,
+        row![
+            led("LIMIT", is_limiter_active(peak)),
+            led("CLIP", is_clipping(peak)),
+            horizontal_space(),
+            text(format!("PK {hold_decibels:.1}"))
+                .size(9)
+                .color(TOKENS.text_muted),
+        ]
+        .spacing(4),
+    ]
+    .spacing(4)
+    .width(Length::Fill)
+    .into()
+}
+
+/// One LED of the meter of the master.
+///
+/// The LED is lit while the state it names is true; a LED that is not
+/// lit keeps the quiet surface, so the strip of the LEDs reads the same
+/// way whether the LEDs burn or not.
+fn led(label: &str, lit: bool) -> Element<'_, Message> {
+    let color = if lit {
+        TOKENS.background
+    } else {
+        TOKENS.text_subtle
+    };
+
+    container(text(label).size(8).color(color))
+        .padding(2)
+        .style(theme::meter_led_style(lit, TOKENS.danger))
+        .into()
+}
+
+/// The program that draws the two bars of the meter of the master.
+#[derive(Debug, Clone)]
+pub struct MasterMeterProgram {
+    /// The level of the left channel, as a linear amplitude.
+    pub left: f32,
+    /// The level of the right channel, as a linear amplitude.
+    pub right: f32,
+    /// The peak the meter holds, as a linear amplitude.
+    pub peak_hold: f32,
+}
+
+impl canvas::Program<Message> for MasterMeterProgram {
+    type State = ();
+
+    fn draw(
+        &self,
+        _state: &(),
+        renderer: &Renderer,
+        _theme: &Theme,
+        bounds: Rectangle,
+        _cursor: mouse::Cursor,
+    ) -> Vec<canvas::Geometry> {
+        let mut frame = canvas::Frame::new(renderer, bounds.size());
+
+        frame.fill_rectangle(Point::ORIGIN, bounds.size(), TOKENS.background);
+
+        let bar_width = (bounds.width - LABEL_GUTTER).max(1.0);
+
+        for (index, (label, level)) in [("L", self.left), ("R", self.right)].iter().enumerate() {
+            let top = index as f32 * (BAR_HEIGHT + BAR_GAP);
+
+            // The empty bar.
+            frame.fill_rectangle(
+                Point::new(LABEL_GUTTER, top),
+                Size::new(bar_width, BAR_HEIGHT),
+                TOKENS.surface_raised,
+            );
+
+            // The name of the channel.
+            frame.fill_text(CanvasText {
+                content: (*label).to_string(),
+                position: Point::new(0.0, top + BAR_HEIGHT / 2.0),
+                color: TOKENS.text_muted,
+                size: Pixels(9.0),
+                line_height: LineHeight::from(Pixels(11.0)),
+                font: Font::DEFAULT,
+                horizontal_alignment: alignment::Horizontal::Left,
+                vertical_alignment: alignment::Vertical::Center,
+                shaping: Shaping::default(),
+            });
+
+            self.draw_level(&mut frame, top, bar_width, *level);
+        }
+
+        self.draw_scale(&mut frame, bar_width);
+        self.draw_peak_hold(&mut frame, bar_width);
+
+        vec![frame.into_geometry()]
+    }
+}
+
+impl MasterMeterProgram {
+    /// Draw the filled part of one bar.
+    ///
+    /// The bar is filled in the colours of the scale: green while there
+    /// is headroom, amber when the level is high and red close to the
+    /// ceiling of the output.
+    fn draw_level(&self, frame: &mut canvas::Frame, top: f32, bar_width: f32, level: f32) {
+        let fraction = meter_fraction(linear_to_dbfs(level));
+        let amber = meter_fraction(METER_AMBER_DBFS);
+        let red = meter_fraction(METER_RED_DBFS);
+
+        let normal = fraction.min(amber);
+        frame.fill_rectangle(
+            Point::new(LABEL_GUTTER, top),
+            Size::new(normal * bar_width, BAR_HEIGHT),
+            TOKENS.success,
+        );
+
+        let high = (fraction - amber).clamp(0.0, red - amber);
+        if high > 0.0 {
+            frame.fill_rectangle(
+                Point::new(LABEL_GUTTER + amber * bar_width, top),
+                Size::new(high * bar_width, BAR_HEIGHT),
+                TOKENS.warning,
+            );
+        }
+
+        let critical = (fraction - red).max(0.0);
+        if critical > 0.0 {
+            frame.fill_rectangle(
+                Point::new(LABEL_GUTTER + red * bar_width, top),
+                Size::new(critical * bar_width, BAR_HEIGHT),
+                TOKENS.danger,
+            );
+        }
+    }
+
+    /// Draw the ticks of the scale over the two bars.
+    ///
+    /// The ticks stand at the points of the scale where the colour of
+    /// the bar changes, so the DJ can read the level of the bar.
+    fn draw_scale(&self, frame: &mut canvas::Frame, bar_width: f32) {
+        for decibels in [METER_AMBER_DBFS, METER_RED_DBFS] {
+            let x = LABEL_GUTTER + meter_fraction(decibels) * bar_width;
+
+            frame.fill_rectangle(
+                Point::new(x, 0.0),
+                Size::new(1.0, BAR_HEIGHT * 2.0 + BAR_GAP),
+                TOKENS.border,
+            );
+        }
+    }
+
+    /// Draw the peak that was held over the two bars.
+    ///
+    /// The peak is one line for both channels, because the engine holds
+    /// the louder of the two peaks of the master output.
+    fn draw_peak_hold(&self, frame: &mut canvas::Frame, bar_width: f32) {
+        let fraction = meter_fraction(linear_to_dbfs(self.peak_hold));
+        if fraction <= 0.0 {
+            return;
+        }
+
+        let x = LABEL_GUTTER + fraction * bar_width;
+
+        frame.fill_rectangle(
+            Point::new(x - 1.0, 0.0),
+            Size::new(2.0, BAR_HEIGHT * 2.0 + BAR_GAP),
+            TOKENS.text_bright,
+        );
+    }
+}

@@ -22,23 +22,21 @@ use crate::app::{AppState, Message};
 use crate::dj::{DjMessage, DECK_A, DECK_B};
 use crate::phase_waveform::{PhaseDeck, PhaseWaveformProgram, PHASE_WINDOW_SECONDS};
 use crate::theme::{self, TOKENS};
-use crate::waveform::MeterProgram;
 
 mod crossfader;
 mod deck;
 mod ending_alert;
 mod macros;
+mod master_meter;
 mod quick_library;
 mod sampler;
 
 use deck::deck_view;
 use ending_alert::ending_alerts;
 use macros::macro_strip;
+use master_meter::master_meter;
 use quick_library::quick_library;
 use sampler::sampler_strip;
-
-/// The height of the level meters.
-const METER_HEIGHT: f32 = 12.0;
 
 /// The height of the zoomed waveform strip.
 ///
@@ -318,25 +316,6 @@ fn cue_gain_row(state: &AppState) -> Element<'_, Message> {
         gain,
     ]
     .spacing(4)
-    .width(Length::Fill)
-    .into()
-}
-
-/// The level meter of the master output.
-fn master_meter(state: &AppState) -> Element<'_, Message> {
-    let mixer = state.dj.mixer();
-
-    container(
-        canvas(MeterProgram {
-            levels: mixer.master_levels,
-            color: TOKENS.accent,
-            master: true,
-        })
-        .width(Length::Fill)
-        .height(Length::Fixed(METER_HEIGHT)),
-    )
-    .padding(1)
-    .style(theme::meter_style())
     .width(Length::Fill)
     .into()
 }

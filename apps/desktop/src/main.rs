@@ -32,8 +32,6 @@ mod waveform;
 #[cfg(test)]
 mod drop_tests;
 
-use std::time::Duration;
-
 use iced::time::every;
 use iced::Task;
 
@@ -88,7 +86,7 @@ fn main() -> iced::Result {
         // level meters are read from the engine.
         .subscription(|_state| {
             iced::Subscription::batch([
-                every(Duration::from_millis(33)).map(|_| app::Message::Dj(dj::DjMessage::Tick)),
+                every(dj::TICK_INTERVAL).map(|_| app::Message::Dj(dj::DjMessage::Tick)),
                 // The shortcuts of the studio.  They are the keys that
                 // carry no text, so typing in the search field never
                 // triggers one: a character key is taken by the search

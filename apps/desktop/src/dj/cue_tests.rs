@@ -11,7 +11,7 @@
 
 use super::*;
 
-use super::types::{DEFAULT_CUE_GAIN, DEFAULT_CUE_MIX};
+use super::mixer_state::{DEFAULT_CUE_GAIN, DEFAULT_CUE_MIX};
 
 /// A track for the tests.
 fn track(title: &str) -> LoadedTrack {

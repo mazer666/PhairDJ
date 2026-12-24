@@ -508,7 +508,6 @@ fn fader_row(state: &AppState, index: u32) -> Element<'_, Message> {
         canvas(MeterProgram {
             levels: deck.levels,
             color: accent,
-            master: false,
         })
         .width(Length::Fill)
         .height(Length::Fixed(METER_HEIGHT)),

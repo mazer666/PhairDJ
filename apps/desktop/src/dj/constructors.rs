@@ -23,7 +23,8 @@ use phairdj_audio::{CrossfaderCurve, EngineConfig};
 
 use super::audio_config::{start_engine, AudioConfiguration, EngineStart};
 use super::engine_status::EngineStatus;
-use super::types::{DeckState, MixerState, DEFAULT_CUE_GAIN, DEFAULT_CUE_MIX};
+use super::mixer_state::{MixerState, DEFAULT_CUE_GAIN, DEFAULT_CUE_MIX};
+use super::types::DeckState;
 use super::{DjState, DECK_A, DECK_B};
 
 impl DjState {

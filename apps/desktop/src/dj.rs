@@ -23,6 +23,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 use iced::Task;
 use phairdj_audio::{CrossfaderCurve, Engine, EqBand, StereoLevels};
@@ -47,6 +48,11 @@ pub use macro_studio::macro_root_in;
 pub use macro_transition::transition_target_deck;
 pub use macros::MacroState;
 pub use messages::DjMessage;
+pub use meters::{
+    is_clipping, is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, MeterZone,
+    METER_AMBER_DBFS, METER_RED_DBFS,
+};
+pub use mixer_state::{MixerMode, MixerState, MAX_CUE_GAIN};
 pub use nudge::BEATGRID_NUDGE_MS;
 pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
 pub use recorder::{recording_button_label, RecordingState};
@@ -58,8 +64,8 @@ pub use slip::BEAT_ROLL_BEATS;
 pub use time_display::time_label;
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
-    sanitize_pitch_range, DeckState, MixerMode, MixerState, HOT_CUE_SLOTS, LOOP_BEAT_SIZES,
-    MAX_CUE_GAIN, NO_LOCAL_LYRICS_NOTICE, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
+    sanitize_pitch_range, DeckState, HOT_CUE_SLOTS, LOOP_BEAT_SIZES, NO_LOCAL_LYRICS_NOTICE,
+    NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
 };
 pub use update::update;
 pub use waveform::WaveformRequest;
@@ -69,6 +75,13 @@ pub const DECK_A: u32 = 0;
 
 /// The index of deck B.
 pub const DECK_B: u32 = 1;
+
+/// The interval of the tick of the studio.
+///
+/// The tick reads the engine, moves the macros forward and lets the
+/// meters fall.  The clock of the studio is the one place that knows
+/// how often that happens.
+pub const TICK_INTERVAL: Duration = Duration::from_millis(33);
 
 /// The number of decks of the studio.
 pub const DECK_COUNT: usize = 2;
@@ -484,6 +497,8 @@ mod macro_studio;
 mod macro_transition;
 mod macros;
 mod messages;
+mod meters;
+mod mixer_state;
 mod nudge;
 mod phrase_store;
 mod phrases;
@@ -543,6 +558,8 @@ mod macro_arm_tests;
 mod macro_transition_tests;
 #[cfg(test)]
 mod macros_tests;
+#[cfg(test)]
+mod meters_tests;
 #[cfg(test)]
 mod performance_tests;
 #[cfg(test)]

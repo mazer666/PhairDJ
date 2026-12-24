@@ -23,6 +23,11 @@ impl DjState {
         self.refresh_sampler();
 
         let Some(engine) = self.engine.clone() else {
+            // Without an engine there is no output: the meter of the
+            // master falls back to silence instead of keeping the level
+            // of a signal that is gone.
+            self.mixer.master_levels = StereoLevels::SILENT;
+            self.refresh_master_peak_hold();
             return;
         };
 
@@ -39,7 +44,10 @@ impl DjState {
             }
         }
 
+        // The levels of the master are the levels the engine measures
+        // behind the limiter of the output; the held peak follows them.
         self.mixer.master_levels = engine.master_levels().unwrap_or(StereoLevels::SILENT);
+        self.refresh_master_peak_hold();
         self.underruns = engine.underrun_count();
 
         // The hidden playhead of the slip mode moves with the material;

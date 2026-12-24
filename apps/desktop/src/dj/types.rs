@@ -18,6 +18,7 @@ use super::fx::{
 };
 use super::hot_cue_state::HotCueMeta;
 use super::loudness::LoudnessMeasurement;
+use super::mixer_state::MixerMode;
 use super::trim::DEFAULT_TRIM;
 use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
 use phairdj_core::config::TIME_REMAINING_BY_DEFAULT;
@@ -83,75 +84,6 @@ pub const MAX_PITCH_RANGE_PCT: f32 = 100.0;
 /// done the interface says so instead of showing a fader that does
 /// nothing.
 pub const NO_STEMS_NOTICE: &str = "No separated stems yet";
-
-/// The blend of the cue bus the mixer starts with.
-///
-/// Zero means that the headphones carry the cue signal only: the DJ
-/// hears the deck that is cued and nothing else.
-pub const DEFAULT_CUE_MIX: f32 = 0.0;
-
-/// The gain of the cue bus the mixer starts with.
-///
-/// The cue bus is a monitor path, so it starts a little below unity:
-/// the headphones must not be louder than the room.
-pub const DEFAULT_CUE_GAIN: f32 = 0.8;
-
-/// The largest gain the cue bus can have.
-pub const MAX_CUE_GAIN: f32 = 1.5;
-
-/// What the mixer strip of a deck shows.
-///
-/// The strip of a deck either shows the three bands of the equaliser or
-/// the four separated stems; the mode is a property of the deck, so
-/// both decks can show different things at the same time.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MixerMode {
-    /// The equaliser of the deck.
-    Eq,
-    /// The separated stems of the deck.
-    Stems,
-}
-
-// ---------------------------------------------------------------------------
-// Mixer
-// ---------------------------------------------------------------------------
-
-/// The state of the mixer.
-#[derive(Debug, Clone)]
-pub struct MixerState {
-    /// The crossfader position, 0.0 = deck A, 1.0 = deck B.
-    pub crossfader: f32,
-    /// The master gain, 0.0 … 1.0.
-    pub master_gain: f32,
-    /// True while the panic mute is engaged.
-    pub panic_mute: bool,
-    /// The peak levels of the master output.
-    pub master_levels: StereoLevels,
-    /// The blend of the cue bus, 0.0 = cue only, 1.0 = master only.
-    ///
-    /// The value is the position of the "CUE MIX" fader of the mixer:
-    /// it mixes what the headphones carry between the cued decks and
-    /// the master output.
-    pub cue_mix: f32,
-    /// The gain of the cue bus, 0.0 … 1.5.
-    ///
-    /// The value is the position of the "CUE GAIN" fader of the mixer.
-    pub cue_gain: f32,
-}
-
-impl MixerState {
-    /// A mixer in its neutral state.
-    pub(super) fn new() -> Self {
-        Self {
-            crossfader: 0.5,
-            master_gain: 1.0,
-            panic_mute: false,
-            master_levels: StereoLevels::SILENT,
-            cue_mix: DEFAULT_CUE_MIX,
-            cue_gain: DEFAULT_CUE_GAIN,
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Deck

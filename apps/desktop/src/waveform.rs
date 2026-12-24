@@ -353,15 +353,13 @@ impl WaveformProgram {
     }
 }
 
-/// The stereo peak meter of a channel or of the master.
+/// The stereo peak meter of a channel of a deck.
 #[derive(Debug, Clone)]
 pub struct MeterProgram {
     /// The peak levels of the two channels.
     pub levels: StereoLevels,
     /// The colour of the meter.
     pub color: Color,
-    /// True when the meter belongs to the master output.
-    pub master: bool,
 }
 
 impl canvas::Program<Message> for MeterProgram {
@@ -390,16 +388,6 @@ impl canvas::Program<Message> for MeterProgram {
                 Point::new(x, bounds.height - height),
                 Size::new(bar_width, height),
                 self.color,
-            );
-        }
-
-        if self.master {
-            // The peak line of the master output.
-            let peak = self.levels.peak().clamp(0.0, 1.0) * bounds.height;
-            frame.fill_rectangle(
-                Point::new(0.0, bounds.height - peak),
-                Size::new(bounds.width, 1.0),
-                TOKENS.text_bright,
             );
         }
 
