@@ -59,7 +59,7 @@ The machine-enforced part of these rules is `deny.toml` plus the CI jobs
 | `cosmic-text` | `iced` *(transitive)* | Text shaping and layout | MIT OR Apache-2.0 | 0.12.1 |
 | `rusqlite` | `core/phairdj-library` | The local library database (bundled SQLite) | MIT | 0.44.0 |
 | `serde` | every crate of the workspace | Serialisation of settings, library rows and macros | MIT OR Apache-2.0 | 1.0.230 |
-| `serde_json` | `core/phairdj-core`, `core/phairdj-macros`, `core/phairdj-library` *(declared, not used yet)*, `formats/phairdj-lyrics`, `platform/phairdj-plugins` | The JSON documents of the settings, of the macro store, of the lyrics cache and of the MCP bridge | MIT OR Apache-2.0 | 1.0.157 |
+| `serde_json` | `apps/desktop`, `core/phairdj-core`, `core/phairdj-macros`, `formats/phairdj-lyrics`, `platform/phairdj-plugins` | The JSON documents of the settings, of the macro store, of the lyrics cache, of the MIDI controller profile and of the MCP bridge | MIT OR Apache-2.0 | 1.0.157 |
 | `toml` | `core/phairdj-core` | Reading `config/defaults.toml` and the user settings | MIT OR Apache-2.0 | 0.8.23 |
 | `thiserror` | `core/phairdj-core`, `core/phairdj-library`, `core/phairdj-macros`, `engines/phairdj-audio`, `engines/phairdj-stems`, `formats/phairdj-lyrics`, `platform/phairdj-plugins` | Deriving the error types of the project | MIT OR Apache-2.0 | 1.0.69 |
 | `tracing` | every crate of the workspace | Diagnostics to the console | MIT | 0.1.45 |
@@ -94,11 +94,16 @@ The machine-enforced part of these rules is `deny.toml` plus the CI jobs
 - `serde_json` is used where a JSON document is written or read — the JSON
   schema check of the settings (`core/phairdj-core/src/config/schema.rs`),
   the document of a macro (`core/phairdj-macros/src/document.rs`,
-  `core/phairdj-macros/src/store.rs`) and the lyrics cache
-  (`formats/phairdj-lyrics/src/cache.rs`). `core/phairdj-library` declares
-  the dependency in its manifest but does not use it yet; the crate
-  serialises through `serde` alone. The other crates of the workspace
-  serialise through `serde` only.
+  `core/phairdj-macros/src/store.rs`), the lyrics cache
+  (`formats/phairdj-lyrics/src/cache.rs`), the controller profile of the
+  user (`apps/desktop/src/midi/profile.rs`) and the tool calls of the
+  agent bridge (`platform/phairdj-plugins/src/mcp/`, `apps/desktop/src/mcp/`).
+  `core/phairdj-library` declares the dependency in its manifest but does
+  not use it; the crate serialises through `serde` alone. The declaration
+  is left in place so that the manifest stays a correct description of the
+  intended surface, and it is removed when the crate writes a JSON
+  document. The remaining crates of the workspace serialise through
+  `serde` only.
 
 **Vendored component**
 
@@ -111,9 +116,19 @@ pinned upstream version and needs the review of the Chief Architect and the
 Security Engineer.
 
 **No JavaScript runtime is a dependency yet.** The module
-`platform/phairdj-plugins/src/js/` is a stub; when a runtime is chosen, it
-enters this table with its licence, its sandbox properties, and its security
-review.
+`platform/phairdj-plugins/src/js/` is an empty placeholder; when a runtime
+is chosen, it enters this table with its licence, its sandbox properties,
+and its security review.
+
+**The CLAP host is not implemented yet either.** The module
+`platform/phairdj-plugins/src/clap/` (host, scanner, watchdog) holds only
+the licence header of the files; no CLAP library is a dependency and no
+plugin is loaded. The CLAP format itself therefore appears in this file
+only as a format specification (section 5 and section 7), never as a
+linked library. The `scan_plugins()` entry point of
+`platform/phairdj-plugins/src/lib.rs` discovers nothing and says so in its
+own source. Neither placeholder is presented as a feature; both are named
+in the acceptance records and in the audits.
 
 ---
 
@@ -150,9 +165,9 @@ dependencies, so `cargo deny` does not see them — they are reviewed here.
 |---|---|---|---|
 | Apple MLX (C library) | Acceleration of the separation model on Apple Silicon | MIT | Vendored bindings in `vendor/mlx-sys`; the MLX framework itself is an external build dependency |
 | ONNX Runtime | The portable inference runtime for the separation model | MIT | Not vendored: the runtime binary has to be provided on the machine. The `ort` crate is used with the `ndarray` feature only |
-| HTDemucs (model weights) | The source-separation model that produces the four stems | MIT (upstream project) | Not shipped with the application; downloaded at the user's request into the application data directory |
+| HTDemucs (model weights) | The source-separation model that produces the four stems | MIT (upstream project) | Not shipped with the application. The weights are fetched from `https://huggingface.co/smank/htdemucs-onnx/resolve/main/htdemucs.onnx` into the application data directory by `engines/phairdj-stems/src/model_download.rs` when the stem worker finds no model at that path. The download is **not** covered by a recorded checksum: `STEM-003` demands a hash verification, and the downloader does not implement one yet (see the audit of 24 December 2026) |
 | Whisper models (ggml) | The local speech recognition for the forced alignment of lyrics | MIT (upstream project) | Not shipped; the model is selected in `config/defaults.toml` → `[lyrics] whisper_model` |
-| `clap` (host side) | The plugin format hosted by PhairDJ | MIT | The host implementation is part of this repository; the plugins themselves are third-party code supplied by the user |
+| `clap` (host side) | The plugin format hosted by PhairDJ | MIT | The format specification is a dependency of no crate yet: the host module `platform/phairdj-plugins/src/clap/` is an empty placeholder, and the plugins the user installs are third-party code |
 
 The model weights are the only artefacts with a licence of their own in this
 area, and they are not distributed with the application. When a model is
@@ -179,7 +194,7 @@ an index, not a copy.
 | Ecosystem | Relationship to the project | Licence of the ecosystem |
 |---|---|---|
 | CLAP | The plugin format hosted by the application; the plugins are loaded from the disk of the user and are third-party code | MIT (the format specification) |
-| JavaScript | The scripting surface of the application; no runtime is integrated yet | The runtime is not chosen yet |
+| JavaScript | The scripting surface of the application; no runtime is integrated yet, and the module `platform/phairdj-plugins/src/js/` is an empty placeholder | The runtime is not chosen yet |
 | MCP (Model Context Protocol) | The protocol through which an external AI agent calls the tools of the application | An open protocol; the transport carries no licence obligation for the project |
 
 A plugin that the user installs carries its own licence, which the user

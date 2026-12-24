@@ -875,6 +875,35 @@ Downstream traceability rules:
 - **Verification.** Integrationstest (panic response measurement) plus manuelle Abnahme.
 - **Depends on.** MIXER-005, MIDI-002.
 
+### MIXER-008 — Channel trim and loudness based auto gain
+- **Statement.** Each deck shall provide a channel trim — a gain of the whole channel in front of the equaliser, the filter and the pre-fader listen — and the application shall measure the integrated loudness of a track according to ITU-R BS.1770-4 and offer an auto gain that brings a measured track to a configured target loudness by moving that trim. The auto gain shall never exceed the configured peak headroom and shall never guess a level for a track that was not measured.
+- **Priority.** Preset
+- **Acceptance criteria.**
+  1. The trim is a linear gain of the channel in front of the equaliser, the filter and the pre-fader listen; its accepted range is 0.25 … 2.0 (about −12 dB … +6 dB), a value outside the range is clamped rather than refused, and the default of a deck is 1.0 (0 dB).
+  2. A change of the trim is ramped inside the engine: the measured discontinuity of the rendered output is ≤ 1 sample period (MIXER-006).
+  3. The trim is reachable from the interface, from a MIDI binding and from a macro, and the three paths produce the same value; the value the interface shows is the value the engine holds.
+  4. The measurement reports the K-weighted integrated loudness in LUFS, the sample peak and the true peak, and it follows ITU-R BS.1770-4; a measurement of a known test signal agrees with the reference value within 0.1 LU.
+  5. The auto gain moves the trim of a deck to the gain that brings the measured track to the configured target loudness: with the default target of −14 LUFS, a track measured at −20 LUFS receives the linear gain of +6 dB and a track measured at −10 LUFS receives the linear gain of −4 dB.
+  6. The gain is limited by the configured headroom: the true peak of the track after the applied gain never exceeds the configured ceiling (default −1 dBFS); a quiet track with a loud peak stays below the target instead of being pushed up.
+  7. A track that was never measured keeps the trim of the deck; the auto gain estimates no level, and the interface states that no measurement is available for the track.
+  8. The measurement is stored with the track in the library, survives a restart, and the measured loudness is visible in the track list and on the deck.
+  9. The measurement and the gain are computed outside the audio callback; neither the measurement nor the auto gain blocks the audio path.
+- **Verification.** Unit-Test (trim range, ramp and loudness measurement) plus Integrationstest (measurement → library → trim path) plus manuelle Abnahme.
+- **Depends on.** MIXER-006, AUDIO-008, LIB-009, CORE-006.
+
+### MIXER-009 — Per-deck DJ effect rack
+- **Statement.** Each deck shall carry a DJ effect rack behind its equaliser and its filter and in front of its channel fader, holding a stereo echo and a stereo reverb whose wet share is scaled by a common mix control; the delay of the echo shall be lockable to the beat of the deck.
+- **Priority.** Optional
+- **Acceptance criteria.**
+  1. The rack holds a stereo echo and a stereo reverb; both are reachable per deck, and the state of one deck does not change the other deck.
+  2. The rack sits behind the equaliser and the filter and in front of the channel fader: the pre-fader listen and the master output both carry the effects, which is verified by the order of the chain.
+  3. The mix control scales the wet share of both effects between 0 (the deck is dry) and 1 (the wet mix of the effect itself); the change is ramped and produces a discontinuity of ≤ 1 sample period.
+  4. The delay of the echo can be locked to a beat division of the deck (quarter, half, dotted quarter, whole beat); with the lock active the delay follows the effective tempo of the deck, and the lock holds itself when the tempo of the deck changes.
+  5. The parameters of the rack are automatable by MIDI and by a macro in the same way as a fader.
+  6. Both effects are covered by unit tests of their processing behaviour: the length of the delay line, the bound of the feedback and the bound of the decay.
+- **Verification.** Unit-Test (effect behaviour) plus Integrationstest (chain order and tempo lock).
+- **Depends on.** MIXER-006, BPM-002, BPM-007.
+
 ---
 
 # 9. Transition macros
@@ -1679,7 +1708,7 @@ Downstream traceability rules:
 | LIB | 9 | LIB-001 … LIB-009 |
 | BPM | 7 | BPM-001 … BPM-007 |
 | STEM | 8 | STEM-001 … STEM-008 |
-| MIXER | 7 | MIXER-001 … MIXER-007 |
+| MIXER | 9 | MIXER-001 … MIXER-009 |
 | MACRO | 8 | MACRO-001 … MACRO-008 |
 | LYR | 7 | LYR-001 … LYR-007 |
 | MIDI | 8 | MIDI-001 … MIDI-008 |
@@ -1689,7 +1718,7 @@ Downstream traceability rules:
 | QA | 7 | QA-001 … QA-007 |
 | SEC | 7 | SEC-001 … SEC-007 |
 | DOC | 6 | DOC-001 … DOC-006 |
-| **Total** | **133** | |
+| **Total** | **135** | |
 
 
 

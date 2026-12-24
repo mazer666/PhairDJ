@@ -7,6 +7,96 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — M2 to M7: the DJ application
+
+The engine, the studio and the analysis chain that turned the shell of M1
+into a working DJ application. Every entry names the module that carries
+the behaviour; the acceptance evidence for these milestones is still
+missing (see `docs/acceptance/REQUIREMENT-COVERAGE.md`).
+
+- **Audio engine and output (M2)**
+  - `engines/phairdj-audio/native/` — the native C++20 engine: two decks,
+    the per-deck chain (deck → trim → equaliser → filter → effects →
+    fader), the mixer with the crossfader, the master chain with the
+    peak limiter, the output device selection, the pre-fader headphone
+    cue bus on a second PortAudio stream, the WSOLA key lock (master
+    tempo), and the stereo echo and Schroeder reverb of the DJ effect
+    rack.
+  - `engines/phairdj-audio/src/` — the safe Rust façade (`lib.rs`,
+    `ffi.rs`, `mixer.rs`, `devices.rs`, `tempo.rs`, `fx.rs`, `cue.rs`).
+  - `apps/desktop/src/dj/` — the studio that drives the real engine:
+    transport, cue points, hot cue pads, auto loops, phase-synced sync
+    lock, beat jumps, beatgrid nudge, TAP tempo, pitch ranges, key lock,
+    macro recording and beat-anchored replay.
+
+- **Beatgrid, key and analysis (M4)**
+  - `engines/phairdj-audio/native/` — the tempo detector, the beatgrid and
+    the Krumhansl-Schmuckler key detection.
+  - `core/phairdj-library/src/` — the persistence of the detected musical
+    key and the loudness measurement; the schema moved to version 4 with
+    the columns `loudness_lufs`, `peak_dbfs` and `true_peak_dbfs`.
+  - `apps/desktop/src/camelot.rs` — the Camelot wheel and the harmonic
+    fit of the two decks.
+
+- **Loudness and auto gain (M5 of the mixer chain)**
+  - `engines/phairdj-audio/` — the BS.1770-4 meter (integrated loudness,
+    sample peak, true peak) and `recommended_trim_linear_with_headroom()`.
+  - `core/phairdj-core/src/config/auto_gain.rs` — the settings of the auto
+    gain: the switch, the target loudness, the headroom and the three
+    presets (−14 LUFS Club, −16 LUFS Stream, −11 LUFS Loud).
+  - `apps/desktop/src/dj/auto_gain.rs`, `apps/desktop/src/dj/loudness.rs`
+    and `apps/desktop/src/dj/trim.rs` — the channel trim of a deck, the
+    matching of a measured track to the target, and the AUTO button of
+    the mixer strip. A track that was never measured keeps its trim.
+
+- **Stem separation (M5)**
+  - `engines/phairdj-stems/` — the four-stem separation behind the
+    `StemBackend` trait, the ONNX backend for every platform and the MLX
+    backend for Apple Silicon behind the optional `mlx` feature, the job
+    queue, the stem cache, the progress events and the model download.
+  - `apps/desktop/src/dj/stems.rs` — the stems in the studio. The
+    separation is optional for the playback; a track without stems plays
+    normally.
+
+- **Transition macros (M6)**
+  - `core/phairdj-macros/` — the recorder, the beat-anchored replay, the
+    JSON document of a macro and the store in the application-support
+    directory.
+  - `apps/desktop/src/dj/macros.rs`, `apps/desktop/src/dj/macro_controls.rs`
+    and `apps/desktop/src/panels/studio/macros.rs` — the recording, the
+    replay and the live override of the user.
+
+- **Lyrics (M7)**
+  - `formats/phairdj-lyrics/` — the LRC parser, the resolver of the local
+    sidecar and of the cache, and the exporter.
+  - `apps/desktop/src/dj/lyrics.rs` and `apps/desktop/src/panels/lyrics/` —
+    the *now* and the *next* line in the studio. The network lookup stays
+    opt-in and carries no audio.
+
+- **Agent bridge (M7)**
+  - `platform/phairdj-plugins/src/mcp/` — the curated tool set, the
+    permission scopes, the rate limiter (10 calls per second and client)
+    and the audit log. The default policy is empty, so an unconfigured
+    bridge refuses every call.
+  - `apps/desktop/src/mcp.rs` and `apps/desktop/src/mcp/backend.rs` — the
+    access the user granted, the safe mode, the diagnostic view and the
+    export of the audit log.
+
+- **MIDI**
+  - `apps/desktop/src/midi/profile.rs` — three built-in controller presets
+    (PhairDJ Default, 2-Deck Controller, DDJ-FLX4 Style) and the profile
+    file of the user.
+  - `apps/desktop/src/midi/map.rs` and `apps/desktop/src/panels/settings/midi.rs`
+    — the interactive MIDI learn.
+  - `apps/desktop/src/midi/takeover.rs` — the soft takeover of the
+    continuous controls.
+  - New learn targets: hot cue, beat jump, beat loop, key lock and the
+    mix of the effect rack.
+
+- **Packaging (PLATFORM-002)**
+  - `scripts/package-macos.sh` — the standalone `PhairDJ.app` bundle that
+    starts from the Finder without `DYLD_LIBRARY_PATH`.
+
 ### Changed — the repository becomes PhairDJ
 
 The repository was renamed from **PhraseDJ** to **PhairDJ** and restructured.
@@ -59,8 +149,10 @@ professional DJ application; see [ADR-0001](docs/adr/ADR-0001-clean-room-reimple
     loaded onto a deck is matched to the target loudness, and the AUTO
     button of the mixer strip matches it with one click.
 
-- `REQUIREMENTS.md` — 133 requirements across 17 areas, each with acceptance
-  criteria and a verification method.
+- `REQUIREMENTS.md` — 135 requirements across 17 areas, each with acceptance
+  criteria and a verification method. `MIXER-008` (channel trim and loudness
+  based auto gain) and `MIXER-009` (per-deck DJ effect rack) were added on
+  24 December 2026 for behaviour that was implemented but had no identifier.
 - `ROADMAP.md`, `project/project.yaml`, `docs/project/` — the milestone
   plan, the machine-readable project plan, the risk register and the decision
   log.

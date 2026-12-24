@@ -10,8 +10,9 @@ file, this document is changed in the same commit.
 > Status note: the requirement baseline (`REQUIREMENTS.md`), the roadmap
 > (`ROADMAP.md`) and the architecture baseline (`ARCHITECTURE.md`) are
 > maintained by other roles. Change them there — never keep a second copy of
-> the same rule in another document. A change log and a release-notes file
-> do not exist yet; they are part of the release preparation.
+> the same rule in another document. The change log exists
+> (`CHANGELOG.md`, Keep a Changelog format); the release notes are written
+> from it when a release is prepared.
 
 ---
 
@@ -213,6 +214,10 @@ a latency measurement on the reference machine
 - `apps/desktop/src/dj/auto_gain.rs` — the loudness based auto gain of a
   deck: the matching of a track to the target loudness of the user
 - `apps/desktop/src/dj/loudness.rs` — the loudness measurement of a track
+- `apps/desktop/src/dj/trim.rs` — the channel trim of a deck: the range, the
+  decibel label and the reset to 0 dB
+- `apps/desktop/src/panels/settings/auto_gain.rs` — the auto gain in the
+  settings panel: the switch, the target presets and the headroom
 - `apps/desktop/src/dj/loaded_track.rs` — the track that is loaded into a
   deck
 - `apps/desktop/src/dj/beatgrid.rs` — the beatgrid of a deck
@@ -241,6 +246,26 @@ a latency measurement on the reference machine
 - `apps/desktop/src/camelot.rs` — the Camelot wheel and the harmonic fit
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
+- `apps/desktop/src/midi/hub.rs` — the hub of the shell: the device
+  session, the bindings, the profile and the soft takeover
+- `apps/desktop/src/midi/map.rs` — the binding map and the state of the
+  MIDI learn
+- `apps/desktop/src/midi/binding.rs` — the two kinds of binding (note and
+  control change) and their stable names
+- `apps/desktop/src/midi/profile.rs` — the built-in controller presets and
+  the profile file of the user (`midi_profile.json`)
+- `apps/desktop/src/midi/takeover.rs` — the soft takeover of the continuous
+  controls
+- `apps/desktop/src/panels/settings/midi.rs` — the mapping table, the
+  learn action and the controller presets in the interface
+- `apps/desktop/src/mcp.rs` — the agent bridge of the shell: the access of
+  the user, the safe mode and the audit log
+- `apps/desktop/src/mcp/backend.rs` — the actions of the agent tools, carried
+  out by the studio
+- `apps/desktop/src/panels/settings/mcp.rs` — the agent bridge in the
+  settings panel
+- `apps/desktop/src/panels/lyrics.rs` and `apps/desktop/src/panels/lyrics/`
+  — the lyrics panel of the studio (the *now* and the *next* line)
 - `apps/desktop/src/drop.rs` — the audio files the user drops on the window
 - `core/phairdj-core/src/types.rs` — shared value types that the interface
   uses (identifier types, normalised values)
@@ -472,7 +497,9 @@ Architect and the Security Engineer
 **Where**
 
 - `core/phairdj-library/src/schema.rs` — the schema, the schema version
-  (currently 3), and the `AnalysisState` and `StemsState` enumerations
+  (currently 4), the `AnalysisState` and `StemsState` enumerations, and the
+  loudness columns of schema version 4 (`loudness_lufs`, `peak_dbfs`,
+  `true_peak_dbfs`)
 - `core/phairdj-library/src/beatgrid.rs` — the persistence of the beatgrid
   of a track (the beatgrid table of schema version 3)
 - `core/phairdj-library/src/connect.rs` — opening, querying, deleting
@@ -514,8 +541,10 @@ Architect and the Security Engineer
   request and result types, and the backend selection
 - `engines/phairdj-stems/src/mlx.rs` — the Apple Silicon path
 - `engines/phairdj-stems/src/onnx.rs` — the portable path
-- `engines/phairdj-stems/src/model_download.rs` — the model download and its
-  integrity check
+- `engines/phairdj-stems/src/model_download.rs` — the model download.
+  **There is no integrity check yet**: the file is written as it arrives.
+  `STEM-003` demands a SHA-256 verification against a recorded hash, and
+  the downloader has to be changed before that requirement can be proven
 - `engines/phairdj-stems/src/queue.rs` — the job queue
 - `engines/phairdj-stems/src/worker.rs` — the worker that runs a job
 - `engines/phairdj-stems/src/status.rs` — the state of a job and its events
@@ -534,6 +563,12 @@ Architect and the Security Engineer
 3. The analysis runs in the background and must not interrupt playback.
 4. Report the real-time factor only when it was measured on the machine in
    question.
+5. The weights are downloaded when the worker finds no model at the
+   configured path. This download is the second network access of the
+   project (the first is the optional lyrics lookup); it is named in
+   `THIRD_PARTY.md` and in `PRIVACY.md`, and it carries no audio with it.
+   Before `STEM-003` can be accepted, the download needs a SHA-256
+   verification against a recorded hash.
 
 **Gates**
 
@@ -578,11 +613,24 @@ in the same change
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
   and the takeover behaviour
+- `apps/desktop/src/midi/hub.rs` — the hub: the device session, the
+  bindings, the active preset and the profile file
+- `apps/desktop/src/midi/map.rs` — the binding map and the state of the
+  MIDI learn
+- `apps/desktop/src/midi/binding.rs` — the kinds of binding and their
+  stable names
+- `apps/desktop/src/midi/profile.rs` — the built-in controller presets
+  (PhairDJ Default, 2-Deck Standard, DDJ-FLX4 Style) and the profile file
+  of the user
+- `apps/desktop/src/midi/takeover.rs` — the soft takeover of the continuous
+  controls
 - `apps/desktop/src/app/midi.rs` — what the window does with the events of
   the controller
 - `apps/desktop/src/app/hotkeys.rs` — the keyboard shortcuts of the studio
 - `apps/desktop/src/panels/settings.rs` — the presentation of the mapping
   and the MIDI learn action
+- `apps/desktop/src/panels/settings/midi.rs` — the mapping table, the learn
+  action and the controller presets
 - `core/phairdj-core/src/types.rs` — shared action identifiers
 
 **Mandatory steps**
@@ -607,8 +655,16 @@ malformed messages
 - `platform/phairdj-plugins/src/lib.rs` — the common `Plugin` interface and
   the discovery entry point
 - `platform/phairdj-plugins/src/clap/` — the CLAP host, scanner and watchdog
+  (**an empty placeholder today**: no CLAP library is a dependency)
 - `platform/phairdj-plugins/src/js/` — the script API and the sandbox
-- `platform/phairdj-plugins/src/mcp/` — the MCP tools and the audit trail
+  (**an empty placeholder today**: no script runtime is a dependency)
+- `platform/phairdj-plugins/src/mcp/` — the MCP tools, the permissions, the
+  rate limiter and the audit trail
+- `apps/desktop/src/mcp.rs` — the agent bridge of the shell: the access the
+  user granted, the safe mode and the audit log
+- `apps/desktop/src/mcp/backend.rs` — the actions of the agent tools
+- `apps/desktop/src/panels/settings/mcp.rs` — the agent bridge in the
+  settings panel
 - `SECURITY.md` and `PRIVACY.md` — the trust boundary and what leaves the
   machine
 
@@ -619,6 +675,9 @@ malformed messages
 2. A new MCP tool is an action an external party can trigger; it needs a
    permission, an audit entry, and a negative test.
 3. The documentation of the trust boundary is updated in the same change.
+4. A placeholder module is never presented as a feature. Either it is filled
+   with real code, or its state is named in the acceptance record and in the
+   audit.
 
 **Gates**
 

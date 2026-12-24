@@ -92,6 +92,8 @@ Rules:
 | `MIXER-005` | Master gain and limiter | MIXER | Preset | — | **pending** | Unit test, Integration test |
 | `MIXER-006` | Click-free parameter changes | MIXER | Preset | — | **pending** | Unit test |
 | `MIXER-007` | Panic mute | MIXER | Preset | — | **pending** | Integration test, Manual acceptance |
+| `MIXER-008` | Channel trim and loudness based auto gain | MIXER | Preset | — | **pending** | Unit test, Integration test, Manual acceptance |
+| `MIXER-009` | Per-deck DJ effect rack | MIXER | Optional | — | **pending** | Unit test, Integration test |
 | `MACRO-001` | Recording of control events | MACRO | Preset | — | **pending** | Integration test |
 | `MACRO-002` | Macro storage format | MACRO | Preset | — | **pending** | Unit test, Integration test |
 | `MACRO-003` | Beat-relative anchoring | MACRO | Preset | — | **pending** | Integration test |
@@ -176,7 +178,7 @@ Rules:
 | LIB | 9 |
 | BPM | 7 |
 | STEM | 8 |
-| MIXER | 7 |
+| MIXER | 9 |
 | MACRO | 8 |
 | LYR | 7 |
 | MIDI | 8 |
@@ -186,16 +188,16 @@ Rules:
 | QA | 7 |
 | SEC | 7 |
 | DOC | 6 |
-| **Total** | **133** |
+| **Total** | **135** |
 
 ### 2.2 Requirements per priority
 
 | Priority | Count |
 |---|---:|
-| Preset | 117 |
+| Preset | 118 |
 | Later | 1 |
-| Optional | 15 |
-| **Total** | **133** |
+| Optional | 16 |
+| **Total** | **135** |
 
 ### 2.3 Status
 
@@ -203,9 +205,9 @@ Rules:
 |---|---:|
 | accepted | 2 |
 | partially accepted | 12 |
-| pending | 118 |
+| pending | 120 |
 | later | 1 |
-| **Total** | **133** |
+| **Total** | **135** |
 
 ### 2.4 Evidence kinds
 
@@ -215,9 +217,9 @@ Evidence kinds are not exclusive: a requirement may name more than one verificat
 |---|---:|
 | Benchmark | 20 |
 | Device test | 15 |
-| Integration test | 100 |
-| Manual acceptance | 52 |
-| Unit test | 31 |
+| Integration test | 102 |
+| Manual acceptance | 53 |
+| Unit test | 33 |
 
 ---
 
@@ -227,5 +229,6 @@ Evidence kinds are not exclusive: a requirement may name more than one verificat
 |---|---|---|
 | 2026-12-21 | Baseline 0.1 created; coverage table initialised with all requirements of `REQUIREMENTS.md`. | none |
 | 2026-12-22 | Milestone M1 examined. The 18 requirements of M1 now carry [`docs/acceptance/M1.md`](M1.md): 2 **accepted**, 12 **partially accepted**, 4 still **pending** (LIB-008, UI-002, PERF-004, PERF-006). Every other row is unchanged. | [`docs/acceptance/M1.md`](M1.md) |
+| 2026-12-24 | Documentation audit. Two requirements added to the draft baseline 0.1 — `MIXER-008` (channel trim and loudness based auto gain) and `MIXER-009` (per-deck DJ effect rack) — for behaviour that is implemented but had no identifier. Both rows are **pending**: no acceptance record covers them yet. No existing criterion was changed. The identifier set of `REQUIREMENTS.md` and of this table stays identical (135 identifiers). | none — the state of M2 … M7 is documented in [`docs/audit/2026-12-24-feature-and-documentation-audit.md`](../../docs/audit/2026-12-24-feature-and-documentation-audit.md) |
 
 Each later change adds a row naming the acceptance records that were added, so that the history of the acceptance state stays visible.

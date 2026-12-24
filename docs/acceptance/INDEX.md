@@ -9,7 +9,7 @@ This directory holds the acceptance records of PhairDJ: the proof that a require
 |---|---|---|---|---|
 | [`M0.md`](M0.md) | M0 — Project Foundation | accepted (with one criterion partially accepted) | — (the record of the foundation; the coverage table of baseline 0.1 carries no record path for it) | The foundation: gates, licence, documentation set. It is the first record of the directory and sets the house style. |
 | [`M1.md`](M1.md) | M1 — Shell & Library | **pending owner decision** | LIB-001, LIB-002, LIB-003, LIB-004, LIB-005, LIB-007, LIB-008, LIB-009, UI-001, UI-002, UI-008, CORE-003, CORE-006, PLATFORM-007, SEC-004, PERF-004, PERF-006, DOC-004 | 2 requirements **accepted**, 12 **partially accepted**, 4 still **pending**. The record names the open points and the owner decision it needs. |
-| [`REQUIREMENT-COVERAGE.md`](REQUIREMENT-COVERAGE.md) | — | — | all 133 | The index of the acceptance state of every requirement of baseline 0.1. |
+| [`REQUIREMENT-COVERAGE.md`](REQUIREMENT-COVERAGE.md) | — | — | all 135 | The index of the acceptance state of every requirement of baseline 0.1. |
 
 **Not in this directory:** the milestone map. The requirements per milestone live in `ROADMAP.md`
 (§M1 and the crosswalk in §"Which requirements belong to which milestone") and the raw material of the
