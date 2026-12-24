@@ -111,16 +111,17 @@ pub struct InferenceResult {
 
 /// The interface every inference backend must implement.
 ///
-/// Implementations live in `mod mlx` (Apple Silicon) and `mod onnx`
-/// (cross-platform fallback).
+/// Implementations live in `mod mlx` (Apple Silicon, requires the `mlx`
+/// Cargo feature) and `mod onnx` (cross-platform fallback).
 pub trait StemBackend: Send + Sync {
     /// A short name shown in logs and settings ("mlx" or "onnx").
     fn name(&self) -> &'static str;
 
     /// Return `true` if this backend can run on the current machine.
     ///
-    /// For example, the MLX backend checks that we are on Apple Silicon.
-    /// The ONNX backend is always available.
+    /// For example, the MLX backend checks that we are on Apple Silicon
+    /// and that the `mlx` feature is enabled.  The ONNX backend is always
+    /// available.
     fn is_available(&self) -> bool;
 
     /// Separate a single audio segment into four stems.
@@ -137,16 +138,20 @@ pub trait StemBackend: Send + Sync {
 
 /// Select the best available backend.
 ///
-/// MLX is preferred on macOS/Apple Silicon.  Falls back to ONNX on all
-/// other platforms or if MLX is unavailable.
+/// MLX is preferred on macOS/Apple Silicon *and* when the `mlx` Cargo
+/// feature is enabled.  Falls back to ONNX on all other platforms, when the
+/// feature is disabled, or if MLX is otherwise unavailable.
+///
+/// The ONNX backend is always compiled in and always available, so a build
+/// without the optional `mlx` feature still separates stems.
 pub fn select_backend() -> Box<dyn StemBackend> {
     let mlx = crate::mlx::MlxBackend::new();
     if mlx.is_available() {
         tracing::info!("Stem backend: MLX (Apple Silicon)");
         return Box::new(mlx);
     }
+    tracing::info!("Stem backend: ONNX (CPU) — {}", mlx.unavailable_reason());
     let onnx = crate::onnx::OnnxBackend::new();
-    tracing::info!("Stem backend: ONNX (CPU)");
     Box::new(onnx)
 }
 
@@ -177,5 +182,22 @@ mod tests {
         };
         // 200 samples / 2 channels = 100 frames
         assert_eq!(buf.frame_count(), 100);
+    }
+
+    #[test]
+    fn select_backend_falls_back_to_onnx_whenever_mlx_is_unavailable() {
+        let backend = select_backend();
+        let mlx = crate::mlx::MlxBackend::new();
+        if mlx.is_available() {
+            assert_eq!(backend.name(), "mlx");
+        } else {
+            assert_eq!(backend.name(), "onnx");
+        }
+    }
+
+    #[test]
+    fn selected_backend_is_always_usable() {
+        let backend = select_backend();
+        assert!(backend.is_available());
     }
 }

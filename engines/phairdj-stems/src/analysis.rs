@@ -33,9 +33,13 @@ where
     F: FnMut(f32),
 {
     // --- 1. Select inference backend (MLX or ONNX) -----------------------
+    //
+    // MLX is only eligible when the `mlx` Cargo feature is enabled and the
+    // build targets Apple Silicon.  Otherwise the ONNX backend is used.
     let backend = select_backend();
     debug!(
         backend = backend.name(),
+        mlx_compiled_in = crate::mlx::MLX_COMPILED_IN,
         ?track_id,
         "selected inference backend"
     );

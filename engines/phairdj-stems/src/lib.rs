@@ -64,6 +64,18 @@
 /// | `status`   | Status vocabulary published to the subscribers          |
 /// | `worker`   | Background worker that executes queued jobs             |
 /// | `analysis` | CPU-bound decode / infer / stitch pipeline              |
+///
+/// # Cargo features
+///
+/// | Feature | Default | Effect                                                        |
+/// |---------|---------|--------------------------------------------------------------|
+/// | `mlx`   | off     | Compiles the Apple Silicon MLX backend.  Requires Xcode's    |
+/// |         |         | optional MetalToolchain to build the vendored `mlx-sys`.     |
+///
+/// Without the `mlx` feature the crate builds and runs everywhere with
+/// the ONNX Runtime backend, which provides the complete separation
+/// functionality.  The MLX backend stays present but reports itself as
+/// unavailable.
 pub mod backend;
 pub mod mlx;
 pub mod model_download;

@@ -9,6 +9,19 @@ repository.workspace = true
 publish.workspace = true
 description = "Local AI stem separation for PhairDJ"
 
+[features]
+# No default features: the crate must build everywhere with the plain
+# ONNX backend.  Apple Silicon acceleration is opt-in because the vendored
+# `mlx-sys` build requires Xcode's optional MetalToolchain, which is not
+# part of a default macOS installation.
+default = []
+
+# Enables the MLX (Apple Silicon) separation backend.
+#
+# This feature only has an effect on macOS/aarch64; on every other target
+# the MLX backend stays unavailable and the ONNX backend does the work.
+mlx = ["dep:mlx-rs"]
+
 [dependencies]
 phairdj-core = { path = "../../core/phairdj-core" }
 serde = { workspace = true }
@@ -30,7 +43,10 @@ futures-util = "0.3"
 # Apple Silicon acceleration for the separation model.
 # Pinned: this release accepts the vendored mlx-sys 0.2.0, which patches
 # the Metal bindings for modern macOS SDKs.
-mlx-rs = "=0.25.3"
+#
+# Optional: enabled only through the `mlx` feature.  Keeping it optional
+# means a default build never pulls in the Metal toolchain requirement.
+mlx-rs = { version = "=0.25.3", optional = true }
 
 [dev-dependencies]
 tempfile = "3"

@@ -59,6 +59,12 @@ async fn process_job(inner: Arc<ServiceInner>, job: StemJob) {
 }
 
 /// Run one job: model check, download, analysis, status publication.
+///
+/// The inference backend itself is chosen inside `analysis::run_analysis`:
+/// MLX when the optional `mlx` feature is active on Apple Silicon,
+/// ONNX Runtime everywhere else.  The ONNX path is fully functional in
+/// every build, so a build without the `mlx` feature still separates
+/// stems end to end.
 async fn process_job_inner(inner: Arc<ServiceInner>, job: StemJob) -> Result<()> {
     let track_id = job.track_id;
     // Check whether the job was cancelled between enqueue and now.
