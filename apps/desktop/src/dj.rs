@@ -39,8 +39,8 @@ pub use audio_config::{
 pub use messages::{DjMessage, EngineCommand};
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
-    DEFAULT_PITCH_RANGE_PCT, HOT_CUE_SLOTS, LOOP_BEAT_SIZES, NO_STEMS_NOTICE, STEM_COUNT,
-    STEM_NAMES,
+    DEFAULT_CUE_GAIN, DEFAULT_CUE_MIX, DEFAULT_PITCH_RANGE_PCT, HOT_CUE_SLOTS, LOOP_BEAT_SIZES,
+    MAX_CUE_GAIN, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
 };
 
 /// The index of deck A.
@@ -163,6 +163,8 @@ impl DjState {
                 // the interface start from the same state.
                 engine.set_crossfader(0.5);
                 engine.set_master_gain(1.0);
+                engine.set_cue_mix(DEFAULT_CUE_MIX);
+                engine.set_cue_gain(DEFAULT_CUE_GAIN);
                 engine.set_fader(DECK_A, 1.0);
                 engine.set_fader(DECK_B, 1.0);
                 (Some(engine), EngineStatus::Ready)
@@ -461,6 +463,18 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.toggle_panic_mute();
             Task::none()
         }
+        DjMessage::ToggleDeckCue(index) => {
+            state.toggle_deck_cue(index);
+            Task::none()
+        }
+        DjMessage::SetCueMix(value) => {
+            state.set_cue_mix(value);
+            Task::none()
+        }
+        DjMessage::SetCueGain(value) => {
+            state.set_cue_gain(value);
+            Task::none()
+        }
         DjMessage::SyncDeck(index) => {
             state.sync_deck(index);
             Task::none()
@@ -533,6 +547,10 @@ mod types;
 mod beatgrid_tests;
 #[cfg(test)]
 mod controls_tests;
+#[cfg(test)]
+mod cue_tests;
+#[cfg(test)]
+mod key_tests;
 #[cfg(test)]
 mod performance_tests;
 #[cfg(test)]

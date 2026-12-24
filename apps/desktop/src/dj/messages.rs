@@ -148,6 +148,23 @@ pub enum EngineCommand {
         /// True when the master output is muted.
         muted: bool,
     },
+    /// The cue source of a deck was selected or released.
+    SetDeckCue {
+        /// The deck whose cue source changed.
+        deck: u32,
+        /// True when the deck feeds the cue bus.
+        enabled: bool,
+    },
+    /// The blend of the cue bus was changed.
+    SetCueMix {
+        /// The new blend, 0.0 = cue only, 1.0 = master only.
+        value: f32,
+    },
+    /// The gain of the cue bus was changed.
+    SetCueGain {
+        /// The new gain, 0.0 … 1.5.
+        value: f32,
+    },
 }
 
 /// Everything the studio can be told.
@@ -339,6 +356,21 @@ pub enum DjMessage {
     },
     /// The panic mute was engaged or released.
     TogglePanicMute,
+    /// The cue source of a deck was switched.
+    ///
+    /// The deck is named by its place in the studio: 0 = deck A,
+    /// 1 = deck B.  A cued deck is heard in the headphones before its
+    /// channel fader (AUDIO-009).
+    ToggleDeckCue(usize),
+    /// The blend of the cue bus was set.
+    ///
+    /// The value mixes what the headphones carry between the cued decks
+    /// and the master output: 0.0 = cue only, 1.0 = master only.
+    SetCueMix(f32),
+    /// The gain of the cue bus was set.
+    ///
+    /// The value scales the cue bus: 0.0 = muted, 1.0 = unity.
+    SetCueGain(f32),
     /// A deck was synchronised to the other deck.
     ///
     /// The deck is named by its place in the studio: 0 = deck A,

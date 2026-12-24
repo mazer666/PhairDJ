@@ -231,6 +231,7 @@ fn loading_a_track_removes_the_stems_of_the_deck() {
                 title: "Blue Monday".to_string(),
                 artist: "Artist".to_string(),
                 bpm: Some(124.0),
+                key: None,
                 track_id: None,
                 content_hash: None,
             },

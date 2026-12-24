@@ -39,8 +39,41 @@ pub(super) fn mixer_controls(state: &AppState, index: u32) -> Element<'_, Messag
         MixerMode::Stems => column![stems_row(state, index)].spacing(4),
     };
 
-    column![mode_row(state, index), body]
+    column![mode_row(state, index), cue_row(state, index), body]
         .spacing(6)
+        .width(Length::Fill)
+        .into()
+}
+
+/// The button that puts the deck into the headphones (AUDIO-009).
+///
+/// The button is a toggle: a cued deck is heard in the headphones
+/// before its channel fader, so the DJ can search for the next track
+/// without the room hearing it.
+fn cue_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
+    let cue = button(
+        text(if deck.cue_enabled {
+            "PFL / CUE ON"
+        } else {
+            "PFL / CUE"
+        })
+        .size(10)
+        .color(if deck.cue_enabled {
+            TOKENS.background
+        } else {
+            TOKENS.text_muted
+        }),
+    )
+    .on_press(Message::Dj(DjMessage::ToggleDeckCue(index as usize)))
+    .style(theme::toggle_button_style(deck.cue_enabled, accent))
+    .width(Length::Fill);
+
+    row![text("PFL").size(9).color(TOKENS.text_muted), cue,]
+        .spacing(6)
+        .align_y(iced::Alignment::Center)
         .width(Length::Fill)
         .into()
 }

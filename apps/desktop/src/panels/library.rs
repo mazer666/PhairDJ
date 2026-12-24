@@ -20,6 +20,7 @@ use iced::{Alignment, Element, Length};
 use phairdj_library::{AnalysisState, Track};
 
 use crate::app::{AppState, Message};
+use crate::camelot;
 use crate::dj::{DjMessage, LoadedTrack, DECK_A, DECK_B};
 use crate::model::{self, SortKey};
 use crate::theme::{self, StatusBadge, TOKENS};
@@ -34,6 +35,8 @@ const ALBUM_WIDTH: f32 = 180.0;
 const DURATION_WIDTH: f32 = 70.0;
 /// The width of the BPM column.
 const BPM_WIDTH: f32 = 60.0;
+/// The width of the key column.
+const KEY_WIDTH: f32 = 96.0;
 /// The width of the analysis column.
 const STATE_WIDTH: f32 = 100.0;
 /// The width of the button that loads a track onto deck A.
@@ -188,6 +191,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
         cell("Album".to_string(), ALBUM_WIDTH, TOKENS.text_muted),
         cell("Time".to_string(), DURATION_WIDTH, TOKENS.text_muted),
         cell("BPM".to_string(), BPM_WIDTH, TOKENS.text_muted),
+        cell("Key".to_string(), KEY_WIDTH, TOKENS.text_muted),
         cell("Analysis".to_string(), STATE_WIDTH, TOKENS.text_muted),
         cell(
             "Deck".to_string(),
@@ -205,6 +209,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
 
     for (index, track) in state.visible_tracks.iter().enumerate() {
         let hovered = state.hovered_track == Some(track.id);
+        let compatible = fits_to_a_deck(state, track);
         let row = row![
             cell(model::track_title(track), TITLE_WIDTH, TOKENS.text_bright),
             cell(model::track_artist(track), ARTIST_WIDTH, TOKENS.text),
@@ -215,6 +220,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
                 TOKENS.text
             ),
             cell(model::format_bpm(track.bpm), BPM_WIDTH, TOKENS.text),
+            key_cell(track, compatible),
             badge_cell(track.analysis_state, STATE_WIDTH),
             load_cell(track),
         ]
@@ -243,6 +249,7 @@ fn load_cell(track: &Track) -> Element<'static, Message> {
         title: model::track_title(track),
         artist: model::track_artist(track),
         bpm: track.bpm,
+        key: track.key.clone(),
         track_id: Some(track.id),
         content_hash: track.content_hash.clone(),
     };
@@ -267,6 +274,51 @@ fn load_cell(track: &Track) -> Element<'static, Message> {
         .spacing(4)
         .width(Length::Fixed(LOAD_A_WIDTH + LOAD_B_WIDTH + 4.0))
         .into()
+}
+
+/// The cell that holds the key of the track.
+///
+/// The key is shown as the badge of the Camelot wheel.  A track whose
+/// key fits harmonically to one of the decks wears the badge of a good
+/// state: the DJ sees the tracks that go with what is playing.
+fn key_cell(track: &Track, compatible: bool) -> Element<'static, Message> {
+    let Some(label) = track.key.as_deref().and_then(camelot::badge) else {
+        return container(text("—").size(12).color(TOKENS.text_subtle))
+            .width(Length::Fixed(KEY_WIDTH))
+            .into();
+    };
+
+    if compatible {
+        container(text(label).size(11).color(TOKENS.success))
+            .padding(4)
+            .style(theme::badge_style(StatusBadge::Success))
+            .width(Length::Fixed(KEY_WIDTH))
+            .into()
+    } else {
+        container(text(label).size(11).color(TOKENS.text))
+            .width(Length::Fixed(KEY_WIDTH))
+            .into()
+    }
+}
+
+/// The keys that are on the decks, as the reference of the harmonic fit.
+///
+/// A deck without a track, or with a track whose key the library does
+/// not know, adds nothing to the reference.
+fn deck_keys(state: &AppState) -> Vec<&str> {
+    [DECK_A, DECK_B]
+        .iter()
+        .filter_map(|index| state.dj.deck(*index).key.as_deref())
+        .collect()
+}
+
+/// True when the key of the track fits harmonically to one of the decks.
+fn fits_to_a_deck(state: &AppState, track: &Track) -> bool {
+    let Some(key) = track.key.as_deref() else {
+        return false;
+    };
+
+    camelot::fits_any(key, &deck_keys(state))
 }
 
 /// One cell of the table.

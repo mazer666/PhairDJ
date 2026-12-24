@@ -96,6 +96,8 @@ fn software_value(studio: &DjState, target: &MidiTarget) -> f32 {
         MidiTarget::Filter { deck } => studio.deck(*deck as u32).filter,
         MidiTarget::Crossfader => studio.mixer().crossfader,
         MidiTarget::MasterGain => studio.mixer().master_gain,
+        MidiTarget::CueMix => studio.mixer().cue_mix,
+        MidiTarget::CueGain => studio.mixer().cue_gain,
         // A trigger carries no value.
         _ => 0.0,
     }

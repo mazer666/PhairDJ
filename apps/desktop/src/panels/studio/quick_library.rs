@@ -18,6 +18,7 @@ use iced::{Alignment, Element, Length};
 use phairdj_library::Track;
 
 use crate::app::{AppState, Message};
+use crate::camelot;
 use crate::dj::{DjMessage, LoadedTrack, DECK_A, DECK_B};
 use crate::model;
 use crate::theme::{self, TOKENS};
@@ -59,7 +60,7 @@ pub(super) fn quick_library(state: &AppState) -> Element<'_, Message> {
             .visible_tracks
             .iter()
             .take(QUICK_TRACK_LIMIT)
-            .map(|track| quick_track_row(track))
+            .map(|track| quick_track_row(state, track))
             .collect();
 
         container(scrollable(column(rows).spacing(2)).height(Length::Fixed(180.0)))
@@ -82,12 +83,18 @@ pub(super) fn quick_library(state: &AppState) -> Element<'_, Message> {
 }
 
 /// One track of the quick library, with a button for each deck.
-fn quick_track_row(track: &Track) -> Element<'_, Message> {
+///
+/// The key of the track is shown as the badge of the Camelot wheel.  A
+/// track whose key fits harmonically to one of the decks wears the
+/// badge of a good state, so the DJ finds the tracks that go with what
+/// is playing.
+fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Message> {
     let loaded = LoadedTrack {
         path: PathBuf::from(track.path.clone()),
         title: model::track_title(track),
         artist: model::track_artist(track),
         bpm: track.bpm,
+        key: track.key.clone(),
         track_id: Some(track.id),
         content_hash: track.content_hash.clone(),
     };
@@ -108,6 +115,8 @@ fn quick_track_row(track: &Track) -> Element<'_, Message> {
         .style(theme::deck_load_button_style(TOKENS.deck_b))
         .width(Length::Fixed(28.0));
 
+    let key = key_badge(track, fits_to_a_deck(state, track));
+
     row![
         text(model::track_title(track))
             .size(12)
@@ -122,6 +131,7 @@ fn quick_track_row(track: &Track) -> Element<'_, Message> {
         text(model::format_bpm(track.bpm))
             .size(11)
             .color(TOKENS.text),
+        key,
         load_a,
         load_b,
     ]
@@ -129,4 +139,40 @@ fn quick_track_row(track: &Track) -> Element<'_, Message> {
     .align_y(Alignment::Center)
     .width(Length::Fill)
     .into()
+}
+
+/// The badge of the key of a track.
+///
+/// The badge of a track that fits harmonically to one of the decks
+/// wears the colour of a good state.
+fn key_badge(track: &Track, compatible: bool) -> Element<'static, Message> {
+    let Some(label) = track.key.as_deref().and_then(camelot::badge) else {
+        return container(text("—").size(11).color(TOKENS.text_subtle)).into();
+    };
+
+    if compatible {
+        container(text(label).size(10).color(TOKENS.success))
+            .padding(3)
+            .style(theme::badge_style(theme::StatusBadge::Success))
+            .into()
+    } else {
+        container(text(label).size(10).color(TOKENS.text)).into()
+    }
+}
+
+/// The keys that are on the decks, as the reference of the harmonic fit.
+fn deck_keys(state: &AppState) -> Vec<&str> {
+    [DECK_A, DECK_B]
+        .iter()
+        .filter_map(|index| state.dj.deck(*index).key.as_deref())
+        .collect()
+}
+
+/// True when the key of the track fits harmonically to one of the decks.
+fn fits_to_a_deck(state: &AppState, track: &Track) -> bool {
+    let Some(key) = track.key.as_deref() else {
+        return false;
+    };
+
+    camelot::fits_any(key, &deck_keys(state))
 }

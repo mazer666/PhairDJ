@@ -34,12 +34,19 @@ impl DjState {
             }
         }
 
+        // A new track is not cued: the headphones belong to the track
+        // that was cued before, not to the new one.  The engine is told
+        // the same, so the interface and the engine do not disagree
+        // about what is cued.
+        let cue_released = self.release_deck_cue(deck);
+
         if let Some(slot) = self.deck_mut(deck) {
             slot.path = Some(track.path.clone());
             slot.track_id = track.track_id;
             slot.title = track.title.clone();
             slot.artist = track.artist.clone();
             slot.bpm = track.bpm.unwrap_or(0.0);
+            slot.key = track.key.clone();
             slot.first_beat_frame = None;
             slot.sample_rate = 0;
             slot.beatgrid_reliable = false;
@@ -48,6 +55,7 @@ impl DjState {
             slot.total_frames = total_frames;
             slot.peaks = None;
             slot.cue_frame = None;
+            slot.cue_enabled = !cue_released;
             slot.hot_cues = [None; HOT_CUE_SLOTS];
             slot.loop_enabled = false;
             slot.stem_gains = [1.0; STEM_COUNT];
@@ -322,6 +330,99 @@ impl DjState {
         }
 
         self.mixer.panic_mute = muted;
+    }
+
+    /// Switch the cue source of a deck (AUDIO-009).
+    ///
+    /// A cued deck feeds the cue bus with its signal from before the
+    /// channel fader, so the DJ hears the deck in the headphones while
+    /// the room hears nothing.
+    pub(super) fn toggle_deck_cue(&mut self, index: usize) {
+        let Some(deck) = self.deck_at(index) else {
+            return;
+        };
+
+        let enabled = !deck.cue_enabled;
+        let deck_number = index as u32;
+
+        if let Some(engine) = self.engine.clone() {
+            match engine.set_deck_cue(deck_number, enabled) {
+                Ok(()) => self.dispatched.push(EngineCommand::SetDeckCue {
+                    deck: deck_number,
+                    enabled,
+                }),
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck_number)));
+                    return;
+                }
+            }
+        }
+
+        if let Some(slot) = self.deck_mut(deck_number) {
+            slot.cue_enabled = enabled;
+        }
+    }
+
+    /// Release the cue source of a deck.
+    ///
+    /// The function answers whether the deck is no longer cued.  It
+    /// answers "no" when the engine refused: the interface then keeps
+    /// saying that the deck is cued, because the engine still feeds the
+    /// cue bus.
+    fn release_deck_cue(&mut self, deck: u32) -> bool {
+        if !self.deck(deck).cue_enabled {
+            return true;
+        }
+
+        let Some(engine) = self.engine.clone() else {
+            // Without an engine only the state of the interface changes.
+            return true;
+        };
+
+        match engine.set_deck_cue(deck, false) {
+            Ok(()) => {
+                self.dispatched.push(EngineCommand::SetDeckCue {
+                    deck,
+                    enabled: false,
+                });
+                true
+            }
+            Err(error) => {
+                self.errors
+                    .push(format!("Deck {}: {error}", deck_label(deck)));
+                false
+            }
+        }
+    }
+
+    /// Set the blend of the cue bus.
+    ///
+    /// The blend mixes what the headphones carry between the cued decks
+    /// and the master output: 0.0 = cue only, 1.0 = master only.
+    pub(super) fn set_cue_mix(&mut self, value: f32) {
+        let value = value.clamp(0.0, 1.0);
+
+        if let Some(engine) = self.engine.clone() {
+            engine.set_cue_mix(value);
+            self.dispatched.push(EngineCommand::SetCueMix { value });
+        }
+
+        self.mixer.cue_mix = value;
+    }
+
+    /// Set the gain of the cue bus.
+    ///
+    /// The gain scales the cue bus: 0.0 = muted, 1.0 = unity.
+    pub(super) fn set_cue_gain(&mut self, value: f32) {
+        let value = value.clamp(0.0, MAX_CUE_GAIN);
+
+        if let Some(engine) = self.engine.clone() {
+            engine.set_cue_gain(value);
+            self.dispatched.push(EngineCommand::SetCueGain { value });
+        }
+
+        self.mixer.cue_gain = value;
     }
 
     /// Synchronise a deck to the other deck.

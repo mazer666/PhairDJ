@@ -68,6 +68,21 @@ pub const MAX_PITCH_RANGE_PCT: f32 = 100.0;
 /// nothing.
 pub const NO_STEMS_NOTICE: &str = "No stems loaded (M5 separation required)";
 
+/// The blend of the cue bus the mixer starts with.
+///
+/// Zero means that the headphones carry the cue signal only: the DJ
+/// hears the deck that is cued and nothing else.
+pub const DEFAULT_CUE_MIX: f32 = 0.0;
+
+/// The gain of the cue bus the mixer starts with.
+///
+/// The cue bus is a monitor path, so it starts a little below unity:
+/// the headphones must not be louder than the room.
+pub const DEFAULT_CUE_GAIN: f32 = 0.8;
+
+/// The largest gain the cue bus can have.
+pub const MAX_CUE_GAIN: f32 = 1.5;
+
 /// What the mixer strip of a deck shows.
 ///
 /// The strip of a deck either shows the three bands of the equaliser or
@@ -96,6 +111,12 @@ pub struct LoadedTrack {
     pub artist: String,
     /// The tempo of the track, when the library knows it.
     pub bpm: Option<f32>,
+    /// The key of the track, when the library knows it.
+    ///
+    /// The key is the text of the library: a standard key ("Am") or a
+    /// code of the Camelot wheel ("8A").  The Camelot wheel reads it
+    /// (see the `camelot` module).
+    pub key: Option<String>,
     /// The library track, when the track comes from the library.
     ///
     /// The identifier is what the beatgrid of the track is stored
@@ -147,6 +168,16 @@ pub struct MixerState {
     pub panic_mute: bool,
     /// The peak levels of the master output.
     pub master_levels: StereoLevels,
+    /// The blend of the cue bus, 0.0 = cue only, 1.0 = master only.
+    ///
+    /// The value is the position of the "CUE MIX" fader of the mixer:
+    /// it mixes what the headphones carry between the cued decks and
+    /// the master output.
+    pub cue_mix: f32,
+    /// The gain of the cue bus, 0.0 … 1.5.
+    ///
+    /// The value is the position of the "CUE GAIN" fader of the mixer.
+    pub cue_gain: f32,
 }
 
 impl MixerState {
@@ -157,6 +188,8 @@ impl MixerState {
             master_gain: 1.0,
             panic_mute: false,
             master_levels: StereoLevels::SILENT,
+            cue_mix: DEFAULT_CUE_MIX,
+            cue_gain: DEFAULT_CUE_GAIN,
         }
     }
 }
@@ -190,6 +223,13 @@ pub struct DeckState {
     pub total_frames: u64,
     /// The tempo of the track, 0.0 when it is unknown.
     pub bpm: f32,
+    /// The key of the track, when the library knows it.
+    ///
+    /// The key is the text of the library: a standard key ("Am") or a
+    /// code of the Camelot wheel ("8A").  The deck shows the badge of
+    /// the wheel and the library uses the key to mark the tracks that
+    /// fit harmonically to it.
+    pub key: Option<String>,
     /// The frame of the first beat of the beatgrid.
     ///
     /// The frame counts in the sample rate of the grid, not in the
@@ -217,6 +257,12 @@ pub struct DeckState {
     pub filter: f32,
     /// The cue point of the deck, when one is set.
     pub cue_frame: Option<u64>,
+    /// True while the deck feeds the headphone cue bus.
+    ///
+    /// A cued deck is heard in the headphones before its channel
+    /// fader, so the DJ can search for the next track without the
+    /// room hearing it (AUDIO-009).
+    pub cue_enabled: bool,
     /// The hot cue points of the deck, one per pad.
     ///
     /// A pad without a cue point holds `None`; the first pad of the
@@ -280,6 +326,8 @@ impl DeckState {
             eq_kill: [false; 3],
             filter: 0.0,
             cue_frame: None,
+            cue_enabled: false,
+            key: None,
             hot_cues: [None; HOT_CUE_SLOTS],
             loop_enabled: false,
             loop_beats: DEFAULT_LOOP_BEATS,

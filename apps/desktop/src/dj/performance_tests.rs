@@ -567,6 +567,7 @@ fn loading_a_track_clears_the_cue_points_and_the_stems() {
                 title: "Blue Monday".to_string(),
                 artist: "Artist".to_string(),
                 bpm: Some(124.0),
+                key: None,
                 track_id: None,
                 content_hash: None,
             },

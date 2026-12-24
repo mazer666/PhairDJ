@@ -67,6 +67,7 @@ fn loaded(track_id: TrackId) -> LoadedTrack {
         title: "Blue Monday".to_string(),
         artist: "Artist".to_string(),
         bpm: None,
+        key: None,
         track_id: Some(track_id),
         content_hash: Some(CONTENT_HASH.to_string()),
     }

@@ -15,6 +15,7 @@
 
 mod analysis;
 mod app;
+mod camelot;
 mod dj;
 mod midi;
 mod model;

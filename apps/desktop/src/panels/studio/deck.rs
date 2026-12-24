@@ -19,6 +19,7 @@ use iced::widget::{button, canvas, column, container, horizontal_space, row, sli
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
+use crate::camelot;
 use crate::dj::{DjMessage, DECK_A};
 use crate::platter::platter_view;
 use crate::theme::{self, TOKENS};
@@ -124,8 +125,25 @@ fn track_line(state: &AppState, index: u32) -> Element<'_, Message> {
         "No track loaded".to_string()
     };
 
+    // The badge of the key of the track: the code of the Camelot wheel
+    // and the name of the library.  A track without a key shows nothing,
+    // so the deck never claims a key it does not know.
+    let key: Element<'_, Message> = match deck.key.as_deref().and_then(camelot::badge) {
+        Some(label) => container(text(label).size(10).color(TOKENS.info))
+            .padding(3)
+            .style(theme::deck_chip_style(TOKENS.info))
+            .into(),
+        None => container(text("").size(10)).into(),
+    };
+
     column![
-        text(title).size(14).color(TOKENS.text_bright),
+        row![
+            text(title).size(14).color(TOKENS.text_bright),
+            horizontal_space(),
+            key,
+        ]
+        .spacing(6)
+        .align_y(Alignment::Center),
         text(deck.artist.clone()).size(11).color(TOKENS.text_muted),
     ]
     .spacing(2)

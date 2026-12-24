@@ -154,8 +154,8 @@ fn the_shipped_bindings_cover_the_transport_and_the_faders() {
     let hub = MidiHub::new();
     let bindings = hub.bindings();
 
-    // Six keys and twelve controls of the shipped map.
-    assert_eq!(bindings.len(), 18);
+    // Eight keys and fourteen controls of the shipped map (incl. cue bus).
+    assert_eq!(bindings.len(), 22);
     assert!(bindings
         .iter()
         .any(|line| line.contains("Play/Pause A") && line.contains("key 36")));

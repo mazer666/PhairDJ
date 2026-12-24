@@ -168,6 +168,8 @@ fn mixer_view(state: &AppState) -> Element<'_, Message> {
         master_meter(state),
         crossfader_row(state),
         master_gain_row(state),
+        cue_mix_row(state),
+        cue_gain_row(state),
         panic_button(state),
     ]
     .spacing(10)
@@ -177,6 +179,69 @@ fn mixer_view(state: &AppState) -> Element<'_, Message> {
         .padding(12)
         .style(theme::deck_card_style(TOKENS.accent))
         .into()
+}
+
+/// The blend of the cue bus of the mixer.
+///
+/// The fader mixes what the headphones carry between the cued decks and
+/// the master output: at the left the headphones carry the cue signal
+/// only, at the right the master output only.
+fn cue_mix_row(state: &AppState) -> Element<'_, Message> {
+    let mixer = state.dj.mixer();
+
+    let blend = slider(0.0..=1.0, mixer.cue_mix, move |value| {
+        Message::Dj(DjMessage::SetCueMix(value))
+    })
+    .step(0.01_f32)
+    .style(theme::slider_style(TOKENS.info))
+    .width(Length::Fill);
+
+    column![
+        row![
+            text("CUE MIX (CUE ↔ MST)").size(9).color(TOKENS.text_muted),
+            horizontal_space(),
+            text(format!("{:.0} %", mixer.cue_mix * 100.0))
+                .size(9)
+                .color(TOKENS.text_muted),
+        ]
+        .spacing(6),
+        blend,
+    ]
+    .spacing(4)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The gain of the cue bus of the mixer.
+///
+/// The gain scales the cue bus, so the headphones can be turned down
+/// without touching the master output of the room.
+fn cue_gain_row(state: &AppState) -> Element<'_, Message> {
+    let mixer = state.dj.mixer();
+
+    let gain = slider(
+        0.0..=crate::dj::MAX_CUE_GAIN,
+        mixer.cue_gain,
+        move |value| Message::Dj(DjMessage::SetCueGain(value)),
+    )
+    .step(0.01_f32)
+    .style(theme::slider_style(TOKENS.info))
+    .width(Length::Fill);
+
+    column![
+        row![
+            text("CUE GAIN").size(9).color(TOKENS.text_muted),
+            horizontal_space(),
+            text(format!("{:.0} %", mixer.cue_gain * 100.0))
+                .size(9)
+                .color(TOKENS.text_muted),
+        ]
+        .spacing(6),
+        gain,
+    ]
+    .spacing(4)
+    .width(Length::Fill)
+    .into()
 }
 
 /// The level meter of the master output.

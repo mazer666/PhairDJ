@@ -69,10 +69,22 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// The cue source of a deck.
+    ///
+    /// The target switches the deck into the headphones: a cued deck is
+    /// heard before its channel fader (AUDIO-009).
+    PflCue {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
     /// The crossfader of the mixer.
     Crossfader,
     /// The master gain of the mixer.
     MasterGain,
+    /// The blend of the cue bus of the mixer.
+    CueMix,
+    /// The gain of the cue bus of the mixer.
+    CueGain,
 }
 
 impl MidiTarget {
@@ -87,8 +99,11 @@ impl MidiTarget {
                 format!("EQ {} {}", eq_band_label(*band), deck_label(*deck))
             }
             MidiTarget::Filter { deck } => format!("Filter {}", deck_label(*deck)),
+            MidiTarget::PflCue { deck } => format!("PFL cue {}", deck_label(*deck)),
             MidiTarget::Crossfader => "Crossfader".to_string(),
             MidiTarget::MasterGain => "Master gain".to_string(),
+            MidiTarget::CueMix => "Cue mix".to_string(),
+            MidiTarget::CueGain => "Cue gain".to_string(),
         }
     }
 
@@ -105,6 +120,8 @@ impl MidiTarget {
                 | MidiTarget::Filter { .. }
                 | MidiTarget::Crossfader
                 | MidiTarget::MasterGain
+                | MidiTarget::CueMix
+                | MidiTarget::CueGain
         )
     }
 
@@ -120,6 +137,8 @@ impl MidiTarget {
             }
             MidiTarget::Eq { .. } => (0.0, 2.0),
             MidiTarget::Filter { .. } => (-1.0, 1.0),
+            MidiTarget::CueMix => (0.0, 1.0),
+            MidiTarget::CueGain => (0.0, crate::dj::MAX_CUE_GAIN),
             _ => (0.0, 1.0),
         }
     }
@@ -191,6 +210,8 @@ impl MidiControlMap {
             (39, MidiTarget::JumpToCue { deck: 1 }),
             (40, MidiTarget::SyncDeck { deck: 0 }),
             (41, MidiTarget::SyncDeck { deck: 1 }),
+            (42, MidiTarget::PflCue { deck: 0 }),
+            (43, MidiTarget::PflCue { deck: 1 }),
         ] {
             map.notes.insert((1, note), target);
         }
@@ -209,6 +230,8 @@ impl MidiControlMap {
             (10, MidiTarget::Eq { deck: 1, band: 0 }),
             (11, MidiTarget::Eq { deck: 1, band: 1 }),
             (12, MidiTarget::Eq { deck: 1, band: 2 }),
+            (13, MidiTarget::CueMix),
+            (14, MidiTarget::CueGain),
         ] {
             map.controls.insert((1, cc), target);
         }

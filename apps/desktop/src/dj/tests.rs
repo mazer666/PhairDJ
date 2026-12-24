@@ -21,6 +21,7 @@ fn track(title: &str, bpm: Option<f32>) -> LoadedTrack {
         title: title.to_string(),
         artist: "Artist".to_string(),
         bpm,
+        key: None,
         track_id: None,
         content_hash: None,
     }

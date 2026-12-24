@@ -373,8 +373,11 @@ pub fn dj_message_for(target: &MidiTarget, value: f32) -> Option<DjMessage> {
             deck: *deck as u32,
             value,
         }),
+        MidiTarget::PflCue { deck } => Some(DjMessage::ToggleDeckCue(*deck)),
         MidiTarget::Crossfader => Some(DjMessage::SetCrossfader { value }),
         MidiTarget::MasterGain => Some(DjMessage::SetMasterGain { value }),
+        MidiTarget::CueMix => Some(DjMessage::SetCueMix(value)),
+        MidiTarget::CueGain => Some(DjMessage::SetCueGain(value)),
     }
 }
 
@@ -396,6 +399,8 @@ pub fn takeover_targets_for(message: &DjMessage) -> Vec<MidiTarget> {
         }],
         DjMessage::SetCrossfader { .. } => vec![MidiTarget::Crossfader],
         DjMessage::SetMasterGain { .. } => vec![MidiTarget::MasterGain],
+        DjMessage::SetCueMix(_) => vec![MidiTarget::CueMix],
+        DjMessage::SetCueGain(_) => vec![MidiTarget::CueGain],
         DjMessage::ResetFilter(deck) => vec![MidiTarget::Filter { deck: *deck }],
         DjMessage::ResetDeckEq(deck) => (0..controls::EQ_BAND_COUNT)
             .map(|band| MidiTarget::Eq { deck: *deck, band })
