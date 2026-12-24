@@ -199,6 +199,40 @@ public:
      */
     void process_cue_block(float* out, uint32_t frames) noexcept;
 
+    // ------------------------------------------------------------------
+    // Offline render  (control thread)
+    // ------------------------------------------------------------------
+    //
+    // The offline render and the realtime callback must never run at the
+    // same time: they share the state of the mixer (the ramps of the
+    // crossfader and of the master gain, the limiter) and the state of the
+    // decks (the scratch buffers and the ring buffers).  A render that
+    // interleaves with the device output therefore corrupts both.
+    //
+    // The offline render takes the ownership of the engine and holds it for
+    // the whole render; the realtime callback notices the pending offline
+    // render and leaves the engine alone.  The realtime callback never
+    // waits: it renders silence for the block it cannot own.
+
+    /**
+     * Render `frames` frames from the control thread.
+     *
+     * Behaves like `process_block()`, but takes the ownership of the engine
+     * first, so that no realtime callback renders at the same time.
+     *
+     * Not realtime-safe: it waits for the running realtime callback to
+     * finish.  Control thread only.
+     */
+    void process_block_offline(float* out, uint32_t frames) noexcept;
+
+    /**
+     * Render the cue bus from the control thread.
+     *
+     * Behaves like `process_cue_block()`, but takes the ownership of the
+     * engine first.  Control thread only.
+     */
+    void process_cue_block_offline(float* out, uint32_t frames) noexcept;
+
     /** The cue bus of the last render (interleaved stereo). */
     const float* cue_block() const noexcept { return cue_out_buf_; }
 
@@ -264,6 +298,23 @@ private:
      * Every buffer lives in the object, so the callback never allocates.
      */
     void render_block(float* master_out, uint32_t frames) noexcept;
+
+    /**
+     * Take the ownership of the engine for an offline render.
+     *
+     * Waits until the running realtime callback has left the engine and
+     * blocks the realtime callbacks that follow.  Control thread only.
+     */
+    void acquire_offline_render() noexcept;
+
+    /** Give the ownership of the engine back. */
+    void release_offline_render() noexcept;
+
+    /** True while an offline render owns the engine. */
+    std::atomic<bool>            offline_render_pending_{false};
+
+    /** The owner of the engine: 0 = free, 1 = realtime, 2 = offline. */
+    std::atomic<int>             render_owner_{0};
 
     std::array<Deck*, MAX_DECKS> decks_;
 

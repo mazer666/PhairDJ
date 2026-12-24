@@ -28,6 +28,7 @@
 #include "time_stretch.hpp"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <memory>
@@ -106,6 +107,19 @@ public:
 
     /** Return the playback position in output frames. */
     uint64_t position() const;
+
+    /**
+     * Wake the prefetch thread so that it refills the ring buffer.
+     *
+     * The offline render calls this before it renders, so that the producer
+     * refills the buffer while the render consumes it.  Without the wakeup
+     * the producer sleeps up to 20 ms and the render drains the buffer.
+     *
+     * Control thread only: the function takes a mutex and signals a
+     * condition variable, so it must never be called from the realtime
+     * audio callback.
+     */
+    void wake_prefetch();
 
     /** Return metadata if a file is loaded; nullptr otherwise. */
     const AudioInfo* audio_info() const;
@@ -332,8 +346,14 @@ private:
     /** Background thread that keeps the ring buffer full. */
     void prefetch_loop();
 
-    /** Trigger the prefetch thread to wake and fill. */
-    void wake_prefetch();
+    /**
+     * How long the prefetch thread sleeps before it refills.
+     *
+     * A playing deck whose buffers run low is refilled after 2 ms, so that
+     * a fast consumer — an offline render or a fast playback — never finds
+     * an empty buffer.  An idle deck sleeps the full 20 ms.
+     */
+    std::chrono::milliseconds prefetch_sleep_time() const;
 
     /**
      * Advance the playback position by `frames` consumed frames.

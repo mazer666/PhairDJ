@@ -11,9 +11,22 @@
 
 #include <algorithm>
 #include <cmath>
+#include <chrono>
 #include <cstring>
+#include <thread>
 
 namespace phairdj {
+
+namespace {
+
+/** The owner of the engine: nobody renders. */
+constexpr int kRenderOwnerFree = 0;
+/** The realtime callback of the audio device renders. */
+constexpr int kRenderOwnerRealtime = 1;
+/** An offline render of the control thread renders. */
+constexpr int kRenderOwnerOffline = 2;
+
+} // namespace
 
 Mixer::Mixer(std::array<Deck*, MAX_DECKS> decks)
     : decks_(decks)
@@ -78,6 +91,23 @@ void Mixer::set_cue_gain(float v) noexcept {
 // ---------------------------------------------------------------------------
 
 void Mixer::process_block(float* out, uint32_t frames) noexcept {
+    // The realtime callback never waits.  When an offline render owns the
+    // engine, the block stays silent: the offline render and the device
+    // output must not share the state of the mixer and of the decks.
+    if (offline_render_pending_.load(std::memory_order_acquire)) {
+        std::memset(out, 0, static_cast<std::size_t>(frames) * 2 * sizeof(float));
+        return;
+    }
+
+    int expected = kRenderOwnerFree;
+    if (!render_owner_.compare_exchange_strong(expected, kRenderOwnerRealtime,
+                                              std::memory_order_acquire,
+                                              std::memory_order_relaxed)) {
+        // The offline render owns the engine.  Silence, no wait.
+        std::memset(out, 0, static_cast<std::size_t>(frames) * 2 * sizeof(float));
+        return;
+    }
+
     render_block(out, frames);
 
     // The recorder captures the master output behind the limiter — the
@@ -90,6 +120,8 @@ void Mixer::process_block(float* out, uint32_t frames) noexcept {
     if (recorder_ != nullptr) {
         recorder_->push(out, frames);
     }
+
+    render_owner_.store(kRenderOwnerFree, std::memory_order_release);
 }
 
 void Mixer::process_cue_block(float* out, uint32_t frames) noexcept {
@@ -105,6 +137,46 @@ void Mixer::process_cue_block(float* out, uint32_t frames) noexcept {
         std::memset(out + static_cast<std::ptrdiff_t>(copied) * 2, 0,
                     static_cast<std::size_t>(frames - copied) * 2 * sizeof(float));
     }
+}
+
+// ---------------------------------------------------------------------------
+// Offline render  (control thread)
+// ---------------------------------------------------------------------------
+
+void Mixer::acquire_offline_render() noexcept {
+    // The pending flag makes the realtime callback leave the engine alone
+    // from now on; the wait below covers the callback that is already
+    // running.  The wait is short: a realtime callback renders one block.
+    offline_render_pending_.store(true, std::memory_order_release);
+    for (;;) {
+        int expected = kRenderOwnerFree;
+        if (render_owner_.compare_exchange_strong(expected, kRenderOwnerOffline,
+                                                  std::memory_order_acquire,
+                                                  std::memory_order_relaxed)) {
+            return;
+        }
+        std::this_thread::sleep_for(std::chrono::microseconds(100));
+    }
+}
+
+void Mixer::release_offline_render() noexcept {
+    render_owner_.store(kRenderOwnerFree, std::memory_order_release);
+    offline_render_pending_.store(false, std::memory_order_release);
+}
+
+void Mixer::process_block_offline(float* out, uint32_t frames) noexcept {
+    acquire_offline_render();
+    render_block(out, frames);
+    if (recorder_ != nullptr) {
+        recorder_->push(out, frames);
+    }
+    release_offline_render();
+}
+
+void Mixer::process_cue_block_offline(float* out, uint32_t frames) noexcept {
+    acquire_offline_render();
+    process_cue_block(out, frames);
+    release_offline_render();
 }
 
 void Mixer::render_block(float* master_out, uint32_t frames) noexcept {

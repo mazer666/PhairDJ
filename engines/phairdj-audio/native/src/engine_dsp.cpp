@@ -46,6 +46,23 @@ bool valid_crossfader_curve(PhairdjCrossfaderCurve curve) {
 }
 
 /**
+ * Wake the prefetch thread of every deck that plays.
+ *
+ * The offline render consumes the ring buffer of a deck much faster than the
+ * real time, so the producer has to refill it while the render runs.  The
+ * wakeup is a control thread operation — the realtime callback never calls
+ * it, because it takes a mutex.
+ */
+void wake_decks_for_offline_render(PhairdjEngine* engine) {
+    if (!engine) return;
+    for (const auto& deck : engine->decks) {
+        if (!deck) continue;
+        if (!deck->is_loaded()) continue;
+        deck->wake_prefetch();
+    }
+}
+
+/**
  * Length of the audio window the tempo detector inspects.
  *
  * `phairdj::detect_bpm` looks at the first minute of a track only; decoding
@@ -429,9 +446,15 @@ PhairdjResult phairdj_engine_render_cue_block(PhairdjEngine* engine,
     if (!interleaved_out || num_frames == 0) return PhairdjResult_InvalidArg;
     if (num_frames > phairdj::defaults::MAX_BLOCK_FRAMES) return PhairdjResult_InvalidArg;
 
+    // The render is a control thread operation: the decks are told to
+    // refill their buffers before the block is rendered.
+    wake_decks_for_offline_render(engine);
+
     // The mixer renders the master signal and the cue bus in one pass, so
-    // the cue bus reflects the real engine state.
-    engine->mixer->process_cue_block(interleaved_out, num_frames);
+    // the cue bus reflects the real engine state.  The offline render owns
+    // the engine while it runs, so no realtime callback renders at the same
+    // time.
+    engine->mixer->process_cue_block_offline(interleaved_out, num_frames);
     return PhairdjResult_Ok;
 }
 
@@ -462,9 +485,15 @@ PhairdjResult phairdj_engine_render_block(PhairdjEngine* engine,
     if (!interleaved_out || num_frames == 0) return PhairdjResult_InvalidArg;
     if (num_frames > phairdj::defaults::MAX_BLOCK_FRAMES) return PhairdjResult_InvalidArg;
 
+    // The render is a control thread operation: the decks are told to
+    // refill their buffers before the block is rendered.
+    wake_decks_for_offline_render(engine);
+
     // The renderer uses the same chain as the realtime callback, so the
-    // result reflects the real engine state.
-    engine->mixer->process_block(interleaved_out, num_frames);
+    // result reflects the real engine state.  The offline render owns the
+    // engine while it runs, so no realtime callback renders at the same
+    // time and the render is deterministic.
+    engine->mixer->process_block_offline(interleaved_out, num_frames);
     return PhairdjResult_Ok;
 }
 

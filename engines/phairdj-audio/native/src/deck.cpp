@@ -591,10 +591,17 @@ void Deck::prefetch_loop() {
             }
         }
 
-        // Sleep until woken or a 20 ms refresh.
+        // Sleep until woken or the refresh interval is over.
+        //
+        // A playing deck whose buffers are running low is refilled within
+        // 2 ms: an offline render consumes the buffer far faster than the
+        // real time, and a producer that sleeps 20 ms would starve it.
+        // A deck that is not playing may sleep the full 20 ms, because
+        // nothing consumes the buffer.
         {
+            const auto timeout = prefetch_sleep_time();
             std::unique_lock<std::mutex> lock(prefetch_mutex_);
-            prefetch_cv_.wait_for(lock, std::chrono::milliseconds(20),
+            prefetch_cv_.wait_for(lock, timeout,
                 [this] {
                     if (!prefetch_run_.load() || seek_pending_.load()) return true;
                     // Wake if any active decoder needs filling
@@ -605,6 +612,35 @@ void Deck::prefetch_loop() {
                 });
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Prefetch timing
+// ---------------------------------------------------------------------------
+
+std::chrono::milliseconds Deck::prefetch_sleep_time() const {
+    // The refresh interval of an idle deck.
+    constexpr auto IDLE = std::chrono::milliseconds(20);
+    // The refresh interval of a playing deck whose buffers run low.
+    constexpr auto HURRY = std::chrono::milliseconds(2);
+
+    if (!state_.playing.load(std::memory_order_relaxed)) return IDLE;
+
+    // How full the buffers are: the level of the ring buffers in frames.
+    std::size_t level = 0;
+    bool found = false;
+    for (int i = 0; i < 4; ++i) {
+        if (!decoders_[i]) continue;
+        const std::size_t frames = rings_[i].read_available() / 2;
+        level = found ? std::min(level, frames) : frames;
+        found = true;
+    }
+    if (!found) return IDLE;   // no decoder: nothing to fill
+
+    // Below half of the capacity the buffer has room for more material:
+    // the producer refills it quickly, so the consumer never runs dry.
+    const std::size_t half = DECK_RING_CAP / 4;   // frames, two channels
+    return (level < half) ? HURRY : IDLE;
 }
 
 // ---------------------------------------------------------------------------

@@ -760,3 +760,58 @@ finding 2 are **S2**: they block the acceptance of the evidence of MIXER-003
 and MIXER-006 that this record carries.  No finding of S3 or S4 was observed
 in this run.
 
+### 13.1 The remedy of finding 1 — the state of 25 December 2026
+
+Finding 1 has been **remedied in the engine** and is therefore **closed**.  The
+remedy is a change of `engines/phairdj-audio/native/` only; no acceptance
+criterion was weakened, no test was skipped and no measurement of this record
+was changed.
+
+Two defects of the engine caused the non-determinism, and both were fixed:
+
+1. **The producer of a deck slept too long.**  The prefetch thread of a deck
+   slept 20 ms between two refills of the ring buffer.  An offline render
+   consumes the buffer far faster than the real time, so the producer could
+   not keep up and the render found an empty buffer.  The producer now
+   refills a *playing* deck whose buffers run low after **2 ms** instead of
+   20 ms, and the offline render wakes the producer before it renders
+   (`Deck::wake_prefetch()`, called from `phairdj_engine_render_block()` and
+   `phairdj_engine_render_cue_block()` — control thread only).
+2. **The offline render and the realtime callback shared the state of the
+   engine.**  The output callback of an open audio device renders the mixer
+   at the same time as the offline render.  Both wrote the ramps of the
+   mixer, the state of the limiter, the scratch buffers of the decks and the
+   read index of the ring buffers — the ring buffer of a deck is a
+   single-consumer buffer.  The result was a corrupted render: samples of
+   the block were zero, and the deck delivered no material at all.  The
+   mixer now owns the engine while it renders: the offline render takes the
+   ownership and waits for the running callback to finish, and the realtime
+   callback renders silence for the block it cannot own.  The realtime path
+   stays **wait-free and lock-free** — it takes no mutex, allocates nothing
+   and never signals a condition variable.
+
+**Evidence.**  On the tree of this change:
+
+* `make test-native` — the native engine suite: **170/170 passed**.
+* `cargo test -p phairdj-audio -- --test-threads=1` — **three consecutive
+  runs, 0 failures in each run** (the suite of the crate: the unit tests,
+  the bridge, the analysis, the loudness, the recorder, the sampler, the
+  slip mode, the crossfader curve and the offline DSP acceptance suite).
+* `cargo test -p phairdj-audio --test dsp_acceptance -- --test-threads=1` —
+  **six consecutive runs, 4/4 passed in each run**, with the loop region
+  reporting *0.00000* as the largest jump between two neighbouring samples
+  and *0* samples of silence (before the remedy the same measurement
+  reported jumps of 0.25 and silences of up to 139 samples in about a third
+  of the runs).
+
+The items that need **hardware verification** stay pending and are **not**
+accepted by this record: the sound of the loop region on the speakers, the
+latency of the output path and the behaviour of the device when it
+disappears (§9.1).
+
+Findings 2, 3, 4 and 5 are **not** touched by this change and stay open:
+finding 2 is a property of the measurement in the test suite (the pre-roll in
+front of the measurement is shorter than the smoothing time under test) and
+not a defect of the engine; findings 3, 4 and 5 concern the test suite, the
+licence allow list and the pipeline.
+
