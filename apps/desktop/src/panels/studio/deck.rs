@@ -28,6 +28,9 @@ mod hot_cues;
 mod loops;
 mod mixer;
 
+#[cfg(test)]
+mod mixer_tests;
+
 use hot_cues::hot_cue_row;
 use loops::loop_size_row;
 use mixer::mixer_controls;
@@ -161,6 +164,11 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
 
     let percentage = format!("{:.1} %", deck.tempo_ratio * 100.0);
 
+    // The tempo fader covers the pitch range of the deck: a narrow
+    // range gives the fine beatmatching, a wide range reaches the
+    // tracks that are far apart in tempo.
+    let (fader_min, fader_max) = deck.fader_bounds();
+
     let halve = button(text("½×").size(10))
         .on_press(Message::Dj(DjMessage::HalveBpm { deck: index }))
         .style(theme::secondary_button_style())
@@ -176,11 +184,19 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
         .style(theme::secondary_button_style())
         .width(Length::Fixed(56.0));
 
-    let slider_widget = slider(
-        crate::dj::TEMPO_MIN..=crate::dj::TEMPO_MAX,
-        deck.tempo_ratio,
-        move |ratio| Message::Dj(DjMessage::SetTempo { deck: index, ratio }),
+    // The button that switches the range of the tempo fader.
+    let range = button(
+        text(format!("±{:.0}%", deck.pitch_range_pct))
+            .size(10)
+            .color(accent),
     )
+    .on_press(Message::Dj(DjMessage::CyclePitchRange { deck: index }))
+    .style(theme::secondary_button_style())
+    .width(Length::Fixed(52.0));
+
+    let slider_widget = slider(fader_min..=fader_max, deck.fader_position(), move |ratio| {
+        Message::Dj(DjMessage::SetTempo { deck: index, ratio })
+    })
     .step(0.001_f32)
     .style(theme::slider_style(accent))
     .width(Length::Fill);
@@ -201,17 +217,30 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
         .style(theme::secondary_button_style())
         .width(Length::Fixed(28.0));
 
+    // A speed outside of the pitch range is shown at the end of the
+    // fader; the label says so, so the position is never a surprise.
+    let beyond: Element<'_, Message> = if deck.is_outside_pitch_range() {
+        text(format!("beyond ±{:.0}%", deck.pitch_range_pct))
+            .size(9)
+            .color(TOKENS.warning)
+            .into()
+    } else {
+        text("").size(9).color(TOKENS.text_subtle).into()
+    };
+
     column![
         row![
             text(bpm).size(11).color(TOKENS.text),
             halve,
             double,
             sync,
+            range,
             horizontal_space(),
             text(percentage).size(11).color(TOKENS.text_muted),
         ]
         .spacing(8),
         row![nudge_down, slider_widget, nudge_up].spacing(6),
+        beyond,
     ]
     .spacing(4)
     .width(Length::Fill)

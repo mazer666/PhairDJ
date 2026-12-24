@@ -11,7 +11,7 @@ use std::path::Path;
 use phairdj_core::config::Settings;
 use phairdj_library::{Library, Query, ScanOptions, ScanReport};
 
-use super::{LoadedTracks, TRACK_LIST_LIMIT};
+use super::{AppState, LoadedTracks, TRACK_LIST_LIMIT};
 
 // ---------------------------------------------------------------------------
 // Reading and writing
@@ -48,4 +48,24 @@ pub fn scan_music_folder(
 /// exactly the file the loader reads.
 pub fn save_settings(settings: &Settings, path: &Path) -> Result<(), String> {
     settings.save_to(path).map_err(|error| error.to_string())
+}
+
+/// The message that tells the user what the save of the settings did.
+///
+/// The audio stream is opened at the start of the application: a new
+/// sample rate or a new buffer size is only used after a restart, and
+/// the user has to know that.
+pub fn settings_saved_notice(state: &AppState) -> String {
+    let path = state.settings_path.display().to_string();
+
+    if state.dj.sample_rate() != state.settings.audio.sample_rate
+        || state.dj.buffer_size() != state.settings.audio.buffer_size
+    {
+        return format!(
+            "The settings were saved to {path}. Restart PhairDJ to use the new audio settings ({} Hz, {} frames).",
+            state.settings.audio.sample_rate, state.settings.audio.buffer_size
+        );
+    }
+
+    format!("The settings were saved to {path}.")
 }

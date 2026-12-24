@@ -52,6 +52,11 @@ impl DjState {
             slot.loop_enabled = false;
             slot.stem_gains = [1.0; STEM_COUNT];
             slot.stem_mutes = [false; STEM_COUNT];
+            // A new track has no separated stems: the mixer strip goes
+            // back to the equaliser, so the interface never shows a
+            // stem fader that cannot change the sound.
+            slot.has_stems = false;
+            slot.mixer_mode = MixerMode::Eq;
             slot.levels = StereoLevels::SILENT;
         }
 

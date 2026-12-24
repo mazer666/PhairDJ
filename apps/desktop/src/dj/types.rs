@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use phairdj_audio::{StereoLevels, WaveformPeaks};
 use phairdj_core::TrackId;
 
-use super::{DECK_A, DECK_B};
+use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
 
 // ---------------------------------------------------------------------------
 // The shape of a deck
@@ -41,6 +41,32 @@ pub const LOOP_BEAT_SIZES: [u32; 4] = [1, 2, 4, 8];
 
 /// The size of the auto loop a deck starts with.
 pub const DEFAULT_LOOP_BEATS: u32 = 4;
+
+/// The range of the tempo fader a deck starts with, in percent.
+///
+/// The value is the half of the range: 8.0 means ±8 %.  It is the
+/// default of `settings.audio.pitch_range_pct`.
+pub const DEFAULT_PITCH_RANGE_PCT: f32 = 8.0;
+
+/// The ranges the tempo fader of a deck can be switched to.
+///
+/// The four values are the ranges of the pitch faders of the turntables
+/// a DJ works with: a narrow range for the fine beatmatching, a wide
+/// range for the tracks that are far apart in tempo.
+pub const PITCH_RANGE_OPTIONS: [f32; 4] = [4.0, 8.0, 16.0, 50.0];
+
+/// The smallest range the tempo fader can have, in percent.
+pub const MIN_PITCH_RANGE_PCT: f32 = 1.0;
+
+/// The largest range the tempo fader can have, in percent.
+pub const MAX_PITCH_RANGE_PCT: f32 = 100.0;
+
+/// The notice that tells the user that a deck has no separated stems.
+///
+/// The stems are a feature of a later milestone; until the separation
+/// runs, the interface says so instead of showing a fader that does
+/// nothing.
+pub const NO_STEMS_NOTICE: &str = "No stems loaded (M5 separation required)";
 
 /// What the mixer strip of a deck shows.
 ///
@@ -204,6 +230,19 @@ pub struct DeckState {
     pub stem_gains: [f32; STEM_COUNT],
     /// Which separated stem is muted.
     pub stem_mutes: [bool; STEM_COUNT],
+    /// True when the deck really plays separated stems.
+    ///
+    /// The flag is only true when the engine holds the stems of the
+    /// track.  A deck without stems must not show a live stem fader:
+    /// the interface would promise a control that cannot change the
+    /// sound (QA-003).
+    pub has_stems: bool,
+    /// The range of the tempo fader in percent, 8.0 = ±8 %.
+    ///
+    /// The range decides how much the tempo fader moves around the
+    /// normal speed: a narrow range gives the fine beatmatching, a
+    /// wide range reaches the tracks that are far apart in tempo.
+    pub pitch_range_pct: f32,
     /// What the mixer strip of the deck shows.
     pub mixer_mode: MixerMode,
     /// The peak levels of the deck.
@@ -211,8 +250,14 @@ pub struct DeckState {
 }
 
 impl DeckState {
-    /// An empty deck.
+    /// An empty deck with the default range of the tempo fader.
+    #[allow(dead_code)]
     pub(super) fn new(index: u32) -> Self {
+        Self::with_pitch_range(index, DEFAULT_PITCH_RANGE_PCT)
+    }
+
+    /// An empty deck with a given range of the tempo fader.
+    pub(super) fn with_pitch_range(index: u32, pitch_range_pct: f32) -> Self {
         Self {
             index,
             path: None,
@@ -240,6 +285,8 @@ impl DeckState {
             loop_beats: DEFAULT_LOOP_BEATS,
             stem_gains: [1.0; STEM_COUNT],
             stem_mutes: [false; STEM_COUNT],
+            has_stems: false,
+            pitch_range_pct: sanitize_pitch_range(pitch_range_pct),
             mixer_mode: MixerMode::Eq,
             levels: StereoLevels::SILENT,
         }
@@ -320,4 +367,63 @@ impl DeckState {
         }
         self.total_frames as f32 / sample_rate as f32
     }
+
+    // -----------------------------------------------------------------------
+    // The tempo fader
+    // -----------------------------------------------------------------------
+
+    /// The bounds of the tempo fader of the deck.
+    ///
+    /// The fader covers the pitch range around the normal speed: a
+    /// range of ±4 % gives the bounds 0.96 and 1.04.  The bounds never
+    /// leave the range the engine accepts.
+    pub fn fader_bounds(&self) -> (f32, f32) {
+        let half = (self.pitch_range_pct / 100.0).clamp(0.0, 1.0);
+        ((1.0 - half).max(TEMPO_MIN), (1.0 + half).min(TEMPO_MAX))
+    }
+
+    /// The position the tempo fader shows for the playback speed.
+    ///
+    /// A speed that lies outside of the pitch range is shown at the end
+    /// of the fader; the studio says so next to the fader, so the
+    /// interface never shows a wrong position.
+    pub fn fader_position(&self) -> f32 {
+        let (min, max) = self.fader_bounds();
+        self.tempo_ratio.clamp(min, max)
+    }
+
+    /// True when the playback speed lies outside of the pitch range.
+    pub fn is_outside_pitch_range(&self) -> bool {
+        let (min, max) = self.fader_bounds();
+        self.tempo_ratio < min || self.tempo_ratio > max
+    }
+
+    /// The range the tempo fader gets when the range is switched.
+    ///
+    /// The cycle runs through the four ranges a DJ works with; a range
+    /// that is not one of them is left behind for the next range that
+    /// is wider.
+    pub fn next_pitch_range(&self) -> f32 {
+        for option in PITCH_RANGE_OPTIONS {
+            if option > self.pitch_range_pct + f32::EPSILON {
+                return option;
+            }
+        }
+        PITCH_RANGE_OPTIONS[0]
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The pitch range
+// ---------------------------------------------------------------------------
+
+/// Bring a pitch range into the range the engine and the schema allow.
+///
+/// A range outside of the limits would give the tempo fader bounds
+/// that the engine refuses, so the value is limited instead.
+pub fn sanitize_pitch_range(percent: f32) -> f32 {
+    if !percent.is_finite() {
+        return DEFAULT_PITCH_RANGE_PCT;
+    }
+    percent.clamp(MIN_PITCH_RANGE_PCT, MAX_PITCH_RANGE_PCT)
 }

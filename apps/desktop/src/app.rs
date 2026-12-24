@@ -152,6 +152,16 @@ pub enum Message {
     ScanFinished(Result<ScanReport, String>),
     /// The music root field changed.
     MusicRootChanged(String),
+    /// The sample rate of the audio stream was chosen.
+    ///
+    /// The audio stream is opened at the start of the application; a
+    /// new sample rate needs a restart of PhairDJ.
+    AudioSampleRate(u32),
+    /// The buffer size of the audio stream was chosen.
+    ///
+    /// The audio stream is opened at the start of the application; a
+    /// new buffer size needs a restart of PhairDJ.
+    AudioBufferSize(u32),
     /// Write the settings to the user settings file.
     SaveSettings,
     /// The settings were written.
@@ -415,6 +425,14 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             state.music_root_input = text;
             Task::none()
         }
+        Message::AudioSampleRate(rate) => {
+            state.settings.audio.sample_rate = rate;
+            Task::none()
+        }
+        Message::AudioBufferSize(size) => {
+            state.settings.audio.buffer_size = size;
+            Task::none()
+        }
         Message::SaveSettings => {
             let mut settings = state.settings.clone();
             settings.library.music_root = state.music_root_input.trim().to_string();
@@ -430,10 +448,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::SettingsSaved(Ok(settings)) => {
             state.settings = *settings;
             state.resolve_music_root();
-            state.settings_notice = Some(format!(
-                "The settings were saved to {}.",
-                state.settings_path.display()
-            ));
+            state.settings_notice = Some(io::settings_saved_notice(state));
             state.last_error = None;
             Task::none()
         }

@@ -17,7 +17,7 @@ use phairdj_core::config::{self, Diagnostics, DirectoryPurpose, ResolvedDirector
 use phairdj_library::{Library, Query, Track};
 
 use super::{locate_config_file, AppState, Panel, TRACK_LIST_LIMIT};
-use crate::dj::DjState;
+use crate::dj::{audio_configuration, DjState};
 use crate::model::SortKey;
 
 /// The paths the start-up needs.
@@ -154,6 +154,13 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         ],
     };
 
+    // --- audio -----------------------------------------------------------
+    // The engine is opened with the sample rate and the buffer size of
+    // the settings; a value the engine does not support is reported.
+    let audio = audio_configuration(&settings);
+    warnings.extend(audio.warnings.iter().cloned());
+    let pitch_range_pct = settings.audio.pitch_range_pct;
+
     let mut state = AppState {
         music_root: PathBuf::new(),
         music_root_input: settings.library.music_root.clone(),
@@ -183,8 +190,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         dump_path: None,
         hovered_track: None,
         // The studio starts its own engine; a machine without an audio
-        // device gets a studio without sound, never a crash.
-        dj: DjState::new(),
+        // device gets a studio without sound, never a crash.  The
+        // engine uses the audio configuration of the settings.
+        dj: DjState::with_audio(&audio, pitch_range_pct),
         analysis_queue: Vec::new(),
         analysing: false,
         // The MIDI hub starts its worker thread; a machine without a

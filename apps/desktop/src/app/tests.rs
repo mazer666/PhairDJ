@@ -248,6 +248,54 @@ fn a_failing_settings_write_is_reported() {
 }
 
 #[test]
+fn the_audio_settings_are_chosen_in_the_panel_and_written_to_the_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let mut state = bootstrap_with(&paths);
+
+    let _ = update(&mut state, Message::AudioSampleRate(48_000));
+    let _ = update(&mut state, Message::AudioBufferSize(256));
+
+    assert_eq!(state.settings.audio.sample_rate, 48_000);
+    assert_eq!(state.settings.audio.buffer_size, 256);
+
+    save_settings(&state.settings, &paths.settings_file).expect("the settings are written");
+    let text = std::fs::read_to_string(&paths.settings_file).unwrap();
+    assert!(text.contains("sample_rate = 48000"), "{text}");
+    assert!(text.contains("buffer_size = 256"), "{text}");
+}
+
+#[test]
+fn the_engine_is_opened_with_the_sample_rate_of_the_settings() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
+    std::fs::write(
+        &paths.settings_file,
+        "[audio]\nsample_rate = 96000\nbuffer_size = 512\n",
+    )
+    .unwrap();
+
+    let state = bootstrap_with(&paths);
+
+    assert_eq!(state.dj.sample_rate(), 96_000);
+    assert_eq!(state.dj.buffer_size(), 512);
+}
+
+#[test]
+fn the_decks_start_with_the_pitch_range_of_the_settings() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
+    std::fs::write(&paths.settings_file, "[audio]\npitch_range_pct = 16.0\n").unwrap();
+
+    let state = bootstrap_with(&paths);
+
+    assert_eq!(state.dj.deck(0).pitch_range_pct, 16.0);
+    assert_eq!(state.dj.deck(1).pitch_range_pct, 16.0);
+}
+
+#[test]
 fn the_status_line_names_the_number_of_tracks() {
     let directory = tempfile::tempdir().unwrap();
     let mut state = bootstrap_with(&temp_paths(directory.path()));

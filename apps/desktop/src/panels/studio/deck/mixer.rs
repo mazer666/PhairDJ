@@ -11,14 +11,24 @@
 //! Every stem has its own fader and its own mute.  A muted stem is
 //! played with the gain zero, whatever its fader says.
 
-use iced::widget::{button, column, row, slider, text};
+use iced::widget::{button, column, container, row, slider, text};
 use iced::{Element, Length};
 
 use crate::app::{AppState, Message};
-use crate::dj::{DjMessage, MixerMode, STEM_COUNT, STEM_NAMES};
+use crate::dj::{DeckState, DjMessage, MixerMode, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES};
 use crate::theme::{self, TOKENS};
 
 use super::deck_accent;
+
+/// True when the stem faders of a deck may be used.
+///
+/// The stem faders are only live when the engine really holds the
+/// stems of the track.  A deck without stems shows the faders greyed
+/// out and a badge that says why, so the interface never promises a
+/// control that cannot change the sound (QA-003).
+pub(super) fn stems_are_live(deck: &DeckState) -> bool {
+    deck.has_stems
+}
 
 /// The mixer strip of a deck.
 pub(super) fn mixer_controls(state: &AppState, index: u32) -> Element<'_, Message> {
@@ -67,26 +77,46 @@ fn mode_row(state: &AppState, index: u32) -> Element<'_, Message> {
             } else {
                 TOKENS.text_muted
             }),
-    )
-    .on_press(Message::Dj(DjMessage::SetMixerMode {
-        deck: index,
-        mode: MixerMode::Stems,
-    }))
-    .style(theme::toggle_button_style(
-        deck.mixer_mode == MixerMode::Stems,
-        accent,
-    ))
-    .width(Length::Fixed(72.0));
+    );
+    // The button only works when the deck really plays separated
+    // stems; otherwise it stays greyed out.
+    let stems = if stems_are_live(deck) {
+        stems.on_press(Message::Dj(DjMessage::SetMixerMode {
+            deck: index,
+            mode: MixerMode::Stems,
+        }))
+    } else {
+        stems
+    };
+    let stems = stems
+        .style(theme::toggle_button_style(
+            deck.mixer_mode == MixerMode::Stems,
+            accent,
+        ))
+        .width(Length::Fixed(72.0));
 
-    row![
-        text("MIXER").size(10).color(TOKENS.text_muted),
-        equaliser,
-        stems,
-    ]
-    .spacing(8)
-    .align_y(iced::Alignment::Center)
-    .width(Length::Fill)
-    .into()
+    let mut parts: Vec<Element<'_, Message>> = vec![
+        text("MIXER").size(10).color(TOKENS.text_muted).into(),
+        equaliser.into(),
+        stems.into(),
+    ];
+
+    if !stems_are_live(deck) {
+        // The badge names the reason, so the user knows that the stems
+        // are missing and not broken.
+        parts.push(
+            container(text(NO_STEMS_NOTICE).size(9).color(TOKENS.warning))
+                .padding(3)
+                .style(theme::badge_style(theme::StatusBadge::Warning))
+                .into(),
+        );
+    }
+
+    row(parts)
+        .spacing(8)
+        .align_y(iced::Alignment::Center)
+        .width(Length::Fill)
+        .into()
 }
 
 /// The three bands of the equaliser and their kill buttons.
@@ -139,8 +169,13 @@ fn equaliser_row(state: &AppState, index: u32) -> Element<'_, Message> {
 }
 
 /// The four separated stems with their faders and their mutes.
+///
+/// A stem that the engine does not hold gets no fader at all: a fader
+/// that cannot change the sound would be a promise the interface cannot
+/// keep.
 fn stems_row(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
+    let live = stems_are_live(deck);
 
     let mut columns: Vec<Element<'_, Message>> = Vec::with_capacity(STEM_COUNT);
 
@@ -149,37 +184,53 @@ fn stems_row(state: &AppState, index: u32) -> Element<'_, Message> {
         let gain = deck.stem_gain(stem);
         let muted = deck.is_stem_muted(stem);
 
-        let stem_slider = slider(0.0..=1.5, gain, move |value| {
-            Message::Dj(DjMessage::SetStemGain {
-                deck: index,
-                stem: stem as u32,
-                gain: value,
-            })
-        })
-        .step(0.01_f32)
-        .style(theme::slider_style(color))
-        .width(Length::Fill);
-
         let mute = button(text("MUTE").size(9).color(if muted {
             TOKENS.background
         } else {
             TOKENS.text_muted
-        }))
-        .on_press(Message::Dj(DjMessage::ToggleStemMute {
-            deck: index,
-            stem: stem as u32,
-        }))
-        .style(theme::toggle_button_style(muted, color))
-        .width(Length::Fill);
+        }));
+        let mute = if live {
+            mute.on_press(Message::Dj(DjMessage::ToggleStemMute {
+                deck: index,
+                stem: stem as u32,
+            }))
+        } else {
+            mute
+        };
+        let mute = mute
+            .style(theme::toggle_button_style(muted, color))
+            .width(Length::Fill);
+
+        let fader: Element<'_, Message> = if live {
+            slider(0.0..=1.5, gain, move |value| {
+                Message::Dj(DjMessage::SetStemGain {
+                    deck: index,
+                    stem: stem as u32,
+                    gain: value,
+                })
+            })
+            .step(0.01_f32)
+            .style(theme::slider_style(color))
+            .width(Length::Fill)
+            .into()
+        } else {
+            container(text("—").size(11).color(TOKENS.text_subtle))
+                .width(Length::Fill)
+                .into()
+        };
 
         columns.push(
             column![
                 text(*name).size(9).color(color),
                 mute,
-                stem_slider,
-                text(format!("{:.2}", gain))
-                    .size(9)
-                    .color(TOKENS.text_muted),
+                fader,
+                text(if live {
+                    format!("{:.2}", gain)
+                } else {
+                    "—".to_string()
+                })
+                .size(9)
+                .color(TOKENS.text_muted),
             ]
             .spacing(3)
             .width(Length::Fill)

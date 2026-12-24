@@ -16,8 +16,24 @@ use iced::{Alignment, Element, Length};
 use phairdj_midi::MidiDeviceInfo;
 
 use crate::app::{AppState, Message};
+use crate::dj::{SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES};
 use crate::midi::MidiCommand;
 use crate::theme::{self, StatusBadge, TOKENS};
+
+/// The sample rates the user can choose for the audio stream.
+const SAMPLE_RATE_CHOICES: [u32; 3] = [44_100, 48_000, 96_000];
+
+/// The buffer sizes the user can choose for the audio stream.
+const BUFFER_SIZE_CHOICES: [u32; 4] = [64, 128, 256, 512];
+
+/// The supported values as a readable list.
+fn supported_values(values: &[u32]) -> String {
+    values
+        .iter()
+        .map(|value| value.to_string())
+        .collect::<Vec<String>>()
+        .join(", ")
+}
 
 /// The settings panel.
 pub fn view(state: &AppState) -> Element<'_, Message> {
@@ -79,6 +95,8 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
             .color(TOKENS.text_bright)
             .into(),
         editor.into(),
+        text("Audio").size(15).color(TOKENS.text_bright).into(),
+        audio_section(state),
         text("MIDI").size(15).color(TOKENS.text_bright).into(),
         midi_section(state),
     ];
@@ -93,6 +111,113 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     }
 
     column(parts).spacing(10).width(Length::Fill).into()
+}
+
+/// The audio section of the settings panel.
+///
+/// The section shows the sample rate and the buffer size of the audio
+/// stream and lets the user choose them.  The stream itself is opened
+/// at the start of the application, so a new value is only used after a
+/// restart; the panel says that and names the values the engine runs
+/// with right now.
+fn audio_section(state: &AppState) -> Element<'_, Message> {
+    let sample_rate = row![
+        text("Sample rate").size(12).color(TOKENS.text_muted),
+        horizontal_space(),
+        chip_row(
+            SAMPLE_RATE_CHOICES
+                .iter()
+                .map(|rate| {
+                    (
+                        format!("{} Hz", rate / 1000),
+                        state.settings.audio.sample_rate == *rate,
+                        Message::AudioSampleRate(*rate),
+                    )
+                })
+                .collect(),
+        ),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+
+    let buffer_size = row![
+        text("Buffer size").size(12).color(TOKENS.text_muted),
+        horizontal_space(),
+        chip_row(
+            BUFFER_SIZE_CHOICES
+                .iter()
+                .map(|size| {
+                    (
+                        format!("{size}"),
+                        state.settings.audio.buffer_size == *size,
+                        Message::AudioBufferSize(*size),
+                    )
+                })
+                .collect(),
+        ),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+
+    let supported = row![
+        text("Supported values").size(11).color(TOKENS.text_muted),
+        text(format!(
+            "{} Hz; {} frames",
+            supported_values(&SUPPORTED_SAMPLE_RATES),
+            supported_values(&SUPPORTED_BUFFER_SIZES)
+        ))
+        .size(11)
+        .color(TOKENS.text),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center);
+
+    let running = row![
+        text("The engine runs at").size(11).color(TOKENS.text_muted),
+        text(format!(
+            "{} Hz / {} frames",
+            state.dj.sample_rate(),
+            state.dj.buffer_size()
+        ))
+        .size(11)
+        .color(TOKENS.text),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center);
+
+    let restart = container(
+        text("The audio stream is opened at the start of the application. A new sample rate or buffer size needs a restart of PhairDJ. Press Save to write the settings.")
+            .size(11)
+            .color(TOKENS.warning),
+    )
+    .padding(8)
+    .style(theme::toolbar_style())
+    .width(Length::Fill);
+
+    column![sample_rate, buffer_size, supported, running, restart,]
+        .spacing(8)
+        .width(Length::Fill)
+        .into()
+}
+
+/// A row of buttons that choose a value.
+///
+/// The chosen value carries the accent of the interface; the other
+/// buttons stay quiet.
+fn chip_row(choices: Vec<(String, bool, Message)>) -> Element<'static, Message> {
+    let buttons = choices.into_iter().map(|(label, selected, message)| {
+        button(text(label).size(11).color(if selected {
+            TOKENS.background
+        } else {
+            TOKENS.text_muted
+        }))
+        .on_press(message)
+        .style(theme::toggle_button_style(selected, TOKENS.accent))
+        .width(Length::Fixed(78.0))
+        .into()
+    });
+
+    row(buttons).spacing(6).into()
 }
 
 /// The MIDI section of the settings panel.

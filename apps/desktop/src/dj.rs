@@ -32,10 +32,15 @@ use std::sync::Arc;
 use iced::Task;
 use phairdj_audio::{Engine, EngineConfig, EqBand, StereoLevels};
 
+pub use audio_config::{
+    audio_configuration, AudioConfiguration, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
+};
+
 pub use messages::{DjMessage, EngineCommand};
 pub use types::{
-    DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState, HOT_CUE_SLOTS, LOOP_BEAT_SIZES,
-    STEM_COUNT, STEM_NAMES,
+    sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
+    DEFAULT_PITCH_RANGE_PCT, HOT_CUE_SLOTS, LOOP_BEAT_SIZES, NO_STEMS_NOTICE, STEM_COUNT,
+    STEM_NAMES,
 };
 
 /// The index of deck A.
@@ -81,6 +86,8 @@ pub struct DjState {
     status: EngineStatus,
     /// The sample rate the engine runs at.
     sample_rate: u32,
+    /// The buffer size the engine runs at.
+    buffer_size: u32,
     /// The two decks.
     decks: [DeckState; 2],
     /// The mixer.
@@ -109,6 +116,7 @@ impl std::fmt::Debug for DjState {
             .debug_struct("DjState")
             .field("status", &self.status)
             .field("sample_rate", &self.sample_rate)
+            .field("buffer_size", &self.buffer_size)
             .field("decks", &self.decks)
             .field("mixer", &self.mixer)
             .field("dispatched", &self.dispatched)
@@ -124,9 +132,29 @@ impl DjState {
     ///
     /// The start never fails: a machine without an audio device gets a
     /// studio without an engine and a reason on the screen.
+    ///
+    /// The studio uses the default configuration of the engine; the
+    /// application uses [`DjState::with_audio`], which takes the
+    /// configuration from the settings of the user.
+    #[allow(dead_code)]
     pub fn new() -> Self {
         let config = EngineConfig::default();
+        Self::with_engine_config(config, DEFAULT_PITCH_RANGE_PCT)
+    }
+
+    /// Build the studio with the audio configuration of the settings.
+    ///
+    /// The engine is opened with the sample rate and the buffer size of
+    /// the settings; the decks start with the range of the tempo fader
+    /// the settings name.
+    pub fn with_audio(audio: &AudioConfiguration, pitch_range_pct: f32) -> Self {
+        Self::with_engine_config(audio.engine, pitch_range_pct)
+    }
+
+    /// Build the studio with an engine configuration and a pitch range.
+    fn with_engine_config(config: EngineConfig, pitch_range_pct: f32) -> Self {
         let sample_rate = config.sample_rate;
+        let buffer_size = config.buffer_size;
 
         let (engine, status) = match Engine::new(config) {
             Ok(engine) => {
@@ -151,7 +179,11 @@ impl DjState {
             engine,
             status,
             sample_rate,
-            decks: [DeckState::new(DECK_A), DeckState::new(DECK_B)],
+            buffer_size,
+            decks: [
+                DeckState::with_pitch_range(DECK_A, pitch_range_pct),
+                DeckState::with_pitch_range(DECK_B, pitch_range_pct),
+            ],
             mixer: MixerState::new(),
             library_path: None,
             dispatched: Vec::new(),
@@ -168,13 +200,18 @@ impl DjState {
     /// when the engine is missing, for example on a machine without an
     /// audio device.
     pub fn without_engine() -> Self {
+        let config = EngineConfig::default();
         Self {
             engine: None,
             status: EngineStatus::Unavailable(
                 "The audio engine could not be started (no audio device).".to_string(),
             ),
-            sample_rate: EngineConfig::default().sample_rate,
-            decks: [DeckState::new(DECK_A), DeckState::new(DECK_B)],
+            sample_rate: config.sample_rate,
+            buffer_size: config.buffer_size,
+            decks: [
+                DeckState::with_pitch_range(DECK_A, DEFAULT_PITCH_RANGE_PCT),
+                DeckState::with_pitch_range(DECK_B, DEFAULT_PITCH_RANGE_PCT),
+            ],
             mixer: MixerState::new(),
             library_path: None,
             dispatched: Vec::new(),
@@ -248,6 +285,11 @@ impl DjState {
     /// The sample rate the engine runs at.
     pub fn sample_rate(&self) -> u32 {
         self.sample_rate
+    }
+
+    /// The buffer size the engine runs at.
+    pub fn buffer_size(&self) -> u32 {
+        self.buffer_size
     }
 
     /// True when the engine is running.
@@ -349,6 +391,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         }
         DjMessage::NudgeTempo { deck, delta } => {
             state.nudge_tempo(deck, delta);
+            Task::none()
+        }
+        DjMessage::CyclePitchRange { deck } => {
+            state.cycle_pitch_range(deck);
             Task::none()
         }
         DjMessage::SetFader { deck, value } => {
@@ -473,16 +519,20 @@ fn deck_label(deck: u32) -> &'static str {
     }
 }
 
+mod audio_config;
 mod beatgrid;
 mod handles;
 mod hot_cues;
 mod loops;
 mod messages;
+mod pitch;
 mod stems;
 mod types;
 
 #[cfg(test)]
 mod beatgrid_tests;
+#[cfg(test)]
+mod controls_tests;
 #[cfg(test)]
 mod performance_tests;
 #[cfg(test)]
