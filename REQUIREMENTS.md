@@ -580,10 +580,10 @@ Downstream traceability rules:
 - **Depends on.** LIB-001, BPM-005, PERF-006.
 
 ### LIB-006 — Crates and smart crates
-- **Statement.** The library shall support user-defined crates (a named, ordered collection of tracks) and smart crates (a saved query that is evaluated when the library is opened or refreshed).
+- **Statement.** The library shall support manual crates (a named, ordered collection of tracks the user fills by hand) and smart crates (a saved query that is evaluated when the library is opened or refreshed).
 - **Priority.** Optional
 - **Acceptance criteria.**
-  1. A track can be added to and removed from a crate; the membership is persisted and restored.
+  1. A track can be added to and removed from a manual crate; the membership is persisted, restored and keeps the order the user gave it.
   2. A smart crate stores its filter definition and evaluates it to a member list at open time and after an import.
   3. A smart crate's stored query, parsed and serialised again, yields an equivalent query (round-trip test).
   4. Deleting a track removes it from all crates without leaving dangling references.
@@ -1243,8 +1243,9 @@ Downstream traceability rules:
 - **Acceptance criteria.**
   1. On a fresh installation the bridge is inactive; no local socket is opened and no agent can connect.
   2. Enabling the bridge requires an explicit user action and a visible indicator states that an agent is connected.
-  3. The exposed tool set covers library search, track metadata, deck state, macro listing, macro creation and macro application, and exposes no other capability.
+  3. The exposed tool set covers library search, track loading, deck state, tempo ratio, hot cue trigger (the eight pads of a deck), macro listing, macro creation and macro application, and exposes no other capability.
   4. The bridge listens only on the local transport; it does not accept connections from the network.
+  5. The bridge speaks the JSON-RPC dialect of the Model Context Protocol over standard input/output; a tool call is answered with a result or with an error that names the reason, and a malformed message does not stop the bridge.
 - **Verification.** Integrationstest (bridge lifecycle and tool surface test) plus manuelle Abnahme.
 - **Depends on.** SEC-005.
 

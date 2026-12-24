@@ -301,3 +301,62 @@ fn the_inactive_bridge_refuses_the_macro_tools() {
         .invoke("apply_macro", &json!({ "name": "Sweep" }).to_string())
         .is_err());
 }
+
+/// The agent reaches the pads of the second bank of the hot cues.
+///
+/// The agent counts the pads from one, the studio counts its slots from
+/// zero: the fifth pad is the slot four, the eighth pad is the slot
+/// seven.
+#[test]
+fn the_agent_triggers_the_pads_of_the_second_bank_of_the_hot_cues() {
+    let (mut bridge, temp) = bridge_with_track();
+    bridge.set_access(McpAccess::TransportControl);
+    let (studio, stop, worker) = studio(&bridge, temp.path());
+
+    let mut triggered = Vec::new();
+
+    for (cue, slot) in [("hot_cue_5", 4usize), ("hot_cue_8", 7usize)] {
+        let outcome = bridge.invoke(
+            "trigger_cue",
+            &json!({ "deck": "A", "cue": cue }).to_string(),
+        );
+        let value = outcome.expect("the cue is triggered");
+
+        assert_eq!(
+            value["cue"], cue,
+            "the answer names the cue that was asked for"
+        );
+        assert_eq!(value["deck"], "A");
+
+        triggered.push((cue, slot));
+    }
+
+    let state = studio.lock().unwrap();
+    for (cue, slot) in triggered {
+        assert!(
+            state.deck(0).hot_cues[slot].is_some(),
+            "the pad {slot} of {cue} holds the cue point of the playhead"
+        );
+    }
+    assert!(
+        state.deck(0).hot_cues[0].is_none(),
+        "the first bank is untouched"
+    );
+    drop(state);
+
+    stop.store(true, Ordering::Relaxed);
+    worker.join().expect("the worker stops");
+}
+
+/// The pads of the agent and the slots of the studio are the same count.
+///
+/// The bridge names the pads, the studio numbers the slots; the two
+/// counts have to agree, or a pad of the agent would drive another slot
+/// of the studio.
+#[test]
+fn the_agent_and_the_studio_know_the_same_number_of_hot_cues() {
+    assert_eq!(
+        usize::from(phairdj_plugins::mcp::arguments::HOT_CUE_SLOTS),
+        crate::dj::HOT_CUE_SLOTS
+    );
+}

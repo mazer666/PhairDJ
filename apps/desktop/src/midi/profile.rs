@@ -21,6 +21,19 @@ use super::controls::{MidiControlMap, MidiTarget, BEAT_ROLL_QUARTER_BEATS};
 /// The name of the file the profile of the user is written to.
 pub const PROFILE_FILE_NAME: &str = "midi_profile.json";
 
+/// The number of hot cue pads in one bank.
+///
+/// The deck shows its hot cue pads in two banks of four, so the second
+/// bank holds the slots four to seven.
+const HOT_CUE_BANK_SIZE: usize = 4;
+
+/// The number of the note the second bank of the hot cue pads starts at.
+///
+/// The first bank of the pads stands on the notes 40 to 43, the beat-roll
+/// pads follow the slip mode on the notes 49 to 52; the second bank of
+/// the hot cue pads takes the notes 53 to 56.
+const SECOND_HOT_CUE_BANK_NOTE: u8 = 53;
+
 /// The revision of the profile format this build understands.
 ///
 /// A file that declares another revision is refused instead of being
@@ -124,7 +137,7 @@ fn two_deck_standard_bindings() -> MidiControlMap {
 ///
 /// The controller sends the deck A on the first MIDI channel and the
 /// deck B on the second one.  The keys of a deck are the transport, the
-/// cue point, the sync, the cue source, the first four hot cue pads, the two
+/// cue point, the sync, the cue source, the eight hot cue pads, the two
 /// beat jumps, the four beat loop, the key lock, the slip mode and the
 /// four beat-roll pads; the continuous controls of a deck are its fader,
 /// its trim, its filter, the three bands of its equaliser and the mix of
@@ -154,6 +167,18 @@ fn ddj_flx4_style_bindings() -> MidiControlMap {
             (48, MidiTarget::SlipToggle { deck }),
         ] {
             map.bind(MidiBinding::Note { channel, note }, target);
+        }
+
+        // The second bank of the hot cue pads: the pads five to eight.
+        // They follow the beat-roll pads, so the first bank of the pads
+        // keeps its four notes.
+        for (offset, slot) in (HOT_CUE_BANK_SIZE..crate::dj::HOT_CUE_SLOTS).enumerate() {
+            let note = SECOND_HOT_CUE_BANK_NOTE + offset as u8;
+
+            map.bind(
+                MidiBinding::Note { channel, note },
+                MidiTarget::HotCue { deck, slot },
+            );
         }
 
         // The four beat-roll pads follow the slip mode; they run a

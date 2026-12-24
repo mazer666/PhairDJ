@@ -216,14 +216,14 @@ pub enum DjMessage {
     HotCuePad {
         /// The deck.
         deck: u32,
-        /// The pad: 0 … 3.
+        /// The pad: 0 … 7.
         slot: u32,
     },
     /// The cue point of a hot cue pad was removed.
     ClearHotCue {
         /// The deck.
         deck: u32,
-        /// The pad: 0 … 3.
+        /// The pad: 0 … 7.
         slot: u32,
     },
     /// The size of the auto loop was chosen.

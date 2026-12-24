@@ -66,7 +66,7 @@ Rules:
 | `LIB-003` | Import and scanning | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `LIB-004` | Schema versioning and migrations | LIB | Preset | docs/acceptance/M1.md | **accepted** | Integration test (M1) |
 | `LIB-005` | Search and filtering | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
-| `LIB-006` | Crates and smart crates | LIB | Optional | — | **pending** | Unit test, Integration test |
+| `LIB-006` | Crates and smart crates | LIB | Optional | — | **pending** | Unit test, Integration test - implemented, not yet accepted |
 | `LIB-007` | Backup and integrity | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `LIB-008` | Scale | LIB | Preset | docs/acceptance/M1.md | **pending** | Benchmark - not measured in M1 |
 | `LIB-009` | Analysis state persistence | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
@@ -123,7 +123,7 @@ Rules:
 | `PLUG-004` | Failure isolation | PLUG | Preset | — | **pending** | Integration test |
 | `PLUG-005` | Script sandbox | PLUG | Optional | — | **pending** | Unit test |
 | `PLUG-006` | Script manifest and permissions | PLUG | Optional | — | **pending** | Integration test |
-| `PLUG-007` | MCP bridge for external agents | PLUG | Optional | — | **pending** | Integration test, Manual acceptance |
+| `PLUG-007` | MCP bridge for external agents | PLUG | Optional | — | **pending** | Integration test, Manual acceptance - implemented, not yet accepted |
 | `PLUG-008` | Agent tool audit and rate limiting | PLUG | Optional | — | **pending** | Integration test |
 | `UI-001` | The interface is Rust only | UI | Preset | docs/acceptance/M1.md | **accepted** | Integration test (M1) |
 | `UI-002` | Quiet default surface | UI | Preset | docs/acceptance/M1.md | **pending** | Integration test - not implemented in M1 |
@@ -138,7 +138,7 @@ Rules:
 | `PERF-003` | Interface frame time | PERF | Preset | — | **pending** | Benchmark |
 | `PERF-004` | Start-up time | PERF | Preset | docs/acceptance/M1.md | **pending** | Benchmark - not measured in M1 |
 | `PERF-005` | Time to first sound | PERF | Preset | — | **pending** | Benchmark |
-| `PERF-006` | Library search latency | PERF | Preset | docs/acceptance/M1.md | **pending** | Benchmark - not measured in M1 |
+| `PERF-006` | Library search latency | PERF | Preset | docs/acceptance/M1.md | **pending** | Benchmark - measured on 24 December 2026, see section 3 |
 | `PERF-007` | Memory budget | PERF | Preset | — | **pending** | Benchmark |
 | `PERF-008` | Benchmark gate | PERF | Preset | — | **pending** | Integration test |
 | `PERF-009` | Long-running stability | PERF | Preset | — | **pending** | Device test |
@@ -223,12 +223,54 @@ Evidence kinds are not exclusive: a requirement may name more than one verificat
 
 ---
 
-## 3. Change log of this table
+## 3. Measurements of the pending requirements
+
+The values in this section are **measurements**, not estimates. Every row
+names the command that produced it and the date of the run. A measurement
+without a command is not evidence.
+
+### 3.1 The search latency at 10 000 tracks (LIB-005, PERF-006)
+
+- **Command.** `cargo test -p phairdj-library --test search_perf_10k -- --nocapture`
+- **Date.** 24 December 2026.
+- **Dataset.** 10 000 tracks in a temporary library, 50 search queries and
+  50 evaluations of a smart crate over it.
+- **Result.**
+
+| Measurement | Value | Budget |
+|---|---:|---:|
+| Search, median | 1.918 ms | — |
+| Search, 99th percentile | 2.771 ms | 50 ms (PERF-006) |
+| Smart crate, median | 3.019 ms | — |
+| Smart crate, 99th percentile | 4.561 ms | 50 ms (PERF-006) |
+
+**What this proves and what it does not.** The measured p99 of the search
+is far below the budget of PERF-006, criterion 1. Two points are open:
+the criterion asks for **1 000 queries**, while the benchmark runs 50, and
+the criterion of PERF-006, criterion 2 (100 000 tracks, ≤ 200 ms) is not
+measured at all. The criterion is therefore **not yet proven**, and
+`PERF-006` stays *pending*. The numbers depend on the machine; the run
+above is the reference for this repository, not a guarantee for other
+hosts.
+
+### 3.2 The features that are implemented but not yet accepted
+
+| Requirement | What is implemented | What is missing for the acceptance |
+|---|---|---|
+| `LIB-006` | Manual crates (`core/phairdj-library/src/manual_crates*.rs`) with their round trip and the removal of a track from every crate; smart crates (`core/phairdj-library/src/smart_crates*.rs`) with the round trip of the saved filter | An acceptance record that names the criteria of LIB-006 it proves; criterion 2 asks for the evaluation of a smart crate after an import, which no test covers yet |
+| `PLUG-007` | The JSON-RPC transport over standard input/output (`platform/phairdj-plugins/src/mcp/stdio.rs`), the standalone server (`platform/phairdj-plugins/src/bin/phairdj-mcp.rs`), the macro tools `create_macro` and `apply_macro`, and the eight hot cues of `trigger_cue` | An acceptance record; the *local socket as an option* of the statement is not implemented, so the statement is met for the standard input/output only |
+| `PLUG-008` | The audit log, the export as a plain text file and the rate limit of 10 calls per second and client | An acceptance record |
+| `DECK-003` | The eight cue points of a deck, the two banks of four pads in the interface, the eight pads over MCP and the second bank of the pads in the DDJ-FLX4 style preset | An acceptance record; the persistence in the library and the restoration after a restart are not proven |
+
+---
+
+## 4. Change log of this table
 
 | Date | Change | Records added |
 |---|---|---|
 | 2026-12-21 | Baseline 0.1 created; coverage table initialised with all requirements of `REQUIREMENTS.md`. | none |
 | 2026-12-22 | Milestone M1 examined. The 18 requirements of M1 now carry [`docs/acceptance/M1.md`](M1.md): 2 **accepted**, 12 **partially accepted**, 4 still **pending** (LIB-008, UI-002, PERF-004, PERF-006). Every other row is unchanged. | [`docs/acceptance/M1.md`](M1.md) |
 | 2026-12-24 | Documentation audit. Two requirements added to the draft baseline 0.1 — `MIXER-008` (channel trim and loudness based auto gain) and `MIXER-009` (per-deck DJ effect rack) — for behaviour that is implemented but had no identifier. Both rows are **pending**: no acceptance record covers them yet. No existing criterion was changed. The identifier set of `REQUIREMENTS.md` and of this table stays identical (135 identifiers). | none — the state of M2 … M7 is documented in [`docs/audit/2026-12-24-feature-and-documentation-audit.md`](../../docs/audit/2026-12-24-feature-and-documentation-audit.md) |
+| 2026-12-24 | Documentation sync of the eight hot cues, the crates and the agent transport. The rows of `LIB-006` and `PLUG-007` now name the state of their implementation, `PERF-006` names the measurement of section 3.1. **No status changed and no criterion was weakened**: every requirement without an acceptance record stays *pending*. `REQUIREMENTS.md` gained one criterion for the JSON-RPC transport of `PLUG-007` (a strengthening) and the wording of `LIB-006` now names the manual crates. The identifier set stays identical (135 identifiers). | none |
 
 Each later change adds a row naming the acceptance records that were added, so that the history of the acceptance state stays visible.

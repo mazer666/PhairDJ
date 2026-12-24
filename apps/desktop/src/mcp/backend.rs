@@ -163,9 +163,11 @@ impl McpBackend for AgentBackend {
     fn trigger_cue(&self, arguments: &TriggerCueArguments) -> Result<Value, McpError> {
         let deck = index_of_deck(arguments.deck);
         let message = match arguments.cue {
+            // The agent counts the pads from one, the studio counts its
+            // slots from zero; the slot of the pad carries both numbers.
             CuePoint::HotCue { slot } => DjMessage::HotCuePad {
                 deck,
-                slot: u32::from(slot.saturating_sub(1)),
+                slot: slot.index(),
             },
             CuePoint::Play => DjMessage::TogglePlay { deck },
         };

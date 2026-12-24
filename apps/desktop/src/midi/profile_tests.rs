@@ -314,6 +314,72 @@ fn the_third_preset_binds_the_slip_mode_and_the_beat_roll_pads() {
 }
 
 #[test]
+fn the_third_preset_binds_the_pads_of_the_second_bank_of_the_hot_cues() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+
+    // The pads five to eight follow the beat-roll pads: they take the
+    // notes 53 to 56 on the channel of their deck.
+    for (offset, slot) in [4usize, 5, 6, 7].iter().enumerate() {
+        let note = 53 + offset as u8;
+
+        assert_eq!(
+            flx4.binding_for(MidiTarget::HotCue {
+                deck: 0,
+                slot: *slot,
+            }),
+            Some(MidiBinding::Note { channel: 1, note })
+        );
+        assert_eq!(
+            flx4.binding_for(MidiTarget::HotCue {
+                deck: 1,
+                slot: *slot,
+            }),
+            Some(MidiBinding::Note { channel: 2, note })
+        );
+    }
+}
+
+#[test]
+fn the_pads_of_the_second_bank_of_the_hot_cues_hold_no_other_control() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+    let assignments = flx4.assignments();
+
+    // The notes of the second bank drive the eight hot cue pads and
+    // nothing else: no other target of the preset shares one of them.
+    let second_bank: Vec<u8> = (53..=56).collect();
+
+    for (target, binding) in &assignments {
+        let MidiBinding::Note { channel, note } = binding else {
+            continue;
+        };
+
+        if second_bank.contains(note) {
+            let MidiTarget::HotCue { slot, .. } = target else {
+                panic!("the note {note} on the channel {channel} drives {target:?}");
+            };
+
+            assert!(
+                (4..=7).contains(slot),
+                "the note {note} drives the pad {slot} of the second bank"
+            );
+        }
+    }
+
+    // Every note of the second bank is bound once on every deck.
+    assert_eq!(
+        assignments
+            .iter()
+            .filter(|(_, binding)| matches!(
+                binding,
+                MidiBinding::Note { note, .. } if (53..=56).contains(note)
+            ))
+            .count(),
+        8,
+        "four pads on two decks"
+    );
+}
+
+#[test]
 fn no_two_bindings_of_the_third_preset_share_a_control() {
     let flx4 = ControllerPreset::DdjFlx4Style.bindings();
     let assignments = flx4.assignments();
@@ -362,9 +428,9 @@ fn the_third_preset_differs_from_the_other_two() {
     let two_deck = ControllerPreset::TwoDeckStandard.bindings();
     let flx4 = ControllerPreset::DdjFlx4Style.bindings();
 
-    // Seventeen keys and seven continuous controls per deck, plus the
+    // Twenty-one keys and seven continuous controls per deck, plus the
     // crossfader and the cue mix of the mixer.
-    assert_eq!(flx4.assignments().len(), 50);
+    assert_eq!(flx4.assignments().len(), 58);
     assert_ne!(flx4.assignments(), default.assignments());
     assert_ne!(flx4.assignments(), two_deck.assignments());
 

@@ -97,6 +97,68 @@ missing (see `docs/acceptance/REQUIREMENT-COVERAGE.md`).
   - `scripts/package-macos.sh` — the standalone `PhairDJ.app` bundle that
     starts from the Finder without `DYLD_LIBRARY_PATH`.
 
+### Added — the performance pads, the crates and the agent transport
+
+The features that the interface of the studio grew after the first
+milestones. Every entry names the module that carries the behaviour.
+
+- **Eight hot cue pads (DECK-003)**
+  - `apps/desktop/src/dj/hot_cues.rs` and
+    `apps/desktop/src/panels/studio/deck/hot_cues.rs` — the eight pads of a
+    deck in two banks of four; every pad has its own colour, and the pad
+    of the second bank is cleared like the pad of the first one.
+  - `apps/desktop/src/dj/types.rs` — the constant `HOT_CUE_SLOTS`, the
+    single source of the number of the pads.
+
+- **The slip mode and the beat-roll pads**
+  - `apps/desktop/src/dj/slip.rs` — the slip mode with its hidden
+    playhead: the loop keeps running under the playhead, and the playhead
+    returns to the loop as soon as the loop is released.
+  - The same module carries the four beat-roll pads: a quarter beat, a
+    half beat, a beat and two beats.
+  - `apps/desktop/src/midi/beat_roll.rs` — the sizes of the pads of a
+    controller, counted in quarter beats.
+
+- **The crates of the library (LIB-006)**
+  - `core/phairdj-library/src/smart_crates.rs` and
+    `core/phairdj-library/src/smart_crates_store.rs` — the smart crates: a
+    saved filter that the library evaluates (schema version 5).
+  - `core/phairdj-library/src/manual_crates.rs` and
+    `core/phairdj-library/src/manual_crates_store.rs` — the manual crates:
+    a named, ordered membership that the user fills by hand (schema
+    version 6). A track that leaves the library leaves every crate.
+
+- **The transport of the agent bridge (PLUG-007)**
+  - `platform/phairdj-plugins/src/mcp/stdio.rs` — the JSON-RPC transport
+    over standard input/output; a malformed message is answered with an
+    error and does not stop the bridge.
+  - `platform/phairdj-plugins/src/bin/phairdj-mcp.rs` — the standalone
+    server that speaks the transport to an external agent.
+
+- **The macro tools of the agent bridge (PLUG-007, criterion 3)**
+  - `platform/phairdj-plugins/src/mcp/macro_arguments.rs`,
+    `platform/phairdj-plugins/src/mcp/macro_documents.rs` and
+    `platform/phairdj-plugins/src/mcp/macro_channels.rs` — the arguments of
+    `create_macro` and `apply_macro`, the document format of a macro and
+    the channels a macro may drive.
+  - `apps/desktop/src/dj/macro_studio.rs` — the studio that replays the
+    macro the agent fired.
+
+### Changed — the hot cues of the agent and of the controller
+
+- **The agent bridge reaches the eight hot cues (PLUG-007)**
+  - `platform/phairdj-plugins/src/mcp/arguments.rs` — the cues of the
+    `trigger_cue` tool are `play` and `hot_cue_1` to `hot_cue_8`; the name
+    of a pad that does not exist is refused.
+  - `platform/phairdj-plugins/src/mcp/tools.rs` — the schema of the tool
+    names the eight pads, so an agent sees them.
+  - `apps/desktop/src/mcp/backend.rs` — the pad of the agent drives the
+    slot of the studio.
+- **The DDJ-FLX4 style preset binds the second bank of the pads (MIDI-006)**
+  - `apps/desktop/src/midi/profile.rs` — the pads five to eight are bound
+    on the notes 53 to 56 of the channel of their deck; no other control
+    of the preset shares one of these notes.
+
 ### Security — the separation model and the soft takeover
 
 The findings of the audit of 24 December 2026 that touch the security and

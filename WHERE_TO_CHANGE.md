@@ -200,9 +200,10 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/studio/deck.rs` — one deck of the studio
 - `apps/desktop/src/panels/studio/deck/fx.rs`,
   `apps/desktop/src/panels/studio/deck/hot_cues.rs`,
+  `apps/desktop/src/panels/studio/deck/beat_roll.rs`,
   `apps/desktop/src/panels/studio/deck/loops.rs` and
   `apps/desktop/src/panels/studio/deck/mixer.rs` — the effect rack, the cue
-  pads, the auto loop and the mixer strip of a deck
+  pads, the beat-roll pads, the auto loop and the mixer strip of a deck
 - `apps/desktop/src/panels/studio/macros.rs` — the strip of the transition
   macros
 - `apps/desktop/src/panels/studio/quick_library.rs` — the compact library of
@@ -296,8 +297,11 @@ accessibility review
 
 - `apps/desktop/src/dj/beatgrid.rs` — the beatgrid of a deck and the phase
   alignment
-- `apps/desktop/src/dj/hot_cues.rs` — the four hot cue pads of a deck
+- `apps/desktop/src/dj/hot_cues.rs` — the eight hot cue pads of a deck, in
+  two banks of four
 - `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes
+- `apps/desktop/src/dj/slip.rs` — the slip mode, the hidden playhead and the
+  beat-roll pads
 - `apps/desktop/src/dj/key_lock.rs` — the key lock (master tempo)
 - `apps/desktop/src/dj/sync.rs` — the continuous sync lock between the two
   decks
@@ -497,7 +501,7 @@ Architect and the Security Engineer
 **Where**
 
 - `core/phairdj-library/src/schema.rs` — the schema, the schema version
-  (currently 4), the `AnalysisState` and `StemsState` enumerations, and the
+  (currently 6), the `AnalysisState` and `StemsState` enumerations, and the
   loudness columns of schema version 4 (`loudness_lufs`, `peak_dbfs`,
   `true_peak_dbfs`)
 - `core/phairdj-library/src/beatgrid.rs` — the persistence of the beatgrid
@@ -505,6 +509,12 @@ Architect and the Security Engineer
 - `core/phairdj-library/src/connect.rs` — opening, querying, deleting
 - `core/phairdj-library/src/import.rs` — scan and import
 - `core/phairdj-library/src/search.rs` — the search query
+- `core/phairdj-library/src/smart_crates.rs` and
+  `core/phairdj-library/src/smart_crates_store.rs` — the smart crates: the
+  saved filter and its evaluation (schema version 5)
+- `core/phairdj-library/src/manual_crates.rs` and
+  `core/phairdj-library/src/manual_crates_store.rs` — the manual crates: the
+  named, ordered membership the user fills by hand
 - `core/phairdj-library/src/glob.rs` — the matching of the ignore patterns
 - `core/phairdj-library/src/hash.rs` — the content hash that identifies a
   duplicate
@@ -628,6 +638,8 @@ in the same change
 - `apps/desktop/src/midi/profile.rs` — the built-in controller presets
   (PhairDJ Default, 2-Deck Standard, DDJ-FLX4 Style) and the profile file
   of the user
+- `apps/desktop/src/midi/beat_roll.rs` — the sizes of the beat-roll pads of
+  a controller
 - `apps/desktop/src/midi/takeover.rs` — the soft takeover of the continuous
   controls
 - `apps/desktop/src/app/midi.rs` — what the window does with the events of
@@ -666,6 +678,21 @@ malformed messages
   (**an empty placeholder today**: no script runtime is a dependency)
 - `platform/phairdj-plugins/src/mcp/` — the MCP tools, the permissions, the
   rate limiter and the audit trail
+- `platform/phairdj-plugins/src/mcp/arguments.rs` — the arguments of the
+  tools and the parser that refuses a malformed document
+- `platform/phairdj-plugins/src/mcp/hot_cues.rs` — the names of the cues
+  (`play`, `hot_cue_1` to `hot_cue_8`) and the slot of a pad
+- `platform/phairdj-plugins/src/mcp/tools.rs` — the catalogue of the tools
+  and the schema of their arguments
+- `platform/phairdj-plugins/src/mcp/stdio.rs` — the JSON-RPC transport over
+  standard input/output
+- `platform/phairdj-plugins/src/mcp/macro_arguments.rs`,
+  `platform/phairdj-plugins/src/mcp/macro_documents.rs` and
+  `platform/phairdj-plugins/src/mcp/macro_channels.rs` — the arguments of
+  the macro tools, the document format of a macro and the channels a macro
+  may drive
+- `platform/phairdj-plugins/src/bin/phairdj-mcp.rs` — the standalone server
+  that speaks the transport to an external agent
 - `apps/desktop/src/mcp.rs` — the agent bridge of the shell: the access the
   user granted, the safe mode and the audit log
 - `apps/desktop/src/mcp/backend.rs` — the actions of the agent tools

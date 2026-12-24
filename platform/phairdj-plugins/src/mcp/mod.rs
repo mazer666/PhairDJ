@@ -52,6 +52,7 @@ pub mod arguments;
 pub mod audit;
 pub mod backend;
 pub mod headless;
+pub mod hot_cues;
 pub mod macro_arguments;
 pub mod macro_channels;
 pub mod macro_documents;

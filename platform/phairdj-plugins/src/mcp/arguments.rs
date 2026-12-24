@@ -29,8 +29,7 @@ pub use crate::mcp::macro_arguments::{
     MAX_MACRO_NAME_LENGTH, MAX_STEPS, MIN_CONTROL_VALUE, MIN_DURATION_BEATS,
 };
 
-/// The number of hot cue slots a deck has.
-pub const HOT_CUE_SLOTS: u8 = 4;
+pub use crate::mcp::hot_cues::{cue_names, hot_cue_names, CuePoint, HotCueSlot, HOT_CUE_SLOTS};
 
 /// The largest number of rows a listing tool returns.
 pub const MAX_LIST_LIMIT: u32 = 200;
@@ -70,42 +69,6 @@ pub struct SetTempoRatioArguments {
     pub deck: Deck,
     /// The playback speed (1.0 is normal speed).
     pub ratio: f32,
-}
-
-/// A cue the agent may trigger on a deck.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CuePoint {
-    /// One of the hot cue pads of the deck (1 to 4).
-    HotCue { slot: u8 },
-    /// The play command of the deck.
-    Play,
-}
-
-impl CuePoint {
-    /// The stable name of the cue, as the agent sees it.
-    pub fn name(self) -> &'static str {
-        match self {
-            CuePoint::HotCue { slot } => match slot {
-                1 => "hot_cue_1",
-                2 => "hot_cue_2",
-                3 => "hot_cue_3",
-                _ => "hot_cue_4",
-            },
-            CuePoint::Play => "play",
-        }
-    }
-
-    /// The cue with this name, if it exists.
-    pub fn from_name(name: &str) -> Option<Self> {
-        match name {
-            "hot_cue_1" => Some(CuePoint::HotCue { slot: 1 }),
-            "hot_cue_2" => Some(CuePoint::HotCue { slot: 2 }),
-            "hot_cue_3" => Some(CuePoint::HotCue { slot: 3 }),
-            "hot_cue_4" => Some(CuePoint::HotCue { slot: 4 }),
-            "play" => Some(CuePoint::Play),
-            _ => None,
-        }
-    }
 }
 
 /// The arguments of `trigger_cue`.
@@ -363,7 +326,7 @@ fn parse_trigger_cue(object: &Map<String, Value>) -> Result<TriggerCueArguments,
         invalid_arguments(
             tool,
             format!(
-                "the argument 'cue' must be 'play' or 'hot_cue_1' to 'hot_cue_4', but is '{name}'"
+                "the argument 'cue' must be 'play' or 'hot_cue_1' to 'hot_cue_8', but is '{name}'"
             ),
         )
     })?;
@@ -490,15 +453,51 @@ mod tests {
     }
 
     #[test]
-    fn the_cue_names_round_trip() {
-        for slot in 1..=HOT_CUE_SLOTS {
-            let cue = CuePoint::HotCue { slot };
-            assert_eq!(CuePoint::from_name(cue.name()), Some(cue));
-        }
+    fn the_fifth_hot_cue_is_parsed() {
+        let arguments = parse_arguments(
+            McpToolKind::TriggerCue,
+            r#"{"deck": "A", "cue": "hot_cue_5"}"#,
+        )
+        .expect("valid arguments");
+
         assert_eq!(
-            CuePoint::from_name(CuePoint::Play.name()),
-            Some(CuePoint::Play)
+            arguments,
+            ToolArguments::TriggerCue(TriggerCueArguments {
+                deck: Deck::A,
+                cue: CuePoint::HotCue {
+                    slot: HotCueSlot::new(5).expect("the pad exists"),
+                },
+            })
         );
-        assert_eq!(CuePoint::from_name("hot_cue_9"), None);
+    }
+
+    #[test]
+    fn the_eighth_hot_cue_is_parsed() {
+        let arguments = parse_arguments(
+            McpToolKind::TriggerCue,
+            r#"{"deck": "B", "cue": "hot_cue_8"}"#,
+        )
+        .expect("valid arguments");
+
+        assert_eq!(
+            arguments,
+            ToolArguments::TriggerCue(TriggerCueArguments {
+                deck: Deck::B,
+                cue: CuePoint::HotCue {
+                    slot: HotCueSlot::new(8).expect("the pad exists"),
+                },
+            })
+        );
+    }
+
+    #[test]
+    fn the_ninth_hot_cue_is_refused() {
+        let error = parse_arguments(
+            McpToolKind::TriggerCue,
+            r#"{"deck": "A", "cue": "hot_cue_9"}"#,
+        )
+        .expect_err("there is no ninth pad");
+
+        assert!(matches!(error, McpError::InvalidArgs { .. }));
     }
 }

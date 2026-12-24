@@ -44,7 +44,9 @@ touching the computer.
 *Synonyms:* hot cue point, performance cue.
 *Distinction:* a **cue point** is a stored marker in the track; a **hot cue**
 is a cue point that is assigned to a physical button or key. The repository
-uses "hot cue" for the assignable kind.
+uses "hot cue" for the assignable kind. A deck holds eight hot cues in two
+banks of four pads, and the agent bridge names them `hot_cue_1` to
+`hot_cue_8`.
 
 **Cue point** — a stored marker in a track that the player can jump to
 instantly.
@@ -64,6 +66,43 @@ automatic transition possible; a beatgrid alone is not enough.
 *Distinction:* the loop is defined by an in-point and an out-point in the
 timeline; a **macro** is a recorded sequence of control moves. A loop repeats
 audio, a macro repeats gestures.
+
+**Slip mode** — the mode in which a loop keeps running under the playhead
+while the deck plays freely over it; the playhead returns to the loop as
+soon as the loop is released.
+*Synonyms:* slip, slip loop.
+*Distinction:* slip mode is not a pause and not a mute. The audio keeps
+playing; only the relation between the playhead and the loop changes. A
+**loop** that is switched off in slip mode does not stop the audio either.
+
+**Ghost playhead** — the second playhead that shows where the deck will
+return to when the slip mode is released.
+*Synonyms:* hidden playhead, shadow playhead, slip marker.
+*Distinction:* the ghost playhead is the position of the *loop*, the normal
+playhead is the position of the *audio*. The ghost playhead is hidden while
+the slip mode is off.
+
+**Beat-roll** — a temporary loop of a fraction of a beat that runs while
+its pad is held; the deck returns to the position it had when the pad is
+released.
+*Synonyms:* beat-roll loop, fractional loop.
+*Distinction:* a **beat jump** moves the deck by a whole number of beats, a
+beat-roll plays a fraction of a beat over the current position. A beat-roll
+is therefore a performance effect and not a way to navigate a track.
+
+**Auto-gain** — the function that moves the trim of a deck so that a
+measured track reaches the configured target loudness.
+*Synonyms:* gain matching, level matching, auto trim.
+*Distinction:* the auto gain uses the loudness measured from the track
+itself; a **trim** moved by hand is the same control under the hand of the
+user. A track that was never measured keeps its trim.
+
+**LUFS** — the unit of the integrated loudness of a programme, defined by
+ITU-R BS.1770-4; the target of the club preset is −14 LUFS.
+*Synonyms:* loudness units, LU.
+*Distinction:* LUFS measures the perceived loudness of the programme, dBFS
+measures the level of the samples. The **true peak** is a third value: the
+highest inter-sample peak of the signal.
 
 **Crossfader** — the horizontal fader that blends the output of the two decks
 into the master.
@@ -361,6 +400,19 @@ the user data directory.
 *Synonyms:* collection, music library.
 *Distinction:* the library is the index; the audio files stay where the user
 keeps them. PhairDJ never copies the music.
+
+**Manual crate** — a named, ordered collection of tracks that the user fills
+by hand; the order of the tracks is the order the user gave them.
+*Synonyms:* user crate, playlist crate.
+*Distinction:* a manual crate holds the tracks the user put into it. It is
+not a **smart crate**, whose members follow the content of the library.
+
+**Smart crate** — a saved filter that the library evaluates; its members
+are the tracks that fit the filter at the moment it is evaluated.
+*Synonyms:* saved query, dynamic crate.
+*Distinction:* a smart crate stores the *rule*, not the tracks. Its members
+change with the content of the library; the members of a **manual crate**
+only change when the user changes them.
 
 **Import** — the scan that adds tracks of a folder to the library and starts
 the analysis.

@@ -213,7 +213,7 @@ impl McpToolKind {
                     "cue": {
                         "type": "string",
                         "description": "The cue to trigger on the deck.",
-                        "enum": ["play", "hot_cue_1", "hot_cue_2", "hot_cue_3", "hot_cue_4"],
+                        "enum": crate::mcp::arguments::cue_names(),
                     },
                 }),
                 vec!["deck", "cue"],

@@ -107,7 +107,7 @@ pub enum MidiTarget {
     HotCue {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
-        /// The pad: 0 = hot cue 1 … 3 = hot cue 4.
+        /// The pad: 0 = hot cue 1 … 7 = hot cue 8.
         slot: usize,
     },
     /// A beat jump of a deck.
