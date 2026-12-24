@@ -31,9 +31,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         DjMessage::LyricsReady {
             deck,
             track_id,
+            path,
             result,
         } => {
-            lyrics::apply_lyrics(state, deck, track_id, result);
+            lyrics::apply_lyrics(state, deck, track_id, path, result);
             Task::none()
         }
         DjMessage::HalveBpm { deck } => {

@@ -12,6 +12,13 @@
 //! belongs to a later milestone and needs the consent of the user
 //! (LYR-003).  The panel marks a source that came from the network, so
 //! the user can see it when it exists (LYR-002).
+//!
+//! The lyrics of a track are stored under an identifier.  A track of the
+//! library keeps the identifier of the database.  A track that was
+//! dropped onto a deck has none: the identifier is derived from the
+//! *content* of the file, so a file that was moved or renamed is found
+//! in the cache again (LYR-001 criterion 2).  The content is read on the
+//! worker thread of the resolution, never on the thread of the window.
 
 use std::path::{Path, PathBuf};
 
@@ -19,6 +26,7 @@ use iced::Task;
 use phairdj_core::TrackId;
 use phairdj_lyrics::{Lyrics, ResolveOptions};
 
+use super::content_id::content_track_id;
 use super::{DeckState, DjMessage, DjState, LoadedTrack};
 
 /// The outcome of a lyrics resolution.
@@ -40,9 +48,17 @@ pub enum LyricsOutcome {
 ///
 /// The resolution runs on a worker thread.  The result arrives later as
 /// `DjMessage::LyricsReady`.
+///
+/// The identifier under which the lyrics are stored is decided on that
+/// worker as well: a file that was dropped onto a deck has no identifier
+/// of the library, so its content is hashed there — the window of the
+/// application never waits for the disk.
 pub(super) fn prepare_lyrics(state: &DjState, deck: u32, track: &LoadedTrack) -> Task<DjMessage> {
-    let track_id = lyrics_track_id(track);
     let path = track.path.clone();
+    let track = track.clone();
+    // The identifier of the path is the fallback: it is used when the
+    // file cannot be read, and when the worker dies before it answered.
+    let fallback_id = derived_track_id(&path);
     let options = ResolveOptions {
         // The online lookup is a later milestone and needs the consent of
         // the user; the studio reads the local sources only.
@@ -50,25 +66,34 @@ pub(super) fn prepare_lyrics(state: &DjState, deck: u32, track: &LoadedTrack) ->
         allow_asr: false,
         cache_dir: state.lyrics_cache_dir().map(Path::to_path_buf),
     };
+    let message_path = path.clone();
 
     Task::perform(
         async move {
             let (sender, receiver) = iced::futures::channel::oneshot::channel();
             std::thread::spawn(move || {
+                // The identifier of the lyrics: the one of the library, or
+                // the one of the content of the file.
+                let track_id = lyrics_track_id(&track);
+
                 let outcome = match phairdj_lyrics::resolve_for_path(track_id, &path, options) {
                     Ok(lyrics) => LyricsOutcome::Found(lyrics),
                     Err(phairdj_lyrics::LyricsError::NotFound { .. }) => LyricsOutcome::NotFound,
                     Err(error) => LyricsOutcome::Failed(error.to_string()),
                 };
-                let _ = sender.send(outcome);
+                let _ = sender.send((track_id, outcome));
             });
             receiver.await.unwrap_or_else(|_| {
-                LyricsOutcome::Failed("The lyrics could not be resolved.".to_string())
+                (
+                    fallback_id,
+                    LyricsOutcome::Failed("The lyrics could not be resolved.".to_string()),
+                )
             })
         },
-        move |result| DjMessage::LyricsReady {
+        move |(track_id, result)| DjMessage::LyricsReady {
             deck,
             track_id,
+            path: message_path.clone(),
             result,
         },
     )
@@ -83,13 +108,14 @@ pub(super) fn apply_lyrics(
     state: &mut DjState,
     deck: u32,
     track_id: TrackId,
+    path: PathBuf,
     result: LyricsOutcome,
 ) {
     let Some(slot) = state.deck_mut(deck) else {
         return;
     };
 
-    if !holds_track(slot, track_id) {
+    if !holds_track(slot, track_id, &path) {
         return;
     }
 
@@ -112,25 +138,27 @@ pub(super) fn apply_lyrics(
 /// True when the deck still holds the track the lyrics belong to.
 ///
 /// A track of the library has an identifier of its own.  A track that was
-/// dropped onto a deck has none: its identifier is derived from the path
-/// of the file, so the path decides whether the deck still holds it.
-fn holds_track(deck: &DeckState, track_id: TrackId) -> bool {
+/// dropped onto a deck has none: its identifier is derived from the
+/// content of the file, so the deck holds it when it still holds the
+/// file the lyrics were resolved for.
+fn holds_track(deck: &DeckState, track_id: TrackId, path: &Path) -> bool {
     match deck.track_id {
         Some(identifier) => identifier == track_id,
-        None => deck.path.as_deref().map(derived_track_id) == Some(track_id),
+        None => deck.path.as_deref() == Some(path),
     }
 }
 
 /// The identifier the lyrics of a track are stored under.
 ///
-/// A track of the library keeps its own identifier; the lyrics of a track
-/// that was dropped onto a deck are stored under an identifier derived
-/// from the path of the file, so the cache entry is found again the next
-/// time the file is loaded.
+/// A track of the library keeps its own identifier.  A track that was
+/// dropped onto a deck has none: the identifier is derived from the
+/// content of the file, so the entry of the cache is found again when
+/// the file was moved or renamed.  A file that cannot be read falls back
+/// to the identifier of its path.
 pub(super) fn lyrics_track_id(track: &LoadedTrack) -> TrackId {
     match track.track_id {
         Some(track_id) => track_id,
-        None => derived_track_id(&track.path),
+        None => content_track_id(&track.path).unwrap_or_else(|| derived_track_id(&track.path)),
     }
 }
 
@@ -147,10 +175,15 @@ const FNV_SECOND_SEED: u64 = 0x9e37_79b9_7f4a_7c15;
 
 /// The identifier of a file that has none of its own.
 ///
-/// The value is derived from the path of the file, so it is the same
-/// every time the file is loaded.  The result has the shape of a
-/// identifier of the fourth version: the bytes of two hashes over the
-/// path, with the version and the variant bits set as the standard asks.
+/// The value is the fallback of the identifier of the content: it is
+/// derived from the path of the file and is used when the file cannot be
+/// read, so that the lyrics of the file are still stored under a stable
+/// name.  A file that was moved or renamed then finds its lyrics again
+/// only through the identifier of its content.
+///
+/// The result has the shape of an identifier of the fourth version: the
+/// bytes of two hashes over the path, with the version and the variant
+/// bits set as the standard asks.
 fn derived_track_id(path: &Path) -> TrackId {
     let path = path.to_string_lossy();
     let bytes = path.as_bytes();

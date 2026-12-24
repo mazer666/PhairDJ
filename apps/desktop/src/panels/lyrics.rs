@@ -5,9 +5,17 @@
 //!
 //! The panel shows the lyrics of the track on deck A and of the track on
 //! deck B side by side.  Every column carries the title of the track,
-//! the source the lyrics come from and the lines of the lyrics; the line
-//! that is sung at the moment is marked, and the panel shows it above the
-//! list as the live line (LYR-002).
+//! the source the lyrics come from, the line that is sung at the moment
+//! (NOW), the line that follows it (NEXT) and the lines of the lyrics.
+//!
+//! The NOW card is the heart of the panel: it is big, it is bright and it
+//! wears the accent of its deck, so the DJ finds the current line at a
+//! glance.  The NEXT line sits right beneath it and stays quiet.
+//!
+//! The list below follows the song: while the deck plays, the list shows
+//! a window around the line that is sung, so the current line is always
+//! in view and no scrolling is needed.  A paused deck shows all lines
+//! instead, because a DJ who stops the track wants to read the text.
 //!
 //! The panel reads the state of the studio; it never reads the disk.
 //! The resolution of the lyrics happened in the studio, in the
@@ -15,6 +23,8 @@
 //!
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
+
+use std::ops::Range;
 
 use iced::widget::{column, container, horizontal_space, row, scrollable, text};
 use iced::{Alignment, Color, Element, Length};
@@ -30,6 +40,12 @@ const LIST_HEIGHT: f32 = 380.0;
 
 /// The width of one column of the panel.
 const COLUMN_WIDTH: f32 = 460.0;
+
+/// The number of lines the window shows above the line that is sung.
+const LINES_BEFORE: usize = 4;
+
+/// The number of lines the window shows below the line that is sung.
+const LINES_AFTER: usize = 8;
 
 /// The lyrics of both decks.
 pub fn view(state: &AppState) -> Element<'_, Message> {
@@ -60,6 +76,17 @@ fn deck_column(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
     let accent = deck_accent(index);
 
+    // The line that is sung at the moment: the line that holds the
+    // playhead of the deck in the timeline of the track.
+    let active = deck.lyrics().and_then(|lyrics| {
+        active_line_index(
+            lyrics,
+            deck.position_frames,
+            state.dj.sample_rate(),
+            deck.tempo_ratio,
+        )
+    });
+
     let head = row![
         container(text(deck.label()).size(10).color(accent))
             .padding(4)
@@ -83,7 +110,7 @@ fn deck_column(state: &AppState, index: u32) -> Element<'_, Message> {
     .spacing(2);
 
     let body = match deck.lyrics() {
-        Some(lyrics) => line_list(state, index, lyrics),
+        Some(lyrics) => line_list(lyrics, active, deck.playing, accent),
         None => container(
             text(without_lyrics(deck.lyrics_notice()))
                 .size(11)
@@ -95,9 +122,15 @@ fn deck_column(state: &AppState, index: u32) -> Element<'_, Message> {
     };
 
     container(
-        column![head, title, live_line(state, index), body]
-            .spacing(8)
-            .width(Length::Fill),
+        column![
+            head,
+            title,
+            now_card(deck.lyrics(), active, accent),
+            next_card(deck.lyrics(), active),
+            body,
+        ]
+        .spacing(8)
+        .width(Length::Fill),
     )
     .padding(12)
     .style(theme::deck_card_style(accent))
@@ -115,64 +148,138 @@ fn without_lyrics(notice: Option<&str>) -> String {
     }
 }
 
-/// The line that is sung at the moment.
+/// The card that shows the line that is sung at the moment.
 ///
-/// The line is the one that contains the playhead of the deck.  A deck
-/// without timed lyrics has no line to show.
-fn live_line(state: &AppState, index: u32) -> Element<'_, Message> {
-    let deck = state.dj.deck(index);
-    let accent = deck_accent(index);
+/// The card is the most prominent element of the panel: the text is big
+/// and bright, and the border wears the accent of the deck, so the two
+/// decks can be told apart at a glance.
+fn now_card(
+    lyrics: Option<&Lyrics>,
+    active: Option<usize>,
+    accent: Color,
+) -> Element<'static, Message> {
+    let line = active.and_then(|index| lyrics.and_then(|lyrics| lyrics.lines.get(index)));
 
-    match deck.lyrics() {
-        Some(lyrics) => {
-            let position_ms = crate::dj::lyrics_position_ms(
-                deck.position_frames,
-                state.dj.sample_rate(),
-                deck.tempo_ratio,
-            );
-
-            match lyrics.active_line(position_ms) {
-                Some(line) => container(text(line.text.clone()).size(14).color(accent))
-                    .padding(8)
-                    .style(theme::deck_chip_style(accent))
-                    .width(Length::Fill)
-                    .into(),
-                None => container(text("—").size(14).color(TOKENS.text_subtle))
-                    .padding(8)
-                    .width(Length::Fill)
-                    .into(),
-            }
-        }
-        None => container(text("—").size(14).color(TOKENS.text_subtle))
-            .padding(8)
-            .width(Length::Fill)
-            .into(),
+    match line {
+        Some(line) => container(
+            column![
+                caption("NOW"),
+                text(line.text.clone()).size(18).color(TOKENS.text_bright),
+            ]
+            .spacing(4),
+        )
+        .padding(10)
+        .style(theme::lyrics_now_style(accent))
+        .width(Length::Fill)
+        .into(),
+        None => container(
+            column![caption("NOW"), text("—").size(18).color(TOKENS.text_subtle)].spacing(4),
+        )
+        .padding(10)
+        .width(Length::Fill)
+        .into(),
     }
 }
 
+/// The card that shows the line that follows the line that is sung.
+///
+/// The card stays quiet: the text is smaller and muted, because it is
+/// the line the DJ is waiting for, not the one he is reading.
+fn next_card(lyrics: Option<&Lyrics>, active: Option<usize>) -> Element<'static, Message> {
+    let line = active.and_then(|index| lyrics.and_then(|lyrics| lyrics.lines.get(index + 1)));
+
+    match line {
+        Some(line) => container(
+            column![
+                caption("NEXT"),
+                text(line.text.clone()).size(14).color(TOKENS.text_muted),
+            ]
+            .spacing(2),
+        )
+        .padding(8)
+        .width(Length::Fill)
+        .into(),
+        None => container(
+            column![
+                caption("NEXT"),
+                text("—").size(14).color(TOKENS.text_subtle)
+            ]
+            .spacing(2),
+        )
+        .padding(8)
+        .width(Length::Fill)
+        .into(),
+    }
+}
+
+/// The caption of a card of the panel.
+///
+/// The caption names the card in small muted letters, so the DJ knows
+/// what the two texts above the list mean.
+fn caption(label: &'static str) -> iced::widget::Text<'static> {
+    text(label).size(9).color(TOKENS.text_subtle)
+}
+
 /// The list of the lines of one deck.
-fn line_list<'a>(state: &'a AppState, index: u32, lyrics: &'a Lyrics) -> Element<'a, Message> {
-    let deck = state.dj.deck(index);
-    let accent = deck_accent(index);
+///
+/// While the deck plays, the list shows the window around the line that
+/// is sung; a paused deck shows all lines.  The line that is sung is
+/// marked in the list as well, so the DJ sees where he is inside the
+/// text.
+fn line_list(
+    lyrics: &Lyrics,
+    active: Option<usize>,
+    playing: bool,
+    accent: Color,
+) -> Element<'static, Message> {
+    let window = centered_window(window_anchor(active, playing), lyrics.lines.len());
 
-    let active = active_line_index(
-        lyrics,
-        deck.position_frames,
-        state.dj.sample_rate(),
-        deck.tempo_ratio,
-    );
-
-    let lines: Vec<Element<'_, Message>> = lyrics
-        .lines
+    let lines: Vec<Element<'static, Message>> = lyrics.lines[window.clone()]
         .iter()
         .enumerate()
-        .map(|(index, line)| line_row(line, Some(index) == active, accent))
+        .map(|(offset, line)| {
+            let index = window.start + offset;
+            line_row(line, active == Some(index), accent)
+        })
         .collect();
 
     scrollable(column(lines).spacing(2).width(Length::Fill))
         .height(Length::Fixed(LIST_HEIGHT))
         .style(theme::scrollable_style())
         .into()
+}
+
+/// The line the window of the list is centred on.
+///
+/// A deck that plays follows the song: the window is centred on the
+/// line that is sung.  A deck that is paused shows all lines, because a
+/// DJ who stops the track wants to read the whole text.
+fn window_anchor(active: Option<usize>, playing: bool) -> Option<usize> {
+    if playing {
+        active
+    } else {
+        None
+    }
+}
+
+/// The window of lines the list shows.
+///
+/// The window holds the line that is sung, a few lines above it and more
+/// lines below it, so the DJ reads ahead and still sees what was sung.
+/// Without an active line the window is the whole text: nothing is cut
+/// away while the track waits.
+fn centered_window(active: Option<usize>, total: usize) -> Range<usize> {
+    let Some(active) = active.filter(|active| *active < total) else {
+        return 0..total;
+    };
+
+    let start = active.saturating_sub(LINES_BEFORE);
+    let end = active
+        .saturating_add(LINES_AFTER)
+        .saturating_add(1)
+        .min(total);
+
+    start..end.max(start)
 }
 
 /// One line of the lyrics.
@@ -237,3 +344,6 @@ fn deck_accent(index: u32) -> Color {
         TOKENS.deck_b
     }
 }
+
+#[cfg(test)]
+mod lyrics_tests;

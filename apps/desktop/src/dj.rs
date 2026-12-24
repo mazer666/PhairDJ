@@ -35,7 +35,7 @@ pub use audio_config::{
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
-pub use lyrics::{active_line_index, lyrics_position_ms};
+pub use lyrics::active_line_index;
 pub use macros::MacroState;
 pub use messages::{DjMessage, EngineCommand};
 pub use reopen::ReopenOutcome;
@@ -371,6 +371,7 @@ fn deck_label(deck: u32) -> &'static str {
 mod audio_config;
 mod beatgrid;
 mod constructors;
+mod content_id;
 mod fx;
 mod handles;
 mod hot_cues;
@@ -392,6 +393,8 @@ mod waveform;
 mod audio_config_tests;
 #[cfg(test)]
 mod beatgrid_tests;
+#[cfg(test)]
+mod content_id_tests;
 #[cfg(test)]
 mod controls_tests;
 #[cfg(test)]

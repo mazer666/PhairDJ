@@ -8,17 +8,24 @@
 //! on the deck any more, and there are no local lyrics at all.  The
 //! fourth test checks the place of the playhead, the value the panel
 //! marks the active line with.
+//!
+//! The last tests check the key of the cache: a file that was dropped
+//! onto a deck is stored under the content of the file, so a file that
+//! was moved or renamed finds its lyrics again.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use phairdj_core::TrackId;
 use phairdj_lyrics::{LyricLine, Lyrics, LyricsSource};
 
 use super::lyrics::{active_line_index, apply_lyrics, lyrics_position_ms, LyricsOutcome};
-use super::{DjState, DECK_A, NO_LOCAL_LYRICS_NOTICE};
+use super::{DjState, LoadedTrack, DECK_A, NO_LOCAL_LYRICS_NOTICE};
 
 /// The sample rate of the tests: 44 100 Hz.
 const SAMPLE_RATE: u32 = 44_100;
+
+/// The path of the track of the tests.
+const TRACK_PATH: &str = "/tmp/phairdj-test-track.mp3";
 
 /// A lyric set with two lines.
 fn lyrics(track_id: TrackId) -> Lyrics {
@@ -45,12 +52,26 @@ fn studio_with_track(track_id: TrackId) -> DjState {
     let mut state = DjState::without_engine();
 
     if let Some(slot) = state.deck_mut(DECK_A) {
-        slot.path = Some(PathBuf::from("/tmp/phairdj-test-track.mp3"));
+        slot.path = Some(PathBuf::from(TRACK_PATH));
         slot.track_id = Some(track_id);
         slot.title = "Test track".to_string();
     }
 
     state
+}
+
+/// A track that was dropped onto a deck: it has no identifier of the
+/// library.
+fn dropped_track(path: &Path) -> LoadedTrack {
+    LoadedTrack {
+        path: path.to_path_buf(),
+        title: "Dropped track".to_string(),
+        artist: String::new(),
+        bpm: None,
+        key: None,
+        track_id: None,
+        content_hash: None,
+    }
 }
 
 #[test]
@@ -62,6 +83,7 @@ fn lyrics_ready_fills_the_deck_with_the_lyrics() {
         &mut state,
         DECK_A,
         track_id,
+        PathBuf::from(TRACK_PATH),
         LyricsOutcome::Found(lyrics(track_id)),
     );
 
@@ -83,6 +105,7 @@ fn lyrics_ready_ignores_a_track_that_is_not_on_the_deck() {
         &mut state,
         DECK_A,
         TrackId::new(),
+        PathBuf::from(TRACK_PATH),
         LyricsOutcome::Found(lyrics(track_id)),
     );
 
@@ -96,7 +119,13 @@ fn lyrics_ready_reports_that_no_local_lyrics_were_found() {
     let track_id = TrackId::new();
     let mut state = studio_with_track(track_id);
 
-    apply_lyrics(&mut state, DECK_A, track_id, LyricsOutcome::NotFound);
+    apply_lyrics(
+        &mut state,
+        DECK_A,
+        track_id,
+        PathBuf::from(TRACK_PATH),
+        LyricsOutcome::NotFound,
+    );
 
     let deck = state.deck(DECK_A);
     assert!(deck.lyrics().is_none());
@@ -116,6 +145,7 @@ fn lyrics_ready_reports_a_failed_resolution() {
         &mut state,
         DECK_A,
         track_id,
+        PathBuf::from(TRACK_PATH),
         LyricsOutcome::Failed("the cache is not readable".to_string()),
     );
 
@@ -164,4 +194,74 @@ fn the_active_line_is_the_line_that_contains_the_playhead() {
 
     // After the last line there is nothing to sing.
     assert_eq!(active_line_index(&lyrics, 132_300, SAMPLE_RATE, 1.0), None);
+}
+
+#[test]
+fn a_dropped_file_is_stored_under_the_content_of_the_file() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let content = b"the content of the song";
+
+    let first = directory.path().join("song.mp3");
+    let second = directory.path().join("renamed.mp3");
+    std::fs::write(&first, content).expect("write the file");
+    std::fs::write(&second, content).expect("write the file");
+
+    // The same file under another name has the same key of the cache.
+    assert_eq!(
+        super::lyrics::lyrics_track_id(&dropped_track(&first)),
+        super::lyrics::lyrics_track_id(&dropped_track(&second)),
+        "a file that was renamed must find its lyrics again"
+    );
+}
+
+#[test]
+fn a_file_with_another_content_has_another_key_of_the_cache() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let first = directory.path().join("one.mp3");
+    let second = directory.path().join("two.mp3");
+    std::fs::write(&first, b"the first song").expect("write the file");
+    std::fs::write(&second, b"the second song").expect("write the file");
+
+    assert_ne!(
+        super::lyrics::lyrics_track_id(&dropped_track(&first)),
+        super::lyrics::lyrics_track_id(&dropped_track(&second)),
+    );
+}
+
+#[test]
+fn a_track_of_the_library_keeps_its_own_identifier() {
+    let track_id = TrackId::new();
+    let mut track = dropped_track(Path::new(TRACK_PATH));
+    track.track_id = Some(track_id);
+
+    assert_eq!(super::lyrics::lyrics_track_id(&track), track_id);
+}
+
+#[test]
+fn the_lyrics_of_a_dropped_file_are_dropped_when_the_deck_holds_another_file() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let path = directory.path().join("song.mp3");
+    std::fs::write(&path, b"the content of the song").expect("write the file");
+
+    let track_id = super::lyrics::lyrics_track_id(&dropped_track(&path));
+
+    let mut state = DjState::without_engine();
+    if let Some(slot) = state.deck_mut(DECK_A) {
+        slot.path = Some(path.clone());
+    }
+
+    // The resolution of the file of another place finishes after the
+    // deck took another file: the deck keeps its own lyrics.
+    let other = directory.path().join("other.mp3");
+    std::fs::write(&other, b"another song").expect("write the file");
+
+    apply_lyrics(
+        &mut state,
+        DECK_A,
+        track_id,
+        other,
+        LyricsOutcome::Found(lyrics(track_id)),
+    );
+
+    assert!(state.deck(DECK_A).lyrics().is_none());
 }

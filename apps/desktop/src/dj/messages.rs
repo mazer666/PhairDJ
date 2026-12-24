@@ -261,7 +261,17 @@ pub enum DjMessage {
         /// The deck the resolution was started for.
         deck: u32,
         /// The track the lyrics belong to.
+        ///
+        /// The value is the identifier the lyrics are stored under: the
+        /// identifier of the library, or the one that was derived from the
+        /// content of the file.
         track_id: TrackId,
+        /// The file the lyrics were resolved for.
+        ///
+        /// A track of the library is named by its identifier; a track that
+        /// was dropped onto a deck is named by the file it lies in, so the
+        /// deck can tell whether it still holds it.
+        path: PathBuf,
         /// The result of the resolution.
         result: LyricsOutcome,
     },

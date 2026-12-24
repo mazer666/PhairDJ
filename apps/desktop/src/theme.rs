@@ -368,6 +368,24 @@ pub fn accent_bar_style(color: Color) -> impl Fn(&Theme) -> container::Style + '
     }
 }
 
+/// The style of the card that shows the line that is sung at the moment.
+///
+/// The card is the most prominent element of the lyrics panel: it stands
+/// on the raised surface and wears the accent of its deck as a wide
+/// border, so the current line is found at a glance.
+pub fn lyrics_now_style(accent: Color) -> impl Fn(&Theme) -> container::Style + 'static {
+    move |_theme| container::Style {
+        text_color: Some(TOKENS.text_bright),
+        background: Some(Background::Color(TOKENS.surface_raised)),
+        border: Border {
+            color: accent,
+            width: 2.0,
+            radius: iced::border::radius(10.0),
+        },
+        shadow: Shadow::default(),
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Input and scroll styles
 // ---------------------------------------------------------------------------
