@@ -31,6 +31,7 @@ use crate::midi::{MidiCommand, MidiHub, MidiUpdate};
 use crate::model::{self, SortKey};
 
 mod analysis;
+mod audio_devices;
 mod boot;
 mod drop;
 mod hotkeys;
@@ -118,6 +119,14 @@ pub enum Message {
     /// The audio stream is opened at the start of the application; a
     /// new buffer size needs a restart of PhairDJ.
     AudioBufferSize(u32),
+    /// The output devices of the system were read again.
+    RefreshOutputDevices,
+    /// The output device of the audio stream was chosen.
+    ///
+    /// An empty name stands for the device of the system.  The stream
+    /// is opened at the start of the application, so a new device needs
+    /// a restart of PhairDJ.
+    OutputDeviceSelected(String),
     /// Write the settings to the user settings file.
     SaveSettings,
     /// The settings were written.
@@ -250,6 +259,11 @@ pub struct AppState {
     pub analysing: bool,
     /// The MIDI hub: the devices, the bindings and the takeover.
     pub midi: MidiHub,
+    /// The output devices the system offers for the audio stream.
+    ///
+    /// The list comes from the audio engine; it is empty on a machine
+    /// without an audio device.
+    pub output_devices: Vec<String>,
     /// The deck a dragged file would land on.
     ///
     /// The value is the place of the deck in the studio: 0 = deck A,
@@ -409,6 +423,14 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             state.settings.audio.buffer_size = size;
             Task::none()
         }
+        Message::RefreshOutputDevices => {
+            audio_devices::refresh_output_devices(state);
+            Task::none()
+        }
+        Message::OutputDeviceSelected(device) => {
+            audio_devices::select_output_device(state, device);
+            Task::none()
+        }
         Message::SaveSettings => {
             let mut settings = state.settings.clone();
             settings.library.music_root = state.music_root_input.trim().to_string();
@@ -557,6 +579,8 @@ pub fn status_summary(state: &AppState) -> String {
 
 #[cfg(test)]
 mod analysis_tests;
+#[cfg(test)]
+mod audio_devices_tests;
 #[cfg(test)]
 mod drop_tests;
 #[cfg(test)]

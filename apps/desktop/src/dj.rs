@@ -30,18 +30,17 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use iced::Task;
-use phairdj_audio::{Engine, EngineConfig, EqBand, StereoLevels};
+use phairdj_audio::{Engine, EqBand, StereoLevels};
 
 pub use audio_config::{
-    audio_configuration, AudioConfiguration, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
+    audio_configuration, configured_output_device, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use messages::{DjMessage, EngineCommand};
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
-    DEFAULT_CUE_GAIN, DEFAULT_CUE_MIX, DEFAULT_PITCH_RANGE_PCT, HOT_CUE_SLOTS, LOOP_BEAT_SIZES,
-    MAX_CUE_GAIN, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
+    HOT_CUE_SLOTS, LOOP_BEAT_SIZES, MAX_CUE_GAIN, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
 };
 
 use waveform::waveform_task;
@@ -109,6 +108,16 @@ pub struct DjState {
     notice: Option<String>,
     /// The number of underruns the engine counted.
     underruns: u64,
+    /// The output device the engine plays through.
+    ///
+    /// `None` means the device of the system.
+    output_device: Option<String>,
+    /// The warnings of the start of the engine.
+    ///
+    /// A device of the settings that is not there any more lands here:
+    /// the engine fell back to the device of the system and the user
+    /// has to know why the sound comes out of another speaker.
+    warnings: Vec<String>,
 }
 
 impl std::fmt::Debug for DjState {
@@ -126,106 +135,12 @@ impl std::fmt::Debug for DjState {
             .field("errors", &self.errors)
             .field("notice", &self.notice)
             .field("underruns", &self.underruns)
+            .field("output_device", &self.output_device)
             .finish()
     }
 }
 
 impl DjState {
-    /// Build the studio and try to start the engine.
-    ///
-    /// The start never fails: a machine without an audio device gets a
-    /// studio without an engine and a reason on the screen.
-    ///
-    /// The studio uses the default configuration of the engine; the
-    /// application uses [`DjState::with_audio`], which takes the
-    /// configuration from the settings of the user.
-    #[allow(dead_code)]
-    pub fn new() -> Self {
-        let config = EngineConfig::default();
-        Self::with_engine_config(config, DEFAULT_PITCH_RANGE_PCT)
-    }
-
-    /// Build the studio with the audio configuration of the settings.
-    ///
-    /// The engine is opened with the sample rate and the buffer size of
-    /// the settings; the decks start with the range of the tempo fader
-    /// the settings name.
-    pub fn with_audio(audio: &AudioConfiguration, pitch_range_pct: f32) -> Self {
-        Self::with_engine_config(audio.engine, pitch_range_pct)
-    }
-
-    /// Build the studio with an engine configuration and a pitch range.
-    fn with_engine_config(config: EngineConfig, pitch_range_pct: f32) -> Self {
-        let sample_rate = config.sample_rate;
-        let buffer_size = config.buffer_size;
-
-        let (engine, status) = match Engine::new(config) {
-            Ok(engine) => {
-                let engine = Arc::new(engine);
-                // The neutral mixer is applied once, so the engine and
-                // the interface start from the same state.
-                engine.set_crossfader(0.5);
-                engine.set_master_gain(1.0);
-                engine.set_cue_mix(DEFAULT_CUE_MIX);
-                engine.set_cue_gain(DEFAULT_CUE_GAIN);
-                engine.set_fader(DECK_A, 1.0);
-                engine.set_fader(DECK_B, 1.0);
-                (Some(engine), EngineStatus::Ready)
-            }
-            Err(error) => (
-                None,
-                EngineStatus::Unavailable(format!(
-                    "The audio engine could not be started ({error})."
-                )),
-            ),
-        };
-
-        Self {
-            engine,
-            status,
-            sample_rate,
-            buffer_size,
-            decks: [
-                DeckState::with_pitch_range(DECK_A, pitch_range_pct),
-                DeckState::with_pitch_range(DECK_B, pitch_range_pct),
-            ],
-            mixer: MixerState::new(),
-            library_path: None,
-            dispatched: Vec::new(),
-            errors: Vec::new(),
-            notice: None,
-            underruns: 0,
-        }
-    }
-
-    /// A studio without an engine.
-    #[allow(dead_code)]
-    ///
-    /// The tests use it to check that the interface stays consistent
-    /// when the engine is missing, for example on a machine without an
-    /// audio device.
-    pub fn without_engine() -> Self {
-        let config = EngineConfig::default();
-        Self {
-            engine: None,
-            status: EngineStatus::Unavailable(
-                "The audio engine could not be started (no audio device).".to_string(),
-            ),
-            sample_rate: config.sample_rate,
-            buffer_size: config.buffer_size,
-            decks: [
-                DeckState::with_pitch_range(DECK_A, DEFAULT_PITCH_RANGE_PCT),
-                DeckState::with_pitch_range(DECK_B, DEFAULT_PITCH_RANGE_PCT),
-            ],
-            mixer: MixerState::new(),
-            library_path: None,
-            dispatched: Vec::new(),
-            errors: Vec::new(),
-            notice: None,
-            underruns: 0,
-        }
-    }
-
     /// The two decks.
     #[allow(dead_code)]
     pub fn decks(&self) -> &[DeckState; 2] {
@@ -321,6 +236,21 @@ impl DjState {
     /// The library database of the studio, when there is one.
     pub fn library_path(&self) -> Option<&std::path::Path> {
         self.library_path.as_deref()
+    }
+
+    /// The output device the engine plays through.
+    ///
+    /// `None` means the device of the system.
+    pub fn output_device(&self) -> Option<&str> {
+        self.output_device.as_deref()
+    }
+
+    /// The warnings of the start of the engine.
+    ///
+    /// The warnings are not errors: the studio works, but not with the
+    /// device the settings asked for.
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
     }
 
     /// One deck, mutably.
@@ -564,6 +494,7 @@ fn deck_label(deck: u32) -> &'static str {
 
 mod audio_config;
 mod beatgrid;
+mod constructors;
 mod fx;
 mod handles;
 mod hot_cues;
@@ -576,6 +507,8 @@ mod sync;
 mod types;
 mod waveform;
 
+#[cfg(test)]
+mod audio_config_tests;
 #[cfg(test)]
 mod beatgrid_tests;
 #[cfg(test)]

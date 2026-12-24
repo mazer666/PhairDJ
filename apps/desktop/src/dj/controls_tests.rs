@@ -10,6 +10,8 @@
 
 use super::*;
 
+use super::types::DEFAULT_PITCH_RANGE_PCT;
+use phairdj_audio::EngineConfig;
 use phairdj_core::config::Settings;
 
 /// The settings of a test with the given audio values.

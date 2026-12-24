@@ -155,11 +155,20 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     };
 
     // --- audio -----------------------------------------------------------
-    // The engine is opened with the sample rate and the buffer size of
-    // the settings; a value the engine does not support is reported.
+    // The engine is opened with the sample rate, the buffer size and the
+    // output device of the settings; a value the engine does not support
+    // is reported.  A device that is not there any more is not fatal:
+    // the engine falls back to the device of the system and the fallback
+    // is reported, so the application always starts.
     let audio = audio_configuration(&settings);
     warnings.extend(audio.warnings.iter().cloned());
     let pitch_range_pct = settings.audio.pitch_range_pct;
+    let dj = DjState::with_audio(&audio, pitch_range_pct);
+    warnings.extend(dj.warnings().iter().cloned());
+
+    // The output devices of the system are read once at the start; the
+    // settings panel reads them again when the user asks for it.
+    let output_devices = phairdj_audio::list_output_devices();
 
     let mut state = AppState {
         music_root: PathBuf::new(),
@@ -192,7 +201,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // The studio starts its own engine; a machine without an audio
         // device gets a studio without sound, never a crash.  The
         // engine uses the audio configuration of the settings.
-        dj: DjState::with_audio(&audio, pitch_range_pct),
+        dj,
+        // The output devices the system offers for the audio stream.
+        output_devices,
         analysis_queue: Vec::new(),
         analysing: false,
         // The MIDI hub starts its worker thread; a machine without a

@@ -16,7 +16,7 @@ use iced::{Alignment, Element, Length};
 use phairdj_midi::MidiDeviceInfo;
 
 use crate::app::{AppState, Message};
-use crate::dj::{SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES};
+use crate::dj::{configured_output_device, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES};
 use crate::midi::MidiCommand;
 use crate::theme::{self, StatusBadge, TOKENS};
 
@@ -25,6 +25,12 @@ const SAMPLE_RATE_CHOICES: [u32; 3] = [44_100, 48_000, 96_000];
 
 /// The buffer sizes the user can choose for the audio stream.
 const BUFFER_SIZE_CHOICES: [u32; 4] = [64, 128, 256, 512];
+
+/// The number of output device chips in one row.
+///
+/// The names of the devices are long; three of them fit into a row of
+/// the panel without the names being cut off.
+const DEVICE_CHIPS_PER_ROW: usize = 3;
 
 /// The supported values as a readable list.
 fn supported_values(values: &[u32]) -> String {
@@ -186,7 +192,7 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
     .align_y(Alignment::Center);
 
     let restart = container(
-        text("The audio stream is opened at the start of the application. A new sample rate or buffer size needs a restart of PhairDJ. Press Save to write the settings.")
+        text("The audio stream is opened at the start of the application. A new sample rate, buffer size or output device needs a restart of PhairDJ. Press Save to write the settings.")
             .size(11)
             .color(TOKENS.warning),
     )
@@ -194,10 +200,116 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
     .style(theme::toolbar_style())
     .width(Length::Fill);
 
-    column![sample_rate, buffer_size, supported, running, restart,]
+    column![
+        sample_rate,
+        buffer_size,
+        supported,
+        running,
+        output_device_section(state),
+        restart,
+    ]
+    .spacing(8)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The output device section of the settings panel.
+///
+/// The section lists the device of the system and every device the
+/// audio backend offers.  The chosen device carries the accent of the
+/// interface.  The device is read when the application starts and
+/// whenever the user asks for it, because a device can be plugged in
+/// while PhairDJ runs.
+fn output_device_section(state: &AppState) -> Element<'_, Message> {
+    let toolbar = row![
+        text("Output device").size(12).color(TOKENS.text_muted),
+        horizontal_space(),
+        button(text("Refresh audio devices").size(11))
+            .on_press(Message::RefreshOutputDevices)
+            .style(theme::secondary_button_style()),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+
+    let chips = output_device_chips(state);
+
+    let running = row![
+        text("The engine plays through")
+            .size(11)
+            .color(TOKENS.text_muted),
+        text(
+            state
+                .dj
+                .output_device()
+                .unwrap_or("the output device of the system")
+        )
+        .size(11)
+        .color(TOKENS.text),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center);
+
+    column![toolbar, chips, running]
         .spacing(8)
         .width(Length::Fill)
         .into()
+}
+
+/// The chips of the output devices.
+///
+/// The first chip is the device of the system; the other chips are the
+/// devices the audio backend offers.  The chip of the chosen device
+/// carries the accent of the interface.
+fn output_device_chips(state: &AppState) -> Element<'static, Message> {
+    let chosen = configured_output_device(&state.settings);
+
+    let mut choices: Vec<(String, bool, Message)> = vec![(
+        "System Default".to_string(),
+        chosen.is_none(),
+        Message::OutputDeviceSelected(String::new()),
+    )];
+
+    for device in state.output_devices.iter() {
+        let selected = chosen.as_deref() == Some(device.as_str());
+        choices.push((
+            device.clone(),
+            selected,
+            Message::OutputDeviceSelected(device.clone()),
+        ));
+    }
+
+    if choices.len() == 1 {
+        return column![
+            text("No output device was found. The system default is used.")
+                .size(11)
+                .color(TOKENS.text_muted)
+        ]
+        .into();
+    }
+
+    let rows = choices
+        .chunks(DEVICE_CHIPS_PER_ROW)
+        .map(|chunk| device_chip_row(chunk.to_vec()))
+        .collect::<Vec<Element<'static, Message>>>();
+
+    column(rows).spacing(6).into()
+}
+
+/// One row of output device chips.
+fn device_chip_row(choices: Vec<(String, bool, Message)>) -> Element<'static, Message> {
+    let buttons = choices.into_iter().map(|(label, selected, message)| {
+        button(text(label).size(11).color(if selected {
+            TOKENS.background
+        } else {
+            TOKENS.text_muted
+        }))
+        .on_press(message)
+        .style(theme::toggle_button_style(selected, TOKENS.accent))
+        .width(Length::Fixed(220.0))
+        .into()
+    });
+
+    row(buttons).spacing(6).into()
 }
 
 /// A row of buttons that choose a value.

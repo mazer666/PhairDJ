@@ -112,6 +112,14 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     engines.push(info_row("Audio backend", &report.audio_backend));
     engines.push(info_row("Inference backend", &report.inference_backend));
     engines.push(info_row("Platform", &report.platform));
+    engines.push(info_row(
+        "Output device (configured)",
+        &configured_output_device(&state.settings),
+    ));
+    engines.push(info_row(
+        "Output device (active)",
+        &active_output_device(state),
+    ));
 
     let mut midi: Vec<Element<'static, Message>> =
         vec![text("MIDI").size(15).color(TOKENS.text_bright).into()];
@@ -171,6 +179,31 @@ fn info_row(label: &str, value: &str) -> Element<'static, Message> {
     ]
     .spacing(8)
     .into()
+}
+
+/// The output device the settings name.
+///
+/// The empty setting means the device of the system.
+fn configured_output_device(settings: &phairdj_core::config::Settings) -> String {
+    let name = settings.audio.output_device.trim();
+
+    if name.is_empty() {
+        "the output device of the system".to_string()
+    } else {
+        name.to_string()
+    }
+}
+
+/// The output device the engine plays through.
+///
+/// The device of the active engine differs from the configured one when
+/// the configured device was not there any more and the engine fell
+/// back to the device of the system.
+fn active_output_device(state: &AppState) -> String {
+    match state.dj.output_device() {
+        Some(name) => name.to_string(),
+        None => "the output device of the system".to_string(),
+    }
 }
 
 /// One line of the directory list.
