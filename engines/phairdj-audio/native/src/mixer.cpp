@@ -129,6 +129,16 @@ void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
         }
     }
 
+    // The performance sampler is rendered into its own buffer.  It joins
+    // the master bus before the peak limiter, so a sampler hit never clips
+    // the master output.
+    const bool has_sampler = sampler_ != nullptr;
+    if (has_sampler) {
+        std::memset(sampler_buf_, 0,
+                    static_cast<std::size_t>(safe_frames) * 2 * sizeof(float));
+        sampler_->mix_into(sampler_buf_, safe_frames);
+    }
+
     // Crossfader and master gain are ramped per sample (MIXER-006).
     float gain_a = smoothed_cross_a_;
     float gain_b = smoothed_cross_b_;
@@ -147,12 +157,20 @@ void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
 
         if (i >= safe_frames) continue;
 
+        const uint32_t idx = i * 2;
+
         for (int d = 0; d < MAX_DECKS; ++d) {
             if (!decks_[d]) continue;
             const float deck_gain = (d == 0) ? gain_a : gain_b;
-            const uint32_t idx = i * 2;
             master_out[idx]     += deck_buf_[d][idx]     * deck_gain * gain_master;
             master_out[idx + 1] += deck_buf_[d][idx + 1] * deck_gain * gain_master;
+        }
+
+        if (has_sampler) {
+            // The sampler follows the master gain, but not the crossfader:
+            // a pad is an instrument on the master bus, not a deck.
+            master_out[idx]     += sampler_buf_[idx]     * gain_master;
+            master_out[idx + 1] += sampler_buf_[idx + 1] * gain_master;
         }
     }
 

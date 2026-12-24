@@ -130,6 +130,22 @@ constexpr float CUE_GAIN_MIN = 0.0f;
 constexpr float CUE_GAIN_MAX = 1.5f;
 
 // ---------------------------------------------------------------------------
+// Performance sampler: four stereo sample pads
+//
+// The pads are mixed into the master bus before the peak limiter.
+// ---------------------------------------------------------------------------
+
+/** Number of performance sampler pads (mirrors PHAIRDJ_SAMPLER_SLOT_COUNT). */
+constexpr int SAMPLER_SLOT_COUNT = 4;
+
+/** Accepted range of the linear gain of a sampler pad. */
+constexpr float SAMPLER_GAIN_MIN = 0.0f;
+constexpr float SAMPLER_GAIN_MAX = 2.0f;
+
+/** Default linear gain of a sampler pad (1.0 = unity). */
+constexpr float SAMPLER_GAIN_DEFAULT = 1.0f;
+
+// ---------------------------------------------------------------------------
 // DJ effects: stereo echo/delay and Schroeder reverb
 //
 // The effects are per deck and sit behind the equaliser and the channel

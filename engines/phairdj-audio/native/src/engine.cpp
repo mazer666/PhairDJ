@@ -22,6 +22,7 @@
 #include "mixer.hpp"
 #include "portaudio_backend.hpp"
 #include "portaudio_runtime.hpp"
+#include "sampler.hpp"
 #include "waveform.hpp"
 
 #include <algorithm>
@@ -71,6 +72,11 @@ PhairdjEngine* phairdj_engine_create_with_devices(const PhairdjEngineConfig* con
     };
     e->mixer = std::make_unique<phairdj::Mixer>(deck_ptrs);
     e->mixer->configure(config->sample_rate, e->smoothing_ms);
+
+    // Performance sampler: four sample pads that are mixed into the master
+    // bus before the peak limiter.
+    e->sampler = std::make_unique<phairdj::Sampler>(config->sample_rate);
+    e->mixer->set_sampler(e->sampler.get());
 
     // Open PortAudio output.
     e->backend = std::make_unique<phairdj::PortAudioBackend>();
@@ -439,4 +445,79 @@ uint64_t phairdj_engine_total_frames(PhairdjEngine* engine, uint32_t deck_index)
     if (!valid_deck(engine, deck_index)) return 0;
     const auto* info = engine->decks[deck_index]->audio_info();
     return info ? info->total_frames : 0;
+}
+
+// ---------------------------------------------------------------------------
+// Performance sampler  (SAMPLER-001)
+//
+// The sampler holds four stereo sample pads.  Loading decodes the file on
+// the control thread; every other function is a plain atomic operation and
+// therefore safe to call while the audio callback runs.
+// ---------------------------------------------------------------------------
+
+PhairdjResult phairdj_engine_load_sample(PhairdjEngine* engine,
+                                          uint32_t   slot,
+                                          const char* file_path) {
+    if (!file_path) return PhairdjResult_InvalidArg;
+    if (!engine || !engine->sampler) return PhairdjResult_InvalidArg;
+    if (slot >= static_cast<uint32_t>(phairdj::defaults::SAMPLER_SLOT_COUNT)) {
+        return PhairdjResult_InvalidArg;
+    }
+
+    const bool ok = engine->sampler->load(static_cast<int>(slot),
+                                           std::string(file_path));
+    return ok ? PhairdjResult_Ok : PhairdjResult_Io;
+}
+
+PhairdjResult phairdj_engine_trigger_sample(PhairdjEngine* engine, uint32_t slot) {
+    if (!engine || !engine->sampler) return PhairdjResult_InvalidArg;
+    if (slot >= static_cast<uint32_t>(phairdj::defaults::SAMPLER_SLOT_COUNT)) {
+        return PhairdjResult_InvalidArg;
+    }
+
+    // A pad without a sample cannot play.
+    if (!engine->sampler->trigger(static_cast<int>(slot))) {
+        return PhairdjResult_NotReady;
+    }
+    return PhairdjResult_Ok;
+}
+
+PhairdjResult phairdj_engine_stop_sample(PhairdjEngine* engine, uint32_t slot) {
+    if (!engine || !engine->sampler) return PhairdjResult_InvalidArg;
+    if (slot >= static_cast<uint32_t>(phairdj::defaults::SAMPLER_SLOT_COUNT)) {
+        return PhairdjResult_InvalidArg;
+    }
+    engine->sampler->stop(static_cast<int>(slot));
+    return PhairdjResult_Ok;
+}
+
+PhairdjResult phairdj_engine_set_sample_gain(PhairdjEngine* engine,
+                                              uint32_t   slot,
+                                              float      linear_gain) {
+    if (!engine || !engine->sampler) return PhairdjResult_InvalidArg;
+    if (slot >= static_cast<uint32_t>(phairdj::defaults::SAMPLER_SLOT_COUNT)) {
+        return PhairdjResult_InvalidArg;
+    }
+    // The sampler clamps the value to 0.0 … 2.0.
+    engine->sampler->set_gain(static_cast<int>(slot), linear_gain);
+    return PhairdjResult_Ok;
+}
+
+PhairdjResult phairdj_engine_set_sample_loop(PhairdjEngine* engine,
+                                             uint32_t   slot,
+                                             int        loop_enabled) {
+    if (!engine || !engine->sampler) return PhairdjResult_InvalidArg;
+    if (slot >= static_cast<uint32_t>(phairdj::defaults::SAMPLER_SLOT_COUNT)) {
+        return PhairdjResult_InvalidArg;
+    }
+    engine->sampler->set_loop(static_cast<int>(slot), loop_enabled != 0);
+    return PhairdjResult_Ok;
+}
+
+int phairdj_engine_is_sample_playing(PhairdjEngine* engine, uint32_t slot) {
+    if (!engine || !engine->sampler) return 0;
+    if (slot >= static_cast<uint32_t>(phairdj::defaults::SAMPLER_SLOT_COUNT)) {
+        return 0;
+    }
+    return engine->sampler->is_playing(static_cast<int>(slot)) ? 1 : 0;
 }

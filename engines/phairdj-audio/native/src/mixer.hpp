@@ -19,6 +19,7 @@
 #include "engine_defaults.hpp"
 #include "limiter.hpp"
 #include "ringbuffer.hpp"
+#include "sampler.hpp"
 
 #include <algorithm>
 #include <array>
@@ -83,6 +84,14 @@ public:
     void set_crossfader(float v) noexcept {
         crossfader_.store(std::clamp(v, 0.0f, 1.0f));
     }
+
+    /**
+     * Attach the performance sampler to the mixer.
+     *
+     * The pads of the sampler are mixed into the master bus before the peak
+     * limiter.  The mixer does not own the sampler; the engine does.
+     */
+    void set_sampler(Sampler* sampler) noexcept { sampler_ = sampler; }
 
     /** Engage or release the panic mute (MIXER-007). */
     void set_panic_mute(bool muted) noexcept {
@@ -216,6 +225,9 @@ private:
     void render_block(float* master_out, uint32_t frames) noexcept;
 
     std::array<Deck*, MAX_DECKS> decks_;
+
+    /** The performance sampler (may be null — no sampler attached). */
+    Sampler*                     sampler_{nullptr};
     std::atomic<float>           crossfader_{0.5f};
     std::atomic<float>           master_gain_{1.0f};
     std::atomic<bool>            panic_mute_{false};
@@ -253,6 +265,9 @@ private:
                   "the mixer must not ask a deck for more frames than it can mix");
 
     float deck_buf_[MAX_DECKS][SCRATCH * 2]{};
+
+    // The signal of the performance sampler (no alloc in callback).
+    float sampler_buf_[SCRATCH * 2]{};
 
     // Cue bus buffers (no alloc in callback).
     //   cue_scratch_  — sum of the pre-fader signals of the cued decks.

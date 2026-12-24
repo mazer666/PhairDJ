@@ -45,6 +45,7 @@ add_library(phairdj_audio SHARED
     src/fx.cpp
     src/limiter.cpp
     src/mixer.cpp
+    src/sampler.cpp
     src/portaudio_backend.cpp
     src/portaudio_runtime.cpp
     src/time_stretch.cpp
@@ -109,6 +110,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/loudness_test.cpp
       tests/slip_test.cpp
       tests/waveform_file_test.cpp
+      tests/sampler_test.cpp
   )
 
   target_include_directories(phairdj_audio_tests PRIVATE

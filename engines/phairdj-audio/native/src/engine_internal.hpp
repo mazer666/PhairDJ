@@ -19,6 +19,7 @@
 #include "decoder.hpp"
 #include "mixer.hpp"
 #include "portaudio_backend.hpp"
+#include "sampler.hpp"
 
 #include <array>
 #include <atomic>
@@ -38,6 +39,9 @@ struct PhairdjEngine {
 
     // Mixer that sums the decks.
     std::unique_ptr<phairdj::Mixer> mixer;
+
+    // Performance sampler with four sample pads (SAMPLER-001).
+    std::unique_ptr<phairdj::Sampler> sampler;
 
     // Audio output backend.
     std::unique_ptr<phairdj::PortAudioBackend> backend;

@@ -82,13 +82,11 @@ void phairdj_engine_destroy(PhairdjEngine* engine);
  * Create an engine that plays through a specific output device.
  *
  * `output_device_name` selects the device; a null or empty name uses the
- * system default device.  The name selects a device whose name contains it.
- *
- * Returns NULL when the engine cannot be created.  A device that was asked
- * for explicitly and cannot be opened makes the call fail: an engine that
- * silently plays through another device would do the wrong thing.  Without a
- * device name the engine is created even when no output device is available
- * (headless machines); the caller can then check phairdj_engine_is_running().
+ * system default device.  A device that was asked for explicitly and cannot
+ * be opened makes the call fail: an engine that silently plays through
+ * another device would do the wrong thing.  Without a device name the engine
+ * is created even when no output device is available (headless machines);
+ * the caller can then check phairdj_engine_is_running().
  */
 PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* config,
                                                   const char* output_device_name);
@@ -96,18 +94,16 @@ PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* conf
 /**
  * Create an engine with an output device and an optional cue device.
  *
- * The cue bus (AUDIO-009) carries the cued decks to the headphones.  It
+ * The cue bus (AUDIO-009) carries the cued decks to the headphones; it
  * plays through `cue_device_name` — a second stream on its own device.  A
  * null or empty name opens no second stream, so the cue bus stays part of
- * the main output.  When both names select the same device, no second
- * stream is opened either: it would play the cue bus twice.
+ * the main output.
  */
 PhairdjEngine* phairdj_engine_create_with_devices(const PhairdjEngineConfig* config,
                                                   const char* output_device_name,
                                                   const char* cue_device_name);
 
-/** Returns 1 if the engine plays the cue bus through a second output stream,
-    0 otherwise. */
+/** Returns 1 if the cue bus plays through a second output stream, 0 otherwise. */
 int phairdj_engine_has_cue_output(PhairdjEngine* engine);
 
 /**
@@ -121,9 +117,8 @@ uint32_t phairdj_engine_output_device_count(void);
 /**
  * Write the name of the output device at `index` into `buf`.
  *
- * The name is NUL-terminated.  `buf_len` must be large enough for the name
- * and its terminator.  Returns PhairdjResult_InvalidArg for an index that is
- * out of range, a null buffer or a buffer that is too small.
+ * The name is NUL-terminated.  Returns PhairdjResult_InvalidArg for an
+ * index that is out of range, a null buffer or a buffer that is too small.
  */
 PhairdjResult phairdj_engine_output_device_name(uint32_t index,
                                                  char*      buf,
@@ -143,9 +138,7 @@ PhairdjResult phairdj_engine_load(PhairdjEngine* engine,
                            uint32_t   deck_index,
                            const char* file_path);
 
-/**
- * Load 4 separated stems onto a deck.
- */
+/** Load 4 separated stems onto a deck. */
 PhairdjResult phairdj_engine_load_stems(PhairdjEngine* engine,
                                 uint32_t   deck_index,
                                 const char* path_main,
@@ -368,10 +361,8 @@ PhairdjResult phairdj_engine_jump_to_cue(PhairdjEngine* engine,
 /**
  * Set the loop region of a deck.
  *
- * The region is given in output frames.  Enabling a loop confines the
- * playback to the region: the deck returns to the in-point when the
- * out-point is reached.  A region whose end is not after its start is
- * refused with PhairdjResult_InvalidArg.
+ * The region is given in output frames.  A region whose end is not after
+ * its start is refused with PhairdjResult_InvalidArg.
  */
 PhairdjResult phairdj_engine_set_loop(PhairdjEngine* engine,
                                        uint32_t   deck_index,
@@ -443,6 +434,47 @@ PhairdjResult phairdj_engine_render_cue_block(PhairdjEngine* engine,
                                           uint32_t   num_frames);
 
 /* -------------------------------------------------------------------------
+   Performance sampler  (pad slots 0 … PHAIRDJ_SAMPLER_SLOT_COUNT - 1)
+------------------------------------------------------------------------- */
+
+/** Number of performance sampler pads. */
+#define PHAIRDJ_SAMPLER_SLOT_COUNT 4
+
+/**
+ * Load an audio file into a sampler pad.
+ *
+ * The file is decoded on the calling thread; the audio callback picks the
+ * result up without a lock.  Returns PhairdjResult_InvalidArg for an invalid
+ * slot and PhairdjResult_Io when the file cannot be decoded.
+ */
+PhairdjResult phairdj_engine_load_sample(PhairdjEngine* engine,
+                                          uint32_t   slot,
+                                          const char* file_path);
+
+/**
+ * Trigger a sampler pad.
+ *
+ * Returns PhairdjResult_NotReady when the pad holds no sample.
+ */
+PhairdjResult phairdj_engine_trigger_sample(PhairdjEngine* engine, uint32_t slot);
+
+/** Stop a sampler pad. */
+PhairdjResult phairdj_engine_stop_sample(PhairdjEngine* engine, uint32_t slot);
+
+/** Set the linear gain of a sampler pad (clamped to 0.0 … 2.0). */
+PhairdjResult phairdj_engine_set_sample_gain(PhairdjEngine* engine,
+                                              uint32_t   slot,
+                                              float      linear_gain);
+
+/** Enable or disable the loop of a sampler pad. */
+PhairdjResult phairdj_engine_set_sample_loop(PhairdjEngine* engine,
+                                             uint32_t   slot,
+                                             int        loop_enabled);
+
+/** Returns 1 while the sampler pad plays, 0 otherwise. */
+int phairdj_engine_is_sample_playing(PhairdjEngine* engine, uint32_t slot);
+
+/* -------------------------------------------------------------------------
    Diagnostics and offline rendering
 ------------------------------------------------------------------------- */
 
@@ -456,10 +488,9 @@ uint64_t phairdj_engine_underrun_count(PhairdjEngine* engine);
  * Render `num_frames` frames of the master output into `interleaved_out`
  * (interleaved stereo float).
  *
- * The render uses the same chain as the realtime callback — equaliser,
- * filter, fader, crossfader, master gain, limiter and panic mute — and
- * consumes the deck buffers, so it reflects the real engine state.
- * `num_frames` must not exceed PHAIRDJ_MAX_RENDER_FRAMES.
+ * The render uses the same chain as the realtime callback and consumes the
+ * deck buffers, so it reflects the real engine state.  `num_frames` must
+ * not exceed PHAIRDJ_MAX_RENDER_FRAMES.
  */
 PhairdjResult phairdj_engine_render_block(PhairdjEngine* engine,
                                           float*     interleaved_out,

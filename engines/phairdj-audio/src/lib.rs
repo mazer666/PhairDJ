@@ -34,6 +34,8 @@
 //!    `unsafe`.
 //!  - `slip` — the slip mode of a deck: the hidden playhead that survives a
 //!    loop, a hot cue and a seek; the sixth place with `unsafe`.
+//!  - `sampler` — the performance sampler: four stereo sample pads that are
+//!    mixed into the master bus; the seventh place with `unsafe`.
 //!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
 //!    of an audio file, without an engine instance.
 //!  - `loudness` — the loudness values of the analysis and the auto-gain
@@ -49,6 +51,7 @@ mod ffi;
 mod fx;
 mod loudness;
 mod mixer;
+mod sampler;
 mod slip;
 mod tempo;
 mod types;
@@ -69,6 +72,7 @@ pub use loudness::{
 pub use types::{
     BridgeError, EngineConfig, EqBand, FileWaveform, Result, StemWaveformPeaks, StereoLevels,
     TrackAnalysis, WaveformPeaks, CUE_SLOT_COUNT, EQ_BAND_COUNT, MAX_RENDER_FRAMES,
+    SAMPLER_SLOT_COUNT,
 };
 
 // ---------------------------------------------------------------------------

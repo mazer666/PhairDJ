@@ -19,6 +19,9 @@ pub const CUE_SLOT_COUNT: u32 = 8;
 /// Largest block accepted by the renderer (mirrors `PHAIRDJ_MAX_RENDER_FRAMES`).
 pub const MAX_RENDER_FRAMES: u32 = 4096;
 
+/// Number of performance sampler pads (mirrors `PHAIRDJ_SAMPLER_SLOT_COUNT`).
+pub const SAMPLER_SLOT_COUNT: u32 = 4;
+
 /// Errors raised by the bridge.
 #[derive(Debug, Error)]
 pub enum BridgeError {
