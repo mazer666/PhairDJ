@@ -122,6 +122,22 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.clear_hot_cue(deck, slot);
             Task::none()
         }
+        DjMessage::SetHotCueLabel { deck, slot, label } => {
+            state.set_hot_cue_label(deck, slot, label);
+            Task::none()
+        }
+        DjMessage::EditHotCueLabel { deck, slot } => {
+            state.edit_hot_cue_label(deck, slot);
+            Task::none()
+        }
+        DjMessage::HotCueLabelChanged { deck, text } => {
+            state.change_hot_cue_label(deck, text);
+            Task::none()
+        }
+        DjMessage::CycleHotCueColor { deck, slot } => {
+            state.cycle_hot_cue_color(deck, slot);
+            Task::none()
+        }
         DjMessage::ToggleLoop { deck } => {
             state.toggle_loop(deck);
             Task::none()

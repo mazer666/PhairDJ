@@ -505,6 +505,7 @@ mod content_id;
 mod engine_status;
 mod fx;
 mod handles;
+mod hot_cue_state;
 mod hot_cue_store;
 mod hot_cues;
 mod key_lock;

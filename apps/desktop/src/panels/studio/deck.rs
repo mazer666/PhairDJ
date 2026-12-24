@@ -451,6 +451,10 @@ fn waveform_view(state: &AppState, index: u32) -> Element<'_, Message> {
         total_frames: deck.total_frames,
         cue_frame: deck.cue_frame,
         hot_cues: deck.hot_cues,
+        // The names and the colours the user gave to the pads; the
+        // waveform draws them on the markers of the pads.
+        hot_cue_labels: deck.hot_cue_meta.labels.clone(),
+        hot_cue_colors: deck.hot_cue_meta.colors,
         bpm: deck.bpm,
         first_beat_frame: deck.first_beat_frame,
         beatgrid_sample_rate,

@@ -56,6 +56,12 @@
 //!   - The cue points of a track leave the library with the track: no
 //!     dangling cue point is left behind.
 //!
+//! Hot cue points (schema version 10, DECK-003):
+//!   - A cue point remembers the sample rate its frame was counted in,
+//!     so a cue point that was set on a 44 100 Hz deck lands on the same
+//!     place of a 48 000 Hz deck.
+//!   - A cue point keeps the name and the colour the user gave the pad.
+//!
 //! The cache of the library:
 //!   - The numbers of the cache are readable: the waveforms with their
 //!     exact size, the phrases and the beatgrids.
@@ -87,7 +93,10 @@ pub use beatgrid::BeatgridRecord;
 pub use cache::LibraryCacheStats;
 pub use camelot::{CamelotKey, CamelotLetter};
 pub use connect::{Library, LibraryError};
-pub use hot_cues::{apply_v9, StoredHotCue, HOT_CUE_SLOTS, SCHEMA_V9};
+pub use hot_cues::{
+    apply_v10, apply_v9, StoredHotCue, DEFAULT_CUE_SAMPLE_RATE, HOT_CUE_SLOTS, SCHEMA_V10,
+    SCHEMA_V9,
+};
 pub use import::{
     import_file, scan_folder, scan_folder_with_defaults, ImportOutcome, ScanOptions, ScanReport,
 };

@@ -14,7 +14,7 @@
 
 use rusqlite::Connection;
 
-use crate::hot_cues::apply_v9;
+use crate::hot_cues::{apply_v10, apply_v9};
 use crate::manual_crates_store::apply_v6;
 use crate::phrases::apply_v7;
 use crate::schema::{self, SchemaError};
@@ -77,6 +77,11 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 9,
         description: "hot cue points of the tracks, restored when a track is loaded",
         apply: apply_v9,
+    },
+    Migration {
+        version: 10,
+        description: "sample rate and colour of the hot cue points",
+        apply: apply_v10,
     },
 ];
 

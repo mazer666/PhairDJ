@@ -13,13 +13,18 @@
 
 use iced::mouse;
 use iced::widget::canvas::{self, Path, Stroke};
-use iced::{Color, Point, Rectangle, Renderer, Size, Theme};
+use iced::{alignment, Color, Font, Pixels, Point, Rectangle, Renderer, Size, Theme};
 
 use phairdj_audio::{StereoLevels, WaveformPeaks};
 
 use crate::app::Message;
 use crate::dj::{DjMessage, PhraseMarker, DECK_A, HOT_CUE_SLOTS};
 use crate::theme::TOKENS;
+
+// The text of a canvas is the text of the graphics of the renderer; the
+// name of the widget of the same purpose would shadow it.
+use iced::advanced::graphics::core::text::{LineHeight, Shaping};
+use iced::widget::canvas::Text as CanvasText;
 
 /// The waveform of one deck.
 #[derive(Debug, Clone)]
@@ -39,6 +44,15 @@ pub struct WaveformProgram {
     /// The marker of a pad has the colour of the pad, so the cue point
     /// and its pad are recognised as one thing.
     pub hot_cues: [Option<u64>; HOT_CUE_SLOTS],
+    /// The names the user gave to the hot cue pads.
+    ///
+    /// A named pad draws its name on the waveform, so that the cue
+    /// points can be told apart without reading the pads.
+    pub hot_cue_labels: [Option<String>; HOT_CUE_SLOTS],
+    /// The colours the user chose for the hot cue pads.
+    ///
+    /// A pad without a chosen colour wears the colour of its slot.
+    pub hot_cue_colors: [Option<u8>; HOT_CUE_SLOTS],
     /// The tempo of the track, 0.0 when it is unknown.
     pub bpm: f32,
     /// The frame of the first beat of the beatgrid.
@@ -147,19 +161,24 @@ impl canvas::Program<Message> for WaveformProgram {
         }
 
         // The markers of the hot cue points, one per pad.  Every pad has
-        // its own colour, so the eight cue points can be told apart.
+        // its own colour, so the eight cue points can be told apart.  A
+        // pad with a name draws that name on the waveform.
         for slot in 0..HOT_CUE_SLOTS {
             let Some(cue) = self.hot_cues[slot] else {
                 continue;
             };
 
             let x = x_at_frame(cue, self.total_frames, bounds.width);
-            let color = crate::theme::hot_cue_color(slot);
+            let color = self.hot_cue_color(slot);
 
             frame.stroke(
                 &Path::line(Point::new(x, 0.0), Point::new(x, bounds.height)),
                 Stroke::default().with_color(color).with_width(2.0),
             );
+
+            if let Some(label) = self.hot_cue_labels[slot].as_deref() {
+                self.draw_hot_cue_label(&mut frame, bounds, x, label, color);
+            }
         }
 
         // The ghost playhead of the slip mode: the place where the deck
@@ -255,6 +274,19 @@ impl WaveformProgram {
 }
 
 impl WaveformProgram {
+    /// The colour of the marker of a hot cue pad.
+    ///
+    /// A pad that wears a colour of the user wears that colour; a pad
+    /// without a chosen colour wears the colour of its slot.
+    fn hot_cue_color(&self, slot: usize) -> Color {
+        match self.hot_cue_colors[slot] {
+            Some(color_slot) => crate::theme::hot_cue_color(color_slot as usize),
+            None => crate::theme::hot_cue_color(slot),
+        }
+    }
+}
+
+impl WaveformProgram {
     /// Draw the ticks and the flags of the phrases.
     ///
     /// Every phrase gets a hairline at its downbeat; every section
@@ -280,6 +312,44 @@ impl WaveformProgram {
             // The flag of the section at the top edge.
             frame.fill_rectangle(Point::new(x, 0.0), Size::new(3.0, flag_height), color);
         }
+    }
+}
+
+impl WaveformProgram {
+    /// Draw the name of a hot cue pad on the waveform.
+    ///
+    /// The name stands on a flag at the top edge of the waveform, in the
+    /// colour of the pad, so that the cue point of the pad can be found
+    /// on the waveform without reading the pads.
+    fn draw_hot_cue_label(
+        &self,
+        frame: &mut canvas::Frame,
+        bounds: Rectangle,
+        x: f32,
+        label: &str,
+        color: Color,
+    ) {
+        let flag_height = 11.0_f32;
+        let flag_width = (label.chars().count() as f32 * 5.5 + 4.0).min(bounds.width);
+
+        // The flag of the name; it holds the text of the name.
+        frame.fill_rectangle(
+            Point::new(x, 0.0),
+            Size::new(flag_width, flag_height),
+            color,
+        );
+
+        frame.fill_text(CanvasText {
+            content: label.to_string(),
+            position: Point::new(x + 2.0, flag_height / 2.0),
+            color: TOKENS.background,
+            size: Pixels(9.0),
+            line_height: LineHeight::from(Pixels(11.0)),
+            font: Font::DEFAULT,
+            horizontal_alignment: alignment::Horizontal::Left,
+            vertical_alignment: alignment::Vertical::Center,
+            shaping: Shaping::default(),
+        });
     }
 }
 

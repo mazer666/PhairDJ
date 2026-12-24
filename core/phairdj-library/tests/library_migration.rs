@@ -305,7 +305,7 @@ fn a_database_at_version_five_is_migrated_to_the_current_version() {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .expect("user version");
     assert_eq!(user_version, CURRENT_VERSION);
-    assert_eq!(CURRENT_VERSION, 9);
+    assert_eq!(CURRENT_VERSION, 10);
 }
 
 #[test]

@@ -16,6 +16,7 @@ use phairdj_lyrics::Lyrics;
 use super::fx::{
     EchoDivision, DEFAULT_ECHO_FEEDBACK, DEFAULT_REVERB_DECAY, ECHO_FALLBACK_DELAY_MS,
 };
+use super::hot_cue_state::HotCueMeta;
 use super::loudness::LoudnessMeasurement;
 use super::trim::DEFAULT_TRIM;
 use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
@@ -244,6 +245,11 @@ pub struct DeckState {
     /// A pad without a cue point holds `None`; the first pad of the
     /// interface is the pad with the number zero.
     pub hot_cues: [Option<u64>; HOT_CUE_SLOTS],
+    /// The names and the colours the user gave to the hot cue pads.
+    ///
+    /// A pad without a name keeps the number of its slot; a pad without
+    /// a chosen colour keeps the colour of its slot.
+    pub hot_cue_meta: HotCueMeta,
     /// True while the loop region is active.
     pub loop_enabled: bool,
     /// The size of the auto loop in beats.
@@ -394,6 +400,7 @@ impl DeckState {
             cue_enabled: false,
             key: None,
             hot_cues: [None; HOT_CUE_SLOTS],
+            hot_cue_meta: HotCueMeta::default(),
             loop_enabled: false,
             loop_beats: DEFAULT_LOOP_BEATS,
             slip_enabled: false,

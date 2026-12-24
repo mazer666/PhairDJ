@@ -13,7 +13,7 @@
 //! written into the same database.
 
 use phairdj_core::TrackId;
-use phairdj_library::Library;
+use phairdj_library::{Library, StoredHotCue};
 
 use super::test_support::{library_with_track, studio_with_library, CONTENT_HASH, TRACK_PATH};
 use super::{update, DjMessage, DjState, EngineCommand, LoadedTrack, LoudnessMeasurement};
@@ -184,10 +184,10 @@ fn loading_the_track_again_shows_the_stored_cue_points_at_once() {
     {
         let library = Library::open(&library_path).expect("the library opens");
         library
-            .set_hot_cue(track_id, 0, 44_100, Some("Intro"))
+            .set_hot_cue(track_id, &StoredHotCue::new(0, 44_100).with_label("Intro"))
             .expect("the cue point is stored");
         library
-            .set_hot_cue(track_id, 7, 44_100 * 120, None)
+            .set_hot_cue(track_id, &StoredHotCue::new(7, 44_100 * 120))
             .expect("the cue point is stored");
     }
 
@@ -207,7 +207,7 @@ fn loading_the_track_again_on_the_other_deck_shows_the_same_cue_points() {
     {
         let library = Library::open(&library_path).expect("the library opens");
         library
-            .set_hot_cue(track_id, 1, 88_200, None)
+            .set_hot_cue(track_id, &StoredHotCue::new(1, 88_200))
             .expect("the cue point is stored");
     }
 
@@ -225,7 +225,7 @@ fn loading_the_track_again_gives_the_engine_the_stored_cue_points() {
     {
         let library = Library::open(&library_path).expect("the library opens");
         library
-            .set_hot_cue(track_id, 4, CUE_FRAME, None)
+            .set_hot_cue(track_id, &StoredHotCue::new(4, CUE_FRAME))
             .expect("the cue point is stored");
     }
 
@@ -273,4 +273,307 @@ fn a_track_the_library_does_not_know_shows_no_cue_point() {
     let _ = state.load_track(DECK_A, track);
 
     assert_eq!(state.deck(DECK_A).hot_cues, [None; HOT_CUE_SLOTS]);
+}
+
+// ---------------------------------------------------------------------------
+// The sample rate of the cue points
+// ---------------------------------------------------------------------------
+
+/// The sample rate of a deck that runs at 44 100 Hz.
+const RATE_44_100: u32 = 44_100;
+
+/// The sample rate of a deck that runs at 48 000 Hz.
+const RATE_48_000: u32 = 48_000;
+
+#[test]
+fn a_pressed_pad_stores_the_sample_rate_of_the_engine() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let (library_path, track_id) = library_with_track(dir.path());
+    let mut state = studio_with_library(&library_path, track_id);
+
+    state.sample_rate = RATE_48_000;
+    state
+        .deck_mut(DECK_A)
+        .expect("the deck exists")
+        .position_frames = 48_000;
+
+    let _ = update(
+        &mut state,
+        DjMessage::HotCuePad {
+            deck: DECK_A,
+            slot: 1,
+        },
+    );
+
+    let cues = stored_cues(&library_path, track_id);
+    assert_eq!(cues.len(), 1, "{cues:?}");
+    assert_eq!(cues[0].frame, 48_000);
+    assert_eq!(cues[0].sample_rate, RATE_48_000);
+}
+
+#[test]
+fn a_cue_point_of_44_100_hz_lands_on_a_deck_of_48_000_hz() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let (library_path, track_id) = library_with_track(dir.path());
+
+    // The cue point is set on a deck that runs at 44 100 Hz.
+    {
+        let mut state = studio_with_library(&library_path, track_id);
+        state.sample_rate = RATE_44_100;
+        state
+            .deck_mut(DECK_A)
+            .expect("the deck exists")
+            .position_frames = 44_100;
+
+        let _ = update(
+            &mut state,
+            DjMessage::HotCuePad {
+                deck: DECK_A,
+                slot: 0,
+            },
+        );
+    }
+
+    let cues = stored_cues(&library_path, track_id);
+    assert_eq!(cues[0].frame, 44_100);
+    assert_eq!(cues[0].sample_rate, RATE_44_100);
+
+    // The same track is loaded onto a deck that runs at 48 000 Hz: the
+    // cue point keeps its place in the music.
+    let mut state = studio_with_library(&library_path, track_id);
+    state.sample_rate = RATE_48_000;
+    let _ = state.load_track(DECK_A, loaded_track(track_id));
+
+    assert_eq!(state.deck(DECK_A).hot_cue(0), Some(48_000));
+}
+
+#[test]
+fn a_cue_point_of_48_000_hz_lands_on_a_deck_of_44_100_hz() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let (library_path, track_id) = library_with_track(dir.path());
+
+    {
+        let mut state = studio_with_library(&library_path, track_id);
+        state.sample_rate = RATE_48_000;
+        state
+            .deck_mut(DECK_A)
+            .expect("the deck exists")
+            .position_frames = 48_000;
+
+        let _ = update(
+            &mut state,
+            DjMessage::HotCuePad {
+                deck: DECK_A,
+                slot: 0,
+            },
+        );
+    }
+
+    let mut state = studio_with_library(&library_path, track_id);
+    state.sample_rate = RATE_44_100;
+    let _ = state.load_track(DECK_A, loaded_track(track_id));
+
+    assert_eq!(state.deck(DECK_A).hot_cue(0), Some(44_100));
+}
+
+// ---------------------------------------------------------------------------
+// The names and the colours of the pads
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_name_of_a_pad_is_stored_with_its_cue_point() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let (library_path, track_id) = library_with_track(dir.path());
+    let mut state = studio_with_library(&library_path, track_id);
+
+    state
+        .deck_mut(DECK_A)
+        .expect("the deck exists")
+        .position_frames = 4_096;
+
+    let _ = update(
+        &mut state,
+        DjMessage::HotCuePad {
+            deck: DECK_A,
+            slot: 3,
+        },
+    );
+    let _ = update(
+        &mut state,
+        DjMessage::SetHotCueLabel {
+            deck: DECK_A,
+            slot: 3,
+            label: Some("Drop".to_string()),
+        },
+    );
+
+    let cues = stored_cues(&library_path, track_id);
+    assert_eq!(cues.len(), 1, "{cues:?}");
+    assert_eq!(cues[0].label.as_deref(), Some("Drop"));
+    assert_eq!(state.deck(DECK_A).hot_cue_meta.label(3), Some("Drop"));
+}
+
+#[test]
+fn the_colour_of_a_pad_is_stored_with_its_cue_point() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let (library_path, track_id) = library_with_track(dir.path());
+    let mut state = studio_with_library(&library_path, track_id);
+
+    state
+        .deck_mut(DECK_A)
+        .expect("the deck exists")
+        .position_frames = 4_096;
+
+    let _ = update(
+        &mut state,
+        DjMessage::HotCuePad {
+            deck: DECK_A,
+            slot: 2,
+        },
+    );
+    let _ = update(
+        &mut state,
+        DjMessage::CycleHotCueColor {
+            deck: DECK_A,
+            slot: 2,
+        },
+    );
+
+    let cues = stored_cues(&library_path, track_id);
+    assert_eq!(cues.len(), 1, "{cues:?}");
+    assert_eq!(cues[0].color_slot, Some(0));
+    assert_eq!(state.deck(DECK_A).hot_cue_meta.color_slot(2), Some(0));
+}
+
+#[test]
+fn the_name_and_the_colour_of_a_pad_survive_a_reload() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let (library_path, track_id) = library_with_track(dir.path());
+
+    {
+        let mut state = studio_with_library(&library_path, track_id);
+        state
+            .deck_mut(DECK_A)
+            .expect("the deck exists")
+            .position_frames = 44_100;
+
+        let _ = update(
+            &mut state,
+            DjMessage::HotCuePad {
+                deck: DECK_A,
+                slot: 1,
+            },
+        );
+        let _ = update(
+            &mut state,
+            DjMessage::SetHotCueLabel {
+                deck: DECK_A,
+                slot: 1,
+                label: Some("Vocal".to_string()),
+            },
+        );
+        let _ = update(
+            &mut state,
+            DjMessage::CycleHotCueColor {
+                deck: DECK_A,
+                slot: 1,
+            },
+        );
+        let _ = update(
+            &mut state,
+            DjMessage::CycleHotCueColor {
+                deck: DECK_A,
+                slot: 1,
+            },
+        );
+    }
+
+    // The track is loaded again: the name and the colour of the pad come
+    // back with the cue point.
+    let mut state = studio_with_library(&library_path, track_id);
+    let _ = state.load_track(DECK_A, loaded_track(track_id));
+
+    assert_eq!(state.deck(DECK_A).hot_cue(1), Some(44_100));
+    assert_eq!(state.deck(DECK_A).hot_cue_meta.label(1), Some("Vocal"));
+    assert_eq!(state.deck(DECK_A).hot_cue_meta.color_slot(1), Some(1));
+}
+
+#[test]
+fn a_cleared_pad_loses_its_name_and_its_colour() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let (library_path, track_id) = library_with_track(dir.path());
+    let mut state = studio_with_library(&library_path, track_id);
+
+    state
+        .deck_mut(DECK_A)
+        .expect("the deck exists")
+        .position_frames = 4_096;
+
+    let _ = update(
+        &mut state,
+        DjMessage::HotCuePad {
+            deck: DECK_A,
+            slot: 0,
+        },
+    );
+    let _ = update(
+        &mut state,
+        DjMessage::SetHotCueLabel {
+            deck: DECK_A,
+            slot: 0,
+            label: Some("Intro".to_string()),
+        },
+    );
+    let _ = update(
+        &mut state,
+        DjMessage::CycleHotCueColor {
+            deck: DECK_A,
+            slot: 0,
+        },
+    );
+    let _ = update(
+        &mut state,
+        DjMessage::ClearHotCue {
+            deck: DECK_A,
+            slot: 0,
+        },
+    );
+
+    assert_eq!(state.deck(DECK_A).hot_cue_meta.label(0), None);
+    assert_eq!(state.deck(DECK_A).hot_cue_meta.color_slot(0), None);
+}
+
+#[test]
+fn the_name_of_a_pad_is_edited_in_the_deck() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let (library_path, track_id) = library_with_track(dir.path());
+    let mut state = studio_with_library(&library_path, track_id);
+
+    let _ = update(
+        &mut state,
+        DjMessage::EditHotCueLabel {
+            deck: DECK_A,
+            slot: 5,
+        },
+    );
+    assert_eq!(state.deck(DECK_A).hot_cue_meta.edited_slot(), Some(5));
+
+    let _ = update(
+        &mut state,
+        DjMessage::HotCueLabelChanged {
+            deck: DECK_A,
+            text: "Break".to_string(),
+        },
+    );
+    assert_eq!(state.deck(DECK_A).hot_cue_meta.edit_text(), Some("Break"));
+
+    // The same pad a second time stops the edit.
+    let _ = update(
+        &mut state,
+        DjMessage::EditHotCueLabel {
+            deck: DECK_A,
+            slot: 5,
+        },
+    );
+    assert_eq!(state.deck(DECK_A).hot_cue_meta.edited_slot(), None);
 }

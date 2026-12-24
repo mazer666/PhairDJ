@@ -232,6 +232,40 @@ pub enum DjMessage {
         /// The pad: 0 … 7.
         slot: u32,
     },
+    /// The name of a hot cue pad was set.
+    ///
+    /// An empty name takes the name of the pad away again.
+    SetHotCueLabel {
+        /// The deck.
+        deck: u32,
+        /// The pad: 0 … 7.
+        slot: u32,
+        /// The new name of the pad.
+        label: Option<String>,
+    },
+    /// The name of a hot cue pad is edited in the deck.
+    ///
+    /// The same pad a second time stops the edit.
+    EditHotCueLabel {
+        /// The deck.
+        deck: u32,
+        /// The pad: 0 … 7.
+        slot: u32,
+    },
+    /// The text of the name that is edited changed.
+    HotCueLabelChanged {
+        /// The deck.
+        deck: u32,
+        /// The new text of the name.
+        text: String,
+    },
+    /// The colour of a hot cue pad was switched to the next one.
+    CycleHotCueColor {
+        /// The deck.
+        deck: u32,
+        /// The pad: 0 … 7.
+        slot: u32,
+    },
     /// The size of the auto loop was chosen.
     ///
     /// Choosing the size the loop already runs in switches the loop off.

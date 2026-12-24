@@ -101,6 +101,10 @@ impl DjState {
 
         if let Some(deck_state) = self.deck_mut(deck) {
             deck_state.hot_cues[slot] = None;
+            // A pad without a cue point has no name and no colour of
+            // its own either.
+            deck_state.hot_cue_meta.set_label(slot, None);
+            deck_state.hot_cue_meta.set_color_slot(slot, None);
         }
 
         // The cue point of the pad leaves the library with the pad: the
@@ -158,6 +162,76 @@ impl DjState {
                 deck_state.position_frames = position;
             }
         }
+    }
+
+    /// Give a hot cue pad of a deck a name.
+    ///
+    /// The name belongs to the track, not to the session: the cue point
+    /// is stored again with the new name.
+    pub(super) fn set_hot_cue_label(&mut self, deck: u32, slot: u32, label: Option<String>) {
+        let Some(slot) = hot_cue_slot(slot) else {
+            return;
+        };
+
+        let name = label
+            .map(|label| label.trim().to_string())
+            .filter(|label| !label.is_empty());
+
+        if let Some(deck_state) = self.deck_mut(deck) {
+            deck_state.hot_cue_meta.set_label(slot, name.clone());
+            // The name is set, the edit of the name is over.
+            deck_state.hot_cue_meta.end_edit();
+        }
+
+        self.store_hot_cue_with_name(deck, slot);
+    }
+
+    /// Switch the colour of a hot cue pad to the next one.
+    ///
+    /// The colour belongs to the track as well: the cue point is stored
+    /// again with the new colour.
+    pub(super) fn cycle_hot_cue_color(&mut self, deck: u32, slot: u32) {
+        let Some(slot) = hot_cue_slot(slot) else {
+            return;
+        };
+
+        if let Some(deck_state) = self.deck_mut(deck) {
+            deck_state.hot_cue_meta.cycle_color(slot);
+        }
+
+        self.store_hot_cue_with_name(deck, slot);
+    }
+
+    /// Start the edit of the name of a hot cue pad, or stop it.
+    pub(super) fn edit_hot_cue_label(&mut self, deck: u32, slot: u32) {
+        let Some(slot) = hot_cue_slot(slot) else {
+            return;
+        };
+
+        if let Some(deck_state) = self.deck_mut(deck) {
+            let current = deck_state.hot_cue_meta.label(slot).map(str::to_string);
+            deck_state
+                .hot_cue_meta
+                .toggle_edit(slot, current.as_deref());
+        }
+    }
+
+    /// Change the text of the name that is being edited.
+    pub(super) fn change_hot_cue_label(&mut self, deck: u32, text: String) {
+        if let Some(deck_state) = self.deck_mut(deck) {
+            deck_state.hot_cue_meta.set_edit_text(text);
+        }
+    }
+
+    /// Store the cue point of a pad again, with its name and its colour.
+    ///
+    /// A pad without a cue point has nothing to store.
+    fn store_hot_cue_with_name(&mut self, deck: u32, slot: usize) {
+        let Some(frame) = self.deck(deck).hot_cue(slot) else {
+            return;
+        };
+
+        super::hot_cue_store::persist_hot_cue(self, deck, slot, frame);
     }
 }
 

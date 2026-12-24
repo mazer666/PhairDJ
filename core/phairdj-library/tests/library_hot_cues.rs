@@ -6,12 +6,13 @@
 //!
 //! The tests cover the migration to schema version 9, the round trip of
 //! the eight slots and the removal of the cue points when the track
-//! leaves the library.
+//! leaves the library.  The migration to schema version 10 — the sample
+//! rate and the colour of a cue point — is covered as well.
 
 use phairdj_core::TrackId;
 use phairdj_library::{
-    apply_v2, apply_v5, apply_v6, apply_v7, apply_v8, Library, Track, CURRENT_VERSION,
-    HOT_CUE_SLOTS, SCHEMA_V1, SCHEMA_V3,
+    apply_v2, apply_v5, apply_v6, apply_v7, apply_v8, apply_v9, Library, StoredHotCue, Track,
+    CURRENT_VERSION, DEFAULT_CUE_SAMPLE_RATE, HOT_CUE_SLOTS, SCHEMA_V1, SCHEMA_V3,
 };
 
 /// A database at version 8, written by the build before the hot cue
@@ -162,7 +163,7 @@ fn the_migration_to_version_nine_keeps_the_data_of_version_eight() {
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .expect("user version");
     assert_eq!(version, CURRENT_VERSION);
-    assert_eq!(CURRENT_VERSION, 9);
+    assert_eq!(CURRENT_VERSION, 10);
 }
 
 #[test]
@@ -217,7 +218,10 @@ fn a_hot_cue_point_survives_a_restart_of_the_library() {
         let track = Track::new_from_path("/music/song.flac");
         let track_id = library.insert_track(&track).expect("the track is stored");
         library
-            .set_hot_cue(track_id, 2, 44_100 * 30, Some("Drop"))
+            .set_hot_cue(
+                track_id,
+                &StoredHotCue::new(2, 44_100 * 30).with_label("Drop"),
+            )
             .expect("the cue point is stored");
         track_id
     };
@@ -246,7 +250,10 @@ fn the_eight_slots_of_a_track_hold_their_own_cue_point() {
 
     for slot in 0..HOT_CUE_SLOTS {
         library
-            .set_hot_cue(track_id, slot, 1_000 * (slot as u64 + 1), None)
+            .set_hot_cue(
+                track_id,
+                &StoredHotCue::new(slot, 1_000 * (slot as u64 + 1)),
+            )
             .expect("the cue point is stored");
     }
 
@@ -271,10 +278,10 @@ fn a_cue_point_that_is_stored_again_replaces_the_old_one() {
     let track_id = library.insert_track(&track).expect("the track is stored");
 
     library
-        .set_hot_cue(track_id, 0, 1_000, None)
+        .set_hot_cue(track_id, &StoredHotCue::new(0, 1_000))
         .expect("the cue point is stored");
     library
-        .set_hot_cue(track_id, 0, 2_000, Some("Intro"))
+        .set_hot_cue(track_id, &StoredHotCue::new(0, 2_000).with_label("Intro"))
         .expect("the cue point is stored again");
 
     let cues = library
@@ -296,7 +303,7 @@ fn a_cleared_cue_point_is_gone() {
     let track_id = library.insert_track(&track).expect("the track is stored");
 
     library
-        .set_hot_cue(track_id, 1, 1_000, None)
+        .set_hot_cue(track_id, &StoredHotCue::new(1, 1_000))
         .expect("the cue point is stored");
 
     assert!(library
@@ -325,7 +332,7 @@ fn a_slot_outside_of_the_eight_slots_is_refused() {
     let track_id = library.insert_track(&track).expect("the track is stored");
 
     let error = library
-        .set_hot_cue(track_id, HOT_CUE_SLOTS, 1_000, None)
+        .set_hot_cue(track_id, &StoredHotCue::new(HOT_CUE_SLOTS, 1_000))
         .expect_err("the slot must be refused");
     assert!(error.to_string().contains("slot"), "{error}");
 
@@ -350,7 +357,7 @@ fn the_cue_points_of_a_track_leave_the_library_with_the_track() {
     let track_id = library.insert_track(&track).expect("the track is stored");
 
     library
-        .set_hot_cue(track_id, 0, 1_000, None)
+        .set_hot_cue(track_id, &StoredHotCue::new(0, 1_000))
         .expect("the cue point is stored");
     assert_eq!(
         library
@@ -379,6 +386,105 @@ fn a_cue_point_of_a_track_the_library_does_not_know_is_refused() {
     let unknown = TrackId::new();
 
     library
-        .set_hot_cue(unknown, 0, 1_000, None)
+        .set_hot_cue(unknown, &StoredHotCue::new(0, 1_000))
         .expect_err("the cue point must be refused");
+}
+
+/// A database at version 9, written by the build before the sample rate
+/// and the colour of a cue point existed.
+///
+/// The database holds one track with two cue points: one with a name
+/// and one without.
+fn version_nine_database(path: &std::path::Path) -> TrackId {
+    let track_id = TrackId::parse("99999999-8888-7777-6666-555555555555").expect("the id");
+
+    let conn = rusqlite::Connection::open(path).expect("open");
+    conn.execute_batch(SCHEMA_V1).expect("schema v1");
+    apply_v2(&conn).expect("schema v2");
+    conn.execute_batch(SCHEMA_V3).expect("schema v3");
+    phairdj_library::apply_v4(&conn).expect("schema v4");
+    apply_v5(&conn).expect("schema v5");
+    apply_v6(&conn).expect("schema v6");
+    apply_v7(&conn).expect("schema v7");
+    apply_v8(&conn).expect("schema v8");
+    apply_v9(&conn).expect("schema v9");
+
+    conn.execute(
+        "INSERT INTO tracks (id, path, imported_at, analysis_state, stems_state)
+         VALUES (?,?,?,?,?)",
+        rusqlite::params![
+            track_id.to_string(),
+            "/music/v9.flac",
+            11_i64,
+            "done",
+            "pending",
+        ],
+    )
+    .expect("the track is inserted");
+
+    conn.execute(
+        "INSERT INTO track_hot_cues (track_id, slot, frame, label, updated_at)
+         VALUES (?,?,?,?,?)",
+        rusqlite::params![track_id.to_string(), 1_i64, 44_100_i64, Some("Drop"), 1_i64],
+    )
+    .expect("the cue point is inserted");
+
+    conn.execute(
+        "INSERT INTO track_hot_cues (track_id, slot, frame, label, updated_at)
+         VALUES (?,?,?,?,?)",
+        rusqlite::params![track_id.to_string(), 4_i64, 96_000_i64, None::<&str>, 1_i64],
+    )
+    .expect("the cue point is inserted");
+
+    conn.execute_batch(
+        "INSERT INTO schema_version (version) VALUES (9);
+         PRAGMA user_version = 9;",
+    )
+    .expect("version");
+
+    track_id
+}
+
+#[test]
+fn the_migration_to_version_ten_keeps_the_cue_points_of_version_nine() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let path = dir.path().join("library.db");
+    let track_id = version_nine_database(&path);
+
+    let library = Library::open(&path).expect("open");
+    let cues = library
+        .hot_cues_for_track(track_id)
+        .expect("the cue points are read");
+
+    assert_eq!(cues.len(), 2);
+    assert_eq!(cues[0].slot, 1);
+    assert_eq!(cues[0].frame, 44_100);
+    assert_eq!(cues[0].label.as_deref(), Some("Drop"));
+    assert_eq!(cues[0].sample_rate, DEFAULT_CUE_SAMPLE_RATE);
+    assert_eq!(cues[0].color_slot, None);
+    assert_eq!(cues[1].slot, 4);
+    assert_eq!(cues[1].frame, 96_000);
+    assert_eq!(cues[1].label, None);
+    assert_eq!(cues[1].sample_rate, DEFAULT_CUE_SAMPLE_RATE);
+    assert_eq!(cues[1].color_slot, None);
+}
+
+#[test]
+fn the_migration_to_version_ten_adds_the_columns_to_the_table_of_the_cue_points() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let path = dir.path().join("library.db");
+    version_nine_database(&path);
+
+    Library::open(&path).expect("open");
+
+    let conn = rusqlite::Connection::open(&path).expect("open");
+    let columns: Vec<String> = conn
+        .prepare("PRAGMA table_info(track_hot_cues)")
+        .expect("prepare")
+        .query_map([], |row| row.get::<_, String>(1))
+        .expect("query")
+        .collect::<rusqlite::Result<Vec<String>>>()
+        .expect("rows");
+    assert!(columns.contains(&"sample_rate".to_string()), "{columns:?}");
+    assert!(columns.contains(&"color_slot".to_string()), "{columns:?}");
 }
