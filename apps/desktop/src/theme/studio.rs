@@ -318,3 +318,48 @@ pub fn hot_cue_clear_style(
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Performance sampler
+// ---------------------------------------------------------------------------
+
+/// The style of a pad of the performance sampler.
+///
+/// A pad that sounds is filled with the accent of the sampler, so the
+/// DJ sees which pad is playing without reading a word.  A quiet pad
+/// keeps the outline of the accent and shows the name of its sample.
+pub fn sampler_pad_style(
+    color: Color,
+    playing: bool,
+) -> impl Fn(&Theme, button::Status) -> button::Style + 'static {
+    move |_theme, status| {
+        let (background, text_color) = if playing {
+            let background = match status {
+                button::Status::Active => color,
+                button::Status::Hovered => color,
+                button::Status::Pressed => color,
+                button::Status::Disabled => TOKENS.surface_raised,
+            };
+            (background, TOKENS.background)
+        } else {
+            let background = match status {
+                button::Status::Active => TOKENS.surface,
+                button::Status::Hovered => TOKENS.surface_hover,
+                button::Status::Pressed => TOKENS.surface_pressed,
+                button::Status::Disabled => TOKENS.surface,
+            };
+            (background, color)
+        };
+
+        button::Style {
+            background: Some(Background::Color(background)),
+            text_color,
+            border: Border {
+                color,
+                width: 1.0,
+                radius: iced::border::radius(6.0),
+            },
+            shadow: Shadow::default(),
+        }
+    }
+}

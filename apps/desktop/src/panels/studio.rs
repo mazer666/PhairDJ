@@ -25,10 +25,12 @@ use crate::waveform::MeterProgram;
 mod deck;
 mod macros;
 mod quick_library;
+mod sampler;
 
 use deck::deck_view;
 use macros::macro_strip;
 use quick_library::quick_library;
+use sampler::sampler_strip;
 
 /// The height of the level meters.
 const METER_HEIGHT: f32 = 12.0;
@@ -54,6 +56,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         engine_notice(state),
         decks,
         macro_strip(state),
+        sampler_strip(state),
         quick_library(state)
     ]
     .spacing(12)

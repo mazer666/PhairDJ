@@ -13,6 +13,7 @@ use std::time::Instant;
 use phairdj_midi::parse_event;
 
 use crate::dj::DjMessage;
+use crate::midi::binding::MidiBinding;
 use crate::midi::controls::{MidiControlMap, MidiTarget, SoftTakeover, TAKEOVER_TOLERANCE};
 use crate::midi::map::MidiMap;
 use crate::midi::{dj_message_for, takeover_targets_for, MidiHub};
@@ -479,4 +480,59 @@ fn the_hardware_may_not_jump_the_trim_of_the_software() {
     // hardware is ignored until it reaches the value of the software.
     assert!(!takeover.accepts(target, 0.2, 0.5));
     assert!(takeover.accepts(target, 0.5, 0.5));
+}
+
+// ---------------------------------------------------------------------------
+// The pads of the performance sampler
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_sampler_pad_is_triggered_by_a_note() {
+    let target = MidiTarget::SamplerPad { slot: 2 };
+
+    assert_eq!(target.label(), "Sampler pad 3");
+    assert!(!target.is_continuous());
+    assert_eq!(target.deck(), None);
+    assert_eq!(target.group(), crate::midi::controls::TargetGroup::Sampler);
+    assert!(matches!(
+        dj_message_for(&target, 0.0),
+        Some(DjMessage::TriggerSample { slot: 2 })
+    ));
+}
+
+#[test]
+fn every_pad_of_the_sampler_is_offered_to_the_user() {
+    let targets = MidiTarget::all();
+
+    for slot in 0..crate::dj::SAMPLER_SLOT_COUNT {
+        assert!(targets.contains(&MidiTarget::SamplerPad { slot: slot as u8 }));
+    }
+}
+
+#[test]
+fn a_sampler_pad_is_learned_from_a_note() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::SamplerPad { slot: 0 };
+
+    map.arm_learn(target);
+    let event = parse_event(&[0x90, 40, 0x7F]).expect("the packet is a note on");
+    let learned = map.learn_from_message(&event);
+
+    assert_eq!(
+        learned,
+        Some((
+            target,
+            MidiBinding::Note {
+                channel: 1,
+                note: 40
+            }
+        ))
+    );
+    assert_eq!(
+        map.controls().binding_for(target),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 40
+        })
+    );
 }

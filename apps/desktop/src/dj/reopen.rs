@@ -21,6 +21,10 @@
 //! the slip mode and the cue source.  A deck that played before plays
 //! again afterwards.
 //!
+//! The pads of the performance sampler are sent to the new engine as
+//! well: every pad that holds a file is loaded again, with its gain and
+//! with its loop.  A pad that held a sample before holds it afterwards.
+//!
 //! The state of the interface is not thrown away by the reopening: the
 //! session the user sees stays the session the user has.  Only the
 //! values that belong to the streams are replaced: the sample rate, the
@@ -113,6 +117,8 @@ impl DjState {
             for (index, deck) in decks.iter().enumerate() {
                 self.apply_deck_state(&engine, index as u32, deck, previous_rate, next_rate);
             }
+
+            self.apply_sampler_state(&engine);
         }
 
         let engine_ready = self.engine.is_some();
@@ -164,6 +170,56 @@ impl DjState {
         self.dispatched.push(EngineCommand::SetPanicMute {
             muted: mixer.panic_mute,
         });
+    }
+
+    /// Send the pads of the performance sampler to the new engine.
+    ///
+    /// The new engine knows nothing about the samples: every pad that
+    /// holds a file is loaded again, together with its gain and its
+    /// loop.  A pad that holds no file is left alone.
+    fn apply_sampler_state(&mut self, engine: &Arc<Engine>) {
+        for index in 0..SAMPLER_SLOT_COUNT {
+            let slot = index as u8;
+            let Some(path) = self.sampler.pads[index].path.clone() else {
+                continue;
+            };
+            let gain = self.sampler.pads[index].gain;
+            let loop_enabled = self.sampler.pads[index].loop_enabled;
+
+            match engine.load_sample(slot as u32, &path) {
+                Ok(()) => {
+                    self.dispatched.push(EngineCommand::LoadSample {
+                        slot,
+                        path: path.clone(),
+                    });
+
+                    match engine.set_sample_gain(slot as u32, gain) {
+                        Ok(()) => self
+                            .dispatched
+                            .push(EngineCommand::SetSampleGain { slot, gain }),
+                        Err(error) => self.errors.push(format!(
+                            "Pad {}: the gain could not be changed ({error}).",
+                            index + 1
+                        )),
+                    }
+
+                    match engine.set_sample_loop(slot as u32, loop_enabled) {
+                        Ok(()) => self.dispatched.push(EngineCommand::SetSampleLoop {
+                            slot,
+                            enabled: loop_enabled,
+                        }),
+                        Err(error) => self.errors.push(format!(
+                            "Pad {}: the loop could not be changed ({error}).",
+                            index + 1
+                        )),
+                    }
+                }
+                Err(error) => self.errors.push(format!(
+                    "Pad {}: the sample could not be loaded ({error}).",
+                    index + 1
+                )),
+            }
+        }
     }
 
     /// Send the state of a deck to the new engine.

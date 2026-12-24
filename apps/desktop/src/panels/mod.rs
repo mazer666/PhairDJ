@@ -12,6 +12,7 @@ pub mod library;
 pub mod library_manual_crates;
 pub mod library_smart_crates;
 pub mod lyrics;
+pub mod sampler_pads;
 pub mod settings;
 pub mod studio;
 pub mod takeover;

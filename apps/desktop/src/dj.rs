@@ -49,6 +49,9 @@ pub use messages::DjMessage;
 pub use nudge::BEATGRID_NUDGE_MS;
 pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
 pub use reopen::ReopenOutcome;
+pub use sampler::{
+    SamplerPadState, SamplerState, MAX_SAMPLE_GAIN, MIN_SAMPLE_GAIN, SAMPLER_SLOT_COUNT,
+};
 pub use slip::BEAT_ROLL_BEATS;
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
@@ -112,6 +115,8 @@ pub struct DjState {
     waveform_requests: [waveform::WaveformCell; 2],
     /// The mixer.
     mixer: MixerState,
+    /// The performance sampler: four pads of short samples.
+    sampler: SamplerState,
     /// The library database the beatgrids are read from and written to.
     library_path: Option<PathBuf>,
     /// The commands that were dispatched to the engine.
@@ -198,6 +203,7 @@ impl std::fmt::Debug for DjState {
             .field("buffer_size", &self.buffer_size)
             .field("decks", &self.decks)
             .field("mixer", &self.mixer)
+            .field("sampler", &self.sampler)
             .field("dispatched", &self.dispatched)
             .field("errors", &self.errors)
             .field("notice", &self.notice)
@@ -298,6 +304,14 @@ impl DjState {
     /// The state of the engine.
     pub fn status(&self) -> &EngineStatus {
         &self.status
+    }
+
+    /// The engine of the studio, when it runs.
+    ///
+    /// The answer is `None` on a machine without an audio device.
+    #[allow(dead_code)]
+    pub(super) fn engine(&self) -> Option<&Arc<Engine>> {
+        self.engine.as_ref()
     }
 
     /// The commands that were dispatched to the engine.
@@ -415,6 +429,10 @@ impl DjState {
     /// Called by the tick of the interface; it is the only place where
     /// the playhead and the level meters are refreshed.
     pub fn refresh(&mut self) {
+        // The pads of the sampler are read before the decks: a pad that
+        // still sounds is shown as long as the engine knows it.
+        self.refresh_sampler();
+
         let Some(engine) = self.engine.clone() else {
             return;
         };
@@ -487,6 +505,7 @@ mod phrase_store;
 mod phrases;
 mod pitch;
 mod reopen;
+mod sampler;
 mod slip;
 mod stems;
 mod sync;
@@ -535,6 +554,8 @@ mod phrase_store_tests;
 mod phrases_tests;
 #[cfg(test)]
 mod reopen_tests;
+#[cfg(test)]
+mod sampler_tests;
 #[cfg(test)]
 mod slip_tests;
 #[cfg(test)]

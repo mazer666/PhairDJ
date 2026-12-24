@@ -18,6 +18,7 @@ use phairdj_stems::StemPaths;
 use crate::analysis::TempoOutcome;
 
 use super::lyrics::LyricsOutcome;
+use super::sampler::SampleRequest;
 use super::waveform::WaveformRequest;
 use super::{EchoDivision, LoadedTrack, MixerMode};
 
@@ -506,6 +507,55 @@ pub enum DjMessage {
     ///
     /// The macro stays in the store; only the arming is gone.
     CancelArmedMacro,
+    /// A sample is loaded into a pad of the performance sampler.
+    ///
+    /// The pad is named by its number: 0 = pad 1 … 3 = pad 4.
+    LoadSample {
+        /// The pad the sample is loaded into.
+        slot: u8,
+        /// The file of the sample.
+        path: PathBuf,
+    },
+    /// The worker thread finished loading a sample into a pad.
+    ///
+    /// The pad is only filled when it still holds the file of the
+    /// request: a load that arrives after another file was loaded
+    /// changes nothing.
+    SampleLoaded {
+        /// The load the result belongs to.
+        request: SampleRequest,
+        /// The outcome of the load.
+        result: Result<(), String>,
+    },
+    /// A pad of the performance sampler is triggered.
+    TriggerSample {
+        /// The pad that is triggered.
+        slot: u8,
+    },
+    /// A pad of the performance sampler is stopped.
+    StopSample {
+        /// The pad that is stopped.
+        slot: u8,
+    },
+    /// The gain of a pad of the performance sampler was set.
+    SetSampleGain {
+        /// The pad the gain belongs to.
+        slot: u8,
+        /// The new linear gain, 0.0 … 2.0.
+        gain: f32,
+    },
+    /// The loop of a pad of the performance sampler was switched on or
+    /// off.
+    ToggleSampleLoop {
+        /// The pad the loop belongs to.
+        slot: u8,
+    },
+    /// The choke of a pad of the performance sampler was switched on or
+    /// off.
+    ToggleSampleChoke {
+        /// The pad the choke belongs to.
+        slot: u8,
+    },
     /// The clock of the interface ticked.
     Tick,
 }

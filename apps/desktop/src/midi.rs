@@ -277,6 +277,7 @@ pub fn dj_message_for(target: &MidiTarget, value: f32) -> Option<DjMessage> {
         MidiTarget::MasterGain => Some(DjMessage::SetMasterGain { value }),
         MidiTarget::CueMix => Some(DjMessage::SetCueMix(value)),
         MidiTarget::CueGain => Some(DjMessage::SetCueGain(value)),
+        MidiTarget::SamplerPad { slot } => Some(DjMessage::TriggerSample { slot: *slot }),
     }
 }
 

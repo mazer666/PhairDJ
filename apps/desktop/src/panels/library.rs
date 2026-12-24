@@ -49,6 +49,8 @@ const LOAD_A_WIDTH: f32 = 34.0;
 const LOAD_B_WIDTH: f32 = 34.0;
 /// The width of the button that adds the track to a crate.
 const CRATE_WIDTH: f32 = 58.0;
+/// The width of the column with the buttons of the sampler pads.
+const PAD_COLUMN_WIDTH: f32 = 116.0;
 
 /// The library panel.
 pub fn view(state: &AppState) -> Element<'_, Message> {
@@ -257,6 +259,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
             LOAD_A_WIDTH + LOAD_B_WIDTH + 8.0,
             TOKENS.text_muted
         ),
+        cell("Pads".to_string(), PAD_COLUMN_WIDTH, TOKENS.text_muted),
         cell("Crate".to_string(), CRATE_WIDTH, TOKENS.text_muted),
     ]
     .spacing(8);
@@ -288,6 +291,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
             ),
             badge_cell(track.analysis_state, STATE_WIDTH),
             load_cell(track),
+            crate::panels::sampler_pads::pad_buttons(&track.path),
             crate_cell(state, track),
         ]
         .spacing(8);

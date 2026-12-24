@@ -169,6 +169,15 @@ pub enum MidiTarget {
     CueMix,
     /// The gain of the cue bus of the mixer.
     CueGain,
+    /// A pad of the performance sampler.
+    ///
+    /// The target plays the sample of the pad from the beginning.  A pad
+    /// that chokes takes the sample away from the other pads of the
+    /// choke group before it sounds.
+    SamplerPad {
+        /// The pad: 0 = pad 1 … 3 = pad 4.
+        slot: u8,
+    },
 }
 
 impl MidiTarget {
@@ -207,6 +216,7 @@ impl MidiTarget {
             MidiTarget::MasterGain => "Master gain".to_string(),
             MidiTarget::CueMix => "Cue mix".to_string(),
             MidiTarget::CueGain => "Cue gain".to_string(),
+            MidiTarget::SamplerPad { slot } => format!("Sampler pad {}", *slot as usize + 1),
         }
     }
 
@@ -264,7 +274,8 @@ impl MidiTarget {
             MidiTarget::Crossfader
             | MidiTarget::MasterGain
             | MidiTarget::CueMix
-            | MidiTarget::CueGain => None,
+            | MidiTarget::CueGain
+            | MidiTarget::SamplerPad { .. } => None,
         }
     }
 
@@ -288,6 +299,7 @@ impl MidiTarget {
             | MidiTarget::SlipToggle { .. }
             | MidiTarget::BeatRoll { .. }
             | MidiTarget::FxMix { .. } => TargetGroup::CuesAndFx,
+            MidiTarget::SamplerPad { .. } => TargetGroup::Sampler,
             _ => match self.deck() {
                 Some(0) => TargetGroup::DeckA,
                 Some(1) => TargetGroup::DeckB,
@@ -345,6 +357,10 @@ impl MidiTarget {
             }
 
             targets.push(MidiTarget::FxMix { deck });
+        }
+
+        for slot in 0..crate::dj::SAMPLER_SLOT_COUNT {
+            targets.push(MidiTarget::SamplerPad { slot: slot as u8 });
         }
 
         targets
@@ -405,16 +421,19 @@ pub enum TargetGroup {
     /// key lock, the hot cue pads, the beat jumps, the four beat loop
     /// and the mix of the effect rack.
     CuesAndFx,
+    /// The pads of the performance sampler.
+    Sampler,
 }
 
 impl TargetGroup {
     /// The groups in the order the interface shows them.
-    pub fn all() -> [TargetGroup; 4] {
+    pub fn all() -> [TargetGroup; 5] {
         [
             TargetGroup::Mixer,
             TargetGroup::DeckA,
             TargetGroup::DeckB,
             TargetGroup::CuesAndFx,
+            TargetGroup::Sampler,
         ]
     }
 
@@ -425,6 +444,7 @@ impl TargetGroup {
             TargetGroup::DeckA => "Deck A",
             TargetGroup::DeckB => "Deck B",
             TargetGroup::CuesAndFx => "Cues & FX",
+            TargetGroup::Sampler => "Sampler",
         }
     }
 }

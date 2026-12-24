@@ -108,6 +108,7 @@ impl DjState {
             // Neither deck waits for a waveform yet.
             waveform_requests: [super::waveform::new_cell(), super::waveform::new_cell()],
             mixer: MixerState::new(),
+            sampler: super::sampler::SamplerState::default(),
             library_path: None,
             dispatched: Vec::new(),
             errors: Vec::new(),
@@ -168,6 +169,7 @@ impl DjState {
             phrases: [Vec::new(), Vec::new()],
             waveform_requests: [super::waveform::new_cell(), super::waveform::new_cell()],
             mixer: MixerState::new(),
+            sampler: super::sampler::SamplerState::default(),
             library_path: None,
             dispatched: Vec::new(),
             errors: Vec::new(),

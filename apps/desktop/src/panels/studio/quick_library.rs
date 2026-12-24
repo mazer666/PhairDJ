@@ -131,6 +131,9 @@ pub(super) fn quick_library(state: &AppState) -> Element<'_, Message> {
                 search,
                 crate::panels::library_smart_crates::crate_chips(state),
                 harmonic_filter_chip(state),
+                text("P1 … P4 load the file of a track into a pad of the sampler.")
+                    .size(10)
+                    .color(TOKENS.text_subtle),
             ]
             .spacing(6),
         )
@@ -184,6 +187,10 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
 
     let key = key_badge(track, fits_to_a_deck(state, track));
 
+    // The four buttons load the file of the track into a pad of the
+    // performance sampler.
+    let pads = crate::panels::sampler_pads::pad_buttons(&track.path);
+
     row![
         text(model::track_title(track))
             .size(12)
@@ -201,6 +208,7 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
         key,
         load_a,
         load_b,
+        pads,
     ]
     .spacing(8)
     .align_y(Alignment::Center)

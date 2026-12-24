@@ -230,4 +230,35 @@ pub enum EngineCommand {
         /// The cue device the settings named.
         cue_device: Option<String>,
     },
+    /// A sample was loaded into a pad of the performance sampler.
+    LoadSample {
+        /// The pad the sample was loaded into.
+        slot: u8,
+        /// The file that was loaded.
+        path: PathBuf,
+    },
+    /// A pad of the performance sampler was triggered.
+    TriggerSample {
+        /// The pad that was triggered.
+        slot: u8,
+    },
+    /// A pad of the performance sampler was stopped.
+    StopSample {
+        /// The pad that was stopped.
+        slot: u8,
+    },
+    /// The gain of a pad of the performance sampler was changed.
+    SetSampleGain {
+        /// The pad the gain belongs to.
+        slot: u8,
+        /// The new linear gain.
+        gain: f32,
+    },
+    /// The loop of a pad of the performance sampler was changed.
+    SetSampleLoop {
+        /// The pad the loop belongs to.
+        slot: u8,
+        /// True when the sample repeats.
+        enabled: bool,
+    },
 }

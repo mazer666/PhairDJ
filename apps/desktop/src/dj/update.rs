@@ -8,6 +8,7 @@
 //! in one go.
 
 use super::auto_gain;
+use super::sampler;
 use super::stems;
 use super::*;
 
@@ -269,6 +270,31 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         }
         DjMessage::CancelArmedMacro => {
             state.cancel_armed_macro();
+            Task::none()
+        }
+        DjMessage::LoadSample { slot, path } => state.load_sample(slot, path),
+        DjMessage::SampleLoaded { request, result } => {
+            sampler::apply_sample_loaded(state, request, result);
+            Task::none()
+        }
+        DjMessage::TriggerSample { slot } => {
+            state.trigger_sample(slot);
+            Task::none()
+        }
+        DjMessage::StopSample { slot } => {
+            state.stop_sample(slot);
+            Task::none()
+        }
+        DjMessage::SetSampleGain { slot, gain } => {
+            state.set_sample_gain(slot, gain);
+            Task::none()
+        }
+        DjMessage::ToggleSampleLoop { slot } => {
+            state.toggle_sample_loop(slot);
+            Task::none()
+        }
+        DjMessage::ToggleSampleChoke { slot } => {
+            state.toggle_sample_choke(slot);
             Task::none()
         }
         DjMessage::Tick => {

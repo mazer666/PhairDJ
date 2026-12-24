@@ -547,7 +547,8 @@ fn every_target_of_the_studio_is_in_the_list() {
     sorted.dedup();
     assert_eq!(sorted.len(), all.len(), "a target stands twice in the list");
 
-    // Two decks with eight controls, four mixer controls and the
-    // performance controls of both decks.
-    assert_eq!(all.len(), 64);
+    // Two decks with eight controls, four mixer controls, the
+    // performance controls of both decks and the four pads of the
+    // performance sampler.
+    assert_eq!(all.len(), 68);
 }
