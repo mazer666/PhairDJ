@@ -32,7 +32,11 @@ pub const NO_LOCAL_LYRICS_NOTICE: &str = "No local lyrics (.lrc / .txt) found";
 /// The pads are numbered from zero to seven; the pad of the number zero
 /// is the first pad of the interface.  The engine holds eight cue points
 /// per deck, so the eight pads have a slot of their own each.
-pub const HOT_CUE_SLOTS: usize = 8;
+///
+/// The number comes from the library, which is the layer that stores
+/// the cue points: the studio and the library cannot disagree about the
+/// number of the pads.
+pub const HOT_CUE_SLOTS: usize = phairdj_library::HOT_CUE_SLOTS as usize;
 
 /// The number of separated stems of a deck.
 ///

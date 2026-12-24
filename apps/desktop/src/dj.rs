@@ -505,6 +505,7 @@ mod content_id;
 mod engine_status;
 mod fx;
 mod handles;
+mod hot_cue_store;
 mod hot_cues;
 mod key_lock;
 mod loaded_track;
@@ -549,6 +550,8 @@ mod cue_tests;
 mod fx_mix_tests;
 #[cfg(test)]
 mod fx_tests;
+#[cfg(test)]
+mod hot_cue_store_tests;
 #[cfg(test)]
 mod hot_cue_tests;
 #[cfg(test)]

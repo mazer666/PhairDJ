@@ -115,6 +115,11 @@ impl DjState {
         // pills of the phrase strip do not wait for the waveform.
         super::phrase_store::rehydrate_phrases(self, deck, &track);
 
+        // The hot cue points of the track belong to the track: they are
+        // read from the library and given to the engine, so the pads
+        // show their cue points at once (DECK-003).
+        super::hot_cue_store::rehydrate_hot_cues(self, deck, &track);
+
         // The waveform the library already holds is shown at once: the
         // deck does not wait for another round of decoding.  A cache
         // that the studio can draw is the whole waveform of the track,

@@ -102,6 +102,10 @@ impl DjState {
         if let Some(deck_state) = self.deck_mut(deck) {
             deck_state.hot_cues[slot] = None;
         }
+
+        // The cue point of the pad leaves the library with the pad: the
+        // track does not keep a cue point the user threw away (DECK-003).
+        super::hot_cue_store::clear_stored_hot_cue(self, deck, slot);
     }
 
     /// Store the playhead of a deck as the cue point of a hot cue pad.
@@ -126,6 +130,10 @@ impl DjState {
         if let Some(deck_state) = self.deck_mut(deck) {
             deck_state.hot_cues[slot] = Some(frame);
         }
+
+        // The cue point of the pad is stored with the track: the pads
+        // show it again when the track is loaded (DECK-003).
+        super::hot_cue_store::persist_hot_cue(self, deck, slot, frame);
     }
 
     /// Jump a deck to the cue point of a hot cue pad.

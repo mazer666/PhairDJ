@@ -106,7 +106,7 @@ ALTER TABLE tracks ADD COLUMN true_peak_dbfs REAL;
 "#;
 
 /// Schema version this build of `phairdj-library` writes and reads.
-pub const CURRENT_VERSION: i64 = 8;
+pub const CURRENT_VERSION: i64 = 9;
 
 /// Columns selected for a `Track`, in the order `Track::from_row` expects.
 pub const TRACK_COLUMNS: &str = "id, path, rel_path, title, artist, album,      duration_ms, bpm, key, imported_at, analyzed_at, analysis_state, stems_state,      content_hash, file_size_bytes, file_mtime_ms, notes,      loudness_lufs, peak_dbfs, true_peak_dbfs";

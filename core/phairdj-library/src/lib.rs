@@ -49,6 +49,13 @@
 //!   - The cache carries the hash of the content it was computed from.
 //!     A file that changed invalidates the cache on its own.
 //!
+//! Hot cue points (schema version 9, DECK-003):
+//!   - The eight cue points of a track are stored with the track: a
+//!     track that is loaded again shows its cue points, and the engine
+//!     gets them back so the deck jumps to them.
+//!   - The cue points of a track leave the library with the track: no
+//!     dangling cue point is left behind.
+//!
 //! The cache of the library:
 //!   - The numbers of the cache are readable: the waveforms with their
 //!     exact size, the phrases and the beatgrids.
@@ -62,6 +69,7 @@ pub mod camelot;
 pub mod connect;
 pub mod glob;
 pub mod hash;
+pub mod hot_cues;
 pub mod import;
 pub mod maintenance;
 pub mod manual_crates;
@@ -72,12 +80,14 @@ pub mod schema;
 pub mod search;
 pub mod smart_crates;
 pub mod smart_crates_store;
+pub(crate) mod timestamp;
 pub mod waveforms;
 
 pub use beatgrid::BeatgridRecord;
 pub use cache::LibraryCacheStats;
 pub use camelot::{CamelotKey, CamelotLetter};
 pub use connect::{Library, LibraryError};
+pub use hot_cues::{apply_v9, StoredHotCue, HOT_CUE_SLOTS, SCHEMA_V9};
 pub use import::{
     import_file, scan_folder, scan_folder_with_defaults, ImportOutcome, ScanOptions, ScanReport,
 };

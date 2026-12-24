@@ -37,6 +37,9 @@ pub enum LibraryError {
     #[error("invalid waveform: {detail}")]
     InvalidWaveform { detail: String },
 
+    #[error("invalid hot cue: {detail}")]
+    InvalidHotCue { detail: String },
+
     #[error(transparent)]
     Schema(#[from] SchemaError),
 }
