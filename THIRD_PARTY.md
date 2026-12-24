@@ -36,9 +36,11 @@ The machine-enforced part of these rules is `deny.toml` plus the CI jobs
 - **Version** — the version resolved in the `Cargo.lock` of the repository.
   When a version is not pinned in the lock file (a system library or a model),
   the upstream version is named.
-- **Licence** — the licence declared in the manifest of the component.
-  Components marked *(declared)* could not be read from a local manifest
-  during the offline documentation pass that wrote this file; the licence gate
+- **Used by** — the workspace crates that declare the dependency in their
+  manifest. A crate marked *(transitive)* pulls the dependency in through
+  another crate and does not name it itself.
+- **Licence** — the licence declared in the manifest of the component, read
+  from the local copy of the crate in the cargo registry. The licence gate
   (`make licenses`) is the authoritative confirmation and must be green
   before a release.
 - Nothing in this file is a licence approval. The approval is the result of
@@ -52,31 +54,50 @@ The machine-enforced part of these rules is `deny.toml` plus the CI jobs
 | Crate | Used by | Purpose | Licence | Version |
 |---|---|---|---|---|
 | `iced` | `apps/desktop` | The user interface toolkit (plain Rust, no web view) | MIT | 0.13.1 |
-| `tiny-skia` | `iced` (transitive) | Software rendering backend, so that the desktop shell builds without a GPU stack | BSD-3-Clause | 0.11.4 |
-| `winit` | `iced` (transitive) | Window and input handling | Apache-2.0 | 0.30.13 |
-| `cosmic-text` | `iced` (transitive) | Text shaping and layout | MIT OR Apache-2.0 | 0.12.1 |
-| `rusqlite` | `core/phairdj-library` | The local library database (bundled SQLite) | MIT | 0.32.1 |
-| `serde`, `serde_json` | all layers | Serialisation of settings, library rows, and macros | MIT OR Apache-2.0 | 1.0.228 / 1.0.149 |
-| `toml` | `core/phairdj-core` | Reading `config/defaults.toml` and the user settings | MIT OR Apache-2.0 | 0.8.2 |
-| `thiserror` | all layers | Deriving the error types of the project | MIT OR Apache-2.0 | 1.0.69 |
-| `anyhow` | `apps/desktop` | Error context at the application boundary | MIT OR Apache-2.0 *(declared)* | 1.0.102 |
-| `tracing`, `tracing-subscriber` | all layers | Diagnostics to the console | MIT | 0.1.44 / 0.3.23 |
-| `uuid` | `core/phairdj-core`, `core/phairdj-library`, `engines/phairdj-stems` | Stable identifiers for tracks and jobs | Apache-2.0 OR MIT | 1.23.1 |
+| `tiny-skia` | `iced` *(transitive)* | Software rendering backend, so that the desktop shell builds without a GPU stack | BSD-3-Clause | 0.11.4 |
+| `winit` | `iced` *(transitive)* | Window and input handling | Apache-2.0 | 0.30.13 |
+| `cosmic-text` | `iced` *(transitive)* | Text shaping and layout | MIT OR Apache-2.0 | 0.12.1 |
+| `rusqlite` | `core/phairdj-library` | The local library database (bundled SQLite) | MIT | 0.44.0 |
+| `serde` | every crate of the workspace | Serialisation of settings, library rows and macros | MIT OR Apache-2.0 | 1.0.230 |
+| `serde_json` | `core/phairdj-core`, `core/phairdj-macros`, `core/phairdj-library` *(declared, not used yet)* | The JSON documents of the settings and of the macro store | MIT OR Apache-2.0 | 1.0.157 |
+| `toml` | `core/phairdj-core` | Reading `config/defaults.toml` and the user settings | MIT OR Apache-2.0 | 0.8.23 |
+| `thiserror` | `core/phairdj-core`, `core/phairdj-library`, `core/phairdj-macros`, `engines/phairdj-audio`, `engines/phairdj-stems`, `formats/phairdj-lyrics`, `platform/phairdj-plugins` | Deriving the error types of the project | MIT OR Apache-2.0 | 1.0.69 |
+| `tracing` | every crate of the workspace | Diagnostics to the console | MIT | 0.1.45 |
+| `tracing-subscriber` | `apps/desktop` | The log subscriber of the shell | MIT | 0.3.24 |
+| `uuid` | `core/phairdj-core`, `core/phairdj-library`, `core/phairdj-macros`, `engines/phairdj-stems` | Stable identifiers for tracks, analysis jobs and recorded macros | Apache-2.0 OR MIT | 1.29.3 |
 | `directories` | `core/phairdj-core`, `engines/phairdj-stems` | Locating the application data directory per platform | MIT OR Apache-2.0 | 5.0.1 |
-| `dirs` | `engines/phairdj-stems` | User directory lookup (kept next to `directories` during the migration) | MIT OR Apache-2.0 *(declared)* | 5.0.1 |
-| `tokio` | `engines/phairdj-midi`, `engines/phairdj-stems` | The asynchronous runtime for the non-realtime tasks | MIT *(declared)* | 1.52.2 |
-| `async-broadcast` | `engines/phairdj-stems` | Fan-out of the progress events of the analysis jobs | MIT OR Apache-2.0 *(declared)* | 0.7.2 |
-| `num_cpus` | `engines/phairdj-stems` | Sizing the analysis job pool | MIT OR Apache-2.0 *(declared)* | 1.17.0 |
-| `futures`, `futures-util` | `engines/phairdj-stems` | Stream handling for the model download | MIT OR Apache-2.0 | 0.3.32 |
-| `reqwest` | `engines/phairdj-stems` | The HTTP client for the model download | MIT OR Apache-2.0 *(declared)* | 0.12.28 |
-| `midir` | `engines/phairdj-midi` | MIDI input/output on the supported platforms | MIT *(declared)* | 0.10.4 |
-| `symphonia` | `engines/phairdj-stems` | Decoding of the audio formats for the analysis | BSD-3-Clause *(declared)* | 0.5.5 |
-| `hound` | `engines/phairdj-stems` | Reading and writing the PCM/WAV files of the stem cache | MIT OR Apache-2.0 *(declared)* | 3.5.1 |
-| `ort` | `engines/phairdj-stems` | The ONNX Runtime binding for the portable inference path | MIT *(declared)* | 2.0.0-rc.12 |
-| `ndarray` | `engines/phairdj-stems` | The tensor type of the inference backend | MIT OR Apache-2.0 *(declared)* | 0.17.2 |
-| `mlx-rs` | `engines/phairdj-stems` (macOS / Apple Silicon only) | The Rust binding of the Apple MLX framework | MIT *(declared)* | 0.25.3 |
-| `criterion` | `engines/phairdj-audio` (dev) | The benchmark harness of the latency measurement | MIT OR Apache-2.0 *(declared)* | 0.5.1 |
-| `tempfile` | several crates (dev) | Temporary directories in the tests | MIT OR Apache-2.0 *(declared)* | 3.27.0 |
+| `dirs-sys` | `directories` *(transitive)* | The platform directory lookup used by `directories` | MIT OR Apache-2.0 | 0.4.1 |
+| `tokio` | `engines/phairdj-stems` | The asynchronous runtime for the non-realtime tasks | MIT | 1.55.0 |
+| `async-broadcast` | `engines/phairdj-stems` | Fan-out of the progress events of the analysis jobs | MIT OR Apache-2.0 | 0.7.2 |
+| `num_cpus` | `engines/phairdj-stems` | Sizing the analysis job pool | MIT OR Apache-2.0 | 1.17.0 |
+| `futures-util` | `engines/phairdj-stems` | Stream handling for the model download | MIT OR Apache-2.0 | 0.3.34 |
+| `futures` | `async-broadcast`, `reqwest` *(transitive)* | The stream and executor traits behind the async stack | MIT OR Apache-2.0 | 0.3.34 |
+| `reqwest` | `engines/phairdj-stems` | The HTTP client for the model download | MIT OR Apache-2.0 | 0.12.28 |
+| `midir` | `engines/phairdj-midi` | MIDI input/output on the supported platforms | MIT | 0.10.4 |
+| `symphonia` | `engines/phairdj-stems` | Decoding of the audio formats for the analysis | MPL-2.0 | 0.5.5 |
+| `hound` | `engines/phairdj-stems`, `core/phairdj-library` *(dev)* | Reading and writing the PCM/WAV files of the stem cache | Apache-2.0 | 3.5.1 |
+| `ort` | `engines/phairdj-stems` | The ONNX Runtime binding for the portable inference path | MIT OR Apache-2.0 | 2.0.0-rc.12 |
+| `ndarray` | `engines/phairdj-stems` | The tensor type of the inference backend | MIT OR Apache-2.0 | 0.17.2 |
+| `mlx-rs` | `engines/phairdj-stems` (macOS / Apple Silicon only) | The Rust binding of the Apple MLX framework | MIT OR Apache-2.0 | 0.25.3 |
+| `criterion` | `engines/phairdj-audio` *(dev)* | The benchmark harness of the latency measurement | Apache-2.0 OR MIT | 0.5.1 |
+| `tempfile` | several crates *(dev)* | Temporary directories in the tests | MIT OR Apache-2.0 | 3.27.0 |
+
+**Notes on the identifiers**
+
+- `uuid` is a direct dependency of the four crates that mint identifiers:
+  `core/phairdj-core` (the `TrackId` type), `core/phairdj-library` (the rows
+  of the database), `core/phairdj-macros` (the identity of a recorded macro,
+  in `core/phairdj-macros/src/recorder.rs`) and `engines/phairdj-stems` (the
+  identity of an analysis job). `apps/desktop` does **not** depend on `uuid`
+  itself: it receives the identifiers through the value types of
+  `core/phairdj-core`, so the shell never builds an identifier of its own.
+- `serde_json` is used where a JSON document is written or read — the JSON
+  schema check of the settings (`core/phairdj-core/src/config/schema.rs`)
+  and the document of a macro (`core/phairdj-macros/src/document.rs`,
+  `core/phairdj-macros/src/store.rs`). `core/phairdj-library` declares the
+  dependency in its manifest but does not use it yet; the crate serialises
+  through `serde` alone. The other crates of the workspace serialise
+  through `serde` only.
 
 **Vendored component**
 

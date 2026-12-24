@@ -15,6 +15,29 @@ file, this document is changed in the same commit.
 
 ---
 
+## The map of the repository
+
+This map only says where the code lives. The rules of the layering, the
+threading model and the latency budget live in `ARCHITECTURE.md` and in
+`docs/adr/`; they are not repeated here.
+
+| Layer | Crate | What it holds |
+|---|---|---|
+| `core/` | `phairdj-core` | the shared vocabulary: the identifiers, the settings model, the error hierarchy |
+| `core/` | `phairdj-library` | the local library database: the schema, the import, the search, the beatgrid |
+| `core/` | `phairdj-macros` | the transition macros: the recording, the replay, the store |
+| `formats/` | `phairdj-lyrics` | the lyrics formats: LRC and the forced-alignment data |
+| `engines/` | `phairdj-audio` | the safe Rust façade over the native C++ engine in `engines/phairdj-audio/native/` |
+| `engines/` | `phairdj-midi` | the MIDI devices, the raw-byte parser and the mapping |
+| `engines/` | `phairdj-stems` | the local stem separation: the backends, the job queue, the cache |
+| `platform/` | `phairdj-plugins` | the plugin hosts: CLAP, JavaScript and the MCP bridge |
+| `apps/` | `phairdj-desktop` | the desktop shell (iced): the panels and the DJ studio |
+
+The dependency direction is `core` → `formats` → `engines` → `platform` →
+`apps`; the structural gate `scripts/validate-repo.sh` enforces it.
+
+---
+
 ## I want to change a default setting, limit, or threshold
 
 **Where**
@@ -25,7 +48,16 @@ file, this document is changed in the same commit.
   (`Settings`, `AudioSettings`, `LibrarySettings`, `StemsSettings`,
   `LyricsSettings`, `UiSettings`, `NetworkSettings`) and the merge of
   user overrides
-- the settings UI in `apps/desktop/src/main.rs` — only the presentation
+- `core/phairdj-core/src/config/` — the directory lookup and the
+  diagnostics of the resolved paths
+- `core/phairdj-macros/src/config.rs` — the thresholds that belong to the
+  macro crate alone (the schema has no `macros` section yet); this module
+  is the only place where they are named
+- `apps/desktop/src/panels/settings.rs` — the presentation of the settings
+- `apps/desktop/src/app/settings_apply.rs` — the settings that take effect
+  without a restart of the shell
+- `apps/desktop/src/app/boot.rs` — the start-up that resolves the settings
+  and the directories
 
 **Mandatory steps**
 
@@ -49,13 +81,37 @@ changed as well)
 - `config/defaults.toml` → `[audio] sample_rate`, `[audio] buffer_size`
 - `engines/phairdj-audio/native/src/portaudio_backend.cpp` — device and
   buffer handling
+- `engines/phairdj-audio/native/src/portaudio_runtime.cpp` — the
+  process-wide owner of the PortAudio library
 - `engines/phairdj-audio/native/src/engine.cpp` — the audio callback and the
   ring buffer wiring
+- `engines/phairdj-audio/native/src/dsp.cpp` — the sample-rate conversion
+  and the filter primitives
+- `engines/phairdj-audio/native/src/deck_chain.cpp` — the signal chain of
+  one deck (deck, EQ, effects, pitch)
+- `engines/phairdj-audio/native/src/mixer.cpp` — the mixer and the
+  crossfader
+- `engines/phairdj-audio/native/src/limiter.cpp` — the limiter at the end
+  of the master chain
+- `engines/phairdj-audio/native/src/time_stretch.cpp` — the time stretching
+  behind the pitch fader
+- `engines/phairdj-audio/native/src/fx.cpp` — the tempo-synced effects
 - `engines/phairdj-audio/native/include/phairdj_engine.h` — the C interface
 - `engines/phairdj-audio/src/ffi.rs` — the raw bindings that mirror the
   header
 - `engines/phairdj-audio/src/lib.rs` — `EngineConfig`, `Engine` façade
+- `engines/phairdj-audio/src/types.rs` — the public value types of the
+  bridge
+- `engines/phairdj-audio/src/mixer.rs` — the mixer controls of the façade
+- `engines/phairdj-audio/src/devices.rs` — the enumeration and the selection
+  of the output devices
+- `engines/phairdj-audio/src/tempo.rs` — the key lock (master tempo)
+- `engines/phairdj-audio/src/fx.rs` — the effect controls of the façade
+- `engines/phairdj-audio/src/cue.rs` — the cue bus
 - `engines/phairdj-audio/benches/latency.rs` — the benchmark harness
+- `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
+  studio, built from the settings
+- `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
 
 **Mandatory steps**
 
@@ -110,10 +166,74 @@ a latency measurement on the reference machine
 
 **Where**
 
-- `apps/desktop/src/main.rs` — the iced application, its `Message` enum and
-  its `view`
-- `apps/desktop/src/theme.rs` — the colour tokens and the widget styles of
-  the interface; no colour is named outside this module
+- `apps/desktop/src/main.rs` — the iced application, the window settings and
+  the module tree of the shell
+- `apps/desktop/src/view.rs` — the layout of the window
+- `apps/desktop/src/app.rs` and `apps/desktop/src/app/` — the state of the
+  shell and its behaviour: `apps/desktop/src/app/boot.rs` (start-up),
+  `apps/desktop/src/app/io.rs` (reads and writes),
+  `apps/desktop/src/app/hotkeys.rs` (the shortcuts),
+  `apps/desktop/src/app/drop.rs` (a dropped file),
+  `apps/desktop/src/app/midi.rs` (the events of the controller),
+  `apps/desktop/src/app/library_filter.rs`,
+  `apps/desktop/src/app/settings_apply.rs`,
+  `apps/desktop/src/app/audio_devices.rs`,
+  `apps/desktop/src/app/analysis.rs`,
+  `apps/desktop/src/app/paths.rs` (where the shipped configuration files are
+  looked up), `apps/desktop/src/app/report.rs` (the diagnostic report)
+- `apps/desktop/src/model.rs` — the pure part of the shell (the sorting and
+  the formatting of the track list)
+- `apps/desktop/src/theme.rs`, `apps/desktop/src/theme/tokens.rs` and
+  `apps/desktop/src/theme/studio.rs` — the colour tokens and the widget
+  styles of the interface; no colour is named outside this module
+- `apps/desktop/src/panels/library.rs` — the track list, the search field and
+  the import
+- `apps/desktop/src/panels/settings.rs` — the resolved paths and the music
+  root editor
+- `apps/desktop/src/panels/diagnostics.rs` — the state of the application
+- `apps/desktop/src/panels/mod.rs` — the list of the panels
+- `apps/desktop/src/panels/studio.rs` — the DJ studio panel
+- `apps/desktop/src/panels/studio/deck.rs` — one deck of the studio
+- `apps/desktop/src/panels/studio/deck/fx.rs`,
+  `apps/desktop/src/panels/studio/deck/hot_cues.rs`,
+  `apps/desktop/src/panels/studio/deck/loops.rs` and
+  `apps/desktop/src/panels/studio/deck/mixer.rs` — the effect rack, the cue
+  pads, the auto loop and the mixer strip of a deck
+- `apps/desktop/src/panels/studio/macros.rs` — the strip of the transition
+  macros
+- `apps/desktop/src/panels/studio/quick_library.rs` — the compact library of
+  the studio
+- `apps/desktop/src/dj.rs` — the studio: two decks and the mixer, driven by
+  the real engine
+- `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
+  studio
+- `apps/desktop/src/dj/beatgrid.rs` — the beatgrid of a deck
+- `apps/desktop/src/dj/constructors.rs` — the ways a studio comes into being
+- `apps/desktop/src/dj/fx.rs` — the effects of a deck
+- `apps/desktop/src/dj/handles.rs` — what every message of the studio does
+- `apps/desktop/src/dj/hot_cues.rs` — the four hot cue pads of a deck
+- `apps/desktop/src/dj/key_lock.rs` — the key lock (master tempo) of a deck
+- `apps/desktop/src/dj/loops.rs` — the auto loop of a deck and its sizes
+- `apps/desktop/src/dj/macro_controls.rs` — the controls a macro drives
+- `apps/desktop/src/dj/macros.rs` — the transition macros of the studio
+- `apps/desktop/src/dj/messages.rs` — the messages of the studio and the
+  commands it sends
+- `apps/desktop/src/dj/pitch.rs` — the range of the tempo fader of a deck
+- `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
+- `apps/desktop/src/dj/stems.rs` — the separated stems of a deck
+- `apps/desktop/src/dj/sync.rs` — the continuous sync lock between the two
+  decks
+- `apps/desktop/src/dj/types.rs` — the values the studio hands around
+- `apps/desktop/src/dj/waveform.rs` — the waveform of a deck
+- `apps/desktop/src/platter.rs` — the jog wheel of a deck
+- `apps/desktop/src/waveform.rs` — the waveform of a deck and the peak
+  meters
+- `apps/desktop/src/phase_waveform.rs` — the zoomed waveform strip of the
+  two decks
+- `apps/desktop/src/camelot.rs` — the Camelot wheel and the harmonic fit
+- `apps/desktop/src/midi.rs` — the MIDI hub of the shell
+- `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
+- `apps/desktop/src/drop.rs` — the audio files the user drops on the window
 - `core/phairdj-core/src/types.rs` — shared value types that the interface
   uses (identifier types, normalised values)
 - `config/keymap.toml` — the keyboard and controller bindings
@@ -137,13 +257,132 @@ accessibility review
 
 ---
 
+## I want to change the behaviour of a deck or of the studio
+
+**Where**
+
+- `apps/desktop/src/dj/beatgrid.rs` — the beatgrid of a deck and the phase
+  alignment
+- `apps/desktop/src/dj/hot_cues.rs` — the four hot cue pads of a deck
+- `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes
+- `apps/desktop/src/dj/key_lock.rs` — the key lock (master tempo)
+- `apps/desktop/src/dj/sync.rs` — the continuous sync lock between the two
+  decks
+- `apps/desktop/src/dj/pitch.rs` — the range of the pitch fader
+- `apps/desktop/src/dj/fx.rs` — the effect controls of a deck
+- `apps/desktop/src/dj/stems.rs` — the stem mixer of a deck
+- `apps/desktop/src/dj/macros.rs` and `apps/desktop/src/dj/macro_controls.rs`
+  — the recording and the firing of the transition macros
+- `apps/desktop/src/dj/handles.rs` — what every message of the studio does
+- `engines/phairdj-audio/src/tempo.rs` — the key lock in the engine
+- `engines/phairdj-audio/src/fx.rs` — the effect controls of the façade
+- `engines/phairdj-audio/src/cue.rs` — the cue bus of the engine
+- `engines/phairdj-audio/src/mixer.rs` — the mixer controls of the façade
+- `engines/phairdj-audio/native/src/deck_chain.cpp` — the signal chain of
+  one deck
+- `engines/phairdj-audio/native/src/time_stretch.cpp` — the time stretching
+  behind the pitch fader
+- `engines/phairdj-audio/native/src/fx.cpp` — the effects of the native
+  engine
+- `engines/phairdj-audio/native/src/mixer.cpp` — the mixer and the
+  crossfader of the native engine
+
+**Mandatory steps**
+
+1. The studio drives the real engine. Every control change is forwarded to
+   `engines/phairdj-audio`; a value that exists only in the user interface
+   is a defect (`QUALITY.md`, section 1).
+2. The position of a cue point and of a loop comes from the engine and
+   stays sample-accurate; it is never estimated in the interface.
+3. The key lock and the sync lock live in the engine. The user interface
+   shows their state, it does not implement them.
+4. Keep the decision logic separable from the engine call, so that the
+   behaviour can be tested without an audio device.
+
+**Gates**
+
+`make ci-rust` · `make test-native` for a change in the native engine · a
+walkthrough with a real audio device and a second pair of ears
+
+---
+
+## I want to change the transition macros
+
+**Where**
+
+- `core/phairdj-macros/src/recorder.rs` — the recording of the control
+  changes of the user
+- `core/phairdj-macros/src/replay.rs` — the beat-anchored replay
+- `core/phairdj-macros/src/document.rs` — the JSON document of a macro
+- `core/phairdj-macros/src/store.rs` — the portable store of the macros
+- `core/phairdj-macros/src/config.rs` — the thresholds and the schema
+  version of the macro crate
+- `apps/desktop/src/dj/macros.rs` — the recording and the firing in the
+  studio
+- `apps/desktop/src/dj/macro_controls.rs` — the controls that a macro drives
+- `apps/desktop/src/panels/studio/macros.rs` — the strip of the macros
+
+**Mandatory steps**
+
+1. The macro store is user data: it is never lost, and every document
+   carries the schema version (MACRO-002).
+2. A new document version needs a reader for the older versions. A document
+   with an unknown newer version is refused, never guessed at.
+3. The replay is anchored on the beatgrid, so a macro fired on another track
+   follows the beat of that track.
+4. The thresholds of the crate stay in `core/phairdj-macros/src/config.rs`
+   until the settings schema owns them.
+
+**Gates**
+
+`make ci-rust` · the round-trip test (write, reopen, read back) · a
+recorded and replayed transition on real hardware
+
+---
+
+## I want to change the offline analysis (tempo, beatgrid, waveform)
+
+**Where**
+
+- `engines/phairdj-audio/src/analysis.rs` — the offline analysis of a file
+  (tempo and the start of the beatgrid)
+- `engines/phairdj-audio/native/src/bpm.cpp` — the tempo detection of the
+  native engine
+- `engines/phairdj-audio/native/src/decoder.cpp` — the decoding of the file
+- `engines/phairdj-audio/src/lib.rs` — the façade of the analysis
+- `core/phairdj-library/src/beatgrid.rs` — the persistence of the beatgrid
+  (schema version 3)
+- `core/phairdj-library/src/schema.rs` — the schema and its version
+- `apps/desktop/src/analysis.rs` — the analysis of a track and the storage
+  of its grid
+- `apps/desktop/src/app/analysis.rs` — the analysis of the tracks that have
+  no tempo yet
+
+**Mandatory steps**
+
+1. The analysis is offline: it must not interrupt the playback.
+2. The manual override of the user wins over the detected beatgrid
+   (BPM-003), and the two are stored separately.
+3. A change of the stored beatgrid needs a schema version bump and a
+   migration path; an existing library must still open.
+4. Report the real-time factor only when it was measured on the machine in
+   question.
+
+**Gates**
+
+`make ci-rust` · `make structure` · a migration test on a copy of a real
+library · a measured result on real hardware
+
+---
+
 ## I want to change a requirement, or change product behaviour
 
 **Where**
 
 - `REQUIREMENTS.md` — the requirement baseline (owned by the Product &
   Requirements Steward)
-- `docs/cr/` — the Change Request that describes the change
+- `docs/cr/` — the Change Request that describes the change; the folder
+  comes into being with the first Change Request
 - `QUALITY.md` — when an acceptance criterion is added, removed or relaxed
 - `ROADMAP.md` — when a milestone scope moves (owned by the Product &
   Requirements Steward)
@@ -224,13 +463,23 @@ Architect and the Security Engineer
 
 **Where**
 
-- `core/phairdj-library/src/schema.rs` — the schema, the schema version, and
-  the `AnalysisState` and `StemsState` enumerations
+- `core/phairdj-library/src/schema.rs` — the schema, the schema version
+  (currently 3), and the `AnalysisState` and `StemsState` enumerations
+- `core/phairdj-library/src/beatgrid.rs` — the persistence of the beatgrid
+  of a track (the beatgrid table of schema version 3)
 - `core/phairdj-library/src/connect.rs` — opening, querying, deleting
 - `core/phairdj-library/src/import.rs` — scan and import
 - `core/phairdj-library/src/search.rs` — the search query
+- `core/phairdj-library/src/glob.rs` — the matching of the ignore patterns
+- `core/phairdj-library/src/hash.rs` — the content hash that identifies a
+  duplicate
+- `core/phairdj-library/src/maintenance.rs` — the backup snapshot and the
+  integrity check
 - `engines/phairdj-stems/src/paths.rs` — the layout of the stem cache
 - `core/phairdj-macros/src/store.rs` — the persistence of macros
+- `core/phairdj-macros/src/document.rs` — the document format of a macro
+- `core/phairdj-macros/src/config.rs` — the schema version of the macro
+  store
 - `config/defaults.toml` → `[library] backup_count`, `[library]
   stem_cache_gb`
 
@@ -260,6 +509,9 @@ Architect and the Security Engineer
 - `engines/phairdj-stems/src/model_download.rs` — the model download and its
   integrity check
 - `engines/phairdj-stems/src/queue.rs` — the job queue
+- `engines/phairdj-stems/src/worker.rs` — the worker that runs a job
+- `engines/phairdj-stems/src/status.rs` — the state of a job and its events
+- `engines/phairdj-stems/src/analysis.rs` — the analysis of the audio file
 - `engines/phairdj-stems/src/stitch.rs` — the stitch of the separated parts
 - `engines/phairdj-stems/src/paths.rs` — the cache layout
 - `config/defaults.toml` → `[stems] model`, `[stems] stem_count`,
@@ -310,11 +562,19 @@ in the same change
 
 **Where**
 
-- `engines/phairdj-midi/src/lib.rs` — device enumeration, session handling,
-  event parsing
+- `engines/phairdj-midi/src/lib.rs` — device enumeration and session
+  handling
+- `engines/phairdj-midi/src/parser.rs` — the raw MIDI bytes and the
+  semantic events they carry
 - `config/keymap.toml` — the shipped bindings and the intent-string format
-- `apps/desktop/src/main.rs` — the presentation of the mapping and the MIDI
-  learn action
+- `apps/desktop/src/midi.rs` — the MIDI hub of the shell
+- `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
+  and the takeover behaviour
+- `apps/desktop/src/app/midi.rs` — what the window does with the events of
+  the controller
+- `apps/desktop/src/app/hotkeys.rs` — the keyboard shortcuts of the studio
+- `apps/desktop/src/panels/settings.rs` — the presentation of the mapping
+  and the MIDI learn action
 - `core/phairdj-core/src/types.rs` — shared action identifiers
 
 **Mandatory steps**
@@ -397,6 +657,8 @@ the full CI pipeline on the release commit, plus the acceptance record
 - `docs/` — the index lives in `docs/README.md`
 - `docs/adr/`, `docs/cr/`, `docs/acceptance/`, `docs/design/`,
   `docs/project/`, `docs/audit/`
+- `docs/archive/` — the place of a document that is superseded; the
+  document is moved there, never silently deleted
 - `docs/legacy/` — the archived documentation of the previous application;
   it is read-only history and is never edited
 
