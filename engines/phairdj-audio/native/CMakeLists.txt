@@ -99,6 +99,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/bpm_test.cpp
       tests/key_detect_test.cpp
       tests/mixer_dsp_test.cpp
+      tests/xfader_curve_test.cpp
       tests/cue_bus_test.cpp
       tests/trim_test.cpp
       tests/limiter_test.cpp

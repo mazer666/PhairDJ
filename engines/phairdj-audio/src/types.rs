@@ -144,6 +144,60 @@ impl EqBand {
     }
 }
 
+/// The curve the crossfader follows (MIXER-003).
+///
+/// The curve is described with the crossfader position in the −1 … +1
+/// notation: −1 is Deck A, 0 the centre, +1 is Deck B.  The engine takes the
+/// crossfader position in the 0.0 … 1.0 notation, so the two are related by
+/// `position = (value + 1.0) * 0.5`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CrossfaderCurve {
+    /// Equal power (cos/sin): the perceived volume stays constant.
+    ///
+    /// This is the default of the engine.
+    #[default]
+    ConstantPower,
+
+    /// Linear blend: deck A = 1 − t, deck B = t.
+    Linear,
+
+    /// Steep cut in the outer 12 % of the crossfader travel.
+    ///
+    /// A deck stays at unity until the outer region begins and is cut to
+    /// silence there.  In the middle of the travel both decks are at unity.
+    ScratchCut,
+}
+
+impl CrossfaderCurve {
+    /// The numeric code the C ABI uses for this curve.
+    pub fn code(self) -> i32 {
+        match self {
+            CrossfaderCurve::ConstantPower => 0,
+            CrossfaderCurve::Linear => 1,
+            CrossfaderCurve::ScratchCut => 2,
+        }
+    }
+
+    /// Translate a code of the C ABI into a curve.
+    ///
+    /// A code the engine does not know falls back to the constant-power
+    /// curve; the engine only ever reports the three known curves.
+    pub fn from_code(code: i32) -> Self {
+        match code {
+            1 => CrossfaderCurve::Linear,
+            2 => CrossfaderCurve::ScratchCut,
+            _ => CrossfaderCurve::ConstantPower,
+        }
+    }
+
+    /// All curves, in the order of their numeric codes.
+    pub const ALL: [CrossfaderCurve; 3] = [
+        CrossfaderCurve::ConstantPower,
+        CrossfaderCurve::Linear,
+        CrossfaderCurve::ScratchCut,
+    ];
+}
+
 /// Peak levels of a stereo signal.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct StereoLevels {
@@ -303,5 +357,26 @@ mod tests {
             check_result(PhairdjResult::NotReady),
             Err(BridgeError::NotReady)
         ));
+    }
+
+    #[test]
+    fn crossfader_curve_codes_round_trip() {
+        for curve in CrossfaderCurve::ALL {
+            assert_eq!(CrossfaderCurve::from_code(curve.code()), curve);
+        }
+        // The codes are the ones of the C ABI.
+        assert_eq!(CrossfaderCurve::ConstantPower.code(), 0);
+        assert_eq!(CrossfaderCurve::Linear.code(), 1);
+        assert_eq!(CrossfaderCurve::ScratchCut.code(), 2);
+        // An unknown code falls back to the default curve.
+        assert_eq!(
+            CrossfaderCurve::from_code(99),
+            CrossfaderCurve::ConstantPower
+        );
+    }
+
+    #[test]
+    fn the_default_crossfader_curve_is_constant_power() {
+        assert_eq!(CrossfaderCurve::default(), CrossfaderCurve::ConstantPower);
     }
 }

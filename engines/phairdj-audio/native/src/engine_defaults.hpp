@@ -130,6 +130,21 @@ constexpr float CUE_GAIN_MIN = 0.0f;
 constexpr float CUE_GAIN_MAX = 1.5f;
 
 // ---------------------------------------------------------------------------
+// Crossfader curve (MIXER-003)
+//
+// The curve is described with the crossfader position in the -1 … +1
+// notation: -1 is Deck A, 0 the centre, +1 is Deck B.
+// ---------------------------------------------------------------------------
+
+/**
+ * Width of the cut region of the ScratchCut curve.
+ *
+ * The value is a fraction of the crossfader travel: the curve keeps a deck at
+ * unity until the last 12 % and cuts it to silence there.
+ */
+constexpr float CROSSFADER_SCRATCH_CUT_WIDTH = 0.12f;
+
+// ---------------------------------------------------------------------------
 // Performance sampler: four stereo sample pads
 //
 // The pads are mixed into the master bus before the peak limiter.

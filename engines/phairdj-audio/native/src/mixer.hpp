@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "../include/phairdj_engine.h"
 #include "deck.hpp"
 #include "dsp.hpp"
 #include "engine_defaults.hpp"
@@ -82,10 +83,27 @@ public:
 
     /**
      * Crossfader position (0.0 = only Deck A, 1.0 = only Deck B).
-     * Uses an equal-power law so the perceived volume stays constant.
+     *
+     * The shape of the blend depends on the crossfader curve, see
+     * `set_crossfader_curve()`.
      */
     void set_crossfader(float v) noexcept {
         crossfader_.store(std::clamp(v, 0.0f, 1.0f));
+    }
+
+    /**
+     * Select the curve the crossfader follows (MIXER-003).
+     *
+     * The curve is read once per block; a change is ramped like every other
+     * continuous parameter, so it never clicks.
+     */
+    void set_crossfader_curve(PhairdjCrossfaderCurve curve) noexcept {
+        crossfader_curve_.store(curve, std::memory_order_relaxed);
+    }
+
+    /** The curve the crossfader follows. */
+    PhairdjCrossfaderCurve crossfader_curve() const noexcept {
+        return crossfader_curve_.load(std::memory_order_relaxed);
     }
 
     /**
@@ -230,8 +248,14 @@ public:
     float master_peak_right() const noexcept { return peak_right_.load(std::memory_order_relaxed); }
 
 private:
-    /** Equal-power crossfader gain for one side (0=left, 1=right). */
-    static float xfade_gain(float pos, int side) noexcept;
+    /**
+     * Gains of both decks for a crossfader position and the current curve.
+     *
+     * The position is 0.0 (Deck A) … 1.0 (Deck B); the curve shapes the two
+     * gains.  Constant power uses cos/sin, the linear curve blends straight,
+     * the ScratchCut curve keeps a deck at unity until the outer cut region.
+     */
+    void xfade_gains(float pos, float& gain_a, float& gain_b) const noexcept;
 
     /**
      * Render the master signal into `master_out` and the cue bus into the
@@ -248,6 +272,8 @@ private:
     /** The master mix recorder (may be null — no recorder attached). */
     Recorder*                    recorder_{nullptr};
     std::atomic<float>           crossfader_{0.5f};
+    std::atomic<PhairdjCrossfaderCurve>
+                                 crossfader_curve_{PhairdjCrossfaderCurve_ConstantPower};
     std::atomic<float>           master_gain_{1.0f};
     std::atomic<bool>            panic_mute_{false};
 

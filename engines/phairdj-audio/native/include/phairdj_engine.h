@@ -176,6 +176,26 @@ void phairdj_engine_set_fader(PhairdjEngine* engine, uint32_t deck_index, float 
 /** Set the crossfader position (0.0 = Deck A, 1.0 = Deck B). */
 void phairdj_engine_set_crossfader(PhairdjEngine* engine, float value);
 
+/**
+ * The curve the crossfader follows.
+ *
+ * The curve is described with the crossfader position in the -1 … +1
+ * notation: -1 is Deck A, 0 the centre, +1 is Deck B.  The ScratchCut curve
+ * keeps both decks at unity until the outer 12 % of the travel and cuts them
+ * there.
+ */
+typedef enum {
+    PhairdjCrossfaderCurve_ConstantPower = 0, /**< Equal power (cos/sin). */
+    PhairdjCrossfaderCurve_Linear       = 1, /**< Linear blend. */
+    PhairdjCrossfaderCurve_ScratchCut    = 2, /**< Steep cut in the outer 12 %. */
+} PhairdjCrossfaderCurve;
+
+/** Set the crossfader curve.  An unknown value is ignored. */
+void phairdj_engine_set_crossfader_curve(PhairdjEngine* engine, PhairdjCrossfaderCurve curve);
+
+/** Read the crossfader curve (equal power by default). */
+PhairdjCrossfaderCurve phairdj_engine_get_crossfader_curve(PhairdjEngine* engine);
+
 /** Set the gain for an individual stem (0=vocals 1=drums 2=bass 3=other). */
 void phairdj_engine_set_stem_gain(PhairdjEngine* engine,
                                uint32_t   deck_index,

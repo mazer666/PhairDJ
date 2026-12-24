@@ -38,6 +38,13 @@ bool valid_slot(uint32_t slot) {
     return slot < static_cast<uint32_t>(phairdj::defaults::CUE_SLOT_COUNT);
 }
 
+/** True when the value is one of the three crossfader curves (MIXER-003). */
+bool valid_crossfader_curve(PhairdjCrossfaderCurve curve) {
+    return curve == PhairdjCrossfaderCurve_ConstantPower ||
+           curve == PhairdjCrossfaderCurve_Linear ||
+           curve == PhairdjCrossfaderCurve_ScratchCut;
+}
+
 /**
  * Length of the audio window the tempo detector inspects.
  *
@@ -205,6 +212,24 @@ void phairdj_engine_set_trim(PhairdjEngine* engine, uint32_t deck_index, float l
 float phairdj_engine_get_trim(PhairdjEngine* engine, uint32_t deck_index) {
     if (!valid_deck(engine, deck_index)) return phairdj::defaults::TRIM_DEFAULT;
     return engine->decks[deck_index]->trim();
+}
+
+// ---------------------------------------------------------------------------
+// Crossfader curve (MIXER-003)
+// ---------------------------------------------------------------------------
+
+void phairdj_engine_set_crossfader_curve(PhairdjEngine* engine, PhairdjCrossfaderCurve curve) {
+    if (!engine) return;
+    // An unknown value is ignored: the mixer only knows the three curves, so
+    // the curve that is in place stays in place.
+    if (!valid_crossfader_curve(curve)) return;
+    engine->crossfader_curve.store(curve, std::memory_order_relaxed);
+    if (engine->mixer) engine->mixer->set_crossfader_curve(curve);
+}
+
+PhairdjCrossfaderCurve phairdj_engine_get_crossfader_curve(PhairdjEngine* engine) {
+    if (!engine) return PhairdjCrossfaderCurve_ConstantPower;
+    return engine->crossfader_curve.load(std::memory_order_relaxed);
 }
 
 // ---------------------------------------------------------------------------

@@ -86,6 +86,10 @@ struct PhairdjEngine {
     // Per-deck crossfader position (exposed via setter).
     std::atomic<float> crossfader{0.5f};
 
+    // The curve the crossfader follows (MIXER-003).
+    std::atomic<PhairdjCrossfaderCurve> crossfader_curve{
+        PhairdjCrossfaderCurve_ConstantPower};
+
     // Ramp time of every continuous parameter (MIXER-006).
     double smoothing_ms{phairdj::defaults::SMOOTHING_MS};
 

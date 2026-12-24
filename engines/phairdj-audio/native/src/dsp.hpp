@@ -93,6 +93,19 @@ inline float smooth_step(float current, float target, double coef) noexcept {
     return current + (target - current) * static_cast<float>(coef);
 }
 
+/**
+ * Smoothstep curve between 0.0 and 1.0.
+ *
+ * The result is 0.0 for x ≤ 0, 1.0 for x ≥ 1 and rises smoothly in between
+ * (the first derivative is zero at both ends).  It is used to shape the
+ * crossfader curve, so that a cut never changes the slope abruptly.
+ */
+inline float smoothstep01(float x) noexcept {
+    if (x <= 0.0f) return 0.0f;
+    if (x >= 1.0f) return 1.0f;
+    return x * x * (3.0f - 2.0f * x);
+}
+
 /** Convert a linear gain to decibels, clamped to the usable range. */
 inline double linear_to_db(double linear) noexcept {
     if (linear <= 1e-6) return -80.0;

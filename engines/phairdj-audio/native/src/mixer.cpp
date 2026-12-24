@@ -116,8 +116,9 @@ void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
     std::memset(master_out, 0, static_cast<std::size_t>(frames) * 2 * sizeof(float));
 
     const float xf = crossfader_.load(std::memory_order_relaxed);
-    const float target_a = xfade_gain(xf, 0);
-    const float target_b = xfade_gain(xf, 1);
+    float target_a = 0.0f;
+    float target_b = 0.0f;
+    xfade_gains(xf, target_a, target_b);
     const float target_master = master_gain_.load(std::memory_order_relaxed);
     const bool muted = panic_mute_.load(std::memory_order_relaxed);
     const float coef = smoothing_coef_.load(std::memory_order_relaxed);
@@ -262,12 +263,64 @@ std::size_t Mixer::pop_cue_block(float* out, uint32_t frames) noexcept {
 // Helpers
 // ---------------------------------------------------------------------------
 
-float Mixer::xfade_gain(float pos, int side) noexcept {
-    // Equal-power law: deck A = cos(pos * π/2), deck B = sin(pos * π/2).
-    // Evaluated at 0 → A=1,B=0; at 0.5 → A≈0.707,B≈0.707; at 1 → A=0,B=1.
-    constexpr float HALF_PI = 1.5707963267948966f;
-    if (side == 0) return std::cos(pos * HALF_PI);
-    return std::sin(pos * HALF_PI);
+namespace {
+
+/** Half of π: the quarter turn of the equal-power crossfader curve. */
+constexpr float HALF_PI = 1.5707963267948966f;
+
+/**
+ * Gain of Deck A of the ScratchCut curve.
+ *
+ * The deck stays at unity until the outer cut region begins and is then cut
+ * to silence with a smoothstep curve, so the gain changes without a jump in
+ * its slope.
+ */
+float scratch_cut_gain_a(float t) noexcept {
+    const float edge = 1.0f - defaults::CROSSFADER_SCRATCH_CUT_WIDTH;
+    if (t <= edge) return 1.0f;
+    return 1.0f - smoothstep01((t - edge) / defaults::CROSSFADER_SCRATCH_CUT_WIDTH);
+}
+
+/**
+ * Gain of Deck B of the ScratchCut curve.
+ *
+ * The mirror image of `scratch_cut_gain_a()`: the deck stays at unity until
+ * the outer cut region begins and is then cut to silence.
+ */
+float scratch_cut_gain_b(float t) noexcept {
+    const float edge = defaults::CROSSFADER_SCRATCH_CUT_WIDTH;
+    if (t >= edge) return 1.0f;
+    return smoothstep01(t / defaults::CROSSFADER_SCRATCH_CUT_WIDTH);
+}
+
+} // namespace
+
+void Mixer::xfade_gains(float pos, float& gain_a, float& gain_b) const noexcept {
+    // The position is normalised: 0.0 = Deck A, 1.0 = Deck B.
+    const float t = std::clamp(pos, 0.0f, 1.0f);
+
+    switch (crossfader_curve_.load(std::memory_order_relaxed)) {
+        case PhairdjCrossfaderCurve_Linear:
+            // Straight blend: deck A = 1 - t, deck B = t.
+            gain_a = 1.0f - t;
+            gain_b = t;
+            return;
+
+        case PhairdjCrossfaderCurve_ScratchCut:
+            // Both decks stay at unity in the middle of the travel; the cut
+            // happens in the outer region of the crossfader.
+            gain_a = scratch_cut_gain_a(t);
+            gain_b = scratch_cut_gain_b(t);
+            return;
+
+        case PhairdjCrossfaderCurve_ConstantPower:
+        default:
+            // Equal-power law: deck A = cos(t * π/2), deck B = sin(t * π/2).
+            // Evaluated at 0 → A=1,B=0; at 0.5 → A≈0.707,B≈0.707; at 1 → A=0,B=1.
+            gain_a = std::cos(t * HALF_PI);
+            gain_b = std::sin(t * HALF_PI);
+            return;
+    }
 }
 
 

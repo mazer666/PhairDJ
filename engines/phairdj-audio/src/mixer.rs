@@ -23,7 +23,7 @@
 //! module.
 
 use crate::ffi;
-use crate::types::{self, BridgeError, EqBand, Result, StereoLevels};
+use crate::types::{self, BridgeError, CrossfaderCurve, EqBand, Result, StereoLevels};
 use crate::{check_deck, Engine};
 
 /// Highest cue slot index (slot 0 … 7).
@@ -43,6 +43,22 @@ impl Engine {
     /// Set the crossfader position (0.0 = Deck A, 1.0 = Deck B).
     pub fn set_crossfader(&self, value: f32) {
         ffi::set_crossfader(self.handle, value.clamp(0.0, 1.0))
+    }
+
+    /// Select the curve the crossfader follows (MIXER-003).
+    ///
+    /// The engine ramps the change like every other continuous parameter, so
+    /// switching the curve never clicks.
+    pub fn set_crossfader_curve(&self, curve: CrossfaderCurve) -> Result<()> {
+        ffi::set_crossfader_curve(self.handle, curve.code());
+        Ok(())
+    }
+
+    /// The curve the crossfader follows.
+    ///
+    /// The engine starts with the equal-power curve.
+    pub fn crossfader_curve(&self) -> CrossfaderCurve {
+        CrossfaderCurve::from_code(ffi::get_crossfader_curve(self.handle))
     }
 
     /// Set the master output gain (0.0 = mute, 1.0 = unity).

@@ -65,6 +65,8 @@ extern "C" {
     // Mixer
     pub fn phairdj_engine_set_fader(engine: *mut PhairdjEngine, deck_index: u32, value: c_float);
     pub fn phairdj_engine_set_crossfader(engine: *mut PhairdjEngine, value: c_float);
+    pub fn phairdj_engine_set_crossfader_curve(engine: *mut PhairdjEngine, curve: c_int);
+    pub fn phairdj_engine_get_crossfader_curve(engine: *mut PhairdjEngine) -> c_int;
     pub fn phairdj_engine_set_master_gain(engine: *mut PhairdjEngine, value: c_float);
     pub fn phairdj_engine_set_stem_gain(
         engine: *mut PhairdjEngine,
@@ -335,6 +337,21 @@ pub(crate) fn set_fader(engine: *mut PhairdjEngine, deck: u32, value: c_float) {
 pub(crate) fn set_crossfader(engine: *mut PhairdjEngine, value: c_float) {
     // SAFETY: handle non-null.
     unsafe { phairdj_engine_set_crossfader(engine, value) }
+}
+
+/// Select the crossfader curve (MIXER-003).
+///
+/// The curve travels as its numeric code; the enum of the C ABI and the code
+/// have the same values.
+pub(crate) fn set_crossfader_curve(engine: *mut PhairdjEngine, curve: c_int) {
+    // SAFETY: handle non-null.
+    unsafe { phairdj_engine_set_crossfader_curve(engine, curve) }
+}
+
+/// Read the numeric code of the crossfader curve.
+pub(crate) fn get_crossfader_curve(engine: *mut PhairdjEngine) -> c_int {
+    // SAFETY: handle non-null.
+    unsafe { phairdj_engine_get_crossfader_curve(engine) }
 }
 
 pub(crate) fn set_master_gain(engine: *mut PhairdjEngine, value: c_float) {
