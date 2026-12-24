@@ -13,5 +13,9 @@ description = "Lyrics formats: LRC parsing and forced-alignment data"
 [dependencies]
 phairdj-core = { path = "../../core/phairdj-core" }
 serde = { workspace = true }
+serde_json = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
