@@ -18,6 +18,7 @@ use phairdj_stems::StemPaths;
 use crate::analysis::TempoOutcome;
 
 use super::lyrics::LyricsOutcome;
+use super::waveform::WaveformRequest;
 use super::{EchoDivision, LoadedTrack, MixerMode};
 
 /// Everything the studio can be told.
@@ -30,11 +31,15 @@ pub enum DjMessage {
         /// The track.
         track: LoadedTrack,
     },
-    /// The waveform of a deck was computed.
+    /// The waveform of a deck was measured in the background.
+    ///
+    /// The deck is only filled when it still holds the track of the
+    /// request: a waveform that arrives after another track was loaded
+    /// changes nothing.
     WaveformReady {
-        /// The deck the waveform belongs to.
-        deck: u32,
-        /// The peaks, when the analysis succeeded.
+        /// The track the waveform was measured for.
+        request: WaveformRequest,
+        /// The peaks, when the file could be decoded.
         peaks: Option<WaveformPeaks>,
     },
     /// The offline analysis of a track finished.

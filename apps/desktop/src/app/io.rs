@@ -181,3 +181,12 @@ pub fn clear_waveform_cache(library_path: &Path) -> Result<usize, String> {
 pub fn stems_cache_size(cache_root: &Path) -> u64 {
     phairdj_stems::paths::cache_size_bytes(&cache_root.join("stems"))
 }
+
+/// Clear the stem cache of the user.
+///
+/// Only the derived stem files are deleted: the tracks of the user, the
+/// library and the separation model stay where they are.  The answer is
+/// the number of bytes that were freed.
+pub fn clear_stems_cache(cache_root: &Path) -> Result<u64, String> {
+    phairdj_stems::paths::clear_cache(&cache_root.join("stems")).map_err(|error| error.to_string())
+}

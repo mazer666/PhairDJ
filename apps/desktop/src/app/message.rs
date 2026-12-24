@@ -161,6 +161,15 @@ pub enum Message {
     CancelClearWaveformCache,
     /// The user confirmed that the waveform cache may be cleared.
     ConfirmClearWaveformCache,
+    /// The user asked to clear the stem cache.
+    ///
+    /// The message only asks; the panel shows the warning and waits for
+    /// the answer of the user.
+    RequestClearStemCache,
+    /// The user keeps the stem cache.
+    CancelClearStemCache,
+    /// The user confirmed that the stem cache may be cleared.
+    ConfirmClearStemCache,
     /// The analysis of a track of the library finished.
     AnalysisFinished {
         /// The track that was analysed.

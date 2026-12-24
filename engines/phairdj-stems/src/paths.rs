@@ -151,6 +151,54 @@ pub fn remove_track_stems(root: &Path, track: TrackId) -> Result<()> {
     Ok(())
 }
 
+/// The names of the four stem files of a track.
+///
+/// The names are the ones [`stem_paths_for`] builds; a folder that holds
+/// one of them is a folder of derived stems.
+const STEM_FILE_NAMES: [&str; 4] = ["vocals.flac", "drums.flac", "bass.flac", "other.flac"];
+
+/// Remove every derived stem folder under `root`.
+///
+/// The clear touches the stems of the studio and nothing else: the
+/// tracks of the user, the library and the separation model stay where
+/// they are.  Only the folders that hold stem files are removed, so a
+/// file that another part of the application keeps in the cache folder
+/// survives the clear.
+///
+/// A cache folder that does not exist is not an error: there is nothing
+/// to remove.  The answer is the number of bytes that were freed.
+pub fn clear_cache(root: &Path) -> Result<u64> {
+    if !root.exists() {
+        return Ok(0);
+    }
+
+    let mut freed = 0;
+
+    for entry in std::fs::read_dir(root)? {
+        let entry = entry?;
+        let path = entry.path();
+
+        if !path.is_dir() || !is_stem_directory(&path) {
+            continue;
+        }
+
+        freed += cache_size_bytes(&path);
+        std::fs::remove_dir_all(&path)?;
+    }
+
+    Ok(freed)
+}
+
+/// True when the folder holds the stem files of a track.
+///
+/// A folder without a stem file is not a folder of derived stems: it is
+/// left alone by the clear.
+fn is_stem_directory(directory: &Path) -> bool {
+    STEM_FILE_NAMES
+        .iter()
+        .any(|name| directory.join(name).is_file())
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -185,5 +233,50 @@ mod tests {
     fn cache_size_on_empty_dir_is_zero() {
         let dir = tempfile::tempdir().expect("tempdir");
         assert_eq!(cache_size_bytes(dir.path()), 0);
+    }
+
+    /// Write a file with the given content under the folder.
+    fn write_file(path: &Path, content: &[u8]) {
+        std::fs::create_dir_all(path.parent().expect("the file has a folder"))
+            .expect("the folder is created");
+        std::fs::write(path, content).expect("the file is written");
+    }
+
+    #[test]
+    fn clear_cache_removes_the_stems_and_keeps_everything_else() {
+        let root = tempfile::tempdir().expect("tempdir");
+
+        // The stems of two tracks.
+        let first = root.path().join("track-one");
+        write_file(&first.join("vocals.flac"), &[0_u8; 16]);
+        write_file(&first.join("drums.flac"), &[0_u8; 16]);
+        write_file(&first.join("bass.flac"), &[0_u8; 16]);
+        write_file(&first.join("other.flac"), &[0_u8; 16]);
+        let second = root.path().join("track-two");
+        write_file(&second.join("vocals.flac"), &[0_u8; 8]);
+
+        // A file and a folder that do not belong to the stems.
+        write_file(&root.path().join("notes.txt"), b"keep me");
+        write_file(&root.path().join("misc").join("readme.txt"), b"keep me too");
+
+        let freed = clear_cache(root.path()).expect("the cache is cleared");
+
+        // Four files of 16 bytes and one file of 8 bytes.
+        assert_eq!(freed, 72);
+        assert!(!first.exists());
+        assert!(!second.exists());
+        assert!(root.path().join("notes.txt").is_file());
+        assert!(root.path().join("misc").join("readme.txt").is_file());
+    }
+
+    #[test]
+    fn clear_cache_on_a_missing_folder_frees_nothing() {
+        let root = tempfile::tempdir().expect("tempdir");
+        let missing = root.path().join("does-not-exist");
+
+        assert_eq!(
+            clear_cache(&missing).expect("a missing cache is not an error"),
+            0
+        );
     }
 }

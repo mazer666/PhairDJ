@@ -105,6 +105,8 @@ impl DjState {
             // The phrases of a track are read once its beatgrid and
             // its waveform are known (BPM-004).
             phrases: [Vec::new(), Vec::new()],
+            // Neither deck waits for a waveform yet.
+            waveform_requests: [super::waveform::new_cell(), super::waveform::new_cell()],
             mixer: MixerState::new(),
             library_path: None,
             dispatched: Vec::new(),
@@ -164,6 +166,7 @@ impl DjState {
                 DeckState::with_pitch_range(DECK_B, super::types::DEFAULT_PITCH_RANGE_PCT),
             ],
             phrases: [Vec::new(), Vec::new()],
+            waveform_requests: [super::waveform::new_cell(), super::waveform::new_cell()],
             mixer: MixerState::new(),
             library_path: None,
             dispatched: Vec::new(),

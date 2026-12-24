@@ -12,7 +12,7 @@
 
 use super::*;
 
-use phairdj_audio::{EngineConfig, WaveformPeaks};
+use phairdj_audio::EngineConfig;
 
 /// A track for the tests.
 fn track(title: &str, bpm: Option<f32>) -> LoadedTrack {
@@ -354,31 +354,6 @@ fn the_panic_mute_switches_the_master_output_off_and_on() {
 
     let _ = update(&mut state, DjMessage::TogglePanicMute);
     assert!(!state.mixer().panic_mute);
-}
-
-#[test]
-fn the_waveform_of_a_deck_is_stored_when_the_analysis_is_done() {
-    let mut state = headless();
-    let peaks = WaveformPeaks {
-        peaks_min: vec![-0.5, -0.2],
-        peaks_max: vec![0.4, 0.9],
-    };
-
-    let _ = update(
-        &mut state,
-        DjMessage::WaveformReady {
-            deck: DECK_A,
-            peaks: Some(peaks),
-        },
-    );
-
-    let stored = state
-        .deck(DECK_A)
-        .peaks
-        .as_ref()
-        .expect("the peaks are stored");
-    assert_eq!(stored.peaks_min.len(), 2);
-    assert_eq!(stored.peaks_max[1], 0.9);
 }
 
 #[test]

@@ -14,7 +14,7 @@ use phairdj_audio::WaveformPeaks;
 use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, Library, StemsState, Track};
 
-use super::{DeckState, DjState, DECK_A, PHRASE_BARS};
+use super::{DeckState, DjState, LoadedTrack, LoudnessMeasurement, DECK_A, PHRASE_BARS};
 
 /// The file of the track of the tests.
 pub const TRACK_PATH: &str = "/music/blue-monday.flac";
@@ -120,4 +120,20 @@ pub fn studio_with_library(library_path: &Path, track_id: TrackId) -> DjState {
     state.set_library_path(library_path.to_path_buf());
     state.deck_mut(DECK_A).unwrap().track_id = Some(track_id);
     state
+}
+
+/// A track the studio can load onto a deck.
+///
+/// The track is not in the library: the studio measures it itself.
+pub fn loaded_track(path: &str) -> LoadedTrack {
+    LoadedTrack {
+        path: PathBuf::from(path),
+        title: "Blue Monday".to_string(),
+        artist: "Artist".to_string(),
+        bpm: Some(BPM),
+        key: None,
+        track_id: None,
+        content_hash: None,
+        loudness: LoudnessMeasurement::none(),
+    }
 }

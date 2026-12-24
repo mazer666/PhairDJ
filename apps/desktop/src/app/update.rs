@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! app/update.rs — the answer to a message of the window.
+//!
+//! Every message of the window is answered here.  The function lives in
+//! its own file, so that the state module of the window stays readable
+//! in one go.
+
+use super::*;
+
+/// Answer a message.
+pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
+    match message {
+        Message::SelectPanel(panel) => {
+            state.panel = panel;
+            Task::none()
+        }
+        Message::FilterChanged(text) => {
+            state.set_filter(text);
+            Task::none()
+        }
+        Message::ClearSearch => library_filter::clear_search(state),
+        Message::ToggleHarmonicFilter => library_filter::toggle_harmonic_filter(state),
+        Message::SelectSmartCrate(id) => smart_crates::select(state, id),
+        Message::SaveSmartCrate => smart_crates::save(state),
+        Message::DeleteSmartCrate(id) => smart_crates::delete(state, id),
+        Message::SmartCratesLoaded(Ok(crates)) => {
+            smart_crates::take_crates(state, crates);
+            Task::none()
+        }
+        Message::SmartCratesLoaded(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::BpmMinChanged(text) => {
+            smart_crates::set_bpm_min(state, text);
+            Task::none()
+        }
+        Message::BpmMaxChanged(text) => {
+            smart_crates::set_bpm_max(state, text);
+            Task::none()
+        }
+        Message::ManualCrateNameChanged(text) => {
+            manual_crates::set_name(state, text);
+            Task::none()
+        }
+        Message::CreateManualCrate => manual_crates::create(state),
+        Message::SelectManualCrate(id) => manual_crates::select(state, id),
+        Message::DeleteManualCrate(id) => manual_crates::delete(state, id),
+        Message::AddTrackToManualCrate(track) => manual_crates::add_track(state, track),
+        Message::RemoveTrackFromManualCrate(track) => manual_crates::remove_track(state, track),
+        Message::ManualCrateCreated(Ok(crates)) => {
+            manual_crates::take_created_crates(state, crates);
+            Task::none()
+        }
+        Message::ManualCrateCreated(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::ManualCratesLoaded(Ok(crates)) => {
+            manual_crates::take_crates(state, crates);
+            Task::none()
+        }
+        Message::ManualCratesLoaded(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::ManualCrateMembersLoaded(Ok((crate_id, members))) => {
+            manual_crates::take_members(state, crate_id, members);
+            Task::none()
+        }
+        Message::ManualCrateMembersLoaded(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::SortBy(key) => {
+            state.set_sort(key);
+            Task::none()
+        }
+        Message::ReloadLibrary => {
+            let path = state.library_path.clone();
+            let crates_path = path.clone();
+            let manual_path = path.clone();
+            Task::batch([
+                Task::perform(async move { load_tracks(&path) }, Message::TracksLoaded),
+                // The crates are read again: a library that was created
+                // by the scan carries the shipped crates from now on.
+                Task::perform(
+                    async move { crate::app::io::load_smart_crates(&crates_path) },
+                    Message::SmartCratesLoaded,
+                ),
+                // The manual crates belong to the user and are read from
+                // the same database.
+                Task::perform(
+                    async move { crate::app::io::load_manual_crates(&manual_path) },
+                    Message::ManualCratesLoaded,
+                ),
+            ])
+        }
+        Message::TracksLoaded(Ok(loaded)) => {
+            state.tracks = loaded.tracks;
+            state.track_count = loaded.count;
+            state.recompute_visible();
+            Task::none()
+        }
+        Message::TracksLoaded(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::ScanMusicFolder => {
+            let root = state.music_root.clone();
+            if !root.exists() {
+                state.last_error = Some(format!(
+                    "The music folder {} does not exist.",
+                    root.display()
+                ));
+                return Task::none();
+            }
+            let options = state.scan_options();
+            let path = state.library_path.clone();
+            state.busy = true;
+            Task::perform(
+                async move { scan_music_folder(&path, &root, &options) },
+                Message::ScanFinished,
+            )
+        }
+        Message::ScanFinished(Ok(report)) => {
+            state.busy = false;
+            state.last_scan_at_ms = Some(model::now_unix_ms());
+            state.last_scan_summary = Some(model::scan_summary(&report));
+            state.last_scan_failures = model::scan_failure_lines(&report);
+            state.last_error = if report.has_failures() {
+                Some(format!(
+                    "{} file(s) could not be imported.",
+                    report.failed.len()
+                ))
+            } else {
+                None
+            };
+            let path = state.library_path.clone();
+            Task::perform(async move { load_tracks(&path) }, Message::TracksLoaded)
+        }
+        Message::ScanFinished(Err(error)) => {
+            state.busy = false;
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::MusicRootChanged(text) => {
+            state.music_root_input = text;
+            Task::none()
+        }
+        Message::AudioSampleRate(rate) => {
+            state.settings.audio.sample_rate = rate;
+            Task::none()
+        }
+        Message::AudioBufferSize(size) => {
+            state.settings.audio.buffer_size = size;
+            Task::none()
+        }
+        Message::AudioPresetSelected(preset) => {
+            audio_devices::apply_latency_preset(state, preset);
+            Task::none()
+        }
+        Message::RefreshOutputDevices => {
+            audio_devices::refresh_output_devices(state);
+            Task::none()
+        }
+        Message::OutputDeviceSelected(device) => {
+            audio_devices::select_output_device(state, device);
+            Task::none()
+        }
+        Message::CueDeviceSelected(device) => {
+            audio_devices::select_cue_device(state, device);
+            Task::none()
+        }
+        Message::SaveSettings => {
+            let mut settings = state.settings.clone();
+            settings.library.music_root = state.music_root_input.trim().to_string();
+            let path = state.settings_path.clone();
+            Task::perform(
+                async move {
+                    save_settings(&settings, &path)?;
+                    Ok(Box::new(settings))
+                },
+                Message::SettingsSaved,
+            )
+        }
+        Message::SettingsSaved(Ok(settings)) => {
+            settings_apply::apply_saved_settings(state, *settings);
+            Task::none()
+        }
+        Message::SettingsSaved(Err(error)) => {
+            state.settings_notice = Some(format!("The settings were not saved: {error}"));
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::ApplyAudioSettings => {
+            settings_apply::apply_audio_settings(state);
+            Task::none()
+        }
+        Message::ExportDiagnosticDump => {
+            let report = diagnostic_report(state);
+            let target = state.cache_root.join("diagnostics");
+            Task::perform(
+                async move { write_diagnostic_dump(&report, &target) },
+                Message::DiagnosticDumpExported,
+            )
+        }
+        Message::DiagnosticDumpExported(Ok(path)) => {
+            state.dump_path = Some(path.clone());
+            state.settings_notice = Some(format!(
+                "The diagnostic report was written to {}.",
+                path.display()
+            ));
+            state.last_error = None;
+            Task::none()
+        }
+        Message::DiagnosticDumpExported(Err(error)) => {
+            state.dump_path = None;
+            state.settings_notice = Some(format!("The diagnostic report was not written: {error}"));
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::HoverTrackEntered(track) => {
+            state.hovered_track = Some(track);
+            Task::none()
+        }
+        Message::AnalysePending => analysis::start_pending_analysis(state),
+        Message::RefreshCacheStats => cache::refresh_stats(state),
+        Message::RequestClearWaveformCache => cache::request_clear(state),
+        Message::CancelClearWaveformCache => cache::cancel_clear(state),
+        Message::ConfirmClearWaveformCache => cache::clear_waveform_cache(state),
+        Message::RequestClearStemCache => cache::request_clear_stems(state),
+        Message::CancelClearStemCache => cache::cancel_clear_stems(state),
+        Message::ConfirmClearStemCache => cache::clear_stems_cache(state),
+        Message::AnalysisFinished {
+            track_id,
+            path,
+            result,
+        } => analysis::finish_analysis(state, track_id, path, result),
+        Message::Dj(message) => {
+            // A change of the software arms the takeover of the control
+            // it moved: the hardware has to reach the new value of the
+            // software before it drives the parameter again.
+            for target in crate::midi::takeover_targets_for(&message) {
+                state.midi.arm(target);
+            }
+
+            // The studio owns its own logic; the window only carries the
+            // message on.
+            let outcome = match &message {
+                DjMessage::AnalysisReady {
+                    track_id,
+                    result,
+                    key,
+                    ..
+                } => Some((*track_id, result.clone(), key.clone())),
+                _ => None,
+            };
+
+            let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
+
+            // The agent bridge: the studio carries out the actions of
+            // the agent itself, so the engine and the interface never
+            // disagree.  The view of the studio is published for the
+            // next call of an agent.
+            let agent = state.mcp.apply_actions(&mut state.dj).map(Message::Dj);
+            state.mcp.publish_view(&state.dj);
+
+            // The tempo and the key of an analysed track belong into the
+            // list, not only onto the deck.
+            if let Some((track_id, result, key)) = outcome {
+                analysis::apply_deck_analysis(state, track_id, result, key);
+            }
+
+            Task::batch([task, agent])
+        }
+        Message::Hotkey(hotkey) => {
+            // A shortcut is only a shortcut of the studio; the window
+            // forwards it and forgets about it.
+            let message = hotkey_message(hotkey);
+
+            crate::dj::update(&mut state.dj, message).map(Message::Dj)
+        }
+        Message::McpAccessSelected(access) => mcp::handle_access_selected(state, access),
+        Message::AutoGainChanged(change) => {
+            auto_gain::handle(state, *change);
+            Task::none()
+        }
+        Message::ExportMcpAuditLog => mcp::handle_export_audit_log(state),
+        Message::HoverTrackLeft(track) => {
+            // The row is only cleared when it is still the hovered one:
+            // moving up the list enters the next row before it leaves
+            // the previous one.
+            if state.hovered_track == Some(track) {
+                state.hovered_track = None;
+            }
+            Task::none()
+        }
+        Message::Midi(command) => midi::handle_command(state, command),
+        Message::MidiMapping(action) => midi::handle_mapping(state, *action),
+        Message::MidiChannelReady(sender) => {
+            state.midi.attach(sender);
+            Task::none()
+        }
+        Message::MidiUpdate(update) => midi::handle_update(state, update),
+        Message::DownloadStemsModel => {
+            // The download starts only here, on an explicit action of
+            // the user.  A separation never fetches the weights.
+            state.stems_model_downloading = true;
+            state.stems_model_progress = 0.0;
+            state.stems_model_notice =
+                Some("The separation model is being downloaded (about 290 MB).".to_string());
+            stems_model::start_download(state)
+        }
+        Message::StemsModelChannelReady(sender) => {
+            stems_model::attach_sender(state, sender);
+            Task::none()
+        }
+        Message::StemsModelUpdate(update) => {
+            match update {
+                StemsModelUpdate::Progress(progress) => {
+                    state.stems_model_progress = progress;
+                }
+            }
+            Task::none()
+        }
+        Message::StemsModelDownloadFinished(outcome) => {
+            state.stems_model_downloading = false;
+            match outcome {
+                Ok(path) => {
+                    state.stems_model_progress = 1.0;
+                    state.stems_model_notice = Some(format!(
+                        "The separation model is ready and was checked ({path})."
+                    ));
+                }
+                Err(reason) => {
+                    state.stems_model_notice = Some(format!(
+                        "The separation model could not be downloaded ({reason})."
+                    ));
+                }
+            }
+            Task::none()
+        }
+        Message::FileDropped(path) => drop::handle_drop(state, path),
+        Message::FileHovered(path) => drop::handle_file_hovered(state, path),
+        Message::FilesHoveredLeft => drop::handle_files_hovered_left(state),
+    }
+}

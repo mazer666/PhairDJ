@@ -15,16 +15,11 @@ use super::*;
 pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
     match message {
         DjMessage::LoadTrack { deck, track } => state.load_track(deck, track),
-        DjMessage::WaveformReady { deck, peaks } => {
-            if let Some(slot) = state.deck_mut(deck) {
-                slot.peaks = peaks;
-            }
-            // The waveform is half of the measurement of the phrases;
-            // with it the sections of the track can be named (BPM-004).
-            phrases::refresh_phrases(state, deck);
-            // The waveform of the track is kept in the library, so the
-            // next time the track is loaded it is there at once.
-            waveform_store::persist_waveform(state, deck);
+        DjMessage::WaveformReady { request, peaks } => {
+            // The waveform is only filled when the deck still holds the
+            // track it was measured for; a waveform of a track that was
+            // replaced changes nothing.
+            waveform::apply_waveform(state, request, peaks);
             Task::none()
         }
         DjMessage::AnalysisReady {

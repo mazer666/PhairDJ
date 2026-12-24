@@ -180,10 +180,14 @@ fn the_waveform_of_a_deck_is_stored_when_the_extraction_is_done() {
         },
     );
 
+    let request = state
+        .waveform_request(DECK_A)
+        .expect("the deck waits for the waveform of its track");
+
     let _ = update(
         &mut state,
         DjMessage::WaveformReady {
-            deck: DECK_A,
+            request,
             peaks: Some(phairdj_audio::WaveformPeaks {
                 peaks_min: lower_bounds(),
                 peaks_max: upper_bounds(),

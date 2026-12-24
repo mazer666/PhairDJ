@@ -319,6 +319,7 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         cache_stats: None,
         stems_cache_bytes: 0,
         cache_clear_confirmed: false,
+        stems_cache_clear_confirmed: false,
         cache_notice: None,
     };
 

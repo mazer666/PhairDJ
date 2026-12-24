@@ -56,8 +56,7 @@ pub use types::{
     MAX_CUE_GAIN, NO_LOCAL_LYRICS_NOTICE, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
 };
 pub use update::update;
-
-use waveform::waveform_task;
+pub use waveform::WaveformRequest;
 
 /// The index of deck A.
 pub const DECK_A: u32 = 0;
@@ -105,6 +104,12 @@ pub struct DjState {
     /// waveform of a deck arrives; a deck without one of them has no
     /// phrases.
     phrases: [Vec<PhraseMarker>; 2],
+    /// The waveform extraction each deck waits for.
+    ///
+    /// The cell holds the request of the track that is on the deck.  A
+    /// worker thread reads it before it decodes the file: a deck that
+    /// holds another track in the meantime is not decoded again.
+    waveform_requests: [waveform::WaveformCell; 2],
     /// The mixer.
     mixer: MixerState,
     /// The library database the beatgrids are read from and written to.
@@ -268,6 +273,26 @@ impl DjState {
     pub(super) fn phrase_slot_mut(&mut self, deck: u32) -> Option<&mut Vec<PhraseMarker>> {
         let index = deck as usize % self.phrases.len();
         self.phrases.get_mut(index)
+    }
+
+    /// The cell that holds the waveform extraction of a deck.
+    ///
+    /// The cell is the answer of the deck to the worker thread: it holds
+    /// the request of the track that is on the deck.
+    pub(super) fn waveform_cell(&self, deck: u32) -> Option<waveform::WaveformCell> {
+        self.waveform_requests
+            .get(deck as usize % self.waveform_requests.len())
+            .cloned()
+    }
+
+    /// The waveform extraction a deck waits for.
+    ///
+    /// The answer is `None` when the deck holds no track.
+    #[allow(dead_code)]
+    pub fn waveform_request(&self, deck: u32) -> Option<WaveformRequest> {
+        let cell = self.waveform_cell(deck)?;
+        let waiting = cell.lock().unwrap_or_else(|error| error.into_inner());
+        waiting.clone()
     }
 
     /// The state of the engine.
@@ -526,3 +551,5 @@ mod tests;
 mod trim_tests;
 #[cfg(test)]
 mod waveform_store_tests;
+#[cfg(test)]
+mod waveform_tests;

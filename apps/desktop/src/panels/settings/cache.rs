@@ -5,9 +5,9 @@
 //!
 //! The section shows what the cache of the user holds: the waveforms
 //! with their exact size, the phrases, the beatgrids and the stem cache
-//! on the disk.  It offers the two actions that belong to the cache: the
-//! analysis of the tracks that still miss their numbers, and the clear of
-//! the waveform cache.
+//! on the disk.  It offers the actions that belong to the cache: the
+//! analysis of the tracks that still miss their numbers, the clear of
+//! the waveform cache and the clear of the stem cache.
 //!
 //! The clear of the waveform cache asks twice.  The waveform of a track
 //! is the result of a long decoding, and the user should not throw it
@@ -15,31 +15,28 @@
 //! Only the waveforms are deleted — the tracks, the crates, the phrases,
 //! the beatgrids and the measurements of the user stay.
 //!
+//! The clear of the stem cache asks twice as well.  Only the separated
+//! stems are deleted: the tracks of the user, the library and the
+//! separation model stay where they are.
+//!
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
 
 use iced::widget::{button, column, container, horizontal_space, row, text};
 use iced::{Alignment, Element, Length};
 
+use crate::app::cache::format_bytes;
 use crate::app::{AppState, Message};
 use crate::theme::{self, TOKENS};
-
-/// The number of bytes in a kilobyte.
-const KIBIBYTE: u64 = 1024;
-
-/// The number of bytes in a megabyte.
-const MEBIBYTE: u64 = 1024 * 1024;
-
-/// The number of bytes in a gigabyte.
-const GIBIBYTE: u64 = 1024 * 1024 * 1024;
 
 /// The cache and the analysis section of the settings panel.
 pub fn view(state: &AppState) -> Element<'_, Message> {
     let numbers = numbers_section(state);
     let actions = actions_row(state);
     let clear = clear_section(state);
+    let stems = stem_clear_section(state);
 
-    column![numbers, actions, clear]
+    column![numbers, actions, clear, stems]
         .spacing(8)
         .width(Length::Fill)
         .into()
@@ -199,6 +196,53 @@ fn clear_section(state: &AppState) -> Element<'_, Message> {
     column(parts).spacing(6).width(Length::Fill).into()
 }
 
+/// The section that clears the stem cache.
+///
+/// The clear happens in two steps: the first button asks, the second one
+/// deletes.  The warning names what stays, so the user knows that the
+/// tracks, the library and the separation model are not touched.
+fn stem_clear_section(state: &AppState) -> Element<'_, Message> {
+    let mut parts: Vec<Element<'_, Message>> = vec![text(
+        "The stem cache holds the separated stems of the tracks. It is built again the next time a track is separated.",
+    )
+    .size(11)
+    .color(TOKENS.text_muted)
+    .into()];
+
+    if state.stems_cache_clear_confirmed {
+        parts.push(
+            text(
+                "This deletes the separated stems of the cache. The tracks of the library, the tracks on the disk and the separation model are not touched.",
+            )
+            .size(11)
+            .color(TOKENS.warning)
+            .into(),
+        );
+        parts.push(
+            row![
+                button(text("Yes, clear the stem cache").size(12))
+                    .on_press(Message::ConfirmClearStemCache)
+                    .style(theme::danger_button_style(true)),
+                button(text("Keep the stems").size(12))
+                    .on_press(Message::CancelClearStemCache)
+                    .style(theme::secondary_button_style()),
+            ]
+            .spacing(8)
+            .align_y(Alignment::Center)
+            .into(),
+        );
+    } else {
+        parts.push(
+            button(text("Clear Stem Cache").size(12))
+                .on_press(Message::RequestClearStemCache)
+                .style(theme::danger_button_style(false))
+                .into(),
+        );
+    }
+
+    column(parts).spacing(6).width(Length::Fill).into()
+}
+
 /// The warning that names what the clear does.
 fn warning_text(state: &AppState) -> String {
     match state.cache_stats.as_ref() {
@@ -209,24 +253,6 @@ fn warning_text(state: &AppState) -> String {
         ),
         None => "This deletes the cached waveforms. The tracks, the crates, the phrases, the beatgrids and the measurements of the library are not touched.".to_string(),
     }
-}
-
-/// A size in bytes as a readable string.
-///
-/// The unit is the one the user knows: bytes, kilobytes, megabytes or
-/// gigabytes.  The number behind the unit is exact for the bytes and
-/// rounded for the bigger units.
-fn format_bytes(bytes: u64) -> String {
-    if bytes < KIBIBYTE {
-        return format!("{bytes} B");
-    }
-    if bytes < MEBIBYTE {
-        return format!("{:.1} KB", bytes as f64 / KIBIBYTE as f64);
-    }
-    if bytes < GIBIBYTE {
-        return format!("{:.1} MB", bytes as f64 / MEBIBYTE as f64);
-    }
-    format!("{:.2} GB", bytes as f64 / GIBIBYTE as f64)
 }
 
 // ---------------------------------------------------------------------------
@@ -296,5 +322,47 @@ mod tests {
             ("Beatgrids".to_string(), "40 beatgrids".to_string())
         );
         assert_eq!(lines[4], ("Stem cache".to_string(), "2.0 MB".to_string()));
+    }
+
+    #[test]
+    fn the_stem_cache_readout_is_empty_after_the_clear() {
+        let directory = tempfile::tempdir().expect("a temporary directory");
+        let paths = crate::app::BootstrapPaths {
+            settings_file: directory.path().join("config").join("settings.toml"),
+            defaults_file: None,
+            schema_file: None,
+            library_db: directory.path().join("data").join("library.db"),
+            cache_root: directory.path().join("cache"),
+        };
+        let mut state = crate::app::bootstrap_with(&paths);
+
+        // The stems of one track lie in the cache folder.
+        let stems = paths.cache_root.join("stems").join("track-one");
+        std::fs::create_dir_all(&stems).expect("the folder of the stems is created");
+        std::fs::write(stems.join("vocals.flac"), [0_u8; 16]).expect("the stem is written");
+
+        let _ = crate::app::update(&mut state, crate::app::Message::RefreshCacheStats);
+        assert_eq!(
+            numbers(&state)
+                .into_iter()
+                .find(|(name, _)| name == "Stem cache")
+                .map(|(_, value)| value),
+            Some("16 B".to_string())
+        );
+
+        // The clear asks twice: the first step only asks.
+        let _ = crate::app::update(&mut state, crate::app::Message::RequestClearStemCache);
+        assert!(state.stems_cache_clear_confirmed);
+        assert!(stems.exists());
+
+        let _ = crate::app::update(&mut state, crate::app::Message::ConfirmClearStemCache);
+
+        assert_eq!(
+            numbers(&state)
+                .into_iter()
+                .find(|(name, _)| name == "Stem cache")
+                .map(|(_, value)| value),
+            Some("0 B".to_string())
+        );
     }
 }

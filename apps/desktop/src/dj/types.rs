@@ -202,6 +202,12 @@ pub struct DeckState {
     pub tempo_ratio: f32,
     /// The peaks of the waveform, when the analysis is done.
     pub peaks: Option<WaveformPeaks>,
+    /// The number of the load of the deck.
+    ///
+    /// The number grows with every track that is loaded onto the deck.
+    /// A measurement that was started for an older number belongs to a
+    /// track that was replaced and is dropped.
+    pub load_generation: u64,
     /// The channel fader, 0.0 … 1.0.
     pub fader: f32,
     /// The channel trim in front of the fader, 0.25 … 2.0.
@@ -372,6 +378,7 @@ impl DeckState {
             beatgrid_reliable: false,
             tempo_ratio: 1.0,
             peaks: None,
+            load_generation: 0,
             fader: 1.0,
             trim: DEFAULT_TRIM,
             eq_low: 1.0,

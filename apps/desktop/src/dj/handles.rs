@@ -24,6 +24,12 @@ impl DjState {
         // hidden playhead of the deck belongs to the old track.
         self.release_slip(deck);
 
+        // The extraction of the waveform of the new track is started
+        // before the file is loaded: the number of the load grows, so a
+        // measurement of the track that was on the deck before is
+        // dropped when it arrives.
+        let waveform_request = super::waveform::begin_extraction(self, deck, &track);
+
         if let Some(engine) = self.engine.clone() {
             self.dispatched.push(EngineCommand::Load {
                 deck,
@@ -121,9 +127,11 @@ impl DjState {
         let task = if cached_waveform {
             Task::none()
         } else {
-            match self.engine.clone() {
-                Some(engine) => waveform_task(engine, deck),
-                None => Task::none(),
+            match (self.engine.clone(), self.waveform_cell(deck)) {
+                (Some(engine), Some(cell)) => {
+                    super::waveform::waveform_task(engine, waveform_request, cell)
+                }
+                _ => Task::none(),
             }
         };
 

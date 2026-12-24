@@ -8,7 +8,7 @@
 //! and the second test shows that nothing is deleted before the user
 //! answers.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, Library, StemsState, Track};
@@ -170,4 +170,95 @@ fn library_waveform_count(paths: &BootstrapPaths) -> usize {
         .cache_stats()
         .expect("the numbers are read")
         .cached_waveforms
+}
+
+/// The stem cache of the paths, with the stems of one track in it.
+///
+/// The stems of the studio live in a folder per track; the four files
+/// of the track are the separated stems.
+fn stem_cache_with_track(paths: &BootstrapPaths) -> PathBuf {
+    let stems = paths.cache_root.join("stems");
+    let track = stems.join("11111111-1111-1111-1111-111111111111");
+    std::fs::create_dir_all(&track).expect("the folder of the stems is created");
+
+    for name in ["vocals.flac", "drums.flac", "bass.flac", "other.flac"] {
+        std::fs::write(track.join(name), [0_u8; 32]).expect("the stem is written");
+    }
+
+    stems
+}
+
+#[test]
+fn the_stem_clear_needs_a_confirmation_before_it_deletes_anything() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let paths = temp_paths(directory.path());
+    library_with_waveform(&paths);
+    let stems = stem_cache_with_track(&paths);
+
+    let mut state = bootstrap_with(&paths);
+    let _ = update(&mut state, Message::RefreshCacheStats);
+    assert!(state.stems_cache_bytes > 0);
+
+    // The first step only asks.
+    let _ = update(&mut state, Message::RequestClearStemCache);
+    assert!(state.stems_cache_clear_confirmed);
+    assert!(stems.exists());
+
+    // The user keeps the stems.
+    let _ = update(&mut state, Message::CancelClearStemCache);
+    assert!(!state.stems_cache_clear_confirmed);
+    assert!(stems.exists());
+    assert_eq!(state.stems_cache_bytes, 4 * 32);
+}
+
+#[test]
+fn the_confirmed_stem_clear_empties_the_stem_cache_and_keeps_the_library() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let paths = temp_paths(directory.path());
+    library_with_waveform(&paths);
+    let stems = stem_cache_with_track(&paths);
+
+    let mut state = bootstrap_with(&paths);
+    let _ = update(&mut state, Message::RefreshCacheStats);
+
+    let _ = update(&mut state, Message::RequestClearStemCache);
+    let _ = update(&mut state, Message::ConfirmClearStemCache);
+
+    // The panel asks no more, and the readout shows the empty cache.
+    assert!(!state.stems_cache_clear_confirmed);
+    assert_eq!(state.stems_cache_bytes, 0);
+    assert_eq!(
+        std::fs::read_dir(&stems)
+            .expect("the cache is read")
+            .count(),
+        0
+    );
+
+    // The library of the user is untouched.
+    let library = Library::open(&paths.library_db).expect("the library opens");
+    assert_eq!(library.count().expect("the tracks are counted"), 1);
+    assert_eq!(library_waveform_count(&paths), 1);
+
+    // The panel tells the user what the clear did.
+    let notice = state.cache_notice.expect("the panel reports the clear");
+    assert!(notice.contains("was cleared"), "{notice}");
+}
+
+#[test]
+fn the_stem_clear_keeps_the_files_that_are_no_stems() {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let paths = temp_paths(directory.path());
+    let stems = stem_cache_with_track(&paths);
+    let other = stems.join("notes.txt");
+    std::fs::write(&other, b"keep me").expect("the file is written");
+
+    let mut state = bootstrap_with(&paths);
+    let _ = update(&mut state, Message::RequestClearStemCache);
+    let _ = update(&mut state, Message::ConfirmClearStemCache);
+
+    assert!(other.is_file(), "a file that is no stem stays");
+    assert_eq!(
+        state.stems_cache_bytes,
+        other.metadata().expect("the size").len()
+    );
 }
