@@ -199,6 +199,35 @@ void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
 }
 
 // ---------------------------------------------------------------------------
+// Cue ring buffer  (AUDIO-009, second output stream)
+// ---------------------------------------------------------------------------
+
+void Mixer::push_cue_block(uint32_t frames) noexcept {
+    // The cue bus of the last render holds at most SCRATCH frames; the rest
+    // of the buffer is stale and must not be handed on.
+    const uint32_t safe_frames = std::min(frames, SCRATCH);
+    if (safe_frames == 0) return;
+
+    // A full ring buffer drops the new frames: the master callback must
+    // never block on the cue stream.
+    cue_ring_.push(cue_out_buf_, static_cast<std::size_t>(safe_frames) * 2);
+}
+
+std::size_t Mixer::pop_cue_block(float* out, uint32_t frames) noexcept {
+    if (!out || frames == 0) return 0;
+
+    const std::size_t wanted = static_cast<std::size_t>(frames) * 2;
+    const std::size_t got = cue_ring_.pop(out, wanted);
+
+    // The frames the ring buffer does not hold stay silent.  The samples
+    // the pop wrote are complete, so only the tail needs to be cleared.
+    if (got < wanted) {
+        std::memset(out + got, 0, (wanted - got) * sizeof(float));
+    }
+    return got;
+}
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 

@@ -10,19 +10,26 @@
 //!
 //! The device names are the ones the native engine matches a requested
 //! device against: a requested name selects a device whose name contains it.
+//!
+//! Besides the device of the main output the module covers the second
+//! output stream of the headphone cue bus (AUDIO-009): the cue bus can
+//! play through its own device.
 
 use crate::ffi::PhairdjEngine;
 use crate::types::{self, BridgeError, EngineConfig, Result};
 use crate::{lifecycle_guard, Engine};
 
 use std::ffi::{CStr, CString};
-use std::os::raw::c_char;
+use std::os::raw::{c_char, c_int};
 
 extern "C" {
-    pub fn phairdj_engine_create_with_device(
+    pub fn phairdj_engine_create_with_devices(
         config: *const types::PhairdjEngineConfig,
         output_device_name: *const c_char,
+        cue_device_name: *const c_char,
     ) -> *mut PhairdjEngine;
+
+    pub fn phairdj_engine_has_cue_output(engine: *mut PhairdjEngine) -> c_int;
 
     pub fn phairdj_engine_output_device_count() -> u32;
 
@@ -60,20 +67,28 @@ fn output_device_name(index: u32, buf: &mut [c_char]) -> types::PhairdjResult {
     unsafe { phairdj_engine_output_device_name(index, buf.as_mut_ptr(), buf.len() as u32) }
 }
 
-/// Create an engine for the given device name (`None` = system default).
-fn create_with_device(
+/// Create an engine for an output device and a cue device (`None` = default).
+fn create_with_devices(
     config: &types::PhairdjEngineConfig,
-    device_name: Option<&CString>,
+    output_device_name: Option<&CString>,
+    cue_device_name: Option<&CString>,
 ) -> Option<*mut PhairdjEngine> {
-    let name_ptr = device_name.map_or(std::ptr::null(), |name| name.as_ptr());
-    // SAFETY: `config` and the name pointer are valid for the call duration;
-    // a null name means "system default device".
-    let handle = unsafe { phairdj_engine_create_with_device(config, name_ptr) };
+    let output_ptr = output_device_name.map_or(std::ptr::null(), |name| name.as_ptr());
+    let cue_ptr = cue_device_name.map_or(std::ptr::null(), |name| name.as_ptr());
+    // SAFETY: `config` and both name pointers are valid for the call
+    // duration; a null name means "system default device".
+    let handle = unsafe { phairdj_engine_create_with_devices(config, output_ptr, cue_ptr) };
     if handle.is_null() {
         None
     } else {
         Some(handle)
     }
+}
+
+/// True when the engine plays the cue bus through a second output stream.
+fn has_cue_output(engine: *mut PhairdjEngine) -> bool {
+    // SAFETY: handle non-null.
+    unsafe { phairdj_engine_has_cue_output(engine) != 0 }
 }
 
 // ---------------------------------------------------------------------------
@@ -120,27 +135,50 @@ impl Engine {
     /// device than the one that was asked for would silently do the wrong
     /// thing.
     pub fn with_output_device(config: EngineConfig, device_name: Option<&str>) -> Result<Self> {
+        Self::with_devices(config, device_name, None)
+    }
+
+    /// Create a new engine with an output device and a cue device.
+    ///
+    /// `output_device` selects the device the room hears; `None` uses the
+    /// system default device.  `cue_device` selects the device the headphone
+    /// cue bus plays through; `None` leaves the cue bus in the main output.
+    ///
+    /// The cue bus carries the cued decks, so the DJ hears them in the
+    /// headphones while the main output plays for the room.  When both names
+    /// select the same device, only one stream is opened — a second stream on
+    /// the same device would play the cue bus twice.  [`Engine::has_cue_output`]
+    /// then reports `false`.
+    ///
+    /// A device that does not exist is refused with
+    /// [`BridgeError::DeviceNotFound`]; a device that exists but cannot be
+    /// opened is refused with [`BridgeError::CreateFailed`].  An engine that
+    /// plays through a different device than the one that was asked for would
+    /// silently do the wrong thing.
+    pub fn with_devices(
+        config: EngineConfig,
+        output_device: Option<&str>,
+        cue_device: Option<&str>,
+    ) -> Result<Self> {
         let cfg = types::PhairdjEngineConfig {
             sample_rate: config.sample_rate,
             buffer_size: config.buffer_size,
             channel_count: config.channel_count,
         };
 
-        let name = match device_name {
-            Some(name) => {
-                let name = CString::new(name).map_err(|_| BridgeError::BadPath)?;
-                if !device_exists(&name) {
-                    return Err(BridgeError::DeviceNotFound);
-                }
-                Some(name)
-            }
+        let output = match output_device {
+            Some(name) => Some(existing_device(name)?),
+            None => None,
+        };
+        let cue = match cue_device {
+            Some(name) => Some(existing_device(name)?),
             None => None,
         };
 
         // The lock serialises the PortAudio initialisation inside the native
         // engine; see ENGINE_LIFECYCLE_LOCK.
         let lifecycle_guard = lifecycle_guard();
-        let handle = create_with_device(&cfg, name.as_ref());
+        let handle = create_with_devices(&cfg, output.as_ref(), cue.as_ref());
         drop(lifecycle_guard);
 
         let Some(handle) = handle else {
@@ -148,6 +186,23 @@ impl Engine {
         };
         Ok(Self { handle })
     }
+
+    /// True when the engine plays the cue bus through a second output stream.
+    ///
+    /// The second stream exists when a cue device was requested and it
+    /// differs from the device of the main output.
+    pub fn has_cue_output(&self) -> bool {
+        has_cue_output(self.handle)
+    }
+}
+
+/// Check that a device exists and return its name as a C string.
+fn existing_device(name: &str) -> Result<CString> {
+    let name = CString::new(name).map_err(|_| BridgeError::BadPath)?;
+    if !device_exists(&name) {
+        return Err(BridgeError::DeviceNotFound);
+    }
+    Ok(name)
 }
 
 /// True when a device matches the requested name.

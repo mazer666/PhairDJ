@@ -31,7 +31,7 @@ PortAudioRuntime::OutputHandle PortAudioRuntime::open_output(
     }
 
     // Resolve the output device.
-    PaDeviceIndex device_idx = Pa_GetDefaultOutputDevice();
+    const PaDeviceIndex device_idx = resolve_output_device_locked(request.device_name);
     if (device_idx == paNoDevice) {
         last_error_ = paDeviceUnavailable;
         handle.stage = Stage::DeviceNotFound;
@@ -39,28 +39,7 @@ PortAudioRuntime::OutputHandle PortAudioRuntime::open_output(
         terminate_if_unused_locked();
         return handle;
     }
-
-    if (!request.device_name.empty()) {
-        const int count = Pa_GetDeviceCount();
-        bool found = false;
-        for (int i = 0; i < count; ++i) {
-            const PaDeviceInfo* info = Pa_GetDeviceInfo(i);
-            if (info &&
-                std::string(info->name).find(request.device_name) != std::string::npos &&
-                info->maxOutputChannels >= 2) {
-                device_idx = i;
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
-            last_error_ = paDeviceUnavailable;
-            handle.stage = Stage::DeviceNotFound;
-            handle.error = paDeviceUnavailable;
-            terminate_if_unused_locked();
-            return handle;
-        }
-    }
+    handle.device_index = device_idx;
 
     const PaDeviceInfo* device_info = Pa_GetDeviceInfo(device_idx);
     if (!device_info) {
@@ -172,6 +151,51 @@ unsigned PortAudioRuntime::refcount() const {
 PaError PortAudioRuntime::last_error() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return last_error_;
+}
+
+int PortAudioRuntime::resolve_output_device(const std::string& device_name) {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    // An initialised runtime holds at least one open stream, so it must not
+    // be terminated while the device is resolved.  An uninitialised runtime
+    // holds none: PortAudio can be started for the query and stopped again
+    // right afterwards.
+    const bool was_initialised = initialised_;
+    if (!was_initialised) {
+        if (Pa_Initialize() != paNoError) {
+            last_error_ = paDeviceUnavailable;
+            return paNoDevice;
+        }
+    }
+
+    const int index = resolve_output_device_locked(device_name);
+    if (index == paNoDevice) {
+        last_error_ = paDeviceUnavailable;
+    }
+
+    if (!was_initialised) {
+        Pa_Terminate();
+    }
+
+    return index;
+}
+
+int PortAudioRuntime::resolve_output_device_locked(const std::string& device_name) const {
+    const PaDeviceIndex default_device = Pa_GetDefaultOutputDevice();
+    if (default_device == paNoDevice) return paNoDevice;
+
+    if (device_name.empty()) return default_device;
+
+    const int count = Pa_GetDeviceCount();
+    for (int i = 0; i < count; ++i) {
+        const PaDeviceInfo* info = Pa_GetDeviceInfo(i);
+        if (info &&
+            std::string(info->name).find(device_name) != std::string::npos &&
+            info->maxOutputChannels >= 2) {
+            return i;
+        }
+    }
+    return paNoDevice;
 }
 
 void PortAudioRuntime::terminate_if_unused_locked() noexcept {

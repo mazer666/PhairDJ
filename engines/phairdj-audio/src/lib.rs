@@ -28,8 +28,9 @@
 //!  - `tempo` — the key lock (master tempo) of a deck: the tempo changes,
 //!    the musical key survives; the fourth place with `unsafe`.
 //!  - `devices` — the output devices: the enumeration of the available
-//!    outputs and the selection of the device an engine plays through; the
-//!    fifth place with `unsafe`.
+//!    outputs, the selection of the device an engine plays through and the
+//!    second output stream of the headphone cue bus; the fifth place with
+//!    `unsafe`.
 //!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
 //!    of an audio file, without an engine instance.
 

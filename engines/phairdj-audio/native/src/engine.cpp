@@ -21,6 +21,7 @@
 #include "engine_internal.hpp"
 #include "mixer.hpp"
 #include "portaudio_backend.hpp"
+#include "portaudio_runtime.hpp"
 
 #include <algorithm>
 #include <array>
@@ -43,10 +44,18 @@ PhairdjEngine* phairdj_engine_create(const PhairdjEngineConfig* config) {
 
 PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* config,
                                                   const char* output_device_name) {
+    // No cue device: the cue bus stays part of the main output.
+    return phairdj_engine_create_with_devices(config, output_device_name, nullptr);
+}
+
+PhairdjEngine* phairdj_engine_create_with_devices(const PhairdjEngineConfig* config,
+                                                  const char* output_device_name,
+                                                  const char* cue_device_name) {
     if (!config) return nullptr;
 
     // A null name is the same as an empty one: the system default device.
     const std::string device_name = output_device_name ? output_device_name : "";
+    const std::string cue_name = cue_device_name ? cue_device_name : "";
 
     auto* e = new PhairdjEngine(*config);
 
@@ -82,6 +91,47 @@ PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* conf
         // Engine still works for deck control — just no sound.
         // Callers can check phairdj_engine_is_running().
         delete e->backend.release();
+    }
+
+    // Headphone cue bus (AUDIO-009): a second stream that carries the cue
+    // bus of the mixer to the headphones.
+    if (!cue_name.empty()) {
+        const int cue_device =
+            phairdj::PortAudioRuntime::instance().resolve_output_device(cue_name);
+        if (cue_device == paNoDevice) {
+            // The caller named a cue device that does not exist.  An engine
+            // that sent the cue bus somewhere else would do the wrong thing,
+            // so the creation fails.
+            delete e;
+            return nullptr;
+        }
+
+        const int main_device =
+            e->backend ? e->backend->device_index() : paNoDevice;
+
+        if (cue_device != main_device) {
+            e->cue_backend = std::make_unique<phairdj::PortAudioCueBackend>();
+            const auto cue_result = e->cue_backend->open(
+                e->mixer.get(),
+                config->sample_rate,
+                config->buffer_size,
+                cue_name);
+
+            if (cue_result != phairdj::BackendResult::Ok) {
+                // The cue device exists but cannot be opened — for example
+                // because another application holds it.  The caller asked
+                // for the cue bus on that device, so the creation fails.
+                delete e;
+                return nullptr;
+            }
+
+            // The master callback now feeds the cue ring buffer of the
+            // mixer.
+            if (e->backend) e->backend->set_cue_active(true);
+        }
+        // The cue device is the device of the main output: a second stream
+        // would play the same audio twice, so the cue bus stays in the main
+        // output.
     }
 
     return e;

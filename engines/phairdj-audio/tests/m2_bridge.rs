@@ -481,3 +481,67 @@ fn a_known_output_device_can_be_selected() {
         Err(other) => panic!("unexpected error for an existing device: {other}"),
     }
 }
+
+// ---------------------------------------------------------------------------
+// Headphone cue bus: the second output stream (AUDIO-009)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn an_engine_can_be_created_without_a_cue_device() {
+    let engine = Engine::with_devices(EngineConfig::default(), None, None)
+        .expect("an engine without a cue device must be created");
+    // Without a cue device the cue bus stays in the main output.
+    assert!(!engine.has_cue_output());
+    assert!(!engine.is_loaded(0));
+}
+
+#[test]
+fn an_unknown_cue_device_is_refused() {
+    let result = Engine::with_devices(EngineConfig::default(), None, Some("__nonexistent_cue__"));
+    assert!(matches!(result, Err(BridgeError::DeviceNotFound)));
+}
+
+#[test]
+fn the_cue_device_may_be_the_same_as_the_output_device() {
+    let devices = list_output_devices();
+    let Some(device) = devices.first() else {
+        // No output device on this machine — nothing to select.
+        return;
+    };
+
+    match Engine::with_devices(EngineConfig::default(), Some(device), Some(device)) {
+        Ok(engine) => {
+            // One device plays one stream; the cue bus stays in the main
+            // output and no second stream is opened.
+            assert!(!engine.has_cue_output());
+        }
+        Err(BridgeError::CreateFailed) => {
+            // The device exists but could not be opened — for example because
+            // another application holds it.
+        }
+        Err(other) => panic!("unexpected error for an existing device: {other}"),
+    }
+}
+
+#[test]
+fn a_known_cue_device_is_handled_without_crashing() {
+    let devices = list_output_devices();
+    let Some(device) = devices.first() else {
+        // No output device on this machine — nothing to select.
+        return;
+    };
+
+    match Engine::with_devices(EngineConfig::default(), None, Some(device)) {
+        Ok(engine) => {
+            // The engine stays usable whatever the outcome of the second
+            // stream: the cue bus may be the device of the main output.
+            let _ = engine.has_cue_output();
+            let _ = engine.is_running();
+        }
+        Err(BridgeError::CreateFailed) => {
+            // The cue device exists but could not be opened as a second
+            // stream — for example because the main output already holds it.
+        }
+        Err(other) => panic!("unexpected error for an existing cue device: {other}"),
+    }
+}

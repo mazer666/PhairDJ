@@ -300,6 +300,13 @@ PhairdjResult phairdj_engine_render_cue_block(PhairdjEngine* engine,
     return PhairdjResult_Ok;
 }
 
+int phairdj_engine_has_cue_output(PhairdjEngine* engine) {
+    // The cue bus plays through a second stream only when a cue device was
+    // requested and it differs from the device of the main output.
+    if (!engine || !engine->cue_backend) return 0;
+    return engine->cue_backend->is_running() ? 1 : 0;
+}
+
 // ---------------------------------------------------------------------------
 // Diagnostics and offline rendering
 // ---------------------------------------------------------------------------

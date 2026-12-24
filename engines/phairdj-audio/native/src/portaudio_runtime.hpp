@@ -65,6 +65,9 @@ public:
         Stage stage{Stage::Ok};
         PaError error{paNoError};
 
+        /** Index of the device the stream was opened on (paNoDevice if none). */
+        int device_index{paNoDevice};
+
         bool ok() const { return stream != nullptr && stage == Stage::Ok; }
     };
 
@@ -78,6 +81,22 @@ public:
      * @return A handle with the stream pointer, or the failing stage.
      */
     OutputHandle open_output(const OutputRequest& request);
+
+    /**
+     * Resolve an output device name to the index of the matching device.
+     *
+     * An empty name resolves to the system default device.  A name selects
+     * the first device whose name contains it — the same rule open_output()
+     * applies.
+     *
+     * The query runs under the PortAudio lock.  If PortAudio is not
+     * initialised yet, it is initialised for the duration of the query and
+     * terminated again afterwards; that is safe because an uninitialised
+     * runtime holds no open stream.
+     *
+     * @return The device index, or paNoDevice when no device matches.
+     */
+    int resolve_output_device(const std::string& device_name);
 
     /**
      * Stop and close a stream opened by open_output() and release the
@@ -113,6 +132,14 @@ public:
 
 private:
     PortAudioRuntime() = default;
+
+    /**
+     * Resolve a device name to a device index.
+     *
+     * The caller must hold the PortAudio lock and PortAudio must be
+     * initialised.
+     */
+    int resolve_output_device_locked(const std::string& device_name) const;
 
     /** Terminate PortAudio when no stream is open any more. */
     void terminate_if_unused_locked() noexcept;

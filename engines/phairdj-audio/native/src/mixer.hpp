@@ -18,15 +18,33 @@
 #include "dsp.hpp"
 #include "engine_defaults.hpp"
 #include "limiter.hpp"
+#include "ringbuffer.hpp"
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 
 namespace phairdj {
 
 constexpr int MAX_DECKS = 2;
+
+/** Frames the cue ring buffer holds between the master and the cue stream. */
+constexpr std::size_t CUE_RING_FRAMES = 8192;
+
+/** Interleaved stereo samples of the cue ring buffer (two per frame). */
+constexpr std::size_t CUE_RING_SAMPLES = CUE_RING_FRAMES * 2;
+
+/**
+ * The ring buffer that carries the cue bus from the master callback to the
+ * cue callback.
+ *
+ * It is a single-producer / single-consumer buffer: the master callback
+ * pushes, the cue callback pops.  The memory is allocated once, when the
+ * mixer is constructed — the audio callbacks never allocate.
+ */
+using CueRingBuffer = RingBuffer<float, CUE_RING_SAMPLES>;
 
 /**
  * Master mixer.
@@ -141,6 +159,43 @@ public:
     const float* cue_block() const noexcept { return cue_out_buf_; }
 
     // ------------------------------------------------------------------
+    // Cue ring buffer  (AUDIO-009, second output stream)
+    // ------------------------------------------------------------------
+    //
+    // The ring buffer hands the cue bus from the master callback to the
+    // callback of the cue stream.  It is lock-free on both sides and holds
+    // its memory from the construction of the mixer on.
+
+    /**
+     * Push the cue bus of the last render into the ring buffer.
+     *
+     * Producer side: only the master callback may call this.  When the ring
+     * buffer is full the frames are dropped instead of blocking the master
+     * callback — a late cue stream is better than a stalled master output.
+     *
+     * Realtime-safe: no allocation, no locks, no I/O.
+     */
+    void push_cue_block(uint32_t frames) noexcept;
+
+    /**
+     * Pop `frames` interleaved stereo frames from the ring buffer into `out`.
+     *
+     * Consumer side: only the cue callback may call this.  The frames the
+     * ring buffer does not hold stay silent, so an underrun is inaudible
+     * instead of repeating stale audio.
+     *
+     * @return The number of samples (two per frame) written to `out`.
+     *
+     * Realtime-safe: no allocation, no locks, no I/O.
+     */
+    std::size_t pop_cue_block(float* out, uint32_t frames) noexcept;
+
+    /** Number of cue frames the ring buffer holds right now. */
+    std::size_t cue_ring_frames() const noexcept {
+        return cue_ring_.read_available() / 2;
+    }
+
+    // ------------------------------------------------------------------
     // Meters
     // ------------------------------------------------------------------
 
@@ -206,6 +261,11 @@ private:
     float cue_scratch_[SCRATCH * 2]{};
     float cue_deck_buf_[SCRATCH * 2]{};
     float cue_out_buf_[SCRATCH * 2]{};
+
+    // The cue bus handed to the second output stream.  Its memory belongs
+    // to the mixer and exists from the construction on, so the audio
+    // callbacks never allocate.
+    CueRingBuffer                cue_ring_;
 };
 
 } // namespace phairdj

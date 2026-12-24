@@ -98,6 +98,26 @@ PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* conf
                                                   const char* output_device_name);
 
 /**
+ * Create an engine with an output device and an optional cue device.
+ *
+ * The cue bus (AUDIO-009) carries the cued decks to the headphones.  It
+ * plays through `cue_device_name` — a second stream on its own device.  A
+ * null or empty name opens no second stream, so the cue bus stays part of
+ * the main output.  When both names select the same device, no second
+ * stream is opened either: it would play the cue bus twice.
+ *
+ * The rules of phairdj_engine_create_with_device apply to both names: a
+ * device that does not exist or cannot be opened makes the call fail.
+ */
+PhairdjEngine* phairdj_engine_create_with_devices(const PhairdjEngineConfig* config,
+                                                  const char* output_device_name,
+                                                  const char* cue_device_name);
+
+/** Returns 1 if the engine plays the cue bus through a second output stream,
+    0 otherwise. */
+int phairdj_engine_has_cue_output(PhairdjEngine* engine);
+
+/**
  * Number of output devices the audio backend reports.
  *
  * Only devices that can play audio are counted.  The value is 0 when no
@@ -170,8 +190,7 @@ void phairdj_engine_set_fader(PhairdjEngine* engine, uint32_t deck_index, float 
 /** Set the crossfader position (0.0 = Deck A, 1.0 = Deck B). */
 void phairdj_engine_set_crossfader(PhairdjEngine* engine, float value);
 
-/** Set the gain for an individual stem on a deck.
-    stem_index: 0=vocals 1=drums 2=bass 3=other */
+/** Set the gain for an individual stem (0=vocals 1=drums 2=bass 3=other). */
 void phairdj_engine_set_stem_gain(PhairdjEngine* engine,
                                uint32_t   deck_index,
                                uint32_t   stem_index,
@@ -187,8 +206,8 @@ void phairdj_engine_set_master_gain(PhairdjEngine* engine, float value);
 /**
  * Set the linear gain of one equaliser band of a deck.
  *
- * band: 0 = low, 1 = mid, 2 = high.  1.0 is unity, 0.0 mutes the band.
- * The value is clamped to the range the equaliser accepts (+10 dB).
+ * band: 0 = low, 1 = mid, 2 = high.  1.0 is unity, 0.0 mutes the band.  The
+ * value is clamped to the range the equaliser accepts (+10 dB).
  */
 PhairdjResult phairdj_engine_set_eq(PhairdjEngine* engine,
                                      uint32_t   deck_index,
@@ -225,18 +244,14 @@ PhairdjResult phairdj_engine_set_filter(PhairdjEngine* engine,
                                          uint32_t   deck_index,
                                          float      bipolar_value);
 
-/**
- * Set the resonance (Q) of the filter sections of a deck (0.5 … 10).
- */
+/** Set the resonance (Q) of the filter sections of a deck (0.5 … 10). */
 PhairdjResult phairdj_engine_set_filter_resonance(PhairdjEngine* engine,
                                                    uint32_t   deck_index,
                                                    float      q);
 
 /**
  * Set the ramp time of every continuous parameter (fader, equaliser, filter,
- * crossfader, master gain).
- *
- * The value is clamped to 0.1 ms … 100 ms; the default is 10 ms.
+ * crossfader, master gain).  Clamped to 0.1 ms … 100 ms; the default is 10 ms.
  */
 PhairdjResult phairdj_engine_set_smoothing_ms(PhairdjEngine* engine, float ms);
 
@@ -309,10 +324,8 @@ PhairdjResult phairdj_engine_get_deck_levels(PhairdjEngine* engine,
                                               float*     left,
                                               float*     right);
 
-/**
- * Read the peak level of the master output (after crossfader, master gain,
- * limiter and panic mute).
- */
+/** Read the peak level of the master output (after crossfader, master gain,
+    limiter and panic mute). */
 PhairdjResult phairdj_engine_get_master_levels(PhairdjEngine* engine,
                                                 float*     left,
                                                 float*     right);
@@ -372,8 +385,8 @@ PhairdjResult phairdj_engine_clear_loop(PhairdjEngine* engine,
  * Select or deselect the cue source of a deck.
  *
  * A cued deck feeds the cue bus with its pre-fader signal, so the deck
- * stays audible in the headphones while its channel fader is closed.
- * An invalid deck index is ignored.
+ * stays audible in the headphones while its channel fader is closed.  An
+ * invalid deck index is ignored.
  */
 void phairdj_engine_set_deck_cue(PhairdjEngine* engine, uint32_t deck_index, int enabled);
 
@@ -381,16 +394,14 @@ void phairdj_engine_set_deck_cue(PhairdjEngine* engine, uint32_t deck_index, int
 int phairdj_engine_is_deck_cue(PhairdjEngine* engine, uint32_t deck_index);
 
 /**
- * Set the blend of the cue bus.
- *
- * 0.0 = the cue signal only, 1.0 = the master signal only; values in
- * between mix the two.  The value is clamped to 0.0 … 1.0.
+ * Set the blend of the cue bus: 0.0 = the cue signal only, 1.0 = the master
+ * signal only, values in between mix the two.  Clamped to 0.0 … 1.0.
  */
 void phairdj_engine_set_cue_mix(PhairdjEngine* engine, float value);
 
 /**
  * Set the gain of the cue bus (0.0 = muted, 1.0 = unity).
- * The value is clamped to 0.0 … 1.5.
+ * Clamped to 0.0 … 1.5.
  */
 void phairdj_engine_set_cue_gain(PhairdjEngine* engine, float value);
 
@@ -400,7 +411,6 @@ void phairdj_engine_set_cue_gain(PhairdjEngine* engine, float value);
  *
  * The render consumes the deck buffers exactly like
  * phairdj_engine_render_block does, and it reflects the real engine state.
- *
  * `num_frames` must not exceed PHAIRDJ_MAX_RENDER_FRAMES.
  */
 PhairdjResult phairdj_engine_render_cue_block(PhairdjEngine* engine,
@@ -424,7 +434,6 @@ uint64_t phairdj_engine_underrun_count(PhairdjEngine* engine);
  * The render uses the same chain as the realtime callback — equaliser,
  * filter, fader, crossfader, master gain, limiter and panic mute — and
  * consumes the deck buffers, so it reflects the real engine state.
- *
  * `num_frames` must not exceed PHAIRDJ_MAX_RENDER_FRAMES.
  */
 PhairdjResult phairdj_engine_render_block(PhairdjEngine* engine,
@@ -451,8 +460,8 @@ int phairdj_engine_is_running(PhairdjEngine* engine);
 /**
  * Detect BPM from raw PCM samples and store the beatgrid for a deck.
  *
- * `samples` is interleaved stereo float, `frame_count` stereo frames.
- * This is a blocking call — run it from a worker thread, not the UI thread.
+ * `samples` is interleaved stereo float, `frame_count` stereo frames.  This
+ * is a blocking call — run it from a worker thread, not the UI thread.
  */
 PhairdjResult phairdj_engine_analyse_bpm(PhairdjEngine*   engine,
                                    uint32_t     deck_index,
@@ -479,20 +488,19 @@ float phairdj_engine_get_bpm(PhairdjEngine* engine, uint32_t deck_index);
  *
  *   file_path            — path of the file to analyse.
  *   out_bpm              — estimated tempo in beats per minute.
- *   out_first_beat_frame — frame of the first detected beat, counted in
- *                          frames of `out_sample_rate`.
- *   out_sample_rate      — sample rate the analysis ran at.  The file is
- *                          analysed at its native sample rate, so the estimate
- *                          does not depend on the sample rate of the engine.
+ *   out_first_beat_frame — frame of the first beat, counted in frames of
+ *                          `out_sample_rate`.
+ *   out_sample_rate      — sample rate of the analysis.  The file is analysed
+ *                          at its native sample rate, so the estimate does
+ *                          not depend on the sample rate of the engine.
  *   out_total_frames     — total number of frames of the file.
  *   out_reliable         — 1 when the tempo estimate is confident, 0 when it
  *                          is a fallback value.
  *
- * All output pointers must be non-null.
- * Returns PhairdjResult_InvalidArg for a null pointer and PhairdjResult_Io
- * when the file cannot be opened or decoded.
- *
- * Blocking call — run it from a worker thread, never from the UI thread.
+ * All output pointers must be non-null.  Returns PhairdjResult_InvalidArg
+ * for a null pointer and PhairdjResult_Io when the file cannot be opened or
+ * decoded.  Blocking call — run it from a worker thread, never from the UI
+ * thread.
  */
 PhairdjResult phairdj_engine_analyse_file(const char* file_path,
                                            float*     out_bpm,
@@ -508,8 +516,8 @@ PhairdjResult phairdj_engine_analyse_file(const char* file_path,
 /**
  * Set the playback speed ratio for a deck.
  *
- * 1.0 = original speed.  1.05 = 5 % faster.  0.95 = 5 % slower.
- * Clamped internally to [0.5, 2.0].  Realtime-safe.
+ * 1.0 = original speed.  1.05 = 5 % faster.  0.95 = 5 % slower.  Clamped
+ * internally to [0.5, 2.0].  Realtime-safe.
  */
 void phairdj_engine_set_tempo_ratio(PhairdjEngine* engine,
                                  uint32_t   deck_index,
@@ -554,12 +562,11 @@ int phairdj_engine_is_key_lock(PhairdjEngine* engine, uint32_t deck_index);
  * Compute waveform peak data for a loaded deck.
  *
  * Does a fresh decode pass over the file and fills two caller-allocated
- * arrays of `num_bins` floats each:
- *   `out_min[i]` — minimum (negative) amplitude in bin i.
- *   `out_max[i]` — maximum (positive) amplitude in bin i.
+ * arrays of `num_bins` floats each: `out_min[i]` — the minimum (negative)
+ * amplitude in bin i, `out_max[i]` — the maximum (positive) amplitude.
  *
- * Blocking call — run from a worker thread.
- * Returns PhairdjResult_NotReady if no file has been loaded on the deck yet.
+ * Blocking call — run from a worker thread.  Returns PhairdjResult_NotReady
+ * if no file has been loaded on the deck yet.
  */
 PhairdjResult phairdj_engine_compute_waveform(PhairdjEngine* engine,
                                        uint32_t   deck_index,
@@ -571,9 +578,8 @@ PhairdjResult phairdj_engine_compute_waveform(PhairdjEngine* engine,
  * Compute stem waveform peak data.
  *
  * Like compute_waveform, but returns 4 arrays of `num_bins` floats
- * representing the absolute peak amplitudes for vocals, drums, bass,
- * and other, respectively.
- * Returns PhairdjResult_NotReady if stems are not loaded for this deck.
+ * representing the absolute peak amplitudes for vocals, drums, bass, and
+ * other.  Returns PhairdjResult_NotReady if stems are not loaded.
  */
 PhairdjResult phairdj_engine_compute_stem_waveforms(PhairdjEngine* engine,
                                             uint32_t   deck_index,

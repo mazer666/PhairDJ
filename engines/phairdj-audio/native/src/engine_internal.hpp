@@ -42,6 +42,10 @@ struct PhairdjEngine {
     // Audio output backend.
     std::unique_ptr<phairdj::PortAudioBackend> backend;
 
+    // Second output backend for the headphone cue bus (AUDIO-009).
+    // Empty when the cue bus plays through the device of the main output.
+    std::unique_ptr<phairdj::PortAudioCueBackend> cue_backend;
+
     // BPM result per deck (set after analysis; read by the UI).
     std::array<phairdj::BeatgridResult, 2> beatgrids;
 
