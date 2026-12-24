@@ -130,6 +130,23 @@ ITU-R BS.1770-4; the target of the club preset is −14 LUFS.
 measures the level of the samples. The **true peak** is a third value: the
 highest inter-sample peak of the signal.
 
+**Master mix recording** — the file that carries the master output of the
+studio, the signal behind the peak limiter, from the moment the user
+presses REC until the user stops it.
+*Synonyms:* mix recording, set recording, REC.
+*Distinction:* the master mix recording is the *output* of the whole studio —
+both decks, the mixer, the master gain and the effects. It is not the
+**transition macro** (MACRO-001), which records the *control movements* of
+the user and replays them on a deck.
+
+**Recording of the user** — the WAV file of a master mix recording, written
+into the recordings folder of the user and named after the moment of the
+recording (`PhairDJ-Mix-YYYYMMDD-HHMMSS.wav`).
+*Synonyms:* mix file, recording file.
+*Distinction:* the file belongs to the user: the application writes it once
+and never changes it again. The name carries the moment in UTC, so the
+recordings of a set sort chronologically on every machine.
+
 **Crossfader** — the horizontal fader that blends the output of the two decks
 into the master.
 *Synonyms:* mixing fader, channel fader (when talking about the mixing curve).
@@ -252,6 +269,14 @@ realtime thread and the worker threads without locking.
 *Synonyms:* circular buffer, lock-free queue.
 *Distinction:* SPSC means single-producer/single-consumer. The audio path
 uses it to move control events into the engine and samples out of it.
+
+**Capture of the master mix** — the path from the master bus of the engine
+into the WAV file of a recording: the audio callback copies the frames
+into a ring buffer, a writer thread writes them into the file.
+*Synonyms:* recorder, capture path.
+*Distinction:* the capture is *lock-free*: the realtime thread never waits
+for the writer. Frames the writer could not keep up with are **dropped
+frames**, and the studio says so when a recording ends.
 
 **PCM** — uncompressed, quantised audio samples.
 *Synonyms:* raw audio, linear PCM.

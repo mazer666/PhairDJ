@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! dj/live.rs — the live state of the engine.
+//!
+//! The tick of the studio asks the engine what it does right now: the
+//! playhead of the decks, the level meters, the underruns and the timer
+//! of the master mix recorder.  The reading lives in its own file, so
+//! that the state module of the studio stays readable in one go.
+
+use phairdj_audio::StereoLevels;
+
+use super::*;
+
+impl DjState {
+    /// Read the live state of the engine into the decks.
+    ///
+    /// Called by the tick of the interface; it is the only place where
+    /// the playhead and the level meters are refreshed.
+    pub fn refresh(&mut self) {
+        // The pads of the sampler are read before the decks: a pad that
+        // still sounds is shown as long as the engine knows it.
+        self.refresh_sampler();
+
+        let Some(engine) = self.engine.clone() else {
+            return;
+        };
+
+        for index in 0..self.decks.len() {
+            let deck = index as u32;
+            let position = engine.position(deck);
+            let playing = engine.is_playing(deck);
+            let levels = engine.deck_levels(deck).unwrap_or(StereoLevels::SILENT);
+
+            if let Some(slot) = self.deck_mut(deck) {
+                slot.position_frames = position;
+                slot.playing = playing;
+                slot.levels = levels;
+            }
+        }
+
+        self.mixer.master_levels = engine.master_levels().unwrap_or(StereoLevels::SILENT);
+        self.underruns = engine.underrun_count();
+
+        // The hidden playhead of the slip mode moves with the material;
+        // the interface shows it as the ghost playhead of the deck.
+        self.refresh_slip_frames();
+
+        // The timer of the master mix recorder counts the frames the
+        // engine has captured (RECORD-001).
+        self.refresh_recording();
+    }
+}

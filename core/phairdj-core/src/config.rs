@@ -23,11 +23,11 @@
 pub mod auto_gain;
 pub mod diagnostics;
 pub mod fallback_bpm;
+pub mod paths;
 pub mod schema;
 
 use std::path::{Path, PathBuf};
 
-use directories::UserDirs;
 use serde::{Deserialize, Serialize};
 use tracing::{debug, warn};
 
@@ -46,6 +46,10 @@ pub use diagnostics::{
 };
 pub use fallback_bpm::{
     clamp_fallback_bpm, FALLBACK_BPM_DEFAULT, FALLBACK_BPM_MAX, FALLBACK_BPM_MIN,
+};
+pub use paths::{
+    expand_home, library_database_path, user_config_file_path, user_recordings_dir,
+    user_settings_path,
 };
 pub use schema::{Schema, SchemaViolation, ValidationMode};
 
@@ -417,70 +421,6 @@ impl Config {
     pub fn save(&self) -> Result<()> {
         self.settings.save_to(&self.user_path)
     }
-}
-
-// ---------------------------------------------------------------------------
-// Paths
-// ---------------------------------------------------------------------------
-
-/// Return the path to the user settings file, creating the parent
-/// directory if needed.
-pub fn user_settings_path() -> Result<PathBuf> {
-    let dirs = diagnostics::project_dirs()?;
-    let directory = dirs.config_local_dir().to_path_buf();
-    diagnostics::ensure_private_dir(&directory)?;
-    Ok(directory.join("settings.toml"))
-}
-
-/// Return the path to a file of the user configuration directory.
-///
-/// The file lives next to the user settings; the directory is created
-/// with the permissions SEC-004 asks for when it does not exist yet.
-/// The name is the plain file name, without a directory: a name with a
-/// path in it is refused, so that a caller cannot write outside the
-/// configuration of the user.
-pub fn user_config_file_path(name: &str) -> Result<PathBuf> {
-    if name.is_empty() || name.contains('/') || name.contains('\\') {
-        return Err(Error::Settings(format!(
-            "{name} is not a plain file name of the user configuration directory"
-        )));
-    }
-
-    let dirs = diagnostics::project_dirs()?;
-    let directory = dirs.config_local_dir().to_path_buf();
-    diagnostics::ensure_private_dir(&directory)?;
-    Ok(directory.join(name))
-}
-
-/// Return the path to the local library database.
-///
-/// The database lives next to the user settings in the platform-local
-/// application data directory. It is the single source of truth for the
-/// imported tracks.
-pub fn library_database_path() -> Result<PathBuf> {
-    let dirs = diagnostics::project_dirs()?;
-    let directory = dirs.data_local_dir().to_path_buf();
-    diagnostics::ensure_private_dir(&directory)?;
-    Ok(directory.join("library.db"))
-}
-
-/// Expand a leading tilde into the home directory of the user.
-pub fn expand_home(path: &str) -> Result<PathBuf> {
-    let trimmed = path.trim();
-    if trimmed == "~" {
-        return home_directory();
-    }
-    if let Some(rest) = trimmed.strip_prefix("~/") {
-        return Ok(home_directory()?.join(rest));
-    }
-    Ok(PathBuf::from(trimmed))
-}
-
-/// The home directory of the user running the application.
-fn home_directory() -> Result<PathBuf> {
-    UserDirs::new()
-        .map(|dirs| dirs.home_dir().to_path_buf())
-        .ok_or_else(|| Error::Settings("cannot determine the home directory".into()))
 }
 
 // ---------------------------------------------------------------------------

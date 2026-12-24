@@ -592,4 +592,9 @@ pub enum DjMessage {
     },
     /// The clock of the interface ticked.
     Tick,
+    /// The recording of the master mix was started or stopped.
+    ///
+    /// The message is a switch: a running recording is stopped, an
+    /// idle recorder is started (RECORD-001).
+    ToggleRecording,
 }

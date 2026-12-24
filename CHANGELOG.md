@@ -238,6 +238,39 @@ files of the user are never touched.
     cache asks twice as well: the warning names what stays, so the data
     of the user is never wiped by accident.
 
+### Added — the recording of the master mix
+
+The REC button of the studio writes the master output of the engine into a
+WAV file of the user. The file belongs to the user, carries the moment of
+the recording in its name and is never changed by the application again.
+
+- **The recording of the master mix (RECORD-001)**
+  - `engines/phairdj-audio/native/src/recorder.cpp` and `recorder.hpp` —
+    the capture in the real-time path: the audio callback copies the
+    master frames into a ring buffer without a lock, and a writer thread
+    writes the 24-bit WAV file through libsndfile. Frames the writer
+    could not keep up with are counted, never hidden.
+  - `engines/phairdj-audio/src/recorder.rs` — the façade of the capture:
+    the start, the stop, the number of captured frames and the statistics
+    of a recording.
+  - `apps/desktop/src/dj/recorder.rs` — the studio: the REC button, the
+    timer that counts the captured frames of the engine, the name of the
+    file (`PhairDJ-Mix-YYYYMMDD-HHMMSS.wav`, never the same twice in the
+    same second) and the notice that names the file and the duration of
+    the last recording.
+  - `apps/desktop/src/dj/live.rs` — the tick of the studio reads the
+    running time of the recording from the engine.
+  - `apps/desktop/src/dj/reopen.rs` — a running recording is closed
+    before the audio streams are opened again, so that a change of the
+    device never truncates a file of the user.
+  - `apps/desktop/src/panels/studio.rs` and `apps/desktop/src/view.rs` —
+    the REC button of the studio and the badge of the recorder in the
+    header of the window.
+  - `core/phairdj-core/src/config/paths.rs` — the recordings folder of
+    the user: the music folder of the platform, or the data folder of the
+    application when the machine has no music folder. The folder appears
+    when the first recording starts.
+
 ### Changed — the hot cues of the agent and of the controller
 
 - **The agent bridge reaches the eight hot cues (PLUG-007)**

@@ -70,6 +70,11 @@ impl DjState {
         let mixer = self.mixer.clone();
         let decks = self.decks.clone();
 
+        // A running recording of the master mix is closed before the
+        // streams are opened again: the file of the user is written and
+        // the recorder of the new engine starts empty (RECORD-001).
+        let recording_notice = self.stop_recording();
+
         // The old engine is closed before the new one is opened: the
         // streams of PortAudio have to be closed before the same device
         // is opened again.  The waveform worker may still hold a handle
@@ -134,6 +139,16 @@ impl DjState {
                 next_rate, next_buffer
             ),
         });
+
+        // The recording that was closed before the reopening is named
+        // in the notice of the session: the file of the user was
+        // written, and the user has to know it.
+        if let Some(recording) = recording_notice {
+            if let Some(notice) = self.notice.as_mut() {
+                notice.push(' ');
+                notice.push_str(&recording);
+            }
+        }
 
         ReopenOutcome {
             engine_ready,

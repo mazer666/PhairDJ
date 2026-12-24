@@ -163,6 +163,7 @@ Rules:
 | `DOC-005` | Changelog and release notes | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
 | `DOC-006` | Contribution guide and third-party notices | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
 | `SAMPLER-001` | Four pads with a persistent kit | SAMPLER | Preset | — | **pending** | Integration test, Manual acceptance |
+| `RECORD-001` | Recording of the master mix | RECORD | Preset | — | **pending** | Integration test, Manual acceptance |
 
 ---
 
@@ -190,16 +191,17 @@ Rules:
 | SEC | 7 |
 | DOC | 6 |
 | SAMPLER | 1 |
-| **Total** | **136** |
+| RECORD | 1 |
+| **Total** | **137** |
 
 ### 2.2 Requirements per priority
 
 | Priority | Count |
 |---|---:|
-| Preset | 119 |
+| Preset | 120 |
 | Later | 1 |
 | Optional | 16 |
-| **Total** | **136** |
+| **Total** | **137** |
 
 ### 2.3 Status
 
@@ -207,9 +209,9 @@ Rules:
 |---|---:|
 | accepted | 2 |
 | partially accepted | 27 |
-| pending | 106 |
+| pending | 107 |
 | later | 1 |
-| **Total** | **136** |
+| **Total** | **137** |
 
 ### 2.4 Evidence kinds
 
@@ -273,11 +275,13 @@ guarantee for other hosts. The full record is
 | `STEM-003` | The SHA-256 verification of the model weights, the refusal of a tampered download | The **model version is stored nowhere** and the weight file and its licence are **not in the repository**; the job-level behaviour of criterion 2 is not covered |
 | `MIDI-005` | The in-shell dispatch measurement over a 10 000-event synthetic stream | The **event-to-setter** path — the operating-system receive and the engine setter — is outside the measured segment; the measurement was taken off the reference host and no `cargo bench` step runs in CI |
 | `SAMPLER-001` | The four pads of the performance sampler, the choke group, the kit of the user (`sampler_kit.json` in the configuration directory of the user), the atomic write with the permissions of a private file and the restoration of the pads at the start of the application | The criterion that needs a device — the choke group heard by ear and the pads mixed before the peak limiter — is **not measured**: the software criteria are proven by the tests of `apps/desktop/src/dj/sampler_kit_tests.rs`, the hardware criterion is *pending hardware verification*. No acceptance record covers SAMPLER-001 yet |
+| `RECORD-001` | The capture of the master mix in the engine (the lock-free ring buffer, the writer thread and the 24-bit WAV file through libsndfile), the REC button of the studio, the timer that counts the captured frames, the name of the file (`PhairDJ-Mix-YYYYMMDD-HHMMSS.wav`), the closing of a running recording before the audio streams are opened again and the notice that names the file and the duration | The criterion that needs a device — the mix of a set heard by ear and the file that the engine writes during a live session — is **not measured**: the software criteria are proven by the tests of `apps/desktop/src/dj/recorder_tests.rs` (a real engine writes a readable WAV file on the disk), the hardware criterion is *pending hardware verification*. No acceptance record covers RECORD-001 yet |
 
 ## 4. Change log of this table
 
 | Date | Change | Records added |
 |---|---|---|
+| 2026-12-24 | Documentation sync of the master mix recording. `RECORD-001` was added to the baseline for behaviour that is implemented but had no identifier: the capture of the master mix in the engine, the REC button of the studio, the timer of the recording, the name of the file and the closing of a running recording before the audio streams are opened again. The row is **pending**: no acceptance record covers it yet, and the criterion that needs a device is *pending hardware verification*. The identifier set of `REQUIREMENTS.md` and of this table stays identical (137 identifiers). | none |
 | 2026-12-21 | Baseline 0.1 created; coverage table initialised with all requirements of `REQUIREMENTS.md`. | none |
 | 2026-12-22 | Milestone M1 examined. The 18 requirements of M1 now carry [`docs/acceptance/M1.md`](M1.md): 2 **accepted**, 12 **partially accepted**, 4 still **pending** (LIB-008, UI-002, PERF-004, PERF-006). Every other row is unchanged. | [`docs/acceptance/M1.md`](M1.md) |
 | 2026-12-24 | The milestones M2 to M7 examined. 17 requirements now carry [`docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) — the software criteria are proven by named tests, the hardware-dependent criteria are listed as *pending hardware verification* and are **not** accepted. `PERF-006` criterion 1 is closed by the 1 000-query measurement of §3.1; `MACRO-004`, `MACRO-005` and `MACRO-006` are named *not implemented*. The status counts of §2.3 changed: 29 **partially accepted**, 103 **pending**. The identifier set of `REQUIREMENTS.md` and of this table stays identical (135 identifiers). | [`docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) |

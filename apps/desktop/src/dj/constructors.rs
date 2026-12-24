@@ -144,6 +144,10 @@ impl DjState {
             // The fallback tempo works with the shipped default until
             // the application hands over the settings of the user.
             fallback_bpm: phairdj_core::config::FALLBACK_BPM_DEFAULT,
+            // The master mix recorder is idle, and the folder of the
+            // recordings of the user is set by the application.
+            recording: super::recorder::RecordingState::default(),
+            recordings_dir: None,
         }
     }
 
@@ -199,6 +203,10 @@ impl DjState {
             // The fallback tempo works with the shipped default until
             // the application hands over the settings of the user.
             fallback_bpm: phairdj_core::config::FALLBACK_BPM_DEFAULT,
+            // The master mix recorder is idle, and the folder of the
+            // recordings of the user is set by the application.
+            recording: super::recorder::RecordingState::default(),
+            recordings_dir: None,
         }
     }
 }

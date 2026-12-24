@@ -619,6 +619,51 @@ Architect and the Security Engineer
 
 ---
 
+## I want to change the recording of the master mix
+
+**Where**
+
+- `apps/desktop/src/dj/recorder.rs` — the state of the recorder, the
+  name of a recording file, the timer of the button and the start and
+  the stop of a recording
+- `apps/desktop/src/dj/recorder_tests.rs` — the tests of the recorder
+- `apps/desktop/src/dj/live.rs` — the tick of the studio, which reads
+  the running time from the engine
+- `apps/desktop/src/dj/reopen.rs` — the reopening of the audio streams,
+  which closes a running recording first
+- `apps/desktop/src/dj/messages.rs` — the message `ToggleRecording`
+- `apps/desktop/src/panels/studio.rs` — the REC button of the studio
+- `apps/desktop/src/view.rs` — the badge of the recorder in the header
+- `core/phairdj-core/src/config/paths.rs` — the recordings folder of the
+  user
+- `engines/phairdj-audio/src/recorder.rs` — the capture itself: the
+  ring buffer, the writer thread and the WAV file
+
+**Mandatory steps**
+
+1. The capture belongs to the engine and never to the interface: the
+   audio callback copies the master frames into a ring buffer, a writer
+   thread writes the file. No allocation, no lock and no system call
+   belong in the callback (`AUDIO-005`).
+2. The file of a recording belongs to the user. It is written into the
+   recordings folder of the user and never changed again by the
+   application.
+3. The name of a recording carries the moment of the recording, and a
+   second recording in the same second does not overwrite the first one.
+4. A running recording is closed before the audio streams are opened
+   again: a change of the device must never truncate a file of the user.
+5. The capture that had to drop frames says so in the notice of the
+   studio; a number that was not measured is never written down.
+6. Add the test: a recording writes a readable WAV file on the disk, the
+   timer of the button follows the frames of the engine, and the
+   reopening of the streams closes the recording.
+
+**Gates**
+
+`make ci-rust` · `make structure`
+
+---
+
 ## I want to change the stem separation (model, backend, cache)
 
 **Where**

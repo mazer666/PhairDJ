@@ -319,5 +319,9 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             // background: the tick of the studio carries the loads.
             state.sampler_restore_task()
         }
+        DjMessage::ToggleRecording => {
+            state.toggle_recording();
+            Task::none()
+        }
     }
 }

@@ -263,6 +263,17 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // and nothing in it is sent anywhere (M5).
     dj.set_stems_cache_dir(cache_root.join("stems"));
 
+    // The master mix recordings belong to the user: they live in the
+    // music folder of the platform, or in the data folder of the
+    // application when the machine has no music folder.  The folder
+    // appears when the first recording starts (RECORD-001).
+    match config::user_recordings_dir() {
+        Ok(path) => dj.set_recordings_dir(path),
+        Err(error) => warnings.push(format!(
+            "The folder of the mix recordings could not be found ({error})."
+        )),
+    }
+
     // The separation takes the settings of the user: the number of
     // parallel jobs decides how much CPU the separation may take.
     dj.set_stems_settings(settings.stems.clone());

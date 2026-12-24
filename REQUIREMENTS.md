@@ -106,6 +106,7 @@ Terms introduced or redefined by this baseline:
 | Security and privacy | `SEC` | Platform / QA | 00-overview.md §4, 09-plugin-system.md §9 |
 | Documentation | `DOC` | All | 12-build-release.md |
 | Performance sampler | `SAMPLER` | Audio / Desktop | none — new in this baseline |
+| Master mix recording | `RECORD` | Audio / Desktop | none — new in this baseline |
 
 ### 5.1 Crosswalk to the roadmap area keys
 
@@ -1709,7 +1710,25 @@ Downstream traceability rules:
 
 ---
 
-# 19. Requirement lifecycle and change control
+# 19. Master mix recording
+
+### RECORD-001 — Recording of the master mix
+- **Statement.** The application shall record the master output of the engine into a WAV file of the user, on a button of the studio, and shall name the file of every recording after the moment of the recording.
+- **Priority.** Preset
+- **Acceptance criteria.**
+  1. A button of the studio starts and stops the recording of the master mix; the signal behind the peak limiter is recorded, not the signal of a single deck.
+  2. The recording is written into the recordings folder of the user — the music folder of the platform, or the data folder of the application when the machine has no music folder — and the folder appears when the first recording starts.
+  3. The name of a recording carries the moment of the recording (`PhairDJ-Mix-YYYYMMDD-HHMMSS.wav`, the moment in UTC, so that the recordings of a set sort chronologically on every machine); a second recording in the same second does not overwrite the first one.
+  4. The button shows the running time of the recording while it runs; the running time is counted from the frames the engine has captured, not from the clock of the interface.
+  5. Stopping the recording names the file that was written and the duration of the recording in the notice of the studio; a capture that had to drop frames says so in the same notice.
+  6. A running recording is closed before the audio streams are opened again, so that a change of the device never truncates the file of the user.
+  7. A recording that cannot be started — no engine, no folder, a file that cannot be written — is reported as an error and no file is pretended.
+- **Verification.** Integrationstest (a recording writes a readable WAV file, the timer of the button, the reopening of the streams) plus manuelle Abnahme (the mix of a set on a device).
+- **Depends on.** AUDIO-008, SEC-004, UI-005.
+
+---
+
+# 20. Requirement lifecycle and change control
 
 1. **Identification.** Every requirement has a permanent identifier of the form `AREA-NNN`. Identifiers are never reused; a withdrawn requirement keeps its identifier and is marked as withdrawn in the coverage table.
 2. **Traceability.** The identifier is cited by the architecture documentation, the roadmap, the implementation and the acceptance record that proves it.
@@ -1718,7 +1737,7 @@ Downstream traceability rules:
 5. **Change.** A change of scope, threshold or priority is made by editing this document, incrementing the baseline version, and updating the coverage table in the same commit. A change that removes a requirement scope is recorded as a decision with a reason.
 6. **Deviation.** An implementation that does not meet a threshold is reported as an accepted deviation in the acceptance record, naming the requirement, the measured value, the threshold and the planned remedy. A deviation is never recorded as a fulfilled criterion.
 
-## 19.1 Requirement index
+## 20.1 Requirement index
 
 | Area | Count | Identifiers |
 |---|---:|---|
@@ -1740,7 +1759,8 @@ Downstream traceability rules:
 | SEC | 7 | SEC-001 … SEC-007 |
 | DOC | 6 | DOC-001 … DOC-006 |
 | SAMPLER | 1 | SAMPLER-001 … SAMPLER-001 |
-| **Total** | **136** | |
+| RECORD | 1 | RECORD-001 … RECORD-001 |
+| **Total** | **137** | |
 
 
 

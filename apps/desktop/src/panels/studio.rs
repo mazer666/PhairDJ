@@ -13,6 +13,8 @@
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
 
+use std::path::Path;
+
 use iced::widget::{button, canvas, column, container, horizontal_space, row, slider, text};
 use iced::{Alignment, Element, Length};
 
@@ -52,6 +54,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     .align_y(Alignment::Start);
 
     column![
+        recording_row(state),
         phase_strip_view(state),
         engine_notice(state),
         decks,
@@ -62,6 +65,67 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     .spacing(12)
     .width(Length::Fill)
     .into()
+}
+
+/// The row of the master mix recorder.
+///
+/// The button starts and stops the recording of the master mix; it
+/// carries the running time while the recording runs.  The text beside
+/// it names the file of the last recording, so that the user knows
+/// where the mix of the session went.
+fn recording_row(state: &AppState) -> Element<'_, Message> {
+    let recording = state.dj.recording();
+    let active = recording.active;
+
+    let button = button(
+        text(crate::dj::recording_button_label(recording))
+            .size(11)
+            .color(if active {
+                TOKENS.background
+            } else {
+                TOKENS.danger
+            }),
+    )
+    .on_press(Message::Dj(DjMessage::ToggleRecording))
+    .style(theme::danger_button_style(active))
+    .width(Length::Fixed(104.0));
+
+    let info = if active {
+        let name = recording
+            .path
+            .as_deref()
+            .map(file_name_of)
+            .unwrap_or_else(|| String::from("the recording"));
+
+        text(format!("The master mix is recorded into {name}."))
+            .size(10)
+            .color(TOKENS.text_muted)
+    } else {
+        match recording.last_saved.as_deref() {
+            Some(path) => {
+                let name = file_name_of(path);
+
+                text(format!("The last mix was saved as {name}."))
+                    .size(10)
+                    .color(TOKENS.text_muted)
+            }
+            None => text("The master mix is not recorded.")
+                .size(10)
+                .color(TOKENS.text_muted),
+        }
+    };
+
+    row![button, info]
+        .spacing(10)
+        .align_y(Alignment::Center)
+        .into()
+}
+
+/// The name of a file without its folder.
+fn file_name_of(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().to_string())
+        .unwrap_or_else(|| path.display().to_string())
 }
 
 /// The zoomed waveform strip of the two decks.

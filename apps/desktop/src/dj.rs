@@ -48,6 +48,7 @@ pub use macros::MacroState;
 pub use messages::DjMessage;
 pub use nudge::BEATGRID_NUDGE_MS;
 pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
+pub use recorder::{recording_button_label, RecordingState};
 pub use reopen::ReopenOutcome;
 pub use sampler::{
     SamplerPadState, SamplerState, MAX_SAMPLE_GAIN, MIN_SAMPLE_GAIN, SAMPLER_SLOT_COUNT,
@@ -201,6 +202,16 @@ pub struct DjState {
     /// They come from the settings of the user: the target loudness and
     /// the headroom decide how loud a track plays after it was loaded.
     auto_gain: AutoGainSettings,
+    /// The master mix recorder of the studio (RECORD-001).
+    ///
+    /// The recorder writes the master output of the engine into a file
+    /// of the user; the state says what the recorder does right now.
+    recording: RecordingState,
+    /// The folder the recordings of the user are written into.
+    ///
+    /// The application knows the folders of the platform; the studio
+    /// alone does not touch the disk until the path is known.
+    recordings_dir: Option<PathBuf>,
     /// The tempo the studio assumes when a deck has no known tempo.
     ///
     /// It comes from the settings of the user; the beat-roll and the
@@ -229,6 +240,7 @@ impl std::fmt::Debug for DjState {
             .field("active_cue_device", &self.active_cue_device)
             .field("has_cue_output", &self.has_cue_output)
             .field("macros", &self.macros)
+            .field("recording", &self.recording)
             .finish()
     }
 }
@@ -439,40 +451,6 @@ impl DjState {
     fn deck_mut(&mut self, index: u32) -> Option<&mut DeckState> {
         self.decks.get_mut(index as usize)
     }
-
-    /// Read the live state of the engine into the decks.
-    ///
-    /// Called by the tick of the interface; it is the only place where
-    /// the playhead and the level meters are refreshed.
-    pub fn refresh(&mut self) {
-        // The pads of the sampler are read before the decks: a pad that
-        // still sounds is shown as long as the engine knows it.
-        self.refresh_sampler();
-
-        let Some(engine) = self.engine.clone() else {
-            return;
-        };
-
-        for index in 0..self.decks.len() {
-            let deck = index as u32;
-            let position = engine.position(deck);
-            let playing = engine.is_playing(deck);
-            let levels = engine.deck_levels(deck).unwrap_or(StereoLevels::SILENT);
-
-            if let Some(slot) = self.deck_mut(deck) {
-                slot.position_frames = position;
-                slot.playing = playing;
-                slot.levels = levels;
-            }
-        }
-
-        self.mixer.master_levels = engine.master_levels().unwrap_or(StereoLevels::SILENT);
-        self.underruns = engine.underrun_count();
-
-        // The hidden playhead of the slip mode moves with the material;
-        // the interface shows it as the ghost playhead of the deck.
-        self.refresh_slip_frames();
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -509,6 +487,7 @@ mod hot_cue_state;
 mod hot_cue_store;
 mod hot_cues;
 mod key_lock;
+mod live;
 mod loaded_track;
 mod loops;
 mod loudness;
@@ -522,6 +501,7 @@ mod nudge;
 mod phrase_store;
 mod phrases;
 mod pitch;
+mod recorder;
 mod reopen;
 mod sampler;
 pub(crate) mod sampler_kit;
@@ -573,6 +553,8 @@ mod phase_tests;
 mod phrase_store_tests;
 #[cfg(test)]
 mod phrases_tests;
+#[cfg(test)]
+mod recorder_tests;
 #[cfg(test)]
 mod reopen_tests;
 #[cfg(test)]

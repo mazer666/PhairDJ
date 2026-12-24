@@ -67,11 +67,34 @@ fn header_row(state: &AppState) -> Element<'_, Message> {
         horizontal_space(),
         decks,
         midi_badge(state),
+        recording_badge(state),
         horizontal_space(),
         status
     ]
     .spacing(16)
     .align_y(Alignment::Center)
+    .into()
+}
+
+/// The badge that names the master mix recorder.
+///
+/// The badge appears while a recording runs: it carries the running
+/// time of the recording, so that the state of the recorder is visible
+/// in every panel.
+fn recording_badge(state: &AppState) -> Element<'_, Message> {
+    let recording = state.dj.recording();
+
+    if !recording.active {
+        return text("").size(10).into();
+    }
+
+    container(
+        text(crate::dj::recording_button_label(recording))
+            .size(10)
+            .color(TOKENS.danger),
+    )
+    .padding(4)
+    .style(theme::badge_style(theme::StatusBadge::Danger))
     .into()
 }
 
