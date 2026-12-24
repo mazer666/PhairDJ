@@ -3369,6 +3369,7 @@ dependencies = [
  "phairdj-audio",
  "phairdj-core",
  "phairdj-library",
+ "phairdj-lyrics",
  "phairdj-macros",
  "phairdj-midi",
  "tempfile",

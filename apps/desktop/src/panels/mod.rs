@@ -9,5 +9,6 @@
 
 pub mod diagnostics;
 pub mod library;
+pub mod lyrics;
 pub mod settings;
 pub mod studio;

@@ -14,6 +14,7 @@ use phairdj_core::TrackId;
 
 use crate::analysis::AnalysisOutcome;
 
+use super::lyrics::LyricsOutcome;
 use super::{EchoDivision, LoadedTrack, MixerMode};
 
 /// A command the interface dispatched to the engine.
@@ -249,6 +250,20 @@ pub enum DjMessage {
         path: PathBuf,
         /// The result of the analysis.
         result: AnalysisOutcome,
+    },
+    /// The lyrics of a track were resolved.
+    ///
+    /// The message carries the deck the resolution was started for and
+    /// the track the lyrics belong to.  The deck is only filled when it
+    /// still holds that track: a resolution that finishes after another
+    /// track was loaded changes nothing (LYR-001).
+    LyricsReady {
+        /// The deck the resolution was started for.
+        deck: u32,
+        /// The track the lyrics belong to.
+        track_id: TrackId,
+        /// The result of the resolution.
+        result: LyricsOutcome,
     },
     /// The tempo of a deck was halved.
     ///

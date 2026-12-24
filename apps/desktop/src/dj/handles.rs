@@ -79,6 +79,11 @@ impl DjState {
             // in the tempo of the other deck, so the sync lock is
             // released (DECK-005).
             slot.sync_locked = false;
+            // The lyrics of the old track belong to the old track: the
+            // deck shows none until the resolution of the new one
+            // finishes (LYR-001).
+            slot.lyrics = None;
+            slot.lyrics_notice = None;
         }
 
         // The tempo of the new track changes the delay of the echo of
@@ -89,6 +94,11 @@ impl DjState {
         // belongs to the file, otherwise an analysis in the background.
         let grid = beatgrid::prepare_beatgrid(self, deck, &track);
 
+        // The lyrics of the track: the sidecar file next to it or the
+        // entry of the local cache.  The resolution runs in the
+        // background, so the deck is playable right away (LYR-001).
+        let lyrics = super::lyrics::prepare_lyrics(self, deck, &track);
+
         // The new track may have another tempo: a deck that is locked
         // onto this one follows it.
         self.refresh_sync_locks();
@@ -97,7 +107,7 @@ impl DjState {
             self.errors.push(error);
         }
 
-        Task::batch([task, grid])
+        Task::batch([task, grid, lyrics])
     }
 
     /// Start or stop a deck.

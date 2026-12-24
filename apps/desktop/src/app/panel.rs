@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! app/panel.rs — the panels the sidebar switches.
+//!
+//! The panel is the surface the window shows: the studio, the library,
+//! the lyrics, the settings and the diagnostics.  The enum lives in its
+//! own file, so that the state module of the application stays readable
+//! in one go.
+
+/// The panel the window shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Panel {
+    /// The performance surface: two decks, the mixer and the library.
+    Studio,
+    /// The track list, the search field and the import action.
+    Library,
+    /// The live lyrics of both decks (LYR-001, LYR-002).
+    Lyrics,
+    /// The resolved paths and the music root editor.
+    Settings,
+    /// The resolved paths, their state and the application version.
+    Diagnostics,
+}
+
+impl Panel {
+    /// The label of the panel button.
+    pub fn label(self) -> &'static str {
+        match self {
+            Panel::Studio => "Studio",
+            Panel::Library => "Library",
+            Panel::Lyrics => "Lyrics",
+            Panel::Settings => "Settings",
+            Panel::Diagnostics => "Diagnostics",
+        }
+    }
+}

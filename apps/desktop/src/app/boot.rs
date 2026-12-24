@@ -164,8 +164,13 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     let audio = audio_configuration(&settings);
     warnings.extend(audio.warnings.iter().cloned());
     let pitch_range_pct = settings.audio.pitch_range_pct;
-    let dj = DjState::with_audio(&audio, pitch_range_pct);
+    let mut dj = DjState::with_audio(&audio, pitch_range_pct);
     warnings.extend(dj.warnings().iter().cloned());
+
+    // The lyrics cache lives in the cache folder of the user, next to
+    // the other data of the application.  The folder belongs to the user
+    // and nothing in it is sent anywhere (LYR-001).
+    dj.set_lyrics_cache_dir(cache_root.join("lyrics"));
 
     // The output devices of the system are read once at the start; the
     // settings panel reads them again when the user asks for it.

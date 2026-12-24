@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! dj/update.rs — the answer to a message of the studio.
+//!
+//! Every message of the studio is answered here.  The function lives in
+//! its own file, so that the state module of the studio stays readable
+//! in one go.
+
+use super::*;
+
+/// Answer a message of the studio.
+pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
+    match message {
+        DjMessage::LoadTrack { deck, track } => state.load_track(deck, track),
+        DjMessage::WaveformReady { deck, peaks } => {
+            if let Some(slot) = state.deck_mut(deck) {
+                slot.peaks = peaks;
+            }
+            Task::none()
+        }
+        DjMessage::AnalysisReady {
+            deck,
+            track_id,
+            path,
+            result,
+        } => {
+            beatgrid::apply_analysis(state, deck, track_id, path, result);
+            Task::none()
+        }
+        DjMessage::LyricsReady {
+            deck,
+            track_id,
+            result,
+        } => {
+            lyrics::apply_lyrics(state, deck, track_id, result);
+            Task::none()
+        }
+        DjMessage::HalveBpm { deck } => {
+            beatgrid::halve_bpm(state, deck);
+            Task::none()
+        }
+        DjMessage::DoubleBpm { deck } => {
+            beatgrid::double_bpm(state, deck);
+            Task::none()
+        }
+        DjMessage::TogglePlay { deck } => {
+            state.toggle_play(deck);
+            Task::none()
+        }
+        DjMessage::Seek { deck, frame } => {
+            state.seek(deck, frame);
+            Task::none()
+        }
+        DjMessage::SetTempo { deck, ratio } => {
+            state.set_tempo(deck, ratio);
+            Task::none()
+        }
+        DjMessage::NudgeTempo { deck, delta } => {
+            state.nudge_tempo(deck, delta);
+            Task::none()
+        }
+        DjMessage::CyclePitchRange { deck } => {
+            state.cycle_pitch_range(deck);
+            Task::none()
+        }
+        DjMessage::SetFader { deck, value } => {
+            state.set_fader(deck, value);
+            Task::none()
+        }
+        DjMessage::SetEq { deck, band, gain } => {
+            state.set_eq(deck, band, gain);
+            Task::none()
+        }
+        DjMessage::ToggleEqKill { deck, band } => {
+            state.toggle_eq_kill(deck, band);
+            Task::none()
+        }
+        DjMessage::SetFilter { deck, value } => {
+            state.set_filter(deck, value);
+            Task::none()
+        }
+        DjMessage::SetCue { deck } => {
+            state.set_cue(deck);
+            Task::none()
+        }
+        DjMessage::JumpToCue { deck } => {
+            state.jump_to_cue(deck);
+            Task::none()
+        }
+        DjMessage::HotCuePad { deck, slot } => {
+            state.press_hot_cue_pad(deck, slot);
+            Task::none()
+        }
+        DjMessage::ClearHotCue { deck, slot } => {
+            state.clear_hot_cue(deck, slot);
+            Task::none()
+        }
+        DjMessage::ToggleLoop { deck } => {
+            state.toggle_loop(deck);
+            Task::none()
+        }
+        DjMessage::SetLoopBeats { deck, beats } => {
+            state.set_loop_beats(deck, beats);
+            Task::none()
+        }
+        DjMessage::SetStemGain { deck, stem, gain } => {
+            state.set_stem_gain(deck, stem, gain);
+            Task::none()
+        }
+        DjMessage::ToggleStemMute { deck, stem } => {
+            state.toggle_stem_mute(deck, stem);
+            Task::none()
+        }
+        DjMessage::SetMixerMode { deck, mode } => {
+            state.set_mixer_mode(deck, mode);
+            Task::none()
+        }
+        DjMessage::SetCrossfader { value } => {
+            state.set_crossfader(value);
+            Task::none()
+        }
+        DjMessage::SetMasterGain { value } => {
+            state.set_master_gain(value);
+            Task::none()
+        }
+        DjMessage::TogglePanicMute => {
+            state.toggle_panic_mute();
+            Task::none()
+        }
+        DjMessage::ToggleDeckCue(index) => {
+            state.toggle_deck_cue(index);
+            Task::none()
+        }
+        DjMessage::ToggleKeyLock(index) => {
+            state.toggle_key_lock(index);
+            Task::none()
+        }
+        DjMessage::SetCueMix(value) => {
+            state.set_cue_mix(value);
+            Task::none()
+        }
+        DjMessage::SetCueGain(value) => {
+            state.set_cue_gain(value);
+            Task::none()
+        }
+        DjMessage::SetFxEchoWet { deck, value } => {
+            state.set_fx_echo_wet(deck, value);
+            Task::none()
+        }
+        DjMessage::SetFxEchoFeedback { deck, value } => {
+            state.set_fx_echo_feedback(deck, value);
+            Task::none()
+        }
+        DjMessage::SetFxEchoDivision { deck, division } => {
+            state.set_fx_echo_division(deck, division);
+            Task::none()
+        }
+        DjMessage::SetFxReverbWet { deck, value } => {
+            state.set_fx_reverb_wet(deck, value);
+            Task::none()
+        }
+        DjMessage::SetFxReverbDecay { deck, value } => {
+            state.set_fx_reverb_decay(deck, value);
+            Task::none()
+        }
+        DjMessage::ClearDeckFx { deck } => {
+            state.clear_fx(deck);
+            Task::none()
+        }
+        DjMessage::ToggleFxPanel { deck } => {
+            state.toggle_fx_panel(deck);
+            Task::none()
+        }
+        DjMessage::SyncDeck(index) => {
+            state.sync_deck(index);
+            Task::none()
+        }
+        DjMessage::BeatJump { deck, beats } => {
+            beatgrid::beat_jump(state, deck, beats);
+            Task::none()
+        }
+        DjMessage::ResetTempo(index) => {
+            state.reset_tempo(index);
+            Task::none()
+        }
+        DjMessage::ResetFilter(index) => {
+            state.reset_filter(index);
+            Task::none()
+        }
+        DjMessage::ResetDeckEq(index) => {
+            state.reset_deck_eq(index);
+            Task::none()
+        }
+        DjMessage::ResetCrossfader => {
+            state.reset_crossfader();
+            Task::none()
+        }
+        DjMessage::StartMacroRecord
+        | DjMessage::StopMacroRecord
+        | DjMessage::StartMacroReplay(_)
+        | DjMessage::StopMacroReplay
+        | DjMessage::DeleteMacro(_) => macros::handle(state, message),
+        DjMessage::Tick => {
+            state.tick();
+            Task::none()
+        }
+    }
+}

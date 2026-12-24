@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use phairdj_audio::{StereoLevels, WaveformPeaks};
 use phairdj_core::TrackId;
+use phairdj_lyrics::Lyrics;
 
 use super::fx::{
     EchoDivision, DEFAULT_ECHO_FEEDBACK, DEFAULT_REVERB_DECAY, ECHO_FALLBACK_DELAY_MS,
@@ -20,6 +21,9 @@ use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
 // ---------------------------------------------------------------------------
 // The shape of a deck
 // ---------------------------------------------------------------------------
+
+/// The notice the deck shows when no local lyrics were found (LYR-002).
+pub const NO_LOCAL_LYRICS_NOTICE: &str = "No local lyrics (.lrc / .txt) found";
 
 /// The number of hot cue pads of a deck.
 ///
@@ -324,6 +328,16 @@ pub struct DeckState {
     /// released when a new track is loaded onto the deck, because the
     /// key of the new track is not the key of the old one.
     pub key_lock: bool,
+    /// The lyrics of the track on the deck, when they were resolved.
+    ///
+    /// The lyrics come from the machine of the user: the sidecar file
+    /// next to the track or the entry of the local cache (LYR-001).
+    pub lyrics: Option<Lyrics>,
+    /// The notice about the lyrics of the deck, when there is one.
+    ///
+    /// The notice tells the user that no local lyrics were found, or
+    /// why the resolution failed (LYR-002).
+    pub lyrics_notice: Option<String>,
     /// True while the deck is locked to the other deck (DECK-005).
     ///
     /// A locked deck follows the tempo of the other deck: every change
@@ -386,7 +400,19 @@ impl DeckState {
             fx_expanded: false,
             key_lock: false,
             sync_locked: false,
+            lyrics: None,
+            lyrics_notice: None,
         }
+    }
+
+    /// The lyrics of the track on the deck, when they were resolved.
+    pub fn lyrics(&self) -> Option<&Lyrics> {
+        self.lyrics.as_ref()
+    }
+
+    /// The notice about the lyrics of the deck, when there is one.
+    pub fn lyrics_notice(&self) -> Option<&str> {
+        self.lyrics_notice.as_deref()
     }
 
     /// The name of the deck, as the interface shows it.

@@ -112,6 +112,10 @@ impl DjState {
             // area; the studio does not touch the disk until the user
             // records or replays a macro.
             macros: super::macros::MacroState::new(),
+            // The folder of the lyrics cache is set by the application;
+            // the studio alone does not know where the folders of the
+            // user are.
+            lyrics_cache_dir: None,
         }
     }
 
@@ -147,6 +151,7 @@ impl DjState {
             notice: None,
             underruns: 0,
             macros: super::macros::MacroState::new(),
+            lyrics_cache_dir: None,
         }
     }
 }

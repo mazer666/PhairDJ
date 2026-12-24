@@ -131,6 +131,7 @@ fn sidebar_column(state: &AppState) -> Element<'_, Message> {
         text("Panels").size(11).color(TOKENS.text_muted),
         panel_button(state, Panel::Studio),
         panel_button(state, Panel::Library),
+        panel_button(state, Panel::Lyrics),
         panel_button(state, Panel::Settings),
         panel_button(state, Panel::Diagnostics),
     ]
@@ -172,6 +173,7 @@ fn panel_content(state: &AppState) -> Element<'_, Message> {
     match state.panel {
         Panel::Studio => panels::studio::view(state),
         Panel::Library => panels::library::view(state),
+        Panel::Lyrics => panels::lyrics::view(state),
         Panel::Settings => panels::settings::view(state),
         Panel::Diagnostics => panels::diagnostics::view(state),
     }

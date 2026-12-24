@@ -38,6 +38,7 @@ mod hotkeys;
 mod io;
 mod library_filter;
 mod midi;
+mod panel;
 mod paths;
 mod report;
 mod settings_apply;
@@ -50,6 +51,7 @@ pub use boot::{bootstrap_with, BootstrapPaths};
 pub use hotkeys::hotkey_for;
 pub use hotkeys::{hotkey_from_key, hotkey_message, Hotkey};
 pub use io::{load_tracks, save_settings, scan_music_folder};
+pub use panel::Panel;
 pub use paths::locate_config_file;
 pub use report::{diagnostic_report, status_summary, write_diagnostic_dump};
 
@@ -62,31 +64,6 @@ const TRACK_LIST_LIMIT: u32 = 1000;
 // ---------------------------------------------------------------------------
 // Panels
 // ---------------------------------------------------------------------------
-
-/// The panel the window shows.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Panel {
-    /// The performance surface: two decks, the mixer and the library.
-    Studio,
-    /// The track list, the search field and the import action.
-    Library,
-    /// The resolved paths and the music root editor.
-    Settings,
-    /// The resolved paths, their state and the application version.
-    Diagnostics,
-}
-
-impl Panel {
-    /// The label of the panel button.
-    pub fn label(self) -> &'static str {
-        match self {
-            Panel::Studio => "Studio",
-            Panel::Library => "Library",
-            Panel::Settings => "Settings",
-            Panel::Diagnostics => "Diagnostics",
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Messages
