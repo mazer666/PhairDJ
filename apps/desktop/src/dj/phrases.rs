@@ -28,6 +28,13 @@ use phairdj_audio::WaveformPeaks;
 use super::types::DeckState;
 use super::{deck_label, DjState};
 
+/// The kind of a section of a track.
+///
+/// The vocabulary of the sections belongs to the library: the kind of a
+/// section is stored with the track and read back from there, so there
+/// is one name for it in the whole application.
+pub use phairdj_library::SectionKind;
+
 // ---------------------------------------------------------------------------
 // The shape of a phrase
 // ---------------------------------------------------------------------------
@@ -46,37 +53,6 @@ pub const PHRASE_BARS: u32 = 8;
 
 /// The beats of a phrase: eight bars of four beats.
 pub const PHRASE_BEATS: u32 = BEATS_PER_BAR * PHRASE_BARS;
-
-/// The kind of a section of a track.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SectionKind {
-    /// The quiet part at the beginning of a track.
-    Intro,
-    /// The part that carries the song between the bigger moments.
-    Verse,
-    /// The part that gathers energy towards a drop.
-    Build,
-    /// The loudest part of a track.
-    Drop,
-    /// The quiet part behind a drop.
-    Break,
-    /// The quiet part at the end of a track.
-    Outro,
-}
-
-impl SectionKind {
-    /// The name of the section, as the interface shows it.
-    pub fn name(self) -> &'static str {
-        match self {
-            SectionKind::Intro => "Intro",
-            SectionKind::Verse => "Verse",
-            SectionKind::Build => "Build",
-            SectionKind::Drop => "Drop",
-            SectionKind::Break => "Break",
-            SectionKind::Outro => "Outro",
-        }
-    }
-}
 
 /// A marker of a musical phrase.
 #[derive(Debug, Clone, PartialEq)]
@@ -376,12 +352,36 @@ fn label_markers(markers: &mut [PhraseMarker]) {
 ///
 /// The phrases depend on the beatgrid and on the waveform of the track,
 /// so they are read again whenever one of them arrives.
+///
+/// A deck that can be measured — it has a grid, a tempo and a waveform —
+/// writes its phrases into the library, so the next time the track is
+/// loaded the pills are there at once (BPM-004.2).  A deck that cannot
+/// be measured yet keeps the phrases it has: a half-measured track never
+/// overwrites the measurement of the user.
 pub(super) fn refresh_phrases(state: &mut DjState, deck: u32) {
     let markers = detect_phrases(state.deck(deck), state.sample_rate());
+    let measurable = is_measurable(state.deck(deck));
 
     if let Some(slot) = state.phrase_slot_mut(deck) {
         *slot = markers;
     }
+
+    if measurable {
+        super::phrase_store::persist_phrases(state, deck);
+    }
+}
+
+/// True when the track of a deck can be measured.
+///
+/// The measurement needs the grid of the track, its tempo and its
+/// waveform: without one of them the sections of the track are unknown,
+/// not empty.
+fn is_measurable(deck: &DeckState) -> bool {
+    deck.first_beat_frame.is_some()
+        && deck.bpm > 0.0
+        && deck.bpm.is_finite()
+        && deck.total_frames > 0
+        && deck.peaks.is_some()
 }
 
 // ---------------------------------------------------------------------------

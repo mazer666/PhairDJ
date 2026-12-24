@@ -34,6 +34,13 @@
 //!   - A manual crate is a named, ordered collection of tracks that the
 //!     user fills by hand; the membership is stored with the tracks and
 //!     is removed with them, so no dangling reference is left behind.
+//!
+//! Phrases (BPM-004):
+//!   - The phrases and sections of a track are stored with the track:
+//!     every section keeps its start, its end, its kind and the
+//!     certainty of its naming.
+//!   - The phrases of a track are replaced as a whole, so a track never
+//!     carries the phrases of two measurements at the same time.
 
 pub mod beatgrid;
 pub mod camelot;
@@ -45,6 +52,7 @@ pub mod maintenance;
 pub mod manual_crates;
 pub mod manual_crates_store;
 pub mod migrations;
+pub mod phrases;
 pub mod schema;
 pub mod search;
 pub mod smart_crates;
@@ -60,6 +68,7 @@ pub use maintenance::{FileIntegrityReport, IntegrityReport};
 pub use manual_crates::ManualCrate;
 pub use manual_crates_store::{apply_v6, SCHEMA_V6};
 pub use migrations::{Migration, MIGRATIONS};
+pub use phrases::{apply_v7, SectionKind, StoredPhrase, SCHEMA_V7};
 pub use schema::{
     apply_v1, apply_v2, apply_v3, apply_v4, AnalysisState, StemsState, Track, CURRENT_VERSION,
     SCHEMA_V1, SCHEMA_V2, SCHEMA_V3, SCHEMA_V4,

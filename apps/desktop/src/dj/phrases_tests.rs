@@ -8,71 +8,16 @@
 //! the test is the classic form of a dance track: a quiet intro, a
 //! loud drop, a quiet break, a second drop and a quiet outro.
 
-use phairdj_audio::WaveformPeaks;
-
 use super::phrases::{detect_phrases, SectionKind, PHRASE_BARS};
+use super::test_support::{classic_profile, deck_with_profile, peaks_of_profile, BPM, RATE};
 use super::*;
 
 // ---------------------------------------------------------------------------
 // The helpers
 // ---------------------------------------------------------------------------
 
-/// The sample rate of the test tracks.
-const RATE: u32 = 44_100;
-
-/// The tempo of the test tracks.
-const BPM: f32 = 120.0;
-
 /// The number of phrases the test track holds.
 const PHRASES: usize = 5;
-
-/// The number of peaks of a test track.
-const BINS: usize = 2_000;
-
-/// A deck with a track whose waveform has the given energy profile.
-///
-/// The profile holds one value per phrase: the value is the amplitude
-/// of the waveform inside that phrase.
-fn deck_with_profile(profile: &[f32]) -> DeckState {
-    let mut deck = DeckState::with_pitch_range(DECK_A, 8.0);
-
-    let seconds_per_phrase = PHRASE_BARS as f32 * 4.0 * 60.0 / BPM;
-    let total_seconds = seconds_per_phrase * profile.len() as f32;
-
-    deck.bpm = BPM;
-    deck.first_beat_frame = Some(0);
-    deck.sample_rate = RATE;
-    deck.total_frames = (total_seconds * RATE as f32) as u64;
-    deck.peaks = Some(peaks_of_profile(profile));
-
-    deck
-}
-
-/// The waveform of a track with the given energy profile.
-fn peaks_of_profile(profile: &[f32]) -> WaveformPeaks {
-    let bins_per_phrase = BINS / profile.len().max(1);
-
-    let mut peaks_min = Vec::with_capacity(BINS);
-    let mut peaks_max = Vec::with_capacity(BINS);
-
-    for bin in 0..BINS {
-        let phrase = bin / bins_per_phrase;
-        let amplitude = profile.get(phrase).copied().unwrap_or(0.0);
-
-        peaks_min.push(-amplitude);
-        peaks_max.push(amplitude);
-    }
-
-    WaveformPeaks {
-        peaks_min,
-        peaks_max,
-    }
-}
-
-/// The profile of a track with the classic form of a dance track.
-fn classic_profile() -> Vec<f32> {
-    vec![0.10, 1.00, 0.08, 0.90, 0.12]
-}
 
 /// The phrase strip of a deck with the given profile.
 fn phrases_of(profile: &[f32]) -> Vec<PhraseMarker> {

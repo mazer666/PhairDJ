@@ -15,6 +15,7 @@
 use rusqlite::Connection;
 
 use crate::manual_crates_store::apply_v6;
+use crate::phrases::apply_v7;
 use crate::schema::{self, SchemaError};
 use crate::smart_crates_store::apply_v5;
 
@@ -59,6 +60,11 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 6,
         description: "manual crates with their ordered track membership",
         apply: apply_v6,
+    },
+    Migration {
+        version: 7,
+        description: "phrase and section markers of the tracks",
+        apply: apply_v7,
     },
 ];
 

@@ -95,12 +95,17 @@ impl DjState {
             slot.loudness = track.loudness;
         }
 
-        // The phrases of the old track belong to the old track: the
-        // new ones are read once the grid and the waveform of the new
-        // track are known (BPM-004).
+        // The phrases of the old track belong to the old track: the new
+        // ones come from the library when it already knows them, and are
+        // measured again when the grid and the waveform of the new track
+        // arrive (BPM-004).
         if let Some(slot) = self.phrase_slot_mut(deck) {
             slot.clear();
         }
+
+        // The phrases the library already holds are shown at once: the
+        // pills of the phrase strip do not wait for the waveform.
+        super::phrase_store::rehydrate_phrases(self, deck, &track);
 
         // The tempo of the new track changes the delay of the echo of
         // the deck.

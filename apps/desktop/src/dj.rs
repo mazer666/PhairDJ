@@ -440,6 +440,7 @@ mod macro_studio;
 mod macros;
 mod messages;
 mod nudge;
+mod phrase_store;
 mod phrases;
 mod pitch;
 mod reopen;
@@ -482,6 +483,8 @@ mod macros_tests;
 mod performance_tests;
 #[cfg(test)]
 mod phase_tests;
+#[cfg(test)]
+mod phrase_store_tests;
 #[cfg(test)]
 mod phrases_tests;
 #[cfg(test)]
