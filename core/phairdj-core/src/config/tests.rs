@@ -5,6 +5,7 @@
 
 use super::*;
 
+mod fallback_bpm;
 mod version;
 
 /// The file the shipped defaults live in.

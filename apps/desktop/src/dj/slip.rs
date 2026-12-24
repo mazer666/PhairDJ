@@ -28,13 +28,6 @@ use super::{deck_label, DjState};
 /// beat and two beats.
 pub const BEAT_ROLL_BEATS: [f32; 4] = [0.25, 0.5, 1.0, 2.0];
 
-/// The tempo the beat-roll uses when the deck has no known tempo.
-///
-/// A deck without a tempo — a track the analysis does not know — still
-/// has to answer the pad of the DJ, so the beat-roll falls back to
-/// 120 BPM and says so in the notice of the studio.
-pub const BEAT_ROLL_FALLBACK_BPM: f32 = 120.0;
-
 impl DeckState {
     /// True when the deck runs a beat-roll of the given size.
     pub fn beat_roll_is_active_at(&self, beats: f32) -> bool {
@@ -43,6 +36,25 @@ impl DeckState {
 }
 
 impl DjState {
+    /// The tempo the studio assumes when a deck has no known tempo.
+    ///
+    /// A deck without a tempo — a track the analysis does not know —
+    /// still has to answer the pad of the DJ, so the beat-roll falls
+    /// back to the tempo of the settings and says so in the notice of
+    /// the studio.
+    pub fn fallback_bpm(&self) -> f32 {
+        self.fallback_bpm
+    }
+
+    /// Set the tempo the studio assumes when a deck has no known tempo.
+    ///
+    /// The value comes from the settings of the user; it is brought
+    /// into the accepted range, so that the studio never calculates
+    /// with an impossible tempo.
+    pub fn set_fallback_bpm(&mut self, bpm: f32) {
+        self.fallback_bpm = phairdj_core::config::clamp_fallback_bpm(bpm);
+    }
+
     /// Switch the slip mode of a deck on or off.
     ///
     /// While the slip mode is engaged the deck keeps a hidden playhead
@@ -169,8 +181,9 @@ impl DjState {
         }
 
         if self.deck(deck).bpm <= 0.0 {
+            let fallback = self.fallback_bpm();
             self.notice = Some(format!(
-                "Deck {} has no known tempo; the beat-roll of {beats} beat(s) uses {BEAT_ROLL_FALLBACK_BPM} BPM.",
+                "Deck {} has no known tempo; the beat-roll of {beats} beat(s) uses {fallback} BPM.",
                 deck_label(deck)
             ));
         }
@@ -258,7 +271,7 @@ impl DjState {
         let bpm = if slot.bpm > 0.0 {
             slot.bpm
         } else {
-            BEAT_ROLL_FALLBACK_BPM
+            self.fallback_bpm
         };
 
         let seconds = beats * 60.0 / bpm;

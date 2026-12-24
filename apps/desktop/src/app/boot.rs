@@ -232,6 +232,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // was loaded onto a deck.
     dj.set_auto_gain_settings(&settings.audio.auto_gain());
 
+    // The fallback tempo takes the settings of the user as well: the
+    // beat-roll of a deck without an analysed tempo runs with it.
+    dj.set_fallback_bpm(settings.audio.fallback_bpm());
+
     // The output devices of the system are read once at the start; the
     // settings panel reads them again when the user asks for it.
     let output_devices = phairdj_audio::list_output_devices();

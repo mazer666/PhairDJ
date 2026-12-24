@@ -1,37 +1,52 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 mazer666
 //
-//! panels/studio/deck/hot_cues.rs — the four hot cue pads of a deck.
+//! panels/studio/deck/hot_cues.rs — the hot cue pads of a deck.
 //!
-//! Every pad has its own colour: the colour of the pad is the colour
-//! of the marker the pad draws on the waveform, so a DJ can tell the
-//! four cue points apart while the music plays.
+//! The eight pads of a deck stand in two banks of four: the first bank
+//! holds the pads one to four, the second the pads five to eight.  Every
+//! pad has its own colour: the colour of the pad is the colour of the
+//! marker the pad draws on the waveform, so a DJ can tell the cue
+//! points apart while the music plays.
 //!
 //! A pad that holds a cue point is filled with its colour; an empty pad
 //! keeps the outline.  The small button next to a pad removes the cue
 //! point of that pad.
 
-use iced::widget::{button, row, text};
+use iced::widget::{button, column, row, text};
 use iced::{Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::dj::{DjMessage, HOT_CUE_SLOTS};
 use crate::theme::{self, TOKENS};
 
-/// The row with the four hot cue pads of a deck.
-pub(super) fn hot_cue_row(state: &AppState, index: u32) -> Element<'_, Message> {
-    let mut pads: Vec<Element<'_, Message>> = Vec::with_capacity(HOT_CUE_SLOTS);
+/// The number of pads in one bank of the hot cue pads.
+///
+/// The eight pads of a deck stand in two banks of four, so the pads of
+/// the second bank keep the width of the first one.
+const PAD_BANK_SIZE: usize = 4;
 
-    for slot in 0..HOT_CUE_SLOTS {
-        pads.push(hot_cue_pad(state, index, slot));
+/// The hot cue pads of a deck: two banks of four pads.
+pub(super) fn hot_cue_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let mut banks: Vec<Element<'_, Message>> = Vec::with_capacity(HOT_CUE_SLOTS / PAD_BANK_SIZE);
+
+    for bank in 0..HOT_CUE_SLOTS / PAD_BANK_SIZE {
+        let mut pads: Vec<Element<'_, Message>> = Vec::with_capacity(PAD_BANK_SIZE);
+
+        for offset in 0..PAD_BANK_SIZE {
+            let slot = bank * PAD_BANK_SIZE + offset;
+            pads.push(hot_cue_pad(state, index, slot));
+        }
+
+        banks.push(row(pads).spacing(6).into());
     }
 
-    row![
+    column![
         text("HOT CUE").size(10).color(TOKENS.text_muted),
-        row(pads).spacing(6),
+        column(banks).spacing(4),
     ]
-    .spacing(8)
-    .align_y(iced::Alignment::Center)
+    .spacing(6)
+    .align_x(iced::Alignment::Start)
     .width(Length::Fill)
     .into()
 }

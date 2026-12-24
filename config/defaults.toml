@@ -51,6 +51,12 @@ auto_gain_target_lufs = -14.0
 # The peak of a track never rises above this level.
 auto_gain_headroom_dbfs = -1.0
 
+# The tempo the studio assumes when a track has no analysed tempo yet.
+# The beat roll and the beat jump need a tempo before the analysis is
+# done; 120 BPM is the middle position of the metronome of a club mixer.
+# Accepted range: 40.0 .. 240.0 BPM.
+default_fallback_bpm = 120.0
+
 # ---------------------------------------------------------------------------
 # Library
 # ---------------------------------------------------------------------------

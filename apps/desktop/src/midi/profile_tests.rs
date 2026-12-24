@@ -275,6 +275,74 @@ fn the_third_preset_binds_the_performance_controls() {
 }
 
 #[test]
+fn the_third_preset_binds_the_slip_mode_and_the_beat_roll_pads() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+
+    assert_eq!(
+        flx4.binding_for(MidiTarget::SlipToggle { deck: 0 }),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 48
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::SlipToggle { deck: 1 }),
+        Some(MidiBinding::Note {
+            channel: 2,
+            note: 48
+        })
+    );
+
+    for (index, quarter_beats) in [1u8, 2, 4, 8].iter().enumerate() {
+        let note = 49 + index as u8;
+
+        assert_eq!(
+            flx4.binding_for(MidiTarget::BeatRoll {
+                deck: 0,
+                quarter_beats: *quarter_beats,
+            }),
+            Some(MidiBinding::Note { channel: 1, note })
+        );
+        assert_eq!(
+            flx4.binding_for(MidiTarget::BeatRoll {
+                deck: 1,
+                quarter_beats: *quarter_beats,
+            }),
+            Some(MidiBinding::Note { channel: 2, note })
+        );
+    }
+}
+
+#[test]
+fn no_two_bindings_of_the_third_preset_share_a_control() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+    let assignments = flx4.assignments();
+
+    // A control of the controller drives one target; a target is driven
+    // by one control.  The map keeps that rule, so a binding that would
+    // break it is never stored.
+    assert_eq!(
+        assignments.len(),
+        assignments
+            .iter()
+            .map(|(target, _)| *target)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        "two targets share one control"
+    );
+
+    assert_eq!(
+        assignments.len(),
+        assignments
+            .iter()
+            .map(|(_, binding)| *binding)
+            .collect::<std::collections::BTreeSet<_>>()
+            .len(),
+        "one control drives two targets"
+    );
+}
+
+#[test]
 fn the_third_preset_binds_the_mixer_of_the_studio() {
     let flx4 = ControllerPreset::DdjFlx4Style.bindings();
 
@@ -294,9 +362,9 @@ fn the_third_preset_differs_from_the_other_two() {
     let two_deck = ControllerPreset::TwoDeckStandard.bindings();
     let flx4 = ControllerPreset::DdjFlx4Style.bindings();
 
-    // Twelve keys and seven continuous controls per deck, plus the
+    // Seventeen keys and seven continuous controls per deck, plus the
     // crossfader and the cue mix of the mixer.
-    assert_eq!(flx4.assignments().len(), 40);
+    assert_eq!(flx4.assignments().len(), 50);
     assert_ne!(flx4.assignments(), default.assignments());
     assert_ne!(flx4.assignments(), two_deck.assignments());
 

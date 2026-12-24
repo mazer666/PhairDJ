@@ -66,6 +66,14 @@ pub struct Tokens {
     pub hot_cue_3: Color,
     /// The colour of the fourth hot cue pad.
     pub hot_cue_4: Color,
+    /// The colour of the fifth hot cue pad.
+    pub hot_cue_5: Color,
+    /// The colour of the sixth hot cue pad.
+    pub hot_cue_6: Color,
+    /// The colour of the seventh hot cue pad.
+    pub hot_cue_7: Color,
+    /// The colour of the eighth hot cue pad.
+    pub hot_cue_8: Color,
     /// The colour of the vocals stem.
     pub stem_vocals: Color,
     /// The colour of the drums stem.
@@ -102,13 +110,18 @@ pub const TOKENS: Tokens = Tokens {
     warning: rgb(0xF5A524),
     danger: rgb(0xF76D6D),
     info: rgb(0x6AA6F8),
-    // The four hot cue pads carry four different colours, so the pads of
-    // a deck can be told apart in a fraction of a second.  The four stem
-    // colours are a second, separate set: a stem is not a cue point.
+    // The eight hot cue pads carry eight different colours, so the pads
+    // of a deck can be told apart in a fraction of a second.  The four
+    // stem colours are a second, separate set: a stem is not a cue
+    // point.
     hot_cue_1: rgb(0xFF5C5C),
     hot_cue_2: rgb(0xFFA23A),
     hot_cue_3: rgb(0x46D97F),
     hot_cue_4: rgb(0x5B8FF9),
+    hot_cue_5: rgb(0xC084FC),
+    hot_cue_6: rgb(0x22D3EE),
+    hot_cue_7: rgb(0xF472B6),
+    hot_cue_8: rgb(0xFACC15),
     stem_vocals: rgb(0xE879F9),
     stem_drums: rgb(0xFF8A5B),
     stem_bass: rgb(0x2ED3C6),
@@ -133,7 +146,7 @@ const fn rgb(hex: u32) -> Color {
 
 /// The colour of a hot cue pad.
 ///
-/// The pads are numbered from one to four; the colour of the pad is the
+/// The pads are numbered from one to eight; the colour of the pad is the
 /// colour of the marker the pad draws on the waveform, so the pad and
 /// its marker are recognised as one thing.
 pub fn hot_cue_color(index: usize) -> Color {
@@ -142,6 +155,10 @@ pub fn hot_cue_color(index: usize) -> Color {
         1 => TOKENS.hot_cue_2,
         2 => TOKENS.hot_cue_3,
         3 => TOKENS.hot_cue_4,
+        4 => TOKENS.hot_cue_5,
+        5 => TOKENS.hot_cue_6,
+        6 => TOKENS.hot_cue_7,
+        7 => TOKENS.hot_cue_8,
         _ => TOKENS.text_muted,
     }
 }

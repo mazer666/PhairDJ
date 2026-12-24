@@ -19,8 +19,8 @@
 
 use phairdj_core::config::Settings;
 
-use super::slip::BEAT_ROLL_FALLBACK_BPM;
 use super::*;
+use phairdj_core::config::FALLBACK_BPM_DEFAULT;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -170,7 +170,7 @@ fn a_beat_roll_without_a_known_tempo_falls_back_to_the_default_tempo() {
     state.toggle_beat_roll(DECK_A, 1.0);
 
     let (start, end) = state.beat_roll_region(DECK_A, 1.0);
-    let beat = (60.0 / BEAT_ROLL_FALLBACK_BPM * 44_100.0) as u64;
+    let beat = (60.0 / FALLBACK_BPM_DEFAULT * 44_100.0) as u64;
 
     assert_eq!(end - start, beat);
     assert!(
@@ -180,6 +180,59 @@ fn a_beat_roll_without_a_known_tempo_falls_back_to_the_default_tempo() {
         "the studio says that it uses the fallback tempo: {:?}",
         state.last_notice()
     );
+}
+
+#[test]
+fn the_fallback_tempo_of_the_settings_drives_the_beat_roll() {
+    let mut state = studio();
+    let slot = &mut state.decks[DECK_A as usize];
+    slot.bpm = 0.0;
+    slot.total_frames = 44_100 * 180;
+    slot.position_frames = 44_100 * 30;
+
+    state.set_fallback_bpm(90.0);
+    assert_eq!(state.fallback_bpm(), 90.0);
+
+    state.toggle_beat_roll(DECK_A, 1.0);
+
+    let (start, end) = state.beat_roll_region(DECK_A, 1.0);
+    let beat = (60.0 / 90.0 * 44_100.0) as u64;
+
+    assert_eq!(end - start, beat);
+    assert!(
+        state
+            .last_notice()
+            .is_some_and(|notice| notice.contains("90 BPM")),
+        "the studio says which tempo it uses: {:?}",
+        state.last_notice()
+    );
+}
+
+#[test]
+fn a_fallback_tempo_outside_the_range_is_brought_into_it() {
+    let mut state = studio();
+
+    state.set_fallback_bpm(10.0);
+    assert_eq!(state.fallback_bpm(), 40.0);
+
+    state.set_fallback_bpm(400.0);
+    assert_eq!(state.fallback_bpm(), 240.0);
+
+    state.set_fallback_bpm(f32::NAN);
+    assert_eq!(state.fallback_bpm(), FALLBACK_BPM_DEFAULT);
+}
+
+#[test]
+fn the_fallback_tempo_of_the_settings_reaches_the_studio() {
+    // The settings of the user decide the tempo; the studio takes it
+    // over when the application hands the settings over.
+    let mut settings = Settings::default();
+    settings.audio.default_fallback_bpm = 128.0;
+
+    let mut state = studio();
+    state.set_fallback_bpm(settings.audio.fallback_bpm());
+
+    assert_eq!(state.fallback_bpm(), 128.0);
 }
 
 #[test]

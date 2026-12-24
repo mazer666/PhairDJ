@@ -218,8 +218,8 @@ fn the_cue_point_of_the_transport_keeps_its_own_slot() {
     let _ = update(&mut state, DjMessage::SetCue { deck: DECK_A });
     assert_eq!(state.deck(DECK_A).cue_frame, Some(256));
 
-    // The hot cue pads use the slots zero to three; the cue button of
-    // the transport uses its own slot.
+    // The hot cue pads use the slots of the engine; the cue button of
+    // the transport keeps its own frame in the state of the deck.
     let _ = update(
         &mut state,
         DjMessage::HotCuePad {

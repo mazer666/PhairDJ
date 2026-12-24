@@ -46,7 +46,7 @@ pub use macros::MacroState;
 pub use messages::DjMessage;
 pub use nudge::BEATGRID_NUDGE_MS;
 pub use reopen::ReopenOutcome;
-pub use slip::{BEAT_ROLL_BEATS, BEAT_ROLL_FALLBACK_BPM};
+pub use slip::BEAT_ROLL_BEATS;
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, MixerMode, MixerState, HOT_CUE_SLOTS,
@@ -70,12 +70,6 @@ pub const DECK_COUNT: usize = 2;
 /// The number is a compromise between the resolution of the drawn
 /// waveform and the time the analysis takes.
 pub const WAVEFORM_BINS: u32 = 1600;
-
-/// The slot of the main cue point of a deck.
-///
-/// The cue button of the transport uses this slot; the four hot cue
-/// pads of a deck use the slots zero to three.
-pub const MAIN_CUE_SLOT: u32 = 4;
 
 /// The slowest playback speed the engine accepts.
 pub const TEMPO_MIN: f32 = 0.5;
@@ -167,6 +161,11 @@ pub struct DjState {
     /// They come from the settings of the user: the target loudness and
     /// the headroom decide how loud a track plays after it was loaded.
     auto_gain: AutoGainSettings,
+    /// The tempo the studio assumes when a deck has no known tempo.
+    ///
+    /// It comes from the settings of the user; the beat-roll and the
+    /// beat jump need a tempo before the analysis of a track is done.
+    fallback_bpm: f32,
 }
 
 impl std::fmt::Debug for DjState {
@@ -445,6 +444,8 @@ mod cue_tests;
 mod fx_mix_tests;
 #[cfg(test)]
 mod fx_tests;
+#[cfg(test)]
+mod hot_cue_tests;
 #[cfg(test)]
 mod key_lock_tests;
 #[cfg(test)]

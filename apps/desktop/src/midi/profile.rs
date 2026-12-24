@@ -16,7 +16,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::binding::MidiBinding;
-use super::controls::{MidiControlMap, MidiTarget};
+use super::controls::{MidiControlMap, MidiTarget, BEAT_ROLL_QUARTER_BEATS};
 
 /// The name of the file the profile of the user is written to.
 pub const PROFILE_FILE_NAME: &str = "midi_profile.json";
@@ -124,11 +124,12 @@ fn two_deck_standard_bindings() -> MidiControlMap {
 ///
 /// The controller sends the deck A on the first MIDI channel and the
 /// deck B on the second one.  The keys of a deck are the transport, the
-/// cue point, the sync, the cue source, the four hot cue pads, the two
-/// beat jumps, the four beat loop and the key lock; the continuous
-/// controls of a deck are its fader, its trim, its filter, the three
-/// bands of its equaliser and the mix of its effect rack.  The
-/// crossfader and the cue mix of the mixer stand on the first channel.
+/// cue point, the sync, the cue source, the first four hot cue pads, the two
+/// beat jumps, the four beat loop, the key lock, the slip mode and the
+/// four beat-roll pads; the continuous controls of a deck are its fader,
+/// its trim, its filter, the three bands of its equaliser and the mix of
+/// its effect rack.  The crossfader and the cue mix of the mixer stand
+/// on the first channel.
 ///
 /// The numbers of the keys follow the usual layout of the pads of a
 /// two deck controller.  A controller that numbers its keys or its
@@ -150,8 +151,23 @@ fn ddj_flx4_style_bindings() -> MidiControlMap {
             (45, MidiTarget::BeatJump { deck, beats: -1 }),
             (46, MidiTarget::LoopToggle4 { deck }),
             (47, MidiTarget::KeyLock { deck }),
+            (48, MidiTarget::SlipToggle { deck }),
         ] {
             map.bind(MidiBinding::Note { channel, note }, target);
+        }
+
+        // The four beat-roll pads follow the slip mode; they run a
+        // quarter beat, a half beat, a beat and two beats.
+        for (offset, quarter_beats) in BEAT_ROLL_QUARTER_BEATS.iter().enumerate() {
+            let note = 49 + offset as u8;
+
+            map.bind(
+                MidiBinding::Note { channel, note },
+                MidiTarget::BeatRoll {
+                    deck,
+                    quarter_beats: *quarter_beats,
+                },
+            );
         }
 
         for (cc, target) in [

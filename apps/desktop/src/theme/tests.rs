@@ -156,7 +156,7 @@ fn the_contrast_ratio_of_black_and_white_is_the_maximum() {
 
 #[test]
 fn the_hot_cue_and_the_stem_colours_are_readable_on_the_surfaces() {
-    for index in 0..4 {
+    for index in 0..8 {
         for color in [hot_cue_color(index), stem_color(index)] {
             for surface in [TOKENS.background, TOKENS.surface, TOKENS.surface_raised] {
                 let ratio = contrast_ratio(color, surface);
@@ -170,12 +170,16 @@ fn the_hot_cue_and_the_stem_colours_are_readable_on_the_surfaces() {
 }
 
 #[test]
-fn the_four_hot_cue_pads_have_their_own_colour() {
+fn the_eight_hot_cue_pads_have_their_own_colour() {
     let colours = [
         hot_cue_color(0),
         hot_cue_color(1),
         hot_cue_color(2),
         hot_cue_color(3),
+        hot_cue_color(4),
+        hot_cue_color(5),
+        hot_cue_color(6),
+        hot_cue_color(7),
     ];
 
     for (index, color) in colours.iter().enumerate() {

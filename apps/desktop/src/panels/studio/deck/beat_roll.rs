@@ -14,7 +14,7 @@ use iced::widget::{button, horizontal_space, row, text};
 use iced::{Element, Length};
 
 use crate::app::{AppState, Message};
-use crate::dj::{DjMessage, BEAT_ROLL_BEATS, BEAT_ROLL_FALLBACK_BPM};
+use crate::dj::{DjMessage, BEAT_ROLL_BEATS};
 use crate::theme::{self, TOKENS};
 
 use super::deck_accent;
@@ -56,7 +56,7 @@ pub(super) fn beat_roll_row(state: &AppState, index: u32) -> Element<'_, Message
     let label = if deck.bpm > 0.0 {
         "BEAT ROLL".to_string()
     } else {
-        format!("BEAT ROLL · {BEAT_ROLL_FALLBACK_BPM:.0} BPM")
+        format!("BEAT ROLL · {:.0} BPM", state.dj.fallback_bpm())
     };
 
     row![

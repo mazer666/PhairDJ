@@ -347,27 +347,29 @@ impl DjState {
             }
         }
 
-        if let Some(frame) = state.cue_frame {
-            let frame = rescale_frames(frame, previous_rate, next_rate);
+        // The cue point of the transport lives in the state of the
+        // deck; a new sample rate means new frames for the same moment
+        // of the track, so the frame is carried over.
+        let cue_frame = state
+            .cue_frame
+            .map(|frame| rescale_frames(frame, previous_rate, next_rate));
 
-            match engine.set_cue(deck, MAIN_CUE_SLOT, frame) {
-                Ok(()) => self.dispatched.push(EngineCommand::SetCue {
-                    deck,
-                    slot: MAIN_CUE_SLOT,
-                    frame,
-                }),
-                Err(error) => self
-                    .errors
-                    .push(format!("Deck {}: {error}", deck_label(deck))),
-            }
+        // The hot cue pads hold their cue points in the slots of the
+        // engine; the frames are carried over as well, so that the
+        // pads of the interface and the engine do not disagree.
+        let hot_cues: [Option<u64>; HOT_CUE_SLOTS] = std::array::from_fn(|slot| {
+            state.hot_cues[slot].map(|frame| rescale_frames(frame, previous_rate, next_rate))
+        });
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.cue_frame = cue_frame;
+            slot.hot_cues = hot_cues;
         }
 
-        for (slot, cue) in state.hot_cues.iter().enumerate() {
+        for (slot, cue) in hot_cues.iter().enumerate() {
             let Some(frame) = *cue else {
                 continue;
             };
-
-            let frame = rescale_frames(frame, previous_rate, next_rate);
 
             match engine.set_cue(deck, slot as u32, frame) {
                 Ok(()) => self.dispatched.push(EngineCommand::SetCue {

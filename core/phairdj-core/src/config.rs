@@ -22,6 +22,7 @@
 /// Hard-coding a value in business logic is a spec violation.
 pub mod auto_gain;
 pub mod diagnostics;
+pub mod fallback_bpm;
 pub mod schema;
 
 use std::path::{Path, PathBuf};
@@ -42,6 +43,9 @@ pub use diagnostics::{
     describe_permissions, diagnostic_report, diagnostics, ensure_private_dir, ensure_private_file,
     library_cache_root, refuse_symbolic_link, DiagnosticReport, Diagnostics, DirectoryPurpose,
     ResolvedDirectory,
+};
+pub use fallback_bpm::{
+    clamp_fallback_bpm, FALLBACK_BPM_DEFAULT, FALLBACK_BPM_MAX, FALLBACK_BPM_MIN,
 };
 pub use schema::{Schema, SchemaViolation, ValidationMode};
 
@@ -114,6 +118,12 @@ pub struct AudioSettings {
     pub auto_gain_target_lufs: f32,
     /// The headroom the auto gain leaves below full scale, in dBFS.
     pub auto_gain_headroom_dbfs: f32,
+    /// The tempo the studio assumes when a track has no analysed tempo.
+    ///
+    /// The beat roll and the beat jump need a tempo before the analysis
+    /// is done; this value is used until then.  See
+    /// [`fallback_bpm::FALLBACK_BPM_DEFAULT`].
+    pub default_fallback_bpm: f32,
 }
 
 impl Default for AudioSettings {
@@ -127,6 +137,7 @@ impl Default for AudioSettings {
             auto_gain_enabled: true,
             auto_gain_target_lufs: AUTO_GAIN_DEFAULT_TARGET_LUFS,
             auto_gain_headroom_dbfs: AUTO_GAIN_DEFAULT_HEADROOM_DBFS,
+            default_fallback_bpm: FALLBACK_BPM_DEFAULT,
         }
     }
 }

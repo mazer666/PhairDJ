@@ -1,20 +1,59 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 mazer666
 //
-//! dj/hot_cues.rs — the four hot cue pads of a deck.
+//! dj/hot_cues.rs — the cue points of a deck.
 //!
 //! A hot cue pad behaves the way a DJ expects it to: the first press
 //! stores the playhead as a cue point, every press after that jumps
 //! back to it.  The cue point of a pad can be removed again, so a pad
 //! that was pressed by accident does not stay in the way.
 //!
-//! The cue points live in the first four slots of the cue points of the
-//! engine; the cue button of the transport keeps its own slot, so the
-//! two never fight over the same slot.
+//! The cue button of the transport is the other cue point of a deck.  It
+//! keeps its frame in the state of the deck and jumps with a seek of the
+//! engine, so that the eight cue points of the engine belong to the
+//! eight hot cue pads and the two never fight over the same slot.
 
 use super::*;
 
 impl DjState {
+    /// Store the playhead of a deck as its cue point.
+    ///
+    /// The frame stays in the state of the deck; the jump uses it as a
+    /// seek, so the cue point of the transport needs no slot of the
+    /// engine.
+    pub(super) fn set_cue(&mut self, deck: u32) {
+        let frame = self.deck(deck).position_frames;
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.cue_frame = Some(frame);
+        }
+    }
+
+    /// Jump a deck to its cue point.
+    pub(super) fn jump_to_cue(&mut self, deck: u32) {
+        let Some(frame) = self.deck(deck).cue_frame else {
+            self.errors
+                .push(format!("Deck {} has no cue point.", deck_label(deck)));
+            return;
+        };
+
+        if let Some(engine) = self.engine.clone() {
+            match engine.seek(deck, frame) {
+                Ok(()) => self.dispatched.push(EngineCommand::Seek { deck, frame }),
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
+                    return;
+                }
+            }
+
+            let position = engine.position(deck);
+            if let Some(slot) = self.deck_mut(deck) {
+                slot.position_frames = position;
+            }
+        }
+    }
+
     /// Press a hot cue pad of a deck.
     ///
     /// An empty pad stores the playhead as its cue point; a pad that
@@ -116,7 +155,7 @@ impl DjState {
 
 /// The slot of a hot cue pad, when the pad exists.
 ///
-/// A pad outside of the four pads of a deck is not a pad; such a
+/// A pad outside of the eight pads of a deck is not a pad; such a
 /// message is ignored instead of changing another pad.
 fn hot_cue_slot(slot: u32) -> Option<usize> {
     if (slot as usize) < HOT_CUE_SLOTS {

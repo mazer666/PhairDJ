@@ -126,6 +126,9 @@ impl DjState {
             // The auto gain works with the shipped defaults until the
             // application hands over the settings of the user.
             auto_gain: phairdj_core::config::AutoGainSettings::default(),
+            // The fallback tempo works with the shipped default until
+            // the application hands over the settings of the user.
+            fallback_bpm: phairdj_core::config::FALLBACK_BPM_DEFAULT,
         }
     }
 
@@ -167,6 +170,9 @@ impl DjState {
             // The auto gain works with the shipped defaults until the
             // application hands over the settings of the user.
             auto_gain: phairdj_core::config::AutoGainSettings::default(),
+            // The fallback tempo works with the shipped default until
+            // the application hands over the settings of the user.
+            fallback_bpm: phairdj_core::config::FALLBACK_BPM_DEFAULT,
         }
     }
 }

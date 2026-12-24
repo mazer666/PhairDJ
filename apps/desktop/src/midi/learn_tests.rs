@@ -531,7 +531,23 @@ fn every_target_of_the_studio_is_in_the_list() {
     assert!(all.contains(&MidiTarget::Eq { deck: 1, band: 2 }));
     assert!(all.contains(&MidiTarget::CueGain));
 
-    // Two decks with eight controls, four mixer controls and fourteen
-    // performance controls each.
-    assert_eq!(all.len(), 48);
+    // The beat-roll pads of both decks are part of the list.
+    assert!(all.contains(&MidiTarget::BeatRoll {
+        deck: 0,
+        quarter_beats: 1
+    }));
+    assert!(all.contains(&MidiTarget::BeatRoll {
+        deck: 1,
+        quarter_beats: 8
+    }));
+
+    // Every target of the list is there exactly once.
+    let mut sorted = all.clone();
+    sorted.sort();
+    sorted.dedup();
+    assert_eq!(sorted.len(), all.len(), "a target stands twice in the list");
+
+    // Two decks with eight controls, four mixer controls and the
+    // performance controls of both decks.
+    assert_eq!(all.len(), 64);
 }

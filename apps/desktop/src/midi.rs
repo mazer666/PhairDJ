@@ -28,6 +28,7 @@ use phairdj_midi::{MidiDeviceInfo, MidiEvent, MidiParser, MidiSession};
 
 use crate::dj::DjMessage;
 
+pub mod beat_roll;
 pub mod binding;
 pub mod controls;
 pub mod hub;
@@ -39,6 +40,8 @@ pub use hub::MidiHub;
 
 use controls::MidiTarget;
 
+#[cfg(test)]
+mod beat_roll_tests;
 #[cfg(test)]
 mod learn_tests;
 #[cfg(test)]
@@ -257,6 +260,15 @@ pub fn dj_message_for(target: &MidiTarget, value: f32) -> Option<DjMessage> {
             beats: controls::LOOP_TOGGLE_BEATS,
         }),
         MidiTarget::SlipToggle { deck } => Some(DjMessage::ToggleSlip { deck: *deck as u32 }),
+        // A beat-roll pad runs a loop of a fraction of a beat; a size
+        // the studio does not know drives nothing.
+        MidiTarget::BeatRoll {
+            deck,
+            quarter_beats,
+        } => controls::beat_roll_beats(*quarter_beats).map(|beats| DjMessage::ToggleBeatRoll {
+            deck: *deck as u32,
+            beats,
+        }),
         MidiTarget::FxMix { deck } => Some(DjMessage::SetFxMix {
             deck: *deck as u32,
             value,

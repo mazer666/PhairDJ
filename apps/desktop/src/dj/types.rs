@@ -29,9 +29,10 @@ pub const NO_LOCAL_LYRICS_NOTICE: &str = "No local lyrics (.lrc / .txt) found";
 
 /// The number of hot cue pads of a deck.
 ///
-/// The pads are numbered from zero to three; the pad of the number zero
-/// is the first pad of the interface.
-pub const HOT_CUE_SLOTS: usize = 4;
+/// The pads are numbered from zero to seven; the pad of the number zero
+/// is the first pad of the interface.  The engine holds eight cue points
+/// per deck, so the eight pads have a slot of their own each.
+pub const HOT_CUE_SLOTS: usize = 8;
 
 /// The number of separated stems of a deck.
 ///

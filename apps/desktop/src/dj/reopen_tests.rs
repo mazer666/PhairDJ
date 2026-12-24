@@ -76,7 +76,16 @@ fn fill_deck(state: &mut DjState, deck: u32) {
     slot.reverb_wet = 0.3;
     slot.reverb_decay = 0.7;
     slot.cue_frame = Some(44_100 * 10);
-    slot.hot_cues = [Some(44_100 * 5), None, Some(44_100 * 20), None];
+    slot.hot_cues = [
+        Some(44_100 * 5),
+        None,
+        Some(44_100 * 20),
+        None,
+        None,
+        None,
+        None,
+        None,
+    ];
     slot.loop_enabled = true;
     slot.loop_beats = 4;
     slot.cue_enabled = true;
@@ -238,14 +247,6 @@ fn the_reopening_sends_the_state_of_the_session_to_the_new_engine() {
         &EngineCommand::SetKeyLock {
             deck: DECK_A,
             enabled: true
-        }
-    ));
-    assert!(holds(
-        &trace,
-        &EngineCommand::SetCue {
-            deck: DECK_A,
-            slot: MAIN_CUE_SLOT,
-            frame: 44_100 * 10,
         }
     ));
     assert!(holds(

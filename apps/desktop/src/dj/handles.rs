@@ -332,58 +332,6 @@ impl DjState {
         self.note_macro_control(&macro_controls::filter_channel(deck), value);
     }
 
-    /// Store the playhead of a deck as its cue point.
-    pub(super) fn set_cue(&mut self, deck: u32) {
-        let frame = self.deck(deck).position_frames;
-
-        if let Some(engine) = self.engine.clone() {
-            match engine.set_cue(deck, MAIN_CUE_SLOT, frame) {
-                Ok(()) => self.dispatched.push(EngineCommand::SetCue {
-                    deck,
-                    slot: MAIN_CUE_SLOT,
-                    frame,
-                }),
-                Err(error) => {
-                    self.errors
-                        .push(format!("Deck {}: {error}", deck_label(deck)));
-                    return;
-                }
-            }
-        }
-
-        if let Some(slot) = self.deck_mut(deck) {
-            slot.cue_frame = Some(frame);
-        }
-    }
-
-    /// Jump a deck to its cue point.
-    pub(super) fn jump_to_cue(&mut self, deck: u32) {
-        if self.deck(deck).cue_frame.is_none() {
-            self.errors
-                .push(format!("Deck {} has no cue point.", deck_label(deck)));
-            return;
-        }
-
-        if let Some(engine) = self.engine.clone() {
-            match engine.jump_to_cue(deck, MAIN_CUE_SLOT) {
-                Ok(()) => self.dispatched.push(EngineCommand::JumpToCue {
-                    deck,
-                    slot: MAIN_CUE_SLOT,
-                }),
-                Err(error) => {
-                    self.errors
-                        .push(format!("Deck {}: {error}", deck_label(deck)));
-                    return;
-                }
-            }
-
-            let position = engine.position(deck);
-            if let Some(slot) = self.deck_mut(deck) {
-                slot.position_frames = position;
-            }
-        }
-    }
-
     /// Move the crossfader.
     pub(super) fn set_crossfader(&mut self, value: f32) {
         let value = value.clamp(0.0, 1.0);

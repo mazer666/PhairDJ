@@ -137,7 +137,7 @@ impl canvas::Program<Message> for WaveformProgram {
         }
 
         // The markers of the hot cue points, one per pad.  Every pad has
-        // its own colour, so the four cue points can be told apart.
+        // its own colour, so the eight cue points can be told apart.
         for slot in 0..HOT_CUE_SLOTS {
             let Some(cue) = self.hot_cues[slot] else {
                 continue;

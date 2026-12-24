@@ -35,6 +35,12 @@ pub fn apply_saved_settings(state: &mut AppState, settings: Settings) {
         .dj
         .set_auto_gain_settings(&state.settings.audio.auto_gain());
 
+    // The fallback tempo takes the new settings over as well: the
+    // beat-roll of a deck without an analysed tempo runs with it.
+    state
+        .dj
+        .set_fallback_bpm(state.settings.audio.fallback_bpm());
+
     let after = stream_settings(&state.settings);
 
     if before == after {

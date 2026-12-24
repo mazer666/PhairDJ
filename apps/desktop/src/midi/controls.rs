@@ -25,6 +25,8 @@ use serde::{Deserialize, Serialize};
 
 use super::binding::{BindingKind, MidiBinding};
 
+pub use super::beat_roll::{beat_roll_beats, beat_roll_size_label, BEAT_ROLL_QUARTER_BEATS};
+
 pub use super::takeover::{SoftTakeover, TAKEOVER_TOLERANCE};
 
 /// The number of the band of the equaliser: 0 = low, 1 = mid, 2 = high.
@@ -135,6 +137,20 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// A beat-roll pad of a deck.
+    ///
+    /// The target runs a loop of a fraction of a beat on the deck; the
+    /// pad that runs ends the beat-roll when it is pressed again.
+    BeatRoll {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+        /// The size of the roll in quarter beats.
+        ///
+        /// The size is counted in quarter beats, so that the size is a
+        /// whole number: 1 = a quarter beat, 2 = a half beat, 4 = a beat
+        /// and 8 = two beats.
+        quarter_beats: u8,
+    },
     /// The wet/dry mix of the effect rack of a deck.
     ///
     /// The mix scales the wet share of both effects of the deck: at
@@ -178,6 +194,14 @@ impl MidiTarget {
             }
             MidiTarget::LoopToggle4 { deck } => format!("Loop 4-beat {}", deck_label(*deck)),
             MidiTarget::SlipToggle { deck } => format!("Slip {}", deck_label(*deck)),
+            MidiTarget::BeatRoll {
+                deck,
+                quarter_beats,
+            } => format!(
+                "Beat roll {} {}",
+                beat_roll_size_label(*quarter_beats),
+                deck_label(*deck)
+            ),
             MidiTarget::FxMix { deck } => format!("FX mix {}", deck_label(*deck)),
             MidiTarget::Crossfader => "Crossfader".to_string(),
             MidiTarget::MasterGain => "Master gain".to_string(),
@@ -235,6 +259,7 @@ impl MidiTarget {
             | MidiTarget::BeatJump { deck, .. }
             | MidiTarget::LoopToggle4 { deck }
             | MidiTarget::SlipToggle { deck }
+            | MidiTarget::BeatRoll { deck, .. }
             | MidiTarget::FxMix { deck } => Some(*deck),
             MidiTarget::Crossfader
             | MidiTarget::MasterGain
@@ -261,6 +286,7 @@ impl MidiTarget {
             | MidiTarget::BeatJump { .. }
             | MidiTarget::LoopToggle4 { .. }
             | MidiTarget::SlipToggle { .. }
+            | MidiTarget::BeatRoll { .. }
             | MidiTarget::FxMix { .. } => TargetGroup::CuesAndFx,
             _ => match self.deck() {
                 Some(0) => TargetGroup::DeckA,
@@ -310,6 +336,14 @@ impl MidiTarget {
 
             targets.push(MidiTarget::LoopToggle4 { deck });
             targets.push(MidiTarget::SlipToggle { deck });
+
+            for quarter_beats in BEAT_ROLL_QUARTER_BEATS {
+                targets.push(MidiTarget::BeatRoll {
+                    deck,
+                    quarter_beats,
+                });
+            }
+
             targets.push(MidiTarget::FxMix { deck });
         }
 
