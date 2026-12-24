@@ -15,14 +15,20 @@
 //! not depend on the playback position.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use phairdj_audio::{CrossfaderCurve, Engine, EngineConfig};
 
 /// Sample rate of the engine and of the test signals.
 const SAMPLE_RATE: u32 = 44_100;
 
-/// Frames of the test signal (4 s at 44.1 kHz).
-const SIGNAL_FRAMES: u32 = 4 * SAMPLE_RATE;
+/// Frames of the test signal (30 s at 44.1 kHz).
+///
+/// The offline render consumes the material of the deck faster than real
+/// time, so a signal of a few seconds can run out in the middle of a
+/// measurement.  A signal of half a minute outlasts every render of the
+/// tests below.
+const SIGNAL_FRAMES: u32 = 30 * SAMPLE_RATE;
 
 /// Level of the test signal: 8192 / 32768 is exactly 0.25.
 const LEVEL: i16 = 8_192;
@@ -38,6 +44,32 @@ const TOLERANCE: f32 = 0.01;
 
 /// The gain of the equal-power curve in the centre of the travel.
 const HALF_POWER: f32 = std::f32::consts::FRAC_1_SQRT_2;
+
+/// The deadline for the producer thread of the deck to deliver material.
+const MATERIAL_DEADLINE: Duration = Duration::from_secs(2);
+
+/// A level above the noise floor: a render that carries more than this
+/// holds real material of a deck.
+const SIGNAL_FLOOR: f32 = 1.0e-4;
+
+/// The smallest level the measurements of these tests may produce.
+///
+/// The quietest case is the equal-power curve at the edge of the travel:
+/// 0.25 * 0.233 = 0.058.  A measured level below this floor means that the
+/// deck had no material, not that the curve is wrong.
+const MIN_SIGNAL: f32 = 0.01;
+
+/// Blocks that let the ramp of the crossfader settle (10 ms ramp time).
+const SETTLE_BLOCKS: u32 = 6;
+
+/// How often a measurement is repeated when the deck had no material.
+const MEASURE_ATTEMPTS: u32 = 3;
+
+/// The duration of a rendered block of 1024 frames at 44.1 kHz.
+const BLOCK_DURATION: Duration = Duration::from_micros(23_219);
+
+/// The factor by which the offline render may outrun the real time.
+const RENDER_SPEED_FACTOR: u32 = 1;
 
 /// Create an engine for the tests.
 fn engine() -> Engine {
@@ -72,6 +104,10 @@ fn write_dc_wav(path: &Path, frames: u32, level: i16) {
 }
 
 /// The test signal in a temporary directory.
+///
+/// The file is written once and reused by the runs that follow.  Its name
+/// carries the length of the signal, so a signal of another length never
+/// reuses the file of an earlier one.
 fn test_signal(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join("phairdj_xfader_tests");
     std::fs::create_dir_all(&dir).expect("the test directory must be creatable");
@@ -93,11 +129,36 @@ fn peak(block: &[f32]) -> f32 {
 }
 
 /// Render one block and return its peak level.
+///
+/// The render is paced: a deck fills its ring buffer in a thread of its own,
+/// and a render that outruns the refill drains the buffer.  The deck would
+/// then go silent in the middle of a measurement, and the level of the
+/// render would depend on the scheduling of the thread and not on the curve.
 fn render_peak(engine: &Engine) -> f32 {
     let block = engine
         .render_block(BLOCK_FRAMES)
         .expect("render must succeed");
+    std::thread::sleep(BLOCK_DURATION / RENDER_SPEED_FACTOR);
     peak(&block)
+}
+
+/// Wait until the deck delivers audio.
+///
+/// The producer thread of the deck decodes in a thread of its own, so the
+/// material is not there the moment `play()` returns.  The helper polls the
+/// render until the output carries a signal, so the comparison of the curves
+/// never runs on an empty buffer.
+///
+/// The wait ends after `MATERIAL_DEADLINE`: a test that never sees material
+/// fails with a clear message instead of comparing silence.
+fn wait_for_signal(engine: &Engine) {
+    let deadline = Instant::now() + MATERIAL_DEADLINE;
+    while Instant::now() < deadline {
+        if render_peak(engine) > SIGNAL_FLOOR {
+            return;
+        }
+    }
+    panic!("the deck did not deliver a signal within {MATERIAL_DEADLINE:?}");
 }
 
 /// The level the master output carries for a curve and a crossfader position.
@@ -105,26 +166,32 @@ fn render_peak(engine: &Engine) -> f32 {
 /// The crossfader of the engine is ramped, so the ramps are allowed to settle
 /// before the block is measured.  The deck holds a constant signal, so the
 /// level is the gain of the crossfader times the amplitude of the signal.
+///
+/// The measurement waits for the material of the deck and repeats itself
+/// when the deck had nothing to deliver: a render without material is a
+/// fault of the timing, not a property of the curve.
 fn measure_level(engine: &Engine, curve: CrossfaderCurve, xfader: f32) -> f32 {
     engine
         .set_crossfader_curve(curve)
         .expect("the curve must be accepted");
     engine.set_crossfader(to_position(xfader));
 
-    // Wait until the deck delivers audio; the deck is filled by a background
-    // thread.
-    for _ in 0..64 {
-        if render_peak(engine) > 0.01 {
-            break;
+    for _ in 0..MEASURE_ATTEMPTS {
+        // The deck is filled by a background thread.
+        wait_for_signal(engine);
+
+        // Let the ramp of the crossfader settle (10 ms ramp time).
+        for _ in 0..SETTLE_BLOCKS {
+            render_peak(engine);
+        }
+
+        let level = render_peak(engine);
+        if level > MIN_SIGNAL {
+            return level;
         }
     }
 
-    // Let the ramp of the crossfader settle (10 ms ramp time).
-    for _ in 0..6 {
-        render_peak(engine);
-    }
-
-    render_peak(engine)
+    panic!("the deck did not deliver material for the measurement");
 }
 
 // ---------------------------------------------------------------------------
@@ -154,7 +221,7 @@ fn every_curve_is_read_back() {
 #[test]
 fn the_three_curves_shape_the_output_differently() {
     let engine = engine();
-    let path = test_signal("xfader_curve.wav");
+    let path = test_signal("xfader_curve_30s.wav");
     engine
         .load(0, &path)
         .expect("the deck must load the signal");
@@ -198,7 +265,7 @@ fn the_three_curves_shape_the_output_differently() {
 #[test]
 fn the_curves_differ_at_the_edges_of_the_travel() {
     let engine = engine();
-    let path = test_signal("xfader_curve_edges.wav");
+    let path = test_signal("xfader_curve_edges_30s.wav");
     engine
         .load(0, &path)
         .expect("the deck must load the signal");
@@ -267,7 +334,7 @@ fn the_curves_differ_at_the_edges_of_the_travel() {
 #[test]
 fn the_curve_survives_a_change_of_the_crossfader_position() {
     let engine = engine();
-    let path = test_signal("xfader_curve_switch.wav");
+    let path = test_signal("xfader_curve_switch_30s.wav");
     engine
         .load(0, &path)
         .expect("the deck must load the signal");

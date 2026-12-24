@@ -242,6 +242,17 @@ to prepare the next track.
 *Distinction:* the cue channel is a separate output path from the master
 output; it can have its own level and its own device.
 
+**Focused deck** — the deck of the studio that the DJ works with; it is the
+deck the next action belongs to.
+*Synonyms:* active deck, selected deck, focused channel.
+*Distinction:* the focus is a property of the *session* and not a setting of
+the user: it starts on deck A and follows the DJ during the set. The focused
+deck is not the deck that plays — both decks play at the same time. The focus
+moves with the `Tab` key and with the `FocusDeckToggle` target of a MIDI
+controller, and it decides where the button of the library loads a track. A
+place that names a deck the studio does not have is refused, so a wrong
+message cannot move the focus onto a deck that is not there.
+
 ---
 
 ## 2. Audio and software engineering
