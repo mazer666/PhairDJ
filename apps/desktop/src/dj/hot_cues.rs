@@ -113,8 +113,16 @@ impl DjState {
     }
 
     /// Store the playhead of a deck as the cue point of a hot cue pad.
+    ///
+    /// The quantize mode of the deck moves the cue point to the nearest
+    /// beat of the beatgrid, so the pad lands on a beat and not in the
+    /// middle of one (DECK-003).
     fn set_hot_cue(&mut self, deck: u32, slot: usize) {
-        let frame = self.deck(deck).position_frames;
+        let frame = super::quantize::quantize_frame_to_beat(
+            self.deck(deck).position_frames,
+            self.deck(deck),
+            self.sample_rate(),
+        );
 
         if let Some(engine) = self.engine.clone() {
             match engine.set_cue(deck, slot as u32, frame) {

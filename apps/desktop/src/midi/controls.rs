@@ -136,6 +136,16 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// The quantize mode of a deck.
+    ///
+    /// The target engages the quantize mode of the deck and releases it
+    /// again: while the mode runs the hot cue points, the auto loop and
+    /// the beat-rolls of the deck land on the beats of its beatgrid
+    /// (DECK-003, DECK-004).
+    QuantizeToggle {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
     /// A beat-roll pad of a deck.
     ///
     /// The target runs a loop of a fraction of a beat on the deck; the
@@ -209,6 +219,7 @@ impl MidiTarget {
             }
             MidiTarget::LoopToggle4 { deck } => format!("Loop 4-beat {}", deck_label(*deck)),
             MidiTarget::SlipToggle { deck } => format!("Slip {}", deck_label(*deck)),
+            MidiTarget::QuantizeToggle { deck } => format!("Quantize {}", deck_label(*deck)),
             MidiTarget::BeatRoll {
                 deck,
                 quarter_beats,
@@ -276,6 +287,7 @@ impl MidiTarget {
             | MidiTarget::BeatJump { deck, .. }
             | MidiTarget::LoopToggle4 { deck }
             | MidiTarget::SlipToggle { deck }
+            | MidiTarget::QuantizeToggle { deck }
             | MidiTarget::BeatRoll { deck, .. }
             | MidiTarget::FxMix { deck } => Some(*deck),
             MidiTarget::Crossfader
@@ -306,6 +318,7 @@ impl MidiTarget {
             | MidiTarget::BeatJump { .. }
             | MidiTarget::LoopToggle4 { .. }
             | MidiTarget::SlipToggle { .. }
+            | MidiTarget::QuantizeToggle { .. }
             | MidiTarget::BeatRoll { .. }
             | MidiTarget::FxMix { .. } => TargetGroup::CuesAndFx,
             MidiTarget::SamplerPad { .. } => TargetGroup::Sampler,
@@ -358,6 +371,7 @@ impl MidiTarget {
 
             targets.push(MidiTarget::LoopToggle4 { deck });
             targets.push(MidiTarget::SlipToggle { deck });
+            targets.push(MidiTarget::QuantizeToggle { deck });
 
             for quarter_beats in BEAT_ROLL_QUARTER_BEATS {
                 targets.push(MidiTarget::BeatRoll {

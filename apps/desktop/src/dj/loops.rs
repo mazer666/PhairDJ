@@ -94,9 +94,21 @@ impl DjState {
         (start, end.max(start))
     }
 
+    /// The region the auto loop of a deck gets.
+    ///
+    /// The region starts at the playhead and is as long as the loop
+    /// beats of the deck.  The quantize mode of the deck moves the start
+    /// of the loop to the nearest beat of the beatgrid; the length of
+    /// the loop stays the same (DECK-004).
+    pub(super) fn placed_loop_region(&self, deck: u32, beats: u32) -> (u64, u64) {
+        let region = self.loop_region_in_beats(deck, beats);
+
+        super::quantize::quantize_region(self.deck(deck), self.sample_rate(), region)
+    }
+
     /// Place the loop of a deck and switch it on.
     fn apply_loop(&mut self, deck: u32, beats: u32) {
-        let (start, end) = self.loop_region_in_beats(deck, beats);
+        let (start, end) = self.placed_loop_region(deck, beats);
 
         if let Some(engine) = self.engine.clone() {
             match engine.set_loop(deck, start, end, true) {

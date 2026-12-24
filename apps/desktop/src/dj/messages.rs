@@ -96,9 +96,8 @@ pub enum DjMessage {
     },
     /// The beatgrid of a deck was nudged.
     ///
-    /// The nudge moves the first beat of the grid by a number of
-    /// milliseconds: a positive delta moves the grid later, a negative
-    /// delta moves it earlier (BPM-003).
+    /// The nudge moves the first beat of the grid by a number of milliseconds:
+    /// a positive delta moves the grid later, a negative one earlier (BPM-003).
     NudgeBeatgrid {
         /// The deck, named by its place in the studio.
         deck: usize,
@@ -137,8 +136,7 @@ pub enum DjMessage {
     },
     /// The range of the tempo fader of a deck was switched.
     ///
-    /// The message switches to the next range of the cycle: ±4 %,
-    /// ±8 %, ±16 % and ±50 %.
+    /// The message switches to the next range of the cycle: ±4 %, ±8 %, ±16 % and ±50 %.
     CyclePitchRange {
         /// The deck.
         deck: u32,
@@ -207,8 +205,7 @@ pub enum DjMessage {
     },
     /// A hot cue pad was pressed.
     ///
-    /// An empty pad stores a cue point at the playhead; a pad that holds
-    /// a cue point jumps to it.
+    /// An empty pad stores a cue point at the playhead; a filled pad jumps to it.
     HotCuePad {
         /// The deck.
         deck: u32,
@@ -268,9 +265,16 @@ pub enum DjMessage {
     /// The slip mode of a deck was switched on or off.
     ///
     /// While the slip mode is engaged the deck keeps a hidden playhead
-    /// that advances with the material; releasing the mode snaps the
-    /// deck to the hidden playhead.
+    /// that advances with the material.
     ToggleSlip {
+        /// The deck.
+        deck: u32,
+    },
+    /// The quantize mode of a deck was switched on or off.
+    ///
+    /// While the mode is engaged the hot cue points, the auto loop and
+    /// the beat-rolls of the deck land on the beats of its beatgrid.
+    ToggleQuantize {
         /// The deck.
         deck: u32,
     },
@@ -308,14 +312,12 @@ pub enum DjMessage {
     },
     /// The user asked for the stems of the track on a deck.
     ///
-    /// The separation runs in the background; the deck stays playable
-    /// while it runs.
+    /// The separation runs in the background; the deck stays playable.
     SeparateStems(usize),
     /// The separation of a track finished.
     ///
-    /// The deck is only filled when it still holds that track: a
-    /// separation that finishes after another track was loaded changes
-    /// nothing.
+    /// The deck is only filled when it still holds that track: a late
+    /// separation changes nothing.
     StemsReady {
         /// The deck the separation was started for.
         deck: u32,
@@ -348,9 +350,8 @@ pub enum DjMessage {
     TogglePanicMute,
     /// The cue source of a deck was switched.
     ///
-    /// The deck is named by its place in the studio: 0 = deck A,
-    /// 1 = deck B.  A cued deck is heard in the headphones before its
-    /// channel fader (AUDIO-009).
+    /// The deck is named by its place in the studio: 0 = deck A, 1 = deck B.
+    /// A cued deck is heard in the headphones before its fader (AUDIO-009).
     ToggleDeckCue(usize),
     /// The key lock of a deck was switched.
     ///

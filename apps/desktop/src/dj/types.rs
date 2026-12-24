@@ -330,6 +330,8 @@ pub struct DeckState {
     /// released when a new track is loaded onto the deck, because the
     /// key of the new track is not the key of the old one.
     pub key_lock: bool,
+    /// True while the quantize mode of the deck is engaged.
+    pub quantize_enabled: bool,
     /// The lyrics of the track on the deck, when they were resolved.
     ///
     /// The lyrics come from the machine of the user: the sidecar file
@@ -424,6 +426,7 @@ impl DeckState {
             fx_mix: 1.0,
             fx_expanded: false,
             key_lock: false,
+            quantize_enabled: super::quantize::QUANTIZE_ENABLED_BY_DEFAULT,
             tap_timestamps_ms: Vec::new(),
             sync_locked: false,
             lyrics: None,

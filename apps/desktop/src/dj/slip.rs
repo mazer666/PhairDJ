@@ -150,7 +150,7 @@ impl DjState {
             return;
         }
 
-        let (start, end) = self.beat_roll_region(deck, beats);
+        let (start, end) = self.placed_beat_roll_region(deck, beats);
 
         if let Some(engine) = self.engine.clone() {
             match engine.set_loop(deck, start, end, true) {
@@ -279,6 +279,18 @@ impl DjState {
         let end = start.saturating_add(length).min(slot.total_frames);
 
         (start, end.max(start))
+    }
+
+    /// The region a beat-roll of a deck gets.
+    ///
+    /// The region starts at the playhead and is as long as the given
+    /// number of beats.  The quantize mode of the deck moves the start
+    /// of the roll to the nearest beat of the beatgrid; the length of
+    /// the roll stays the same (DECK-004).
+    pub(super) fn placed_beat_roll_region(&self, deck: u32, beats: f32) -> (u64, u64) {
+        let region = self.beat_roll_region(deck, beats);
+
+        super::quantize::quantize_region(self.deck(deck), self.sample_rate(), region)
     }
 
     /// The length of a beat-roll of a deck in seconds.

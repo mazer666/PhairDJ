@@ -220,7 +220,20 @@ fn transport_row(state: &AppState, index: u32) -> Element<'_, Message> {
     .style(theme::toggle_button_style(deck.slip_enabled, accent))
     .width(Length::Fixed(52.0));
 
-    row![cue_set, cue_jump, slip]
+    // The quantize mode: while it is engaged the hot cue points, the
+    // auto loop and the beat-rolls of the deck land on the beats of its
+    // beatgrid (DECK-003, DECK-004).  The pill is a small one: the
+    // transport row is already busy.
+    let quantize = button(text("Q").size(10).color(if deck.quantize_enabled {
+        TOKENS.background
+    } else {
+        accent
+    }))
+    .on_press(Message::Dj(DjMessage::ToggleQuantize { deck: index }))
+    .style(theme::toggle_button_style(deck.quantize_enabled, accent))
+    .width(Length::Fixed(30.0));
+
+    row![cue_set, cue_jump, slip, quantize]
         .spacing(6)
         .width(Length::Fill)
         .into()

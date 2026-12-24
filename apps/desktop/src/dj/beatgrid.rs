@@ -485,7 +485,7 @@ pub(super) fn sync_phase(state: &mut DjState, index: usize) -> bool {
 }
 
 /// The same number of frames, counted in another sample rate.
-fn to_rate(frames: u64, from_rate: u32, to_rate: u32) -> u64 {
+pub(super) fn to_rate(frames: u64, from_rate: u32, to_rate: u32) -> u64 {
     if from_rate == 0 || to_rate == 0 || from_rate == to_rate {
         return frames;
     }

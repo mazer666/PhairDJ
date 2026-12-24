@@ -511,6 +511,7 @@ mod nudge;
 mod phrase_store;
 mod phrases;
 mod pitch;
+mod quantize;
 mod recorder;
 mod reopen;
 mod sampler;
@@ -567,6 +568,8 @@ mod phase_tests;
 mod phrase_store_tests;
 #[cfg(test)]
 mod phrases_tests;
+#[cfg(test)]
+mod quantize_tests;
 #[cfg(test)]
 mod recorder_tests;
 #[cfg(test)]

@@ -549,6 +549,7 @@ fn every_target_of_the_studio_is_in_the_list() {
 
     // Two decks with eight controls, five mixer controls, the
     // performance controls of both decks and the four pads of the
-    // performance sampler.
-    assert_eq!(all.len(), 69);
+    // performance sampler.  The quantize mode of both decks is part of
+    // the list.
+    assert_eq!(all.len(), 71);
 }

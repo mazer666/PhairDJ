@@ -48,6 +48,8 @@ mod learn_tests;
 #[cfg(test)]
 mod profile_tests;
 #[cfg(test)]
+mod quantize_tests;
+#[cfg(test)]
 mod tests;
 
 /// The interval the worker looks for the channel of the window.
@@ -265,6 +267,9 @@ pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Opti
             beats: controls::LOOP_TOGGLE_BEATS,
         }),
         MidiTarget::SlipToggle { deck } => Some(DjMessage::ToggleSlip { deck: *deck as u32 }),
+        MidiTarget::QuantizeToggle { deck } => {
+            Some(DjMessage::ToggleQuantize { deck: *deck as u32 })
+        }
         // A beat-roll pad runs a loop of a fraction of a beat; a size
         // the studio does not know drives nothing.
         MidiTarget::BeatRoll {

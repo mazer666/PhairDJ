@@ -150,6 +150,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.toggle_slip(deck);
             Task::none()
         }
+        DjMessage::ToggleQuantize { deck } => {
+            state.toggle_quantize(deck);
+            Task::none()
+        }
         DjMessage::ToggleBeatRoll { deck, beats } => {
             state.toggle_beat_roll(deck, beats);
             Task::none()
