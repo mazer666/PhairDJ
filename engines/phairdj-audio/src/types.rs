@@ -198,6 +198,15 @@ pub struct TrackAnalysis {
     pub total_frames: u64,
     /// True when the tempo estimate is confident.
     pub reliable: bool,
+    /// K-weighted integrated loudness of the file in LUFS (ITU-R BS.1770-4).
+    ///
+    /// `None` when the file could not be measured (for example when the
+    /// analysis ran without the loudness meter).
+    pub integrated_lufs: Option<f32>,
+    /// Sample peak of the file in dBFS.
+    pub peak_dbfs: Option<f32>,
+    /// True peak of the file in dBFS (four times oversampled).
+    pub true_peak_dbfs: Option<f32>,
 }
 
 /// Translate a native result code into a bridge error.

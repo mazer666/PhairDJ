@@ -504,18 +504,30 @@ float phairdj_engine_get_bpm(PhairdjEngine* engine, uint32_t deck_index);
  *   out_total_frames     — total number of frames of the file.
  *   out_reliable         — 1 when the tempo estimate is confident, 0 when it
  *                          is a fallback value.
+ *   out_integrated_lufs  — K-weighted integrated loudness of the whole file
+ *                          in LUFS (ITU-R BS.1770-4).  May be null when the
+ *                          caller does not need it.
+ *   out_peak_dbfs        — sample peak of the file in dBFS.  May be null.
+ *   out_true_peak_dbfs   — true peak of the file in dBFS (four times
+ *                          oversampled).  May be null.
  *
- * All output pointers must be non-null.  Returns PhairdjResult_InvalidArg
- * for a null pointer and PhairdjResult_Io when the file cannot be opened or
- * decoded.  Blocking call — run it from a worker thread, never from the UI
- * thread.
+ * The first five output pointers must be non-null.  Returns
+ * PhairdjResult_InvalidArg for a null pointer and PhairdjResult_Io when the
+ * file cannot be opened or decoded.  Blocking call — run it from a worker
+ * thread, never from the UI thread.
+ *
+ * The loudness is measured over the whole file, the tempo over the first
+ * minute; asking for the loudness therefore decodes the complete file.
  */
 PhairdjResult phairdj_engine_analyse_file(const char* file_path,
                                            float*     out_bpm,
                                            uint64_t*  out_first_beat_frame,
                                            uint32_t*  out_sample_rate,
                                            uint64_t*  out_total_frames,
-                                           int*       out_reliable);
+                                           int*       out_reliable,
+                                           float*     out_integrated_lufs,
+                                           float*     out_peak_dbfs,
+                                           float*     out_true_peak_dbfs);
 
 /**
  * Analyse an audio file offline: estimate its musical key.

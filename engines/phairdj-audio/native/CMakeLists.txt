@@ -49,6 +49,7 @@ add_library(phairdj_audio SHARED
     src/time_stretch.cpp
     src/bpm.cpp
     src/key_detect.cpp
+    src/loudness.cpp
 )
 
 target_include_directories(phairdj_audio
@@ -104,6 +105,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/output_device_test.cpp
       tests/cue_output_test.cpp
       tests/key_lock_test.cpp
+      tests/loudness_test.cpp
   )
 
   target_include_directories(phairdj_audio_tests PRIVATE

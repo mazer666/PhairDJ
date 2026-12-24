@@ -36,6 +36,9 @@ fn analysis() -> TrackAnalysis {
         sample_rate: 44_100,
         total_frames: 7_000_000,
         reliable: true,
+        integrated_lufs: None,
+        peak_dbfs: None,
+        true_peak_dbfs: None,
     }
 }
 

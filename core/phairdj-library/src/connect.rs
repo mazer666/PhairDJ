@@ -284,6 +284,48 @@ impl Library {
         Ok(())
     }
 
+    /// Store the measured loudness and peak of a track.
+    ///
+    /// The values are the ones the audio engine measured: the K-weighted
+    /// integrated loudness in LUFS and the peak in dBFS.  The analysis
+    /// *state* is not touched: the analyser owns the state machine and
+    /// reports it through `set_analysis_state`.
+    pub fn set_loudness(&self, id: TrackId, loudness_lufs: f32, peak_dbfs: f32) -> Result<()> {
+        self.set_loudness_measurement(id, loudness_lufs, peak_dbfs, peak_dbfs)
+    }
+
+    /// Store the measured loudness, the sample peak and the true peak.
+    ///
+    /// The true peak is the peak of the band-limited reconstruction of the
+    /// signal; the auto gain uses it to keep the headroom below full
+    /// scale.
+    pub fn set_loudness_measurement(
+        &self,
+        id: TrackId,
+        loudness_lufs: f32,
+        peak_dbfs: f32,
+        true_peak_dbfs: f32,
+    ) -> Result<()> {
+        self.conn
+            .execute(
+                "UPDATE tracks
+                SET loudness_lufs = ?,
+                    peak_dbfs = ?,
+                    true_peak_dbfs = ?,
+                    analyzed_at = ?
+              WHERE id = ?",
+                params![
+                    loudness_lufs,
+                    peak_dbfs,
+                    true_peak_dbfs,
+                    schema::now_unix_ms(),
+                    id.to_string()
+                ],
+            )
+            .map_err(LibraryError::Sqlite)?;
+        Ok(())
+    }
+
     /// Persist the analysis state of a track.
     ///
     /// `Done` and `Failed` are terminal states and stamp
@@ -391,8 +433,9 @@ fn insert_track_row(conn: &Connection, track: &Track) -> Result<TrackId> {
                 duration_ms, bpm, key,
                 imported_at, analyzed_at,
                 analysis_state, stems_state,
-                content_hash, file_size_bytes, file_mtime_ms
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                content_hash, file_size_bytes, file_mtime_ms,
+                loudness_lufs, peak_dbfs, true_peak_dbfs
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         params![
             track.id.to_string(),
             track.path,
@@ -413,6 +456,9 @@ fn insert_track_row(conn: &Connection, track: &Track) -> Result<TrackId> {
             track.content_hash,
             track.file_size_bytes.map(|value| value as i64),
             track.file_mtime_ms,
+            track.loudness_lufs,
+            track.peak_dbfs,
+            track.true_peak_dbfs,
         ],
     )
     .map_err(LibraryError::Sqlite)?;

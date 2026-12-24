@@ -16,10 +16,12 @@
 #include "engine_defaults.hpp"
 #include "engine_internal.hpp"
 #include "key_detect.hpp"
+#include "loudness.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -54,19 +56,23 @@ constexpr uint32_t ANALYSIS_CHUNK_FRAMES = 4096;
 constexpr uint32_t KEY_BUFFER_SIZE = 4;
 
 /**
- * Decode the analysis window of a file into interleaved stereo PCM.
+ * Decode a file for the offline analysis.
  *
  * The file is decoded at its native sample rate, so that the estimates do not
- * depend on the sample rate of the engine.  Only the window the detectors
- * work on is decoded; the frame count of the whole file is reported
- * separately.
+ * depend on the sample rate of the engine.  The first
+ * `ANALYSIS_WINDOW_SECONDS` seconds are collected in `samples` — that is the
+ * window the tempo detector works on.  When the loudness is measured, the
+ * whole file is decoded and fed to the meter; otherwise only the analysis
+ * window is read.
  *
  * Returns false when the file cannot be opened or holds no audio.
  */
-bool decode_analysis_window(const char*      file_path,
-                             std::vector<float>& samples,
-                             uint32_t&     sample_rate,
-                             uint64_t&     total_frames) {
+bool decode_for_analysis(const char*      file_path,
+                         std::vector<float>& samples,
+                         uint32_t&     sample_rate,
+                         uint64_t&     total_frames,
+                         bool          measure_loudness,
+                         std::unique_ptr<phairdj::LoudnessMeter>& meter) {
     auto decoder = phairdj::Decoder::open(std::string(file_path), 0);
     if (!decoder) return false;
 
@@ -74,22 +80,37 @@ bool decode_analysis_window(const char*      file_path,
     total_frames = decoder->info().total_frames;
     if (sample_rate == 0 || total_frames == 0) return false;
 
+    // The meter needs the sample rate of the file, so it is built here —
+    // after the decoder has reported it.
+    if (measure_loudness) {
+        meter = std::make_unique<phairdj::LoudnessMeter>(sample_rate);
+    }
+
     const uint64_t window_frames = std::min<uint64_t>(
         total_frames,
         static_cast<uint64_t>(sample_rate) * ANALYSIS_WINDOW_SECONDS);
+
+    // Without a meter the analysis only needs the window; with a meter the
+    // whole file has to be read, because the integrated loudness covers the
+    // complete track.
+    const uint64_t decode_limit = measure_loudness ? total_frames : window_frames;
 
     samples.reserve(static_cast<std::size_t>(window_frames) * 2);
     std::vector<float> chunk(ANALYSIS_CHUNK_FRAMES * 2);
 
     uint64_t frames_done = 0;
-    while (frames_done < window_frames) {
+    while (frames_done < decode_limit) {
         const uint32_t wanted = static_cast<uint32_t>(
-            std::min<uint64_t>(ANALYSIS_CHUNK_FRAMES, window_frames - frames_done));
+            std::min<uint64_t>(ANALYSIS_CHUNK_FRAMES, decode_limit - frames_done));
         uint32_t got = 0;
         const auto res = decoder->read_frames(chunk.data(), wanted, got);
         if (got == 0) break;
-        samples.insert(samples.end(), chunk.begin(),
-                       chunk.begin() + static_cast<std::size_t>(got) * 2);
+        if (frames_done < window_frames) {
+            const uint64_t take = std::min<uint64_t>(got, window_frames - frames_done);
+            samples.insert(samples.end(), chunk.begin(),
+                           chunk.begin() + static_cast<std::size_t>(take) * 2);
+        }
+        if (meter) meter->process(chunk.data(), got);
         frames_done += got;
         if (res != phairdj::DecodeResult::Ok) break;
     }
@@ -412,16 +433,27 @@ PhairdjResult phairdj_engine_analyse_file(const char* file_path,
                                            uint64_t*  out_first_beat_frame,
                                            uint32_t*  out_sample_rate,
                                            uint64_t*  out_total_frames,
-                                           int*       out_reliable) {
+                                           int*       out_reliable,
+                                           float*     out_integrated_lufs,
+                                           float*     out_peak_dbfs,
+                                           float*     out_true_peak_dbfs) {
     if (!file_path || !out_bpm || !out_first_beat_frame || !out_sample_rate ||
         !out_total_frames || !out_reliable) {
         return PhairdjResult_InvalidArg;
     }
 
+    // The loudness is measured over the whole file, the tempo over the
+    // first minute.  The meter is only built when the caller asks for the
+    // loudness, so that the tempo analysis stays as cheap as it was.
+    const bool wants_loudness = out_integrated_lufs || out_peak_dbfs ||
+                                out_true_peak_dbfs;
+
     std::vector<float> samples;
     uint32_t sample_rate = 0;
     uint64_t total_frames = 0;
-    if (!decode_analysis_window(file_path, samples, sample_rate, total_frames)) {
+    std::unique_ptr<phairdj::LoudnessMeter> meter;
+    if (!decode_for_analysis(file_path, samples, sample_rate, total_frames,
+                             wants_loudness, meter)) {
         return PhairdjResult_Io;
     }
 
@@ -433,6 +465,13 @@ PhairdjResult phairdj_engine_analyse_file(const char* file_path,
     *out_sample_rate      = sample_rate;
     *out_total_frames     = total_frames;
     *out_reliable         = grid.reliable ? 1 : 0;
+
+    if (meter) {
+        const phairdj::LoudnessMeasurement measurement = meter->finish();
+        if (out_integrated_lufs) *out_integrated_lufs = measurement.integrated_lufs;
+        if (out_peak_dbfs)       *out_peak_dbfs       = measurement.peak_dbfs;
+        if (out_true_peak_dbfs)  *out_true_peak_dbfs  = measurement.true_peak_dbfs;
+    }
     return PhairdjResult_Ok;
 }
 
@@ -445,7 +484,9 @@ PhairdjResult phairdj_engine_analyse_file_key(const char* file_path,
     std::vector<float> samples;
     uint32_t sample_rate = 0;
     uint64_t total_frames = 0;
-    if (!decode_analysis_window(file_path, samples, sample_rate, total_frames)) {
+    std::unique_ptr<phairdj::LoudnessMeter> meter;
+    if (!decode_for_analysis(file_path, samples, sample_rate, total_frames,
+                             false, meter)) {
         return PhairdjResult_Io;
     }
 

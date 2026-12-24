@@ -199,6 +199,9 @@ extern "C" {
         out_sample_rate: *mut u32,
         out_total_frames: *mut u64,
         out_reliable: *mut c_int,
+        out_integrated_lufs: *mut c_float,
+        out_peak_dbfs: *mut c_float,
+        out_true_peak_dbfs: *mut c_float,
     ) -> PhairdjResult;
     pub fn phairdj_engine_analyse_file_key(
         file_path: *const c_char,
@@ -593,6 +596,7 @@ pub(crate) fn total_frames(engine: *mut PhairdjEngine, deck: u32) -> u64 {
 pub(crate) fn analyse_file(path: &std::ffi::CStr) -> Result<TrackAnalysis, PhairdjResult> {
     let (mut bpm, mut first_beat, mut rate, mut frames, mut reliable) =
         (0.0f32, 0u64, 0u32, 0u64, 0i32);
+    let (mut lufs, mut peak, mut true_peak) = (0.0f32, 0.0f32, 0.0f32);
     // SAFETY: every out-pointer refers to a live local variable and the
     // path is a valid C string for the duration of the call.
     let result = unsafe {
@@ -603,6 +607,9 @@ pub(crate) fn analyse_file(path: &std::ffi::CStr) -> Result<TrackAnalysis, Phair
             &mut rate,
             &mut frames,
             &mut reliable,
+            &mut lufs,
+            &mut peak,
+            &mut true_peak,
         )
     };
     match result {
@@ -612,6 +619,9 @@ pub(crate) fn analyse_file(path: &std::ffi::CStr) -> Result<TrackAnalysis, Phair
             sample_rate: rate,
             total_frames: frames,
             reliable: reliable != 0,
+            integrated_lufs: Some(lufs),
+            peak_dbfs: Some(peak),
+            true_peak_dbfs: Some(true_peak),
         }),
         other => Err(other),
     }

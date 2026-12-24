@@ -34,12 +34,15 @@
 //!    `unsafe`.
 //!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
 //!    of an audio file, without an engine instance.
+//!  - `loudness` — the loudness values of the analysis and the auto-gain
+//!    calculation that turns them into a trim.
 
 mod analysis;
 mod cue;
 mod devices;
 mod ffi;
 mod fx;
+mod loudness;
 mod mixer;
 mod tempo;
 mod types;
@@ -52,6 +55,10 @@ use tracing::{debug, warn};
 
 pub use analysis::{analyse_file, analyse_file_key};
 pub use devices::list_output_devices;
+pub use loudness::{
+    recommended_trim_linear, AUTO_GAIN_PEAK_CEILING_DBFS, AUTO_GAIN_TARGET_LUFS,
+    AUTO_GAIN_TRIM_MAX, AUTO_GAIN_TRIM_MIN,
+};
 pub use types::{
     BridgeError, EngineConfig, EqBand, Result, StemWaveformPeaks, StereoLevels, TrackAnalysis,
     WaveformPeaks, CUE_SLOT_COUNT, EQ_BAND_COUNT, MAX_RENDER_FRAMES,

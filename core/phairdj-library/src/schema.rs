@@ -94,11 +94,22 @@ CREATE TABLE IF NOT EXISTS beatgrids (
 );
 "#;
 
+/// Version 4 statements: the loudness columns of the `tracks` table.
+///
+/// The columns are nullable: `NULL` means that the track was not measured
+/// yet.  The migration adds them to an existing table, so a library of an
+/// older build keeps every row it already has.
+pub const SCHEMA_V4: &str = r#"
+ALTER TABLE tracks ADD COLUMN loudness_lufs REAL;
+ALTER TABLE tracks ADD COLUMN peak_dbfs     REAL;
+ALTER TABLE tracks ADD COLUMN true_peak_dbfs REAL;
+"#;
+
 /// Schema version this build of `phairdj-library` writes and reads.
-pub const CURRENT_VERSION: i64 = 3;
+pub const CURRENT_VERSION: i64 = 4;
 
 /// Columns selected for a `Track`, in the order `Track::from_row` expects.
-pub const TRACK_COLUMNS: &str = "id, path, rel_path, title, artist, album,      duration_ms, bpm, key, imported_at, analyzed_at, analysis_state, stems_state,      content_hash, file_size_bytes, file_mtime_ms, notes";
+pub const TRACK_COLUMNS: &str = "id, path, rel_path, title, artist, album,      duration_ms, bpm, key, imported_at, analyzed_at, analysis_state, stems_state,      content_hash, file_size_bytes, file_mtime_ms, notes,      loudness_lufs, peak_dbfs, true_peak_dbfs";
 
 /// Columns of the `tracks` table that version 1 owns.
 const V1_TRACK_COLUMNS: &[(&str, &str)] = &[
@@ -128,6 +139,13 @@ const V2_TRACK_COLUMNS: &[(&str, &str)] = &[
     ("content_hash", "TEXT"),
     ("file_size_bytes", "INTEGER"),
     ("file_mtime_ms", "INTEGER"),
+];
+
+/// Columns of the `tracks` table that version 4 owns.
+const V4_TRACK_COLUMNS: &[(&str, &str)] = &[
+    ("loudness_lufs", "REAL"),
+    ("peak_dbfs", "REAL"),
+    ("true_peak_dbfs", "REAL"),
 ];
 
 /// Columns without which the `tracks` table cannot be used at all.
@@ -164,6 +182,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "beatgrid table with manual override and cache invalidation",
         apply: apply_v3,
     },
+    Migration {
+        version: 4,
+        description: "loudness and peak columns for the auto gain",
+        apply: apply_v4,
+    },
 ];
 
 /// Version 1: create the baseline tables and complete a legacy table.
@@ -194,6 +217,17 @@ pub fn apply_v2(conn: &Connection) -> Result<(), SchemaError> {
 /// database that already carries the table.
 fn apply_v3(conn: &Connection) -> Result<(), SchemaError> {
     conn.execute_batch(SCHEMA_V3)?;
+    Ok(())
+}
+
+/// Version 4: add the loudness columns.
+///
+/// The columns are added one by one, so the migration is idempotent: a
+/// database that already carries them is left alone.  The rows of an
+/// existing library keep their values; the new columns stay `NULL` until
+/// a track is measured.
+fn apply_v4(conn: &Connection) -> Result<(), SchemaError> {
+    ensure_columns(conn, V4_TRACK_COLUMNS)?;
     Ok(())
 }
 
@@ -353,6 +387,18 @@ pub struct Track {
     pub file_mtime_ms: Option<i64>,
     /// Free-text note, e.g. the reason of a failed analysis.
     pub notes: Option<String>,
+    /// K-weighted integrated loudness in LUFS (ITU-R BS.1770-4).
+    ///
+    /// `None` when the track was not measured yet.
+    pub loudness_lufs: Option<f32>,
+    /// Sample peak in dBFS.
+    ///
+    /// `None` when the track was not measured yet.
+    pub peak_dbfs: Option<f32>,
+    /// True peak in dBFS (four times oversampled).
+    ///
+    /// `None` when the track was not measured yet.
+    pub true_peak_dbfs: Option<f32>,
 }
 
 impl Track {
@@ -376,6 +422,9 @@ impl Track {
             file_size_bytes: None,
             file_mtime_ms: None,
             notes: None,
+            loudness_lufs: None,
+            peak_dbfs: None,
+            true_peak_dbfs: None,
         }
     }
 
@@ -405,6 +454,9 @@ impl Track {
             file_size_bytes: row.get::<_, Option<i64>>(14)?.map(|value| value as u64),
             file_mtime_ms: row.get(15)?,
             notes: row.get(16)?,
+            loudness_lufs: row.get(17)?,
+            peak_dbfs: row.get(18)?,
+            true_peak_dbfs: row.get(19)?,
         })
     }
 }
@@ -478,6 +530,9 @@ mod tests {
         assert!(track.bpm.is_none());
         assert!(track.analyzed_at.is_none());
         assert!(track.content_hash.is_none());
+        assert!(track.loudness_lufs.is_none());
+        assert!(track.peak_dbfs.is_none());
+        assert!(track.true_peak_dbfs.is_none());
     }
 
     #[test]

@@ -157,7 +157,10 @@ Analysis analyse_file(const std::filesystem::path& path) {
         &result.first_beat_frame,
         &result.sample_rate,
         &result.total_frames,
-        &reliable);
+        &reliable,
+        nullptr,
+        nullptr,
+        nullptr);
     EXPECT_EQ(status, PhairdjResult_Ok);
     result.reliable = reliable != 0;
     return result;
@@ -251,22 +254,28 @@ TEST(FileAnalysis, RefusesNullArguments) {
     int reliable = 0;
 
     EXPECT_EQ(phairdj_engine_analyse_file(nullptr, &bpm, &first_beat, &rate,
-                                           &frames, &reliable),
+                                           &frames, &reliable, nullptr, nullptr,
+                                           nullptr),
               PhairdjResult_InvalidArg);
     EXPECT_EQ(phairdj_engine_analyse_file("track.wav", nullptr, &first_beat,
-                                           &rate, &frames, &reliable),
+                                           &rate, &frames, &reliable, nullptr,
+                                           nullptr, nullptr),
               PhairdjResult_InvalidArg);
     EXPECT_EQ(phairdj_engine_analyse_file("track.wav", &bpm, nullptr, &rate,
-                                           &frames, &reliable),
+                                           &frames, &reliable, nullptr, nullptr,
+                                           nullptr),
               PhairdjResult_InvalidArg);
     EXPECT_EQ(phairdj_engine_analyse_file("track.wav", &bpm, &first_beat,
-                                           nullptr, &frames, &reliable),
+                                           nullptr, &frames, &reliable, nullptr,
+                                           nullptr, nullptr),
               PhairdjResult_InvalidArg);
     EXPECT_EQ(phairdj_engine_analyse_file("track.wav", &bpm, &first_beat, &rate,
-                                           nullptr, &reliable),
+                                           nullptr, &reliable, nullptr, nullptr,
+                                           nullptr),
               PhairdjResult_InvalidArg);
     EXPECT_EQ(phairdj_engine_analyse_file("track.wav", &bpm, &first_beat, &rate,
-                                           &frames, nullptr),
+                                           &frames, nullptr, nullptr, nullptr,
+                                           nullptr),
               PhairdjResult_InvalidArg);
 }
 
@@ -283,6 +292,7 @@ TEST(FileAnalysis, ReportsAnIoErrorForAMissingFile) {
     int reliable = 0;
 
     EXPECT_EQ(phairdj_engine_analyse_file(missing.c_str(), &bpm, &first_beat,
-                                           &rate, &frames, &reliable),
+                                           &rate, &frames, &reliable, nullptr,
+                                           nullptr, nullptr),
               PhairdjResult_Io);
 }

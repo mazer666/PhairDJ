@@ -40,6 +40,6 @@ pub use import::{
 pub use maintenance::{FileIntegrityReport, IntegrityReport};
 pub use schema::{
     apply_v1, apply_v2, AnalysisState, StemsState, Track, CURRENT_VERSION, MIGRATIONS, SCHEMA_V1,
-    SCHEMA_V2, SCHEMA_V3,
+    SCHEMA_V2, SCHEMA_V3, SCHEMA_V4,
 };
 pub use search::{search, Query};
