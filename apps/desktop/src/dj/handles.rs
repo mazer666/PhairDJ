@@ -68,6 +68,10 @@ impl DjState {
             slot.levels = StereoLevels::SILENT;
         }
 
+        // The tempo of the new track changes the delay of the echo of
+        // the deck.
+        self.resync_echo_delay(deck);
+
         // The beatgrid of the track: the stored one when it still
         // belongs to the file, otherwise an analysis in the background.
         let grid = beatgrid::prepare_beatgrid(self, deck, &track);
@@ -144,6 +148,10 @@ impl DjState {
         if let Some(slot) = self.deck_mut(deck) {
             slot.tempo_ratio = ratio;
         }
+
+        // The echo of the deck follows the tempo: the delay is computed
+        // again, so the echo stays in time with the track.
+        self.resync_echo_delay(deck);
     }
 
     /// Nudge the playback speed of a deck.

@@ -36,6 +36,8 @@ pub use audio_config::{
     audio_configuration, AudioConfiguration, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
 
+pub use fx::{EchoDivision, ECHO_DIVISIONS};
+
 pub use messages::{DjMessage, EngineCommand};
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
@@ -279,6 +281,14 @@ impl DjState {
         self.notice.as_deref()
     }
 
+    /// Report what the studio did about the session.
+    ///
+    /// The window uses it for the actions it carries out itself, like
+    /// the loading of a dropped file.
+    pub fn set_notice(&mut self, message: impl Into<String>) {
+        self.notice = Some(message.into());
+    }
+
     /// The number of underruns the engine counted.
     pub fn underruns(&self) -> u64 {
         self.underruns
@@ -475,6 +485,34 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.set_cue_gain(value);
             Task::none()
         }
+        DjMessage::SetFxEchoWet { deck, value } => {
+            state.set_fx_echo_wet(deck, value);
+            Task::none()
+        }
+        DjMessage::SetFxEchoFeedback { deck, value } => {
+            state.set_fx_echo_feedback(deck, value);
+            Task::none()
+        }
+        DjMessage::SetFxEchoDivision { deck, division } => {
+            state.set_fx_echo_division(deck, division);
+            Task::none()
+        }
+        DjMessage::SetFxReverbWet { deck, value } => {
+            state.set_fx_reverb_wet(deck, value);
+            Task::none()
+        }
+        DjMessage::SetFxReverbDecay { deck, value } => {
+            state.set_fx_reverb_decay(deck, value);
+            Task::none()
+        }
+        DjMessage::ClearDeckFx { deck } => {
+            state.clear_fx(deck);
+            Task::none()
+        }
+        DjMessage::ToggleFxPanel { deck } => {
+            state.toggle_fx_panel(deck);
+            Task::none()
+        }
         DjMessage::SyncDeck(index) => {
             state.sync_deck(index);
             Task::none()
@@ -535,6 +573,7 @@ fn deck_label(deck: u32) -> &'static str {
 
 mod audio_config;
 mod beatgrid;
+mod fx;
 mod handles;
 mod hot_cues;
 mod loops;
@@ -549,6 +588,8 @@ mod beatgrid_tests;
 mod controls_tests;
 #[cfg(test)]
 mod cue_tests;
+#[cfg(test)]
+mod fx_tests;
 #[cfg(test)]
 mod key_tests;
 #[cfg(test)]

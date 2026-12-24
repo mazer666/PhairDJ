@@ -9,6 +9,7 @@
 //!     driven by the real `phairdj-audio` engine
 //!   - reading the real local library database and listing its tracks
 //!   - reading and writing the real user settings
+//!   - loading the audio files the user drops onto the window
 //!
 //! The studio never fakes a player: every control is forwarded to the
 //! engine, and a machine without an audio device says so.
@@ -17,6 +18,7 @@ mod analysis;
 mod app;
 mod camelot;
 mod dj;
+mod drop;
 mod midi;
 mod model;
 mod panels;
@@ -25,6 +27,9 @@ mod platter;
 mod theme;
 mod view;
 mod waveform;
+
+#[cfg(test)]
+mod drop_tests;
 
 use std::time::Duration;
 
@@ -93,6 +98,9 @@ fn main() -> iced::Result {
                 // thread pushes them into it and the window picks them
                 // up as a message.
                 midi::subscription(),
+                // The files the user drops onto the window.  A dropped
+                // audio file goes onto a deck of the studio.
+                iced::event::listen_with(drop::file_dropped_message),
             ])
         })
         // The dark studio look: the theme is built from the token set of

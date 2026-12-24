@@ -14,7 +14,7 @@ use phairdj_core::TrackId;
 
 use crate::analysis::AnalysisOutcome;
 
-use super::{LoadedTrack, MixerMode};
+use super::{EchoDivision, LoadedTrack, MixerMode};
 
 /// A command the interface dispatched to the engine.
 ///
@@ -164,6 +164,31 @@ pub enum EngineCommand {
     SetCueGain {
         /// The new gain, 0.0 … 1.5.
         value: f32,
+    },
+    /// The stereo echo of a deck was changed.
+    SetFxEcho {
+        /// The deck whose echo changed.
+        deck: u32,
+        /// The share of the echo that is added to the dry signal.
+        wet: f32,
+        /// The feedback of the delay line.
+        feedback: f32,
+        /// The delay time of the echo in milliseconds.
+        delay_ms: f32,
+    },
+    /// The stereo reverb of a deck was changed.
+    SetFxReverb {
+        /// The deck whose reverb changed.
+        deck: u32,
+        /// The share of the reverb that is added to the dry signal.
+        wet: f32,
+        /// The decay of the room.
+        decay: f32,
+    },
+    /// The effects of a deck were cleared.
+    ClearFx {
+        /// The deck whose effects were cleared.
+        deck: u32,
     },
 }
 
@@ -371,6 +396,51 @@ pub enum DjMessage {
     ///
     /// The value scales the cue bus: 0.0 = muted, 1.0 = unity.
     SetCueGain(f32),
+    /// The wet mix of the stereo echo of a deck was set.
+    SetFxEchoWet {
+        /// The deck.
+        deck: u32,
+        /// The new wet mix, 0.0 … 1.0.
+        value: f32,
+    },
+    /// The feedback of the stereo echo of a deck was set.
+    SetFxEchoFeedback {
+        /// The deck.
+        deck: u32,
+        /// The new feedback, 0.0 … 0.9.
+        value: f32,
+    },
+    /// The stereo echo of a deck was locked to a beat division.
+    SetFxEchoDivision {
+        /// The deck.
+        deck: u32,
+        /// The division the echo is locked to.
+        division: EchoDivision,
+    },
+    /// The wet mix of the stereo reverb of a deck was set.
+    SetFxReverbWet {
+        /// The deck.
+        deck: u32,
+        /// The new wet mix, 0.0 … 1.0.
+        value: f32,
+    },
+    /// The decay of the stereo reverb of a deck was set.
+    SetFxReverbDecay {
+        /// The deck.
+        deck: u32,
+        /// The new decay, 0.0 … 0.95.
+        value: f32,
+    },
+    /// The effects of a deck were cleared.
+    ClearDeckFx {
+        /// The deck.
+        deck: u32,
+    },
+    /// The effect panel of a deck was opened or closed.
+    ToggleFxPanel {
+        /// The deck.
+        deck: u32,
+    },
     /// A deck was synchronised to the other deck.
     ///
     /// The deck is named by its place in the studio: 0 = deck A,

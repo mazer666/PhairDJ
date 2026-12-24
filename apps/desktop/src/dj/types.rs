@@ -12,6 +12,9 @@ use std::path::PathBuf;
 use phairdj_audio::{StereoLevels, WaveformPeaks};
 use phairdj_core::TrackId;
 
+use super::fx::{
+    EchoDivision, DEFAULT_ECHO_FEEDBACK, DEFAULT_REVERB_DECAY, ECHO_FALLBACK_DELAY_MS,
+};
 use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
 
 // ---------------------------------------------------------------------------
@@ -293,6 +296,25 @@ pub struct DeckState {
     pub mixer_mode: MixerMode,
     /// The peak levels of the deck.
     pub levels: StereoLevels,
+    /// The share of the stereo echo that is added to the dry signal,
+    /// 0.0 … 1.0.
+    pub echo_wet: f32,
+    /// The feedback of the stereo echo, 0.0 … 0.9.
+    pub echo_feedback: f32,
+    /// The beat division the stereo echo is locked to.
+    pub echo_division: EchoDivision,
+    /// The delay of the stereo echo in milliseconds.
+    ///
+    /// The value follows the tempo of the deck and the beat division of
+    /// the echo; it is the delay the engine plays with.
+    pub echo_delay_ms: f32,
+    /// The share of the stereo reverb that is added to the dry signal,
+    /// 0.0 … 1.0.
+    pub reverb_wet: f32,
+    /// The decay of the stereo reverb, 0.0 … 0.95.
+    pub reverb_decay: f32,
+    /// True while the effect panel of the deck is open.
+    pub fx_expanded: bool,
 }
 
 impl DeckState {
@@ -337,6 +359,13 @@ impl DeckState {
             pitch_range_pct: sanitize_pitch_range(pitch_range_pct),
             mixer_mode: MixerMode::Eq,
             levels: StereoLevels::SILENT,
+            echo_wet: 0.0,
+            echo_feedback: DEFAULT_ECHO_FEEDBACK,
+            echo_division: EchoDivision::Quarter,
+            echo_delay_ms: ECHO_FALLBACK_DELAY_MS,
+            reverb_wet: 0.0,
+            reverb_decay: DEFAULT_REVERB_DECAY,
+            fx_expanded: false,
         }
     }
 
@@ -398,6 +427,15 @@ impl DeckState {
     /// True when the loop of the deck is active in the given size.
     pub fn loop_is_active_at(&self, beats: u32) -> bool {
         self.loop_enabled && self.loop_beats == beats
+    }
+
+    /// True when an effect of the deck is audible.
+    ///
+    /// The chip of the interface wears the accent of the deck while an
+    /// effect is playing, so the DJ sees at a glance that the deck is
+    /// not dry.
+    pub fn fx_is_active(&self) -> bool {
+        self.echo_wet > 0.0 || self.reverb_wet > 0.0
     }
 
     /// The position in seconds.

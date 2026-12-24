@@ -4,16 +4,17 @@
 //! panels/studio/deck.rs — one deck of the studio.
 //!
 //! The deck carries the track, the transport, the tempo, the waveform,
-//! the hot cue pads, the auto loop, the mixer strip, the filter and the
-//! fader.  Every control sends a message of the `dj` module; the view
-//! never holds state and never talks to the engine.
+//! the hot cue pads, the auto loop, the effect rack, the mixer strip,
+//! the filter and the fader.  Every control sends a message of the
+//! `dj` module; the view never holds state and never talks to the
+//! engine.
 //!
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
 //!
-//! The deck is split into parts: the hot cue pads, the auto loop and
-//! the mixer strip live in their own files, so that every file of the
-//! studio stays readable.
+//! The deck is split into parts: the hot cue pads, the auto loop, the
+//! effect rack and the mixer strip live in their own files, so that
+//! every file of the studio stays readable.
 
 use iced::widget::{button, canvas, column, container, horizontal_space, row, slider, text};
 use iced::{Alignment, Element, Length};
@@ -25,6 +26,7 @@ use crate::platter::platter_view;
 use crate::theme::{self, TOKENS};
 use crate::waveform::{MeterProgram, WaveformProgram};
 
+mod fx;
 mod hot_cues;
 mod loops;
 mod mixer;
@@ -32,6 +34,7 @@ mod mixer;
 #[cfg(test)]
 mod mixer_tests;
 
+use fx::fx_rack;
 use hot_cues::hot_cue_row;
 use loops::loop_size_row;
 use mixer::mixer_controls;
@@ -61,6 +64,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
         loop_size_row(state, index),
         tempo_row(state, index),
         reset_row(index),
+        fx_rack(state, index),
         waveform_view(state, index),
         mixer_controls(state, index),
         filter_row(state, index),

@@ -110,6 +110,9 @@ fn apply_beatgrid(state: &mut DjState, deck: u32, record: &BeatgridRecord) {
         slot.sample_rate = record.sample_rate;
         slot.beatgrid_reliable = record.reliable;
     }
+
+    // A new tempo changes the delay of the echo of the deck.
+    state.resync_echo_delay(deck);
 }
 
 /// Analyse a file in the background.
@@ -180,18 +183,25 @@ fn fill_deck(
     path: &Path,
     analysis: &phairdj_audio::TrackAnalysis,
 ) {
-    let Some(slot) = state.deck_mut(deck) else {
-        return;
+    let filled = match state.deck_mut(deck) {
+        Some(slot) => {
+            if slot.track_id != Some(track_id) || slot.path.as_deref() != Some(path) {
+                false
+            } else {
+                slot.bpm = analysis.bpm;
+                slot.first_beat_frame = Some(analysis.first_beat_frame);
+                slot.sample_rate = analysis.sample_rate;
+                slot.beatgrid_reliable = analysis.reliable;
+                true
+            }
+        }
+        None => false,
     };
 
-    if slot.track_id != Some(track_id) || slot.path.as_deref() != Some(path) {
-        return;
+    if filled {
+        // A new tempo changes the delay of the echo of the deck.
+        state.resync_echo_delay(deck);
     }
-
-    slot.bpm = analysis.bpm;
-    slot.first_beat_frame = Some(analysis.first_beat_frame);
-    slot.sample_rate = analysis.sample_rate;
-    slot.beatgrid_reliable = analysis.reliable;
 }
 
 /// Change the tempo of a deck by a factor.
@@ -245,6 +255,9 @@ pub(super) fn scale_bpm(state: &mut DjState, deck: u32, factor: f32) {
     if let Some(slot) = state.deck_mut(deck) {
         slot.bpm = new_bpm;
     }
+
+    // A new tempo changes the delay of the echo of the deck.
+    state.resync_echo_delay(deck);
 
     state.notice = Some(format!(
         "The tempo of deck {} is now {:.1} BPM.",

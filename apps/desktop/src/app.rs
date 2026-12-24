@@ -32,6 +32,7 @@ use crate::model::{self, SortKey};
 
 mod analysis;
 mod boot;
+mod drop;
 mod io;
 mod midi;
 mod paths;
@@ -201,6 +202,11 @@ pub enum Message {
     MidiChannelReady(UnboundedSender<MidiUpdate>),
     /// The MIDI worker reports something.
     MidiUpdate(MidiUpdate),
+    /// A file was dropped onto the window.
+    ///
+    /// The path is the file the user dropped onto the window; the studio
+    /// decides whether the file can be loaded and which deck takes it.
+    FileDropped(PathBuf),
 }
 
 // ---------------------------------------------------------------------------
@@ -550,6 +556,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             Task::none()
         }
         Message::MidiUpdate(update) => midi::handle_update(state, update),
+        Message::FileDropped(path) => drop::handle_drop(state, path),
     }
 }
 
@@ -584,5 +591,7 @@ pub fn status_summary(state: &AppState) -> String {
 
 #[cfg(test)]
 mod analysis_tests;
+#[cfg(test)]
+mod drop_tests;
 #[cfg(test)]
 mod tests;
