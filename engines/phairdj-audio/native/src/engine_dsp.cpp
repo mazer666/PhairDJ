@@ -17,6 +17,7 @@
 #include "engine_internal.hpp"
 #include "key_detect.hpp"
 #include "loudness.hpp"
+#include "waveform.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -516,4 +517,33 @@ PhairdjResult phairdj_engine_analyse_file_key(const char* file_path,
     if (key.size() + 1 > buf_len) return PhairdjResult_InvalidArg;
     std::memcpy(key_buf, key.c_str(), key.size() + 1);
     return PhairdjResult_Ok;
+}
+
+// ---------------------------------------------------------------------------
+// Offline waveform analysis
+// ---------------------------------------------------------------------------
+
+PhairdjResult phairdj_engine_compute_waveform_file(const char* file_path,
+                                                    uint32_t   num_bins,
+                                                    float*     out_min,
+                                                    float*     out_max,
+                                                    uint32_t*  out_sample_rate) {
+    if (!file_path || !out_min || !out_max || num_bins == 0) {
+        return PhairdjResult_InvalidArg;
+    }
+
+    // The file is decoded at its native rate: the peaks of a file do not
+    // depend on the rate of the engine that shows them.
+    const phairdj::WaveformStatus status = phairdj::compute_file_peaks(
+        std::string(file_path), num_bins, 0, out_min, out_max, out_sample_rate);
+
+    switch (status) {
+        case phairdj::WaveformStatus::Ok:
+            return PhairdjResult_Ok;
+        case phairdj::WaveformStatus::EmptyFile:
+            return PhairdjResult_Internal;
+        case phairdj::WaveformStatus::OpenFailed:
+        default:
+            return PhairdjResult_Io;
+    }
 }

@@ -8,10 +8,9 @@
  * phairdj-engine-bridge crate.  Every function uses C linkage so that Rust's
  * FFI can bind it without a C++ name-mangling layer.
  *
- * Rules:
- *   - No C++ types in this header (no std::, no templates, no references).
- *   - All returned pointers are owned by the caller unless stated otherwise.
- *   - Functions that can fail return PhairdjResult; PhairdjResult_Ok means success.
+ * Rules: no C++ types in this header (no std::, no templates, no references);
+ * returned pointers are owned by the caller unless stated otherwise; functions
+ * that can fail return PhairdjResult, where PhairdjResult_Ok means success.
  */
 
 #pragma once
@@ -614,7 +613,6 @@ int phairdj_engine_is_key_lock(PhairdjEngine* engine, uint32_t deck_index);
  * Does a fresh decode pass over the file and fills two caller-allocated
  * arrays of `num_bins` floats each: `out_min[i]` — the minimum (negative)
  * amplitude in bin i, `out_max[i]` — the maximum (positive) amplitude.
- *
  * Blocking call — run from a worker thread.  Returns PhairdjResult_NotReady
  * if no file has been loaded on the deck yet.
  */
@@ -638,6 +636,17 @@ PhairdjResult phairdj_engine_compute_stem_waveforms(PhairdjEngine* engine,
                                             float*     out_d,
                                             float*     out_b,
                                             float*     out_o);
+
+/**
+ * Compute waveform peak data for a file, without a deck: fills `out_min` and
+ * `out_max` (num_bins floats each) and reports the rate of the file in
+ * `out_sample_rate` (may be null).
+ */
+PhairdjResult phairdj_engine_compute_waveform_file(const char* file_path,
+                                                    uint32_t   num_bins,
+                                                    float*     out_min,
+                                                    float*     out_max,
+                                                    uint32_t*  out_sample_rate);
 
 /**
  * Return the total number of frames in the currently-loaded file.

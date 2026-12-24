@@ -8,8 +8,13 @@
 //! when the result arrives: it fills the deck of the track it was
 //! measured for, and it is dropped when the deck holds another track by
 //! then.
+//!
+//! The worker measures the file the request names.  The last test proves
+//! that: it measures a file that is not on any deck at all.
 
-use phairdj_audio::WaveformPeaks;
+use std::path::Path;
+
+use phairdj_audio::{Engine, EngineConfig, WaveformPeaks};
 
 use super::test_support::loaded_track;
 use super::*;
@@ -194,4 +199,73 @@ fn the_waveform_of_a_deck_is_stored_in_the_library() {
 
     assert_eq!(stored.0.len(), bins * 2);
     assert_eq!(stored.1, state.sample_rate());
+}
+
+/// Write a 16-bit PCM stereo WAV file that carries a constant amplitude.
+fn write_tone_wav(path: &Path, amplitude: f32, seconds: f32) {
+    let sample_rate = 44_100u32;
+    let frames = (seconds * sample_rate as f32) as usize;
+
+    let mut data = Vec::with_capacity(frames * 4);
+    for _ in 0..frames {
+        let value = (amplitude.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+        data.extend_from_slice(&value.to_le_bytes());
+        data.extend_from_slice(&value.to_le_bytes());
+    }
+
+    let mut wav = Vec::new();
+    wav.extend_from_slice(b"RIFF");
+    wav.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
+    wav.extend_from_slice(b"WAVE");
+    wav.extend_from_slice(b"fmt ");
+    wav.extend_from_slice(&16u32.to_le_bytes());
+    wav.extend_from_slice(&1u16.to_le_bytes());
+    wav.extend_from_slice(&2u16.to_le_bytes());
+    wav.extend_from_slice(&sample_rate.to_le_bytes());
+    wav.extend_from_slice(&(sample_rate * 4).to_le_bytes());
+    wav.extend_from_slice(&4u16.to_le_bytes());
+    wav.extend_from_slice(&16u16.to_le_bytes());
+    wav.extend_from_slice(b"data");
+    wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    wav.extend_from_slice(&data);
+
+    std::fs::write(path, wav).expect("the audio file must be writable");
+}
+
+#[test]
+fn the_worker_measures_the_file_of_the_request() {
+    let directory = tempfile::tempdir().expect("the directory");
+    let path = directory.path().join("tone.wav");
+    write_tone_wav(&path, 0.5, 0.5);
+
+    // A machine without an audio device cannot open the engine; the
+    // measurement needs no device, but the engine is the way to it.
+    let Ok(engine) = Engine::new(EngineConfig::default()) else {
+        return;
+    };
+
+    // The request names a file that is on no deck at all.  The worker
+    // measures the file of the request, so the peaks are found anyway.
+    let request = WaveformRequest {
+        deck: DECK_A,
+        track_id: None,
+        path: path.clone(),
+        generation: 1,
+    };
+
+    let cell = super::waveform::new_cell();
+    {
+        let mut waiting = cell.lock().unwrap_or_else(|error| error.into_inner());
+        *waiting = Some(request.clone());
+    }
+
+    let peaks = super::waveform::measure(&engine, &request, &cell)
+        .expect("the file of the request is measured");
+
+    assert_eq!(peaks.peaks_max.len(), WAVEFORM_BINS as usize);
+    assert!(
+        (peaks.peaks_max[0] - 0.5).abs() < 0.01,
+        "the tone of the file is found, got {}",
+        peaks.peaks_max[0]
+    );
 }

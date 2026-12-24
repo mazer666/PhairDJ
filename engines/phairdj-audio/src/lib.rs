@@ -38,6 +38,9 @@
 //!    of an audio file, without an engine instance.
 //!  - `loudness` — the loudness values of the analysis and the auto-gain
 //!    calculation that turns them into a trim.
+//!  - `waveform` — the waveform of a file that is measured without a deck:
+//!    the background worker measures the path it was given, so a deck that
+//!    is loaded again meanwhile cannot change the result.
 
 mod analysis;
 mod cue;
@@ -49,6 +52,7 @@ mod mixer;
 mod slip;
 mod tempo;
 mod types;
+mod waveform;
 
 use std::ffi::CString;
 use std::path::Path;
@@ -63,8 +67,8 @@ pub use loudness::{
     AUTO_GAIN_TARGET_LUFS, AUTO_GAIN_TRIM_MAX, AUTO_GAIN_TRIM_MIN,
 };
 pub use types::{
-    BridgeError, EngineConfig, EqBand, Result, StemWaveformPeaks, StereoLevels, TrackAnalysis,
-    WaveformPeaks, CUE_SLOT_COUNT, EQ_BAND_COUNT, MAX_RENDER_FRAMES,
+    BridgeError, EngineConfig, EqBand, FileWaveform, Result, StemWaveformPeaks, StereoLevels,
+    TrackAnalysis, WaveformPeaks, CUE_SLOT_COUNT, EQ_BAND_COUNT, MAX_RENDER_FRAMES,
 };
 
 // ---------------------------------------------------------------------------
@@ -260,6 +264,11 @@ impl Engine {
     ///
     /// Does a fresh decode pass over the file.  Blocking — call from a
     /// worker thread, never from the audio callback or the UI thread.
+    ///
+    /// The deck can be loaded again while the pass runs, so the peaks may
+    /// belong to the track that was on the deck before.  Measure a file
+    /// without a deck with `Engine::compute_waveform_file` when the path of
+    /// the file is known.
     ///
     /// Returns `(peaks_min, peaks_max)` where each Vec has `num_bins`
     /// elements.  `peaks_min[i]` is ≤ 0 and `peaks_max[i]` is ≥ 0.

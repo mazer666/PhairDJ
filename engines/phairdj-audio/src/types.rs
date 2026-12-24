@@ -182,6 +182,17 @@ pub struct StemWaveformPeaks {
     pub other: Vec<f32>,
 }
 
+/// The waveform of a file that was measured without a deck.
+///
+/// Returned by `Engine::compute_waveform_file`.
+#[derive(Debug, Clone)]
+pub struct FileWaveform {
+    /// The peaks of the file.
+    pub peaks: WaveformPeaks,
+    /// The sample rate the file was decoded at (its native rate).
+    pub sample_rate: u32,
+}
+
 /// Result of an offline file analysis: tempo, beatgrid start and stream data.
 ///
 /// The values come from the file itself; the analysis runs locally and

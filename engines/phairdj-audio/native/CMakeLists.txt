@@ -108,6 +108,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/key_lock_test.cpp
       tests/loudness_test.cpp
       tests/slip_test.cpp
+      tests/waveform_file_test.cpp
   )
 
   target_include_directories(phairdj_audio_tests PRIVATE

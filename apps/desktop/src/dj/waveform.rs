@@ -14,6 +14,11 @@
 //! that does not belong to the deck any more is dropped: the waveform
 //! of a track that was replaced never reaches the interface and never
 //! reaches the library.
+//!
+//! The worker measures the file the request names, not the file that is on
+//! the deck.  The engine therefore never reads the state of the deck while
+//! the extraction runs: a deck that is loaded again in the meantime cannot
+//! change what the worker measures.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -115,10 +120,10 @@ pub(super) fn waveform_task(
 
 /// Measure the waveform, unless the deck holds another track by now.
 ///
-/// The engine measures the file that is on the deck, so a deck that was
-/// loaded again in the meantime is not measured for the track that was
-/// replaced.
-fn measure(
+/// The engine measures the file the request names, so a deck that was
+/// loaded again in the meantime does not change the result: the worker
+/// never reads the state of the deck.
+pub(super) fn measure(
     engine: &Engine,
     request: &WaveformRequest,
     cell: &WaveformCell,
@@ -127,7 +132,10 @@ fn measure(
         return None;
     }
 
-    engine.compute_waveform(request.deck, WAVEFORM_BINS).ok()
+    engine
+        .compute_waveform_file(&request.path, WAVEFORM_BINS)
+        .ok()
+        .map(|waveform| waveform.peaks)
 }
 
 /// True when the cell still holds the request of the extraction.

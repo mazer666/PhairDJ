@@ -22,6 +22,7 @@
 #include "mixer.hpp"
 #include "portaudio_backend.hpp"
 #include "portaudio_runtime.hpp"
+#include "waveform.hpp"
 
 #include <algorithm>
 #include <array>
@@ -179,7 +180,10 @@ PhairdjResult phairdj_engine_load(PhairdjEngine*  engine,
 
     const std::string path(file_path);
     const bool ok = engine->decks[deck_index]->load(path, engine->config.sample_rate);
-    if (ok) engine->deck_paths[deck_index] = path;
+    if (ok) {
+        std::lock_guard<std::mutex> lk(engine->deck_paths_mutex);
+        engine->deck_paths[deck_index] = path;
+    }
     return ok ? PhairdjResult_Ok : PhairdjResult_Io;
 }
 
@@ -200,6 +204,7 @@ PhairdjResult phairdj_engine_load_stems(PhairdjEngine* engine,
         engine->config.sample_rate);
     
     if (ok) {
+        std::lock_guard<std::mutex> lk(engine->deck_paths_mutex);
         engine->deck_paths[deck_index] = pm;
         engine->deck_stem_paths[deck_index] = {
             std::string(path_v), std::string(path_d),
@@ -349,53 +354,20 @@ PhairdjResult phairdj_engine_compute_waveform(PhairdjEngine* engine,
     if (!valid_deck(engine, deck_index)) return PhairdjResult_InvalidArg;
     if (!out_min || !out_max || num_bins == 0) return PhairdjResult_InvalidArg;
 
-    const std::string& path = engine->deck_paths[deck_index];
+    // The path is copied under the lock.  The decode below is slow and must
+    // not hold the lock, and the deck may be loaded again meanwhile.
+    std::string path;
+    {
+        std::lock_guard<std::mutex> lk(engine->deck_paths_mutex);
+        path = engine->deck_paths[deck_index];
+    }
     if (path.empty()) return PhairdjResult_NotReady;
 
-    auto dec = phairdj::Decoder::open(path, engine->config.sample_rate);
-    if (!dec) return PhairdjResult_Io;
+    const phairdj::WaveformStatus status = phairdj::compute_file_peaks(
+        path, num_bins, engine->config.sample_rate, out_min, out_max, nullptr);
 
-    const uint64_t total_frames = dec->info().total_frames;
-    if (total_frames == 0) return PhairdjResult_Internal;
-
-    // Pre-fill output with silence so partially-decoded bins are valid.
-    for (uint32_t i = 0; i < num_bins; ++i) {
-        out_min[i] = 0.0f;
-        out_max[i] = 0.0f;
-    }
-
-    const double frames_per_bin =
-        static_cast<double>(total_frames) / static_cast<double>(num_bins);
-
-    constexpr uint32_t CHUNK = 4096;
-    std::vector<float> buf(CHUNK * 2);
-    uint64_t frames_done = 0;
-
-    while (true) {
-        uint32_t got = 0;
-        const auto res = dec->read_frames(buf.data(), CHUNK, got);
-        if (got == 0) break;
-
-        for (uint32_t f = 0; f < got; ++f) {
-            const uint64_t fi  = frames_done + f;
-            const uint32_t bin = static_cast<uint32_t>(
-                static_cast<double>(fi) / frames_per_bin);
-            if (bin >= num_bins) break;
-
-            // Mono RMS-ish peak: average absolute value of L and R.
-            const float l = std::abs(buf[f * 2]);
-            const float r = std::abs(buf[f * 2 + 1]);
-            const float peak = (l + r) * 0.5f;
-
-            if (peak > out_max[bin]) out_max[bin] = peak;
-            out_min[bin] = -out_max[bin];  // symmetric display
-        }
-
-        frames_done += got;
-        if (res == phairdj::DecodeResult::EndOfFile) break;
-        if (res != phairdj::DecodeResult::Ok) break;
-    }
-
+    if (status == phairdj::WaveformStatus::EmptyFile) return PhairdjResult_Internal;
+    if (status != phairdj::WaveformStatus::Ok) return PhairdjResult_Io;
     return PhairdjResult_Ok;
 }
 
@@ -409,7 +381,13 @@ PhairdjResult phairdj_engine_compute_stem_waveforms(PhairdjEngine* engine,
     if (!valid_deck(engine, deck_index)) return PhairdjResult_InvalidArg;
     if (!out_v || !out_d || !out_b || !out_o || num_bins == 0) return PhairdjResult_InvalidArg;
 
-    const auto& paths = engine->deck_stem_paths[deck_index];
+    // The paths are copied under the lock: the decodes below are slow and
+    // must not hold the lock, and the deck may be loaded again meanwhile.
+    std::array<std::string, 4> paths;
+    {
+        std::lock_guard<std::mutex> lk(engine->deck_paths_mutex);
+        paths = engine->deck_stem_paths[deck_index];
+    }
     if (paths[0].empty()) return PhairdjResult_NotReady;
 
     float* outs[4] = { out_v, out_d, out_b, out_o };

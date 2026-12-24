@@ -59,6 +59,14 @@ struct PhairdjEngine {
     // Stem paths last loaded per deck. Empty if stems not loaded.
     std::array<std::array<std::string, 4>, 2> deck_stem_paths;
 
+    // Mutex that guards deck_paths and deck_stem_paths.
+    //
+    // It is a control mutex: it is taken by the thread that loads a deck and
+    // by the thread that asks for peaks, never by the audio callback.  The
+    // paths are therefore free of data races without ever putting a lock
+    // into the realtime path.
+    std::mutex deck_paths_mutex;
+
     // Mutex protects beatgrids and non-RT control operations.
     std::mutex control_mutex;
 
