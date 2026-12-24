@@ -62,6 +62,28 @@ fn the_bpm_is_stored() {
 }
 
 #[test]
+fn the_key_survives_the_reopen_of_the_library() {
+    let dir = tempfile::tempdir().expect("tmpdir");
+    let path = dir.path().join("library.db");
+
+    let id = {
+        let library = Library::open(&path).expect("open");
+        let id = library
+            .insert_track(&Track::new_from_path("/music/song.flac"))
+            .expect("insert");
+        library.set_key(id, "Am").expect("set key");
+        id
+    };
+
+    // The key of a track belongs to the user: it must still be there when
+    // the library is opened again.
+    let library = Library::open(&path).expect("reopen");
+    let stored = library.get_track(id).expect("track");
+    assert_eq!(stored.key.as_deref(), Some("Am"));
+    assert!(stored.analyzed_at.is_some());
+}
+
+#[test]
 fn a_deleted_track_is_gone() {
     let (_dir, library) = library();
     let id = library

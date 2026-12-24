@@ -7,6 +7,10 @@
 //! tracks are analysed one after the other: one file at a time keeps the
 //! machine responsive, and the result of every track is stored as soon
 //! as it is there (BPM-001).
+//!
+//! A track is analysed when it has no tempo *or* no musical key: the
+//! badge of the Camelot wheel and the harmonic filter need the key, so
+//! a track without one is not finished yet.
 
 use std::path::PathBuf;
 
@@ -14,7 +18,7 @@ use iced::Task;
 use phairdj_core::TrackId;
 use phairdj_library::AnalysisState;
 
-use crate::analysis::{self, AnalysisOutcome};
+use crate::analysis::{self, AnalysisOutcome, TempoOutcome};
 
 use super::{AppState, Message};
 
@@ -27,15 +31,15 @@ pub struct PendingAnalysis {
     pub path: PathBuf,
 }
 
-/// Analyse every track of the list that has no tempo.
+/// Analyse every track of the list that has no tempo or no key.
 ///
-/// The queue is filled with the tracks that have no tempo; the analysis
-/// of the first one starts right away.
+/// The queue is filled with the tracks that are not finished yet; the
+/// analysis of the first one starts right away.
 pub(super) fn start_pending_analysis(state: &mut AppState) -> Task<Message> {
     let pending: Vec<PendingAnalysis> = state
         .tracks
         .iter()
-        .filter(|track| track.bpm.is_none())
+        .filter(|track| track.bpm.is_none() || track.key.is_none())
         .map(|track| PendingAnalysis {
             track_id: track.id,
             path: PathBuf::from(track.path.clone()),
@@ -46,7 +50,8 @@ pub(super) fn start_pending_analysis(state: &mut AppState) -> Task<Message> {
     state.analysing = !state.analysis_queue.is_empty();
 
     if state.analysis_queue.is_empty() {
-        state.settings_notice = Some("Every track of the library already has a tempo.".to_string());
+        state.settings_notice =
+            Some("Every track of the library already has a tempo and a key.".to_string());
     }
 
     next_analysis(state)
@@ -80,12 +85,27 @@ pub(super) fn finish_analysis(
     let library_path = state.library_path.clone();
 
     match result {
-        Ok(analysis) => match analysis::persist_beatgrid(&library_path, track_id, &analysis) {
-            Ok(true) => state.set_track_analysis(track_id, Some(analysis.bpm), AnalysisState::Done),
-            // A grid the user stated by hand wins over the detected one.
-            Ok(false) => {}
-            Err(error) => state.last_error = Some(error),
-        },
+        Ok(output) => {
+            // The key is stored even when the tempo was stated by hand:
+            // the manual value concerns the tempo, not the key.
+            if let Some(key) = output.key.as_deref() {
+                if let Err(error) = analysis::persist_key(&library_path, track_id, key) {
+                    state.last_error = Some(error);
+                }
+                set_track_key(state, track_id, key);
+            }
+
+            match analysis::persist_beatgrid(&library_path, track_id, &output.analysis) {
+                Ok(true) => state.set_track_analysis(
+                    track_id,
+                    Some(output.analysis.bpm),
+                    AnalysisState::Done,
+                ),
+                // A grid the user stated by hand wins over the detected one.
+                Ok(false) => {}
+                Err(error) => state.last_error = Some(error),
+            }
+        }
         Err(error) => {
             let _ = analysis::persist_failure(&library_path, track_id, &error);
             state.set_track_analysis(track_id, None, AnalysisState::Failed);
@@ -97,4 +117,45 @@ pub(super) fn finish_analysis(
     }
 
     next_analysis(state)
+}
+
+/// Write the result of the analysis of a deck into the list.
+///
+/// The tempo and the state of the track are written into the list, and
+/// the key the engine found is stored in the library and shown in the
+/// list, so that the badge of the Camelot wheel and the harmonic filter
+/// know the key of the track.
+pub(super) fn apply_deck_analysis(
+    state: &mut AppState,
+    track_id: TrackId,
+    result: TempoOutcome,
+    key: Option<String>,
+) {
+    match result {
+        Ok(analysis) => {
+            state.set_track_analysis(track_id, Some(analysis.bpm), AnalysisState::Done);
+
+            if let Some(key) = key.as_deref() {
+                if let Err(error) = analysis::persist_key(&state.library_path, track_id, key) {
+                    state.last_error = Some(error);
+                }
+                set_track_key(state, track_id, key);
+            }
+        }
+        Err(_) => state.set_track_analysis(track_id, None, AnalysisState::Failed),
+    }
+}
+
+/// Write the key of a track into the list.
+///
+/// The list is sorted again, so the badge of the key is visible at once
+/// and the harmonic filter can use the key of the track.
+fn set_track_key(state: &mut AppState, track_id: TrackId, key: &str) {
+    for track in state.tracks.iter_mut() {
+        if track.id == track_id {
+            track.key = Some(key.to_string());
+        }
+    }
+
+    state.recompute_visible();
 }

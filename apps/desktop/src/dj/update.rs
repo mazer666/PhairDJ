@@ -24,8 +24,9 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             track_id,
             path,
             result,
+            key,
         } => {
-            beatgrid::apply_analysis(state, deck, track_id, path, result);
+            beatgrid::apply_analysis(state, deck, track_id, path, result, key);
             Task::none()
         }
         DjMessage::LyricsReady {

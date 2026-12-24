@@ -304,11 +304,14 @@ impl AppState {
         }
     }
 
-    /// The number of tracks of the library that have no tempo yet.
+    /// The number of tracks of the library that have no tempo or no key.
+    ///
+    /// A track without a key is not finished either: the badge of the
+    /// Camelot wheel and the harmonic filter need it.
     pub fn pending_analysis_count(&self) -> usize {
         self.tracks
             .iter()
-            .filter(|track| track.bpm.is_none())
+            .filter(|track| track.bpm.is_none() || track.key.is_none())
             .count()
     }
 
@@ -513,22 +516,20 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // message on.
             let outcome = match &message {
                 DjMessage::AnalysisReady {
-                    track_id, result, ..
-                } => Some((*track_id, result.clone())),
+                    track_id,
+                    result,
+                    key,
+                    ..
+                } => Some((*track_id, result.clone(), key.clone())),
                 _ => None,
             };
 
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
 
-            // The tempo of an analysed track belongs into the list, not
-            // only onto the deck.
-            if let Some((track_id, result)) = outcome {
-                match result {
-                    Ok(analysis) => {
-                        state.set_track_analysis(track_id, Some(analysis.bpm), AnalysisState::Done)
-                    }
-                    Err(_) => state.set_track_analysis(track_id, None, AnalysisState::Failed),
-                }
+            // The tempo and the key of an analysed track belong into the
+            // list, not only onto the deck.
+            if let Some((track_id, result, key)) = outcome {
+                analysis::apply_deck_analysis(state, track_id, result, key);
             }
 
             task

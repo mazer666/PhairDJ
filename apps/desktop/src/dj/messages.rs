@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use phairdj_audio::WaveformPeaks;
 use phairdj_core::TrackId;
 
-use crate::analysis::AnalysisOutcome;
+use crate::analysis::TempoOutcome;
 
 use super::lyrics::LyricsOutcome;
 use super::{EchoDivision, LoadedTrack, MixerMode};
@@ -248,8 +248,14 @@ pub enum DjMessage {
         track_id: TrackId,
         /// The file that was analysed.
         path: PathBuf,
-        /// The result of the analysis.
-        result: AnalysisOutcome,
+        /// The tempo of the track, when the analysis succeeded.
+        result: TempoOutcome,
+        /// The musical key of the track, when the engine found one.
+        ///
+        /// The key is written onto the deck that still holds the track
+        /// and into the library, so that the badge of the Camelot wheel
+        /// and the harmonic filter know it.
+        key: Option<String>,
     },
     /// The lyrics of a track were resolved.
     ///

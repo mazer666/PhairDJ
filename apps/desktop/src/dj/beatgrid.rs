@@ -13,6 +13,11 @@
 //!     stored as a manual override and wins over the detected one
 //!     (BPM-003).
 //!
+//! The analysis reads the musical key of the file as well.  The key
+//! belongs to the track, not to the deck: it is written onto the deck
+//! that still holds the track and into the library, where the badge of
+//! the Camelot wheel and the harmonic filter read it.
+//!
 //! The analysis runs on a worker thread; the window never waits for it.
 
 use std::path::{Path, PathBuf};
@@ -21,7 +26,7 @@ use iced::Task;
 use phairdj_core::TrackId;
 use phairdj_library::{BeatgridRecord, Library};
 
-use crate::analysis::{self, AnalysisOutcome};
+use crate::analysis::{self, TempoOutcome};
 
 use super::{deck_label, DjMessage, DjState, LoadedTrack};
 
@@ -125,12 +130,23 @@ fn apply_beatgrid(state: &mut DjState, deck: u32, record: &BeatgridRecord) {
 }
 
 /// Analyse a file in the background.
+///
+/// The analysis reads the tempo of the file and, when the engine can find
+/// one, its musical key.
 fn start_analysis(deck: u32, track_id: TrackId, path: PathBuf) -> Task<DjMessage> {
-    analysis::analysis_task(path.clone()).map(move |result| DjMessage::AnalysisReady {
-        deck,
-        track_id,
-        path: path.clone(),
-        result,
+    analysis::analysis_task(path.clone()).map(move |result| {
+        let (tempo, key) = match result {
+            Ok(output) => (Ok(output.analysis), output.key),
+            Err(error) => (Err(error), None),
+        };
+
+        DjMessage::AnalysisReady {
+            deck,
+            track_id,
+            path: path.clone(),
+            result: tempo,
+            key,
+        }
     })
 }
 
@@ -144,7 +160,8 @@ pub(super) fn apply_analysis(
     deck: u32,
     track_id: TrackId,
     path: PathBuf,
-    result: AnalysisOutcome,
+    result: TempoOutcome,
+    key: Option<String>,
 ) {
     match result {
         Ok(analysis) => {
@@ -158,7 +175,7 @@ pub(super) fn apply_analysis(
             };
 
             match stored {
-                Ok(true) => fill_deck(state, deck, track_id, &path, &analysis),
+                Ok(true) => fill_deck(state, deck, track_id, &path, &analysis, key.as_deref()),
                 // A grid the user stated by hand wins over the detected
                 // one; the deck keeps the manual value.
                 Ok(false) => {}
@@ -191,6 +208,7 @@ fn fill_deck(
     track_id: TrackId,
     path: &Path,
     analysis: &phairdj_audio::TrackAnalysis,
+    key: Option<&str>,
 ) {
     let filled = match state.deck_mut(deck) {
         Some(slot) => {
@@ -201,6 +219,11 @@ fn fill_deck(
                 slot.first_beat_frame = Some(analysis.first_beat_frame);
                 slot.sample_rate = analysis.sample_rate;
                 slot.beatgrid_reliable = analysis.reliable;
+                // The key of the track is the reference of the harmonic
+                // filter of the library (DECK-005).
+                if let Some(key) = key {
+                    slot.key = Some(key.to_string());
+                }
                 true
             }
         }

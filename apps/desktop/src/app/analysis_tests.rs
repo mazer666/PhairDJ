@@ -12,6 +12,8 @@ use phairdj_audio::TrackAnalysis;
 use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, Library, StemsState, Track};
 
+use crate::analysis::AnalysisOutput;
+
 use super::*;
 
 /// The paths of a start-up in a temporary directory.
@@ -59,6 +61,14 @@ fn analysis() -> TrackAnalysis {
     }
 }
 
+/// The result of an analysis that also found the key of the track.
+fn analysis_with_key() -> AnalysisOutput {
+    AnalysisOutput {
+        analysis: analysis(),
+        key: Some("Am".to_string()),
+    }
+}
+
 #[test]
 fn an_analysis_of_a_deck_fills_the_tempo_in_the_list() {
     let directory = tempfile::tempdir().unwrap();
@@ -80,11 +90,88 @@ fn an_analysis_of_a_deck_fills_the_tempo_in_the_list() {
             track_id,
             path: std::path::PathBuf::from("/music/Blue Monday.flac"),
             result: Ok(analysis()),
+            key: Some("Am".to_string()),
         }),
     );
 
     assert_eq!(state.visible_tracks[0].bpm, Some(124.0));
     assert_eq!(state.visible_tracks[0].analysis_state, AnalysisState::Done);
+}
+
+#[test]
+fn the_key_of_an_analysis_reaches_the_library_and_the_list() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let track_id = {
+        let library = Library::open(&paths.library_db).expect("the library opens");
+        library
+            .insert_track(&track("Blue Monday"))
+            .expect("the track is stored")
+    };
+
+    let mut state = bootstrap_with(&paths);
+    assert!(state.visible_tracks[0].key.is_none());
+
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::AnalysisReady {
+            deck: crate::dj::DECK_A,
+            track_id,
+            path: std::path::PathBuf::from("/music/Blue Monday.flac"),
+            result: Ok(analysis()),
+            key: Some("Am".to_string()),
+        }),
+    );
+
+    // The key belongs to the track, so it is written into the library…
+    let library = Library::open(&paths.library_db).expect("the library opens");
+    let stored = library.get_track(track_id).expect("the track is read");
+    assert_eq!(stored.key.as_deref(), Some("Am"));
+
+    // …and the list shows it, so that the badge of the Camelot wheel and
+    // the harmonic filter know the key.
+    assert_eq!(state.visible_tracks[0].key.as_deref(), Some("Am"));
+    assert_eq!(
+        state
+            .tracks
+            .iter()
+            .find(|track| track.id == track_id)
+            .expect("the track is in the list")
+            .key
+            .as_deref(),
+        Some("Am")
+    );
+}
+
+#[test]
+fn a_track_without_a_key_is_analysed_again() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    {
+        let library = Library::open(&paths.library_db).expect("the library opens");
+
+        // The tempo is known, the key is not: the track is analysed again.
+        let mut with_tempo = track("With tempo");
+        with_tempo.bpm = Some(124.0);
+        library
+            .insert_track(&with_tempo)
+            .expect("the track is stored");
+
+        // The key is known, the tempo is not: this one is analysed too.
+        let mut with_key = track("With key");
+        with_key.key = Some("Am".to_string());
+        library
+            .insert_track(&with_key)
+            .expect("the track is stored");
+    }
+
+    let mut state = bootstrap_with(&paths);
+    assert_eq!(state.pending_analysis_count(), 2);
+
+    let _ = update(&mut state, Message::AnalysePending);
+    assert!(state.analysing);
+    // The first track is analysed right away; the second one waits.
+    assert_eq!(state.analysis_queue.len(), 1);
 }
 
 #[test]
@@ -115,7 +202,7 @@ fn the_tracks_without_a_tempo_are_analysed_one_after_the_other() {
         Message::AnalysisFinished {
             track_id: waiting.track_id,
             path: waiting.path,
-            result: Ok(analysis()),
+            result: Ok(analysis_with_key()),
         },
     );
 
@@ -125,4 +212,5 @@ fn the_tracks_without_a_tempo_are_analysed_one_after_the_other() {
         .find(|track| track.id == waiting.track_id)
         .expect("the track is in the list");
     assert_eq!(analysed.bpm, Some(124.0));
+    assert_eq!(analysed.key.as_deref(), Some("Am"));
 }

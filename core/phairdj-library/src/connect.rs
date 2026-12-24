@@ -265,6 +265,25 @@ impl Library {
         Ok(())
     }
 
+    /// Store the musical key of a track after the engine detected it.
+    ///
+    /// The key is stored in the spelling of the engine ("Am", "C", "F#m");
+    /// the Camelot wheel of the application reads it later.  The analysis
+    /// *state* is not touched: the analyser owns the state machine and
+    /// reports it through `set_analysis_state`.
+    pub fn set_key(&self, id: TrackId, key: &str) -> Result<()> {
+        self.conn
+            .execute(
+                "UPDATE tracks
+                SET key = ?,
+                    analyzed_at = ?
+              WHERE id = ?",
+                params![key, schema::now_unix_ms(), id.to_string()],
+            )
+            .map_err(LibraryError::Sqlite)?;
+        Ok(())
+    }
+
     /// Persist the analysis state of a track.
     ///
     /// `Done` and `Failed` are terminal states and stamp

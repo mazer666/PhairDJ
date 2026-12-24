@@ -7,8 +7,9 @@
 //! real engine.  It is blocking, so it runs on a worker thread and never
 //! on the thread that draws the window.
 //!
-//! Two things are stored afterwards: the beatgrid of the track and, when
-//! the analysis failed, the reason of the failure.  Both live in the
+//! Three things are stored afterwards: the beatgrid of the track, the
+//! musical key the engine found (when it found one) and, when the
+//! analysis failed, the reason of the failure.  All of them live in the
 //! library of the user; nothing leaves the machine (BPM-001, BPM-002).
 
 use std::path::{Path, PathBuf};
@@ -18,11 +19,26 @@ use phairdj_audio::TrackAnalysis;
 use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, BeatgridRecord, Library};
 
+/// What the analysis of a file found out.
+///
+/// The tempo analysis of the engine and, when the engine could read it,
+/// the musical key of the track.
+#[derive(Debug, Clone)]
+pub struct AnalysisOutput {
+    /// The tempo analysis of the engine.
+    pub analysis: TrackAnalysis,
+    /// The musical key of the track, when the engine found one.
+    pub key: Option<String>,
+}
+
 /// The outcome of an offline analysis.
 ///
 /// A failure carries the reason of the engine, so the user learns why a
 /// track could not be analysed.
-pub type AnalysisOutcome = Result<TrackAnalysis, String>;
+pub type AnalysisOutcome = Result<AnalysisOutput, String>;
+
+/// The outcome of the tempo analysis of a file.
+pub type TempoOutcome = Result<TrackAnalysis, String>;
 
 /// Analyse a file in the background.
 ///
@@ -42,7 +58,16 @@ async fn analyse_offline(path: PathBuf) -> AnalysisOutcome {
     let (sender, receiver) = iced::futures::channel::oneshot::channel();
 
     std::thread::spawn(move || {
-        let outcome = phairdj_audio::analyse_file(&path).map_err(|error| error.to_string());
+        let outcome = match phairdj_audio::analyse_file(&path) {
+            Ok(analysis) => Ok(AnalysisOutput {
+                analysis,
+                // The key is a second reading of the same file.  It is
+                // optional: a file whose key cannot be found still has a
+                // tempo, and the track is kept in the library.
+                key: phairdj_audio::analyse_file_key(&path).ok(),
+            }),
+            Err(error) => Err(error.to_string()),
+        };
         let _ = sender.send(outcome);
     });
 
@@ -92,6 +117,17 @@ pub fn persist_beatgrid(
         .set_beatgrid(&record)
         .map_err(|error| error.to_string())?;
     Ok(true)
+}
+
+/// Store the musical key of a track in the library.
+///
+/// The key belongs to the track, not to the deck it was played on: it is
+/// written for every track the engine found one for.
+pub fn persist_key(library_path: &Path, track_id: TrackId, key: &str) -> Result<(), String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .set_key(track_id, key)
+        .map_err(|error| error.to_string())
 }
 
 /// Store the reason of a failed analysis in the library.

@@ -107,6 +107,7 @@ fn an_analysis_fills_the_deck_and_is_stored_in_the_library() {
             track_id,
             path: PathBuf::from(TRACK_PATH),
             result: Ok(analysis()),
+            key: Some("Am".to_string()),
         },
     );
 
@@ -115,6 +116,8 @@ fn an_analysis_fills_the_deck_and_is_stored_in_the_library() {
     assert_eq!(deck.first_beat_frame, Some(4_410));
     assert_eq!(deck.sample_rate, 44_100);
     assert!(deck.beatgrid_reliable);
+    // The key of the track is the reference of the harmonic filter.
+    assert_eq!(deck.key.as_deref(), Some("Am"));
 
     let library = Library::open(&library_path).expect("the library opens");
     let record = library
@@ -151,11 +154,14 @@ fn an_analysis_of_another_track_does_not_change_the_deck() {
             track_id: other,
             path: PathBuf::from("/music/another-track.flac"),
             result: Ok(analysis()),
+            key: Some("Db".to_string()),
         },
     );
 
     assert_eq!(state.deck(DECK_A).bpm, 0.0);
     assert_eq!(state.deck(DECK_A).first_beat_frame, None);
+    // The key of another track must not land on the deck.
+    assert_eq!(state.deck(DECK_A).key, None);
 }
 
 #[test]
