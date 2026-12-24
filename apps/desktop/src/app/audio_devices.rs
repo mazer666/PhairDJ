@@ -4,12 +4,12 @@
 //! app/audio_devices.rs — the choice of the output and the cue device.
 //!
 //! The output device of the audio stream is a setting of the user: the
-//! panel writes it into `settings.audio.output_device` and the next
-//! start of PhairDJ opens the engine on that device.
+//! panel writes it into `settings.audio.output_device` and the audio
+//! streams are opened again on that device when the settings are saved.
 //!
 //! The headphone cue is a second device (AUDIO-009): the panel writes
-//! it into `settings.audio.cue_device` and the next start of PhairDJ
-//! opens the cue bus on that device.
+//! it into `settings.audio.cue_device` and the cue bus is opened on that
+//! device when the settings are saved.
 //!
 //! The list of the devices comes from the audio engine itself, so the
 //! panel only ever shows devices that really exist.  The empty name
@@ -29,9 +29,8 @@ pub fn refresh_output_devices(state: &mut AppState) {
 /// Choose the output device of the audio stream.
 ///
 /// An empty name selects the device of the system.  The choice is kept
-/// in the settings of the window; the engine is opened on the next
-/// start of PhairDJ, because the stream is opened once and is not
-/// reopened while the application runs.
+/// in the settings of the window; the audio streams are opened again on
+/// the chosen device when the settings are saved.
 pub fn select_output_device(state: &mut AppState, device: String) {
     let name = device.trim();
 
@@ -47,9 +46,8 @@ pub fn select_output_device(state: &mut AppState, device: String) {
 /// An empty name selects the device of the system: the cue bus then
 /// plays through the main output, which is what an empty
 /// `settings.audio.cue_device` means.  The choice is kept in the
-/// settings of the window; the engine is opened on the next start of
-/// PhairDJ, because the streams are opened once and are not reopened
-/// while the application runs.
+/// settings of the window; the cue bus is opened again on the chosen
+/// device when the settings are saved.
 pub fn select_cue_device(state: &mut AppState, device: String) {
     let name = device.trim();
 

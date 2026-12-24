@@ -200,6 +200,21 @@ pub enum EngineCommand {
         /// True when the key lock is engaged.
         enabled: bool,
     },
+    /// The audio streams were opened again.
+    ///
+    /// The record names the configuration the streams were opened with.
+    /// It is written even when the engine could not be opened, so the
+    /// trace shows that the reopening was tried.
+    ReopenAudio {
+        /// The sample rate the streams were opened with.
+        sample_rate: u32,
+        /// The buffer size the streams were opened with.
+        buffer_size: u32,
+        /// The output device the settings named.
+        output_device: Option<String>,
+        /// The cue device the settings named.
+        cue_device: Option<String>,
+    },
 }
 
 /// Everything the studio can be told.

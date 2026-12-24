@@ -33,12 +33,13 @@ use iced::Task;
 use phairdj_audio::{Engine, EqBand, StereoLevels};
 
 pub use audio_config::{
-    audio_configuration, configured_cue_device, configured_output_device, SUPPORTED_BUFFER_SIZES,
-    SUPPORTED_SAMPLE_RATES,
+    audio_configuration, configured_cue_device, configured_output_device, stream_settings,
+    SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use messages::{DjMessage, EngineCommand};
+pub use reopen::ReopenOutcome;
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
     HOT_CUE_SLOTS, LOOP_BEAT_SIZES, MAX_CUE_GAIN, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
@@ -545,6 +546,7 @@ mod key_lock;
 mod loops;
 mod messages;
 mod pitch;
+mod reopen;
 mod stems;
 mod sync;
 mod types;
@@ -568,6 +570,8 @@ mod key_tests;
 mod performance_tests;
 #[cfg(test)]
 mod phase_tests;
+#[cfg(test)]
+mod reopen_tests;
 #[cfg(test)]
 mod sync_tests;
 #[cfg(test)]

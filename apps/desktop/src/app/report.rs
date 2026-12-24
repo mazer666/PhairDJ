@@ -83,3 +83,32 @@ pub fn write_diagnostic_dump(
 
     Ok(path)
 }
+
+// ---------------------------------------------------------------------------
+// The status line of the window
+// ---------------------------------------------------------------------------
+
+/// The status line of the window.
+///
+/// Every part comes from the real state: the row count of the database,
+/// the time of the last scan and the last error.
+pub fn status_summary(state: &AppState) -> String {
+    let mut parts = Vec::new();
+
+    if state.track_count == 0 {
+        parts.push(model::empty_library_notice().to_string());
+    } else {
+        parts.push(format!("{} tracks in the database", state.track_count));
+    }
+
+    parts.push(match state.last_scan_at_ms {
+        Some(moment) => format!("last scan: {}", model::format_timestamp(moment)),
+        None => "last scan: never".to_string(),
+    });
+
+    if let Some(error) = state.last_error.as_ref() {
+        parts.push(format!("last error: {error}"));
+    }
+
+    parts.join("  |  ")
+}

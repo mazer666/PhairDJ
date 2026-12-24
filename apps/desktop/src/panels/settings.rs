@@ -124,10 +124,9 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
 /// The audio section of the settings panel.
 ///
 /// The section shows the sample rate and the buffer size of the audio
-/// stream and lets the user choose them.  The stream itself is opened
-/// at the start of the application, so a new value is only used after a
-/// restart; the panel says that and names the values the engine runs
-/// with right now.
+/// stream and lets the user choose them.  The values are applied live:
+/// the streams are opened again when the settings are written, so the
+/// panel names the values the engine runs with right now.
 fn audio_section(state: &AppState) -> Element<'_, Message> {
     let sample_rate = row![
         text("Sample rate").size(12).color(TOKENS.text_muted),
@@ -193,14 +192,16 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
     .spacing(6)
     .align_y(Alignment::Center);
 
-    let restart = container(
-        text("The audio stream is opened at the start of the application. A new sample rate, buffer size, output device or cue device needs a restart of PhairDJ. Press Save to write the settings.")
+    let apply = row![
+        button(text("Apply Audio Settings").size(12))
+            .on_press(Message::ApplyAudioSettings)
+            .style(theme::primary_button_style()),
+        text("Applied live on Save: the audio streams are opened again with the new sample rate, buffer size, output device and cue device. The decks keep their state.")
             .size(11)
             .color(TOKENS.warning),
-    )
-    .padding(8)
-    .style(theme::toolbar_style())
-    .width(Length::Fill);
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
 
     column![
         sample_rate,
@@ -209,7 +210,7 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
         running,
         output_device_section(state),
         cue_device_section(state),
-        restart,
+        apply,
     ]
     .spacing(8)
     .width(Length::Fill)

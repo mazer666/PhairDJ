@@ -39,6 +39,7 @@ mod io;
 mod midi;
 mod paths;
 mod report;
+mod settings_apply;
 
 pub use analysis::PendingAnalysis;
 pub use boot::{bootstrap, fallback_state};
@@ -49,7 +50,7 @@ pub use hotkeys::hotkey_for;
 pub use hotkeys::{hotkey_from_key, hotkey_message, Hotkey};
 pub use io::{load_tracks, save_settings, scan_music_folder};
 pub use paths::locate_config_file;
-pub use report::{diagnostic_report, write_diagnostic_dump};
+pub use report::{diagnostic_report, status_summary, write_diagnostic_dump};
 
 /// How many tracks the shell loads into the list.
 ///
@@ -111,29 +112,34 @@ pub enum Message {
     MusicRootChanged(String),
     /// The sample rate of the audio stream was chosen.
     ///
-    /// The audio stream is opened at the start of the application; a
-    /// new sample rate needs a restart of PhairDJ.
+    /// The value takes effect when the settings are written: the audio
+    /// streams are opened again with the new sample rate.
     AudioSampleRate(u32),
     /// The buffer size of the audio stream was chosen.
     ///
-    /// The audio stream is opened at the start of the application; a
-    /// new buffer size needs a restart of PhairDJ.
+    /// The value takes effect when the settings are written: the audio
+    /// streams are opened again with the new buffer size.
     AudioBufferSize(u32),
     /// The output devices of the system were read again.
     RefreshOutputDevices,
     /// The output device of the audio stream was chosen.
     ///
-    /// An empty name stands for the device of the system.  The stream
-    /// is opened at the start of the application, so a new device needs
-    /// a restart of PhairDJ.
+    /// An empty name stands for the device of the system.  The value
+    /// takes effect when the settings are written: the audio streams are
+    /// opened again on the new device.
     OutputDeviceSelected(String),
     /// The device of the headphone cue was chosen.
     ///
     /// An empty name stands for the device of the system: the cue bus
-    /// then plays through the main output.  The streams are opened at
-    /// the start of the application, so a new device needs a restart of
-    /// PhairDJ.
+    /// then plays through the main output.  The value takes effect when
+    /// the settings are written.
     CueDeviceSelected(String),
+    /// Open the audio streams again with the settings of the window.
+    ///
+    /// The action applies the audio settings without writing the
+    /// settings file; it is useful when a device was plugged in while
+    /// PhairDJ runs.
+    ApplyAudioSettings,
     /// Write the settings to the user settings file.
     SaveSettings,
     /// The settings were written.
@@ -455,15 +461,16 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             )
         }
         Message::SettingsSaved(Ok(settings)) => {
-            state.settings = *settings;
-            state.resolve_music_root();
-            state.settings_notice = Some(io::settings_saved_notice(state));
-            state.last_error = None;
+            settings_apply::apply_saved_settings(state, *settings);
             Task::none()
         }
         Message::SettingsSaved(Err(error)) => {
             state.settings_notice = Some(format!("The settings were not saved: {error}"));
             state.last_error = Some(error);
+            Task::none()
+        }
+        Message::ApplyAudioSettings => {
+            settings_apply::apply_audio_settings(state);
             Task::none()
         }
         Message::ExportDiagnosticDump => {
@@ -562,31 +569,6 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
 // ---------------------------------------------------------------------------
 // Status
 // ---------------------------------------------------------------------------
-
-/// The status line of the window.
-///
-/// Every part comes from the real state: the row count of the database,
-/// the time of the last scan and the last error.
-pub fn status_summary(state: &AppState) -> String {
-    let mut parts = Vec::new();
-
-    if state.track_count == 0 {
-        parts.push(model::empty_library_notice().to_string());
-    } else {
-        parts.push(format!("{} tracks in the database", state.track_count));
-    }
-
-    parts.push(match state.last_scan_at_ms {
-        Some(moment) => format!("last scan: {}", model::format_timestamp(moment)),
-        None => "last scan: never".to_string(),
-    });
-
-    if let Some(error) = state.last_error.as_ref() {
-        parts.push(format!("last error: {error}"));
-    }
-
-    parts.join("  |  ")
-}
 
 #[cfg(test)]
 mod analysis_tests;

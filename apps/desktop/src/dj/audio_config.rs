@@ -137,6 +137,37 @@ pub fn configured_cue_device(settings: &Settings) -> Option<String> {
     }
 }
 
+/// The values of the settings that decide how the streams are opened.
+///
+/// The values are the ones the reopening of the streams compares: when
+/// one of them changes, the streams have to be opened again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AudioStreamSettings {
+    /// The output device the settings name.
+    pub output_device: Option<String>,
+    /// The cue device the settings name.
+    pub cue_device: Option<String>,
+    /// The sample rate the settings name.
+    pub sample_rate: u32,
+    /// The buffer size the settings name.
+    pub buffer_size: u32,
+}
+
+/// The audio configuration of the settings that decides whether the
+/// streams have to be opened again.
+///
+/// The function answers the question the settings panel asks when the
+/// settings are written: did the user change anything that the running
+/// audio streams depend on?
+pub fn stream_settings(settings: &Settings) -> AudioStreamSettings {
+    AudioStreamSettings {
+        output_device: configured_output_device(settings),
+        cue_device: configured_cue_device(settings),
+        sample_rate: settings.audio.sample_rate,
+        buffer_size: settings.audio.buffer_size,
+    }
+}
+
 /// The audio configuration the settings describe.
 ///
 /// The sample rate, the buffer size and the output device of
