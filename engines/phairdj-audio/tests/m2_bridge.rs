@@ -381,3 +381,39 @@ fn render_block_into_uses_the_caller_buffer() {
         Err(BridgeError::InvalidArg)
     ));
 }
+
+// ---------------------------------------------------------------------------
+// Key lock / master tempo  (DECK-006)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn key_lock_is_released_by_default() {
+    let engine = engine();
+    assert!(!engine.is_key_lock(0));
+    assert!(!engine.is_key_lock(1));
+}
+
+#[test]
+fn key_lock_can_be_engaged_and_released() {
+    let engine = engine();
+    assert!(engine.set_key_lock(0, true).is_ok());
+    assert!(engine.is_key_lock(0));
+    assert!(engine.set_key_lock(0, false).is_ok());
+    assert!(!engine.is_key_lock(0));
+
+    // The two decks are independent.
+    assert!(engine.set_key_lock(1, true).is_ok());
+    assert!(engine.is_key_lock(1));
+    assert!(!engine.is_key_lock(0));
+}
+
+#[test]
+fn key_lock_refuses_an_invalid_deck_index() {
+    let engine = engine();
+    assert!(matches!(
+        engine.set_key_lock(7, true),
+        Err(BridgeError::InvalidArg)
+    ));
+    // An invalid deck never reports a locked key lock.
+    assert!(!engine.is_key_lock(7));
+}

@@ -11,7 +11,8 @@
 //!
 //! This module holds the C bindings of the cue bus and the safe facade on
 //! top of them.  It is the second half of the FFI layer of this crate; like
-//! `ffi.rs` it contains `unsafe` blocks, and no other module does.
+//! `ffi.rs`, `fx.rs` and `tempo.rs` it contains `unsafe` blocks, and no
+//! other module does.
 
 use crate::ffi::PhairdjEngine;
 use crate::types::{self, BridgeError, Result};

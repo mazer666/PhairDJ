@@ -481,6 +481,32 @@ void phairdj_engine_set_tempo_ratio(PhairdjEngine* engine,
 float phairdj_engine_get_tempo_ratio(PhairdjEngine* engine, uint32_t deck_index);
 
 /* -------------------------------------------------------------------------
+   Key lock / master tempo  (DECK-006)
+------------------------------------------------------------------------- */
+
+/**
+ * Engage or release the key lock of a deck.
+ *
+ * With the key lock released a tempo change alters the speed *and* the
+ * pitch of the track (vinyl-style).  With the key lock engaged the deck
+ * changes the tempo only: the musical key is preserved as far as the
+ * time-stretching algorithm permits.
+ *
+ * Returns PhairdjResult_InvalidArg for a null handle or an invalid deck
+ * index.  Realtime-safe.
+ */
+PhairdjResult phairdj_engine_set_key_lock(PhairdjEngine* engine,
+                                           uint32_t   deck_index,
+                                           int        enabled);
+
+/**
+ * Returns 1 while the key lock of the deck is engaged, 0 otherwise.
+ *
+ * A null handle or an invalid deck index returns 0.
+ */
+int phairdj_engine_is_key_lock(PhairdjEngine* engine, uint32_t deck_index);
+
+/* -------------------------------------------------------------------------
    Waveform analysis  (run on a background thread, not in the audio callback)
 ------------------------------------------------------------------------- */
 

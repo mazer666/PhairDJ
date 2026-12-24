@@ -25,6 +25,8 @@
 //!    gain and the cue render; the second place with `unsafe`.
 //!  - `fx` — the DJ effects of a deck: the stereo echo/delay and the
 //!    stereo reverb; the third place with `unsafe`.
+//!  - `tempo` — the key lock (master tempo) of a deck: the tempo changes,
+//!    the musical key survives; the fourth place with `unsafe`.
 //!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
 //!    of an audio file, without an engine instance.
 
@@ -33,6 +35,7 @@ mod cue;
 mod ffi;
 mod fx;
 mod mixer;
+mod tempo;
 mod types;
 
 use std::ffi::CString;

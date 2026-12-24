@@ -479,6 +479,8 @@ TEST(PanicMute, MutesTheMasterOutput) {
 
     std::vector<float> block(kRenderChunk * 2, 0.0f);
     render_until_ready(engine, block, kRenderChunk);
+    ASSERT_EQ(phairdj_engine_render_block(engine, block.data(), kRenderChunk),
+              PhairdjResult_Ok);
     EXPECT_GT(std::fabs(block[0]), 0.1f);
 
     EXPECT_EQ(phairdj_engine_is_panic_muted(engine), 0);
@@ -515,6 +517,8 @@ TEST(Meters, DeckAndMasterLevelsReflectTheSignal) {
 
     std::vector<float> block(kRenderChunk * 2, 0.0f);
     render_until_ready(engine, block, kRenderChunk);
+    ASSERT_EQ(phairdj_engine_render_block(engine, block.data(), kRenderChunk),
+              PhairdjResult_Ok);
 
     float deck_left = 0.0f;
     float deck_right = 0.0f;
@@ -664,6 +668,8 @@ TEST(RenderBlock, RendersTheMasterSignal) {
 
     std::vector<float> block(kRenderChunk * 2, 0.0f);
     render_until_ready(engine, block, kRenderChunk);
+    ASSERT_EQ(phairdj_engine_render_block(engine, block.data(), kRenderChunk),
+              PhairdjResult_Ok);
     // The deck reaches the master with the equal-power factor of 0.707.
     EXPECT_NEAR(block[0], 0.7071f, 0.02);
     EXPECT_NEAR(block[1], 0.7071f, 0.02);

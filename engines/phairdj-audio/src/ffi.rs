@@ -7,9 +7,10 @@
 //! They are unsafe by definition and should only be used from the safe
 //! modules of this crate, which wrap them in a Rust facade.
 //!
-//! The FFI layer of this crate consists of this file, `cue.rs` and `fx.rs`;
-//! the bindings of the cue bus live in `cue.rs` and the bindings of the DJ
-//! effects live in `fx.rs`, to keep every file readable.
+//! The FFI layer of this crate consists of this file, `cue.rs`, `fx.rs` and
+//! `tempo.rs`; the bindings of the cue bus live in `cue.rs`, the bindings of
+//! the DJ effects in `fx.rs` and the bindings of the key lock in `tempo.rs`,
+//! to keep every file readable.
 //! No other module contains `unsafe`.
 
 #![allow(non_camel_case_types)]
@@ -234,7 +235,8 @@ unsafe impl Sync for crate::Engine {}
 // ---------------------------------------------------------------------------
 // Safe wrappers
 //
-// Every `unsafe` block of this crate lives in this file and in `cue.rs`.
+// Every `unsafe` block of this crate lives in this file, in `cue.rs`,
+// in `fx.rs` and in `tempo.rs`.
 // The wrappers below encapsulate the raw calls so that the other modules stay
 // free of `unsafe` and cannot misuse the C ABI.  Each wrapper mirrors
 // exactly one function of `phairdj_engine.h`; the header holds the

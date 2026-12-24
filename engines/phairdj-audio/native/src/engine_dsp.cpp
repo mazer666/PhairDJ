@@ -117,6 +117,23 @@ PhairdjResult phairdj_engine_set_smoothing_ms(PhairdjEngine* engine, float ms) {
 }
 
 // ---------------------------------------------------------------------------
+// Key lock / master tempo  (DECK-006)
+// ---------------------------------------------------------------------------
+
+PhairdjResult phairdj_engine_set_key_lock(PhairdjEngine* engine,
+                                           uint32_t   deck_index,
+                                           int        enabled) {
+    if (!valid_deck(engine, deck_index)) return PhairdjResult_InvalidArg;
+    engine->decks[deck_index]->set_key_lock(enabled != 0);
+    return PhairdjResult_Ok;
+}
+
+int phairdj_engine_is_key_lock(PhairdjEngine* engine, uint32_t deck_index) {
+    if (!valid_deck(engine, deck_index)) return 0;
+    return engine->decks[deck_index]->is_key_lock() ? 1 : 0;
+}
+
+// ---------------------------------------------------------------------------
 // DJ effects: stereo echo and Schroeder reverb
 // ---------------------------------------------------------------------------
 

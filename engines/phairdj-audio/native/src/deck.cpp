@@ -75,6 +75,8 @@ bool Deck::load(const std::string& path, uint32_t sample_rate) {
     seek_pending_.store(false, std::memory_order_release);
     seek_target_.store(0, std::memory_order_relaxed);
     chain_.configure(sample_rate_, smoothing_ms_);
+    // The time-stretcher holds frames of the previous track.
+    stretcher_.reset();
     // Rings were reset while the callback was quiesced, so keep consumer in sync.
     consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
     release_exclusive();
@@ -134,6 +136,8 @@ bool Deck::load_stems(const std::string& path_main,
     seek_pending_.store(false, std::memory_order_release);
     seek_target_.store(0, std::memory_order_relaxed);
     chain_.configure(sample_rate_, smoothing_ms_);
+    // The time-stretcher holds frames of the previous track.
+    stretcher_.reset();
     consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
     release_exclusive();
 
@@ -260,6 +264,14 @@ uint32_t Deck::mix_into(float* out, uint32_t frames, float* pre_fader_out) noexc
     if (generation != consumer_generation_) {
         for (int i = 0; i < 4; ++i) rings_[i].discard();
         consumer_generation_ = generation;
+        stretcher_.reset();
+    }
+
+    // The key lock was toggled: the time-stretcher holds frames of the
+    // previous mode and has to start over.  The reset happens here, in the
+    // audio callback, so the control thread never touches the stretcher.
+    if (key_lock_reset_pending_.exchange(false, std::memory_order_relaxed)) {
+        stretcher_.reset();
     }
 
     if (!state_.playing.load()) return 0;
@@ -304,6 +316,11 @@ uint32_t Deck::mix_into(float* out, uint32_t frames, float* pre_fader_out) noexc
         // Equaliser, filter and channel fader run on the deck output.
         chain_.process(out, frames_got, pre_fader_out);
         return frames_got;
+    }
+
+    // Key-lock path: the tempo changes, the pitch does not (DECK-006).
+    if (state_.key_lock.load(std::memory_order_relaxed)) {
+        return mix_into_key_locked(out, frames, pre_fader_out);
     }
 
     // Resampling path: consume `pitch * frames` input frames from the ring
@@ -370,6 +387,86 @@ uint32_t Deck::mix_into(float* out, uint32_t frames, float* pre_fader_out) noexc
     return out_frames;
 }
 
+// ---------------------------------------------------------------------------
+// Key lock / master tempo  (DECK-006)
+// ---------------------------------------------------------------------------
+
+uint32_t Deck::mix_into_key_locked(float* out, uint32_t frames,
+                                    float* pre_fader_out) noexcept {
+    // The stretcher works with the current tempo ratio; it reads that many
+    // source frames per output frame and rebuilds them overlap-add, so the
+    // tempo changes while the pitch stays where it was.
+    stretcher_.set_ratio(state_.pitch.load());
+
+    const uint32_t want = std::min(frames, SCRATCH_FRAMES);
+    uint32_t produced = 0;
+
+    while (produced < want) {
+        // Feed the stretcher with the source frames the next grain needs.
+        uint32_t missing = stretcher_.missing_input();
+        while (missing > 0) {
+            const uint32_t pulled = pull_source_frames(missing);
+            if (pulled == 0) break;   // the source buffers hold nothing more
+            missing = stretcher_.missing_input();
+        }
+
+        const uint32_t got = stretcher_.process(stretch_scratch_, want - produced);
+        if (got == 0) break;   // not enough source material for another grain
+
+        for (uint32_t i = 0; i < got * 2; ++i) {
+            out[produced * 2 + i] += stretch_scratch_[i];
+        }
+        produced += got;
+    }
+
+    if (produced == 0) {
+        if (eof_.load()) {
+            // End of the file and nothing left to stretch: the deck stops.
+            state_.playing.store(false);
+        } else if (primed_.load(std::memory_order_relaxed)) {
+            underruns_.fetch_add(1, std::memory_order_relaxed);
+        }
+        return 0;
+    }
+
+    primed_.store(true, std::memory_order_relaxed);
+
+    // Equaliser, filter and channel fader run on the deck output.
+    chain_.process(out, produced, pre_fader_out);
+    return produced;
+}
+
+uint32_t Deck::pull_source_frames(uint32_t wanted) noexcept {
+    if (wanted == 0) return 0;
+
+    // How much material the ring buffers hold.
+    std::size_t available = wanted;
+    for (int i = 0; i < 4; ++i) {
+        if (decoders_[i]) available = std::min(available, rings_[i].read_available() / 2);
+    }
+
+    const uint32_t take = static_cast<uint32_t>(std::min<std::size_t>(
+        available,
+        std::min<std::size_t>(stretcher_.free_input_frames(), SCRATCH_FRAMES)));
+    if (take == 0) return 0;
+
+    // Mix the stems of the taken frames into one stereo stream.
+    std::fill_n(scratch_, take * 2, 0.0f);
+    for (int s = 0; s < 4; ++s) {
+        if (!decoders_[s]) continue;
+        rings_[s].pop(stem_scratch_, take * 2);
+        const float sg = has_stems_.load() ? state_.stem_gain[s].load() : 1.0f;
+        for (uint32_t i = 0; i < take * 2; ++i) {
+            scratch_[i] += stem_scratch_[i] * sg;
+        }
+    }
+
+    const uint32_t pushed = stretcher_.push(scratch_, take);
+    // The position follows the source material that left the buffers.
+    advance_position(pushed);
+    return pushed;
+}
+
 void Deck::advance_position(uint64_t frames) noexcept {
     uint64_t next = position_.load(std::memory_order_relaxed) + frames;
     if (loop_enabled_.load(std::memory_order_relaxed)) {
@@ -407,6 +504,8 @@ void Deck::prefetch_loop() {
             }
             position_.store(target, std::memory_order_relaxed);
             eof_.store(false, std::memory_order_relaxed);
+            // The time-stretcher holds frames of the old position.
+            stretcher_.reset();
             consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
             release_exclusive();
         }

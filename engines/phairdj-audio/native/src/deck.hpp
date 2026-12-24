@@ -25,6 +25,7 @@
 #include "decoder.hpp"
 #include "engine_defaults.hpp"
 #include "ringbuffer.hpp"
+#include "time_stretch.hpp"
 
 #include <atomic>
 #include <condition_variable>
@@ -46,6 +47,7 @@ constexpr std::size_t DECK_RING_CAP = 1 << 18;  // 262 144 floats (~1 MB)
 struct DeckPlayState {
     std::atomic<bool>     playing{false};
     std::atomic<float>    pitch{1.0f};   ///< Playback rate (1.0 = normal).
+    std::atomic<bool>     key_lock{false};  ///< Master tempo (pitch preserved).
 
     // Stem gains: [0]=vocals [1]=drums [2]=bass [3]=other.
     std::atomic<float>    stem_gain[4];
@@ -163,6 +165,28 @@ public:
     }
     void set_playing(bool v)           noexcept { state_.playing.store(v);  }
 
+    // --- key lock / master tempo (DECK-006) -----------------------------
+    //
+    // With the key lock released the deck plays vinyl-style: a pitch change
+    // alters the speed *and* the pitch.  With the key lock engaged the deck
+    // changes the tempo only; the musical key is preserved by the
+    // time-stretcher.
+
+    /** Engage or release the key lock (master tempo) of the deck. */
+    void set_key_lock(bool v) noexcept {
+        const bool previous = state_.key_lock.load(std::memory_order_relaxed);
+        state_.key_lock.store(v, std::memory_order_relaxed);
+        // The time-stretcher holds frames of the old mode; it has to start
+        // over.  The audio callback performs the reset, so no shared state
+        // is touched from the control thread.
+        if (previous != v) key_lock_reset_pending_.store(true, std::memory_order_relaxed);
+    }
+
+    /** True while the key lock is engaged. */
+    bool is_key_lock() const noexcept {
+        return state_.key_lock.load(std::memory_order_relaxed);
+    }
+
     // --- equaliser and filter (MIXER-001, MIXER-002) -------------------
 
     void set_eq_gain(int band, float linear_gain) noexcept {
@@ -219,6 +243,25 @@ public:
      * Realtime-safe: no allocation, no locks, no I/O.
      */
     uint32_t mix_into(float* out, uint32_t frames, float* pre_fader_out = nullptr) noexcept;
+
+    /**
+     * Mix `frames` frames with the key lock engaged.
+     *
+     * The deck reads `tempo_ratio` times more source frames than it emits
+     * and rebuilds them with the time-stretcher, so the tempo changes and
+     * the pitch does not.
+     */
+    uint32_t mix_into_key_locked(float* out, uint32_t frames,
+                                 float* pre_fader_out = nullptr) noexcept;
+
+    /**
+     * Take `wanted` source frames out of the ring buffers and hand them to
+     * the time-stretcher.
+     *
+     * Returns the number of frames that were taken; it is smaller than
+     * `wanted` when the buffers hold less material.
+     */
+    uint32_t pull_source_frames(uint32_t wanted) noexcept;
 
     bool is_playing()  const noexcept { return state_.playing.load(); }
     bool is_loaded()   const noexcept { return loaded_.load();        }
@@ -302,6 +345,7 @@ private:
 
     DeckPlayState  state_;
     DeckChain      chain_;
+    TimeStretch    stretcher_;   ///< Key-lock time-stretcher (DECK-006).
     std::unique_ptr<Decoder>  decoders_[4];
     RingBuffer<float, DECK_RING_CAP> rings_[4];
 
@@ -336,6 +380,11 @@ private:
     // Small mix scratch buffer (no alloc in callback).
     float scratch_[SCRATCH_FRAMES * 2]{};
     float stem_scratch_[SCRATCH_FRAMES * 2]{};
+    float stretch_scratch_[SCRATCH_FRAMES * 2]{};
+
+    // Set when the key lock was toggled; the audio callback resets the
+    // time-stretcher, so the control thread never touches its state.
+    std::atomic<bool>         key_lock_reset_pending_{false};
 };
 
 } // namespace phairdj

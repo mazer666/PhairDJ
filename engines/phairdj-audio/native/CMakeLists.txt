@@ -46,6 +46,7 @@ add_library(phairdj_audio SHARED
     src/mixer.cpp
     src/portaudio_backend.cpp
     src/portaudio_runtime.cpp
+    src/time_stretch.cpp
     src/bpm.cpp
 )
 
@@ -97,6 +98,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/fx_test.cpp
       tests/deck_concurrency_test.cpp
       tests/portaudio_lifecycle_test.cpp
+      tests/key_lock_test.cpp
   )
 
   target_include_directories(phairdj_audio_tests PRIVATE

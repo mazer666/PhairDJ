@@ -15,8 +15,8 @@
 //!
 //! This module holds the C bindings of the effects and the safe facade on top
 //! of them.  It is the third part of the FFI layer of this crate; like
-//! `ffi.rs` and `cue.rs` it contains `unsafe` blocks, and no other module
-//! does.
+//! `ffi.rs`, `cue.rs` and `tempo.rs` it contains `unsafe` blocks, and no
+//! other module does.
 
 use crate::ffi::PhairdjEngine;
 use crate::types::{self, Result};
