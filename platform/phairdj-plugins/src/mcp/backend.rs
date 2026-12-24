@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! backend.rs — the interface the host implements for the MCP bridge.
+//!
+//! Requirements: PLUG-007 (curated tool set), SEC-005 (agent access is
+//! explicit, bounded and audited).
+//!
+//! The bridge owns the policy, the rate limit and the audit log; the
+//! application owns the library and the audio engine.  The two meet at
+//! this trait: the bridge has already checked the permission, the rate
+//! limit and the arguments when a method is called, so an implementation
+//! only performs the action and reports the result.
+//!
+//! The implementation lives in the application shell, because the shell
+//! owns the engine instance and the open library — the bridge never opens
+//! a second audio device or a second database.
+
+use serde_json::Value;
+
+use crate::mcp::arguments::{
+    GetDeckStateArguments, ListMacrosArguments, LoadTrackArguments, SearchLibraryArguments,
+    SetTempoRatioArguments, TriggerCueArguments,
+};
+use crate::mcp::McpError;
+
+/// The actions behind the curated tool set.
+///
+/// Every method is called only after the bridge has accepted the call: the
+/// tool is part of the curated set, the policy grants the scope of the
+/// tool, the client stayed inside the rate limit and the arguments have
+/// been parsed into their typed form.
+pub trait McpBackend: Send + Sync {
+    /// Search the library (`search_library`).
+    fn search_library(&self, arguments: &SearchLibraryArguments) -> Result<Value, McpError>;
+
+    /// Read the state of a deck (`get_deck_state`).
+    fn get_deck_state(&self, arguments: &GetDeckStateArguments) -> Result<Value, McpError>;
+
+    /// Load a track onto a deck (`load_track`).
+    fn load_track(&self, arguments: &LoadTrackArguments) -> Result<Value, McpError>;
+
+    /// Change the playback speed of a deck (`set_tempo_ratio`).
+    fn set_tempo_ratio(&self, arguments: &SetTempoRatioArguments) -> Result<Value, McpError>;
+
+    /// Trigger a cue of a deck (`trigger_cue`).
+    fn trigger_cue(&self, arguments: &TriggerCueArguments) -> Result<Value, McpError>;
+
+    /// List the macros of the user (`list_macros`).
+    fn list_macros(&self, arguments: &ListMacrosArguments) -> Result<Value, McpError>;
+}

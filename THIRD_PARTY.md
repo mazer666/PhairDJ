@@ -59,7 +59,7 @@ The machine-enforced part of these rules is `deny.toml` plus the CI jobs
 | `cosmic-text` | `iced` *(transitive)* | Text shaping and layout | MIT OR Apache-2.0 | 0.12.1 |
 | `rusqlite` | `core/phairdj-library` | The local library database (bundled SQLite) | MIT | 0.44.0 |
 | `serde` | every crate of the workspace | Serialisation of settings, library rows and macros | MIT OR Apache-2.0 | 1.0.230 |
-| `serde_json` | `core/phairdj-core`, `core/phairdj-macros`, `core/phairdj-library` *(declared, not used yet)*, `formats/phairdj-lyrics` | The JSON documents of the settings, of the macro store and of the lyrics cache | MIT OR Apache-2.0 | 1.0.157 |
+| `serde_json` | `core/phairdj-core`, `core/phairdj-macros`, `core/phairdj-library` *(declared, not used yet)*, `formats/phairdj-lyrics`, `platform/phairdj-plugins` | The JSON documents of the settings, of the macro store, of the lyrics cache and of the MCP bridge | MIT OR Apache-2.0 | 1.0.157 |
 | `toml` | `core/phairdj-core` | Reading `config/defaults.toml` and the user settings | MIT OR Apache-2.0 | 0.8.23 |
 | `thiserror` | `core/phairdj-core`, `core/phairdj-library`, `core/phairdj-macros`, `engines/phairdj-audio`, `engines/phairdj-stems`, `formats/phairdj-lyrics`, `platform/phairdj-plugins` | Deriving the error types of the project | MIT OR Apache-2.0 | 1.0.69 |
 | `tracing` | every crate of the workspace | Diagnostics to the console | MIT | 0.1.45 |

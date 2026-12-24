@@ -1,3 +1,336 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 mazer666
 //
+//! tools.rs — the curated tool set of the MCP bridge.
+//!
+//! Requirements: PLUG-007 (curated tool set), SEC-005 (agent access is
+//! explicit, bounded and audited).
+//!
+//! The bridge exposes exactly the tools listed in [`McpToolKind::ALL`].
+//! Nothing else is reachable: a call to a name that is not in the list is
+//! refused and written into the audit log (SEC-005 criterion 2).
+//!
+//! Every tool declares the [`PermissionScope`] it needs.  A [`McpPolicy`]
+//! grants scopes and enables tools; a call is allowed only when the tool is
+//! enabled *and* a granted scope covers the scope of the tool.  The default
+//! policy grants nothing, so an unconfigured bridge refuses every call —
+//! the bridge stays inert until the user activates it (SEC-005
+//! criterion 1).
+
+use std::collections::BTreeSet;
+
+/// A permission the agent needs in order to call a tool.
+///
+/// The scopes form a ladder: a stronger scope covers the weaker ones.
+/// `TransportControl` therefore also covers `LibraryRead` and `ReadOnly`,
+/// because a caller that may move the decks may also look at them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum PermissionScope {
+    /// Reading the state of the decks and the macro list.
+    ReadOnly,
+    /// Reading the library (search, metadata).
+    LibraryRead,
+    /// Changing what the decks do (loading, tempo, cue).
+    TransportControl,
+}
+
+impl PermissionScope {
+    /// Every scope, from the weakest to the strongest.
+    pub const ALL: [PermissionScope; 3] = [
+        PermissionScope::ReadOnly,
+        PermissionScope::LibraryRead,
+        PermissionScope::TransportControl,
+    ];
+
+    /// The stable name of the scope, as it appears in the audit log.
+    pub fn name(self) -> &'static str {
+        match self {
+            PermissionScope::ReadOnly => "read_only",
+            PermissionScope::LibraryRead => "library_read",
+            PermissionScope::TransportControl => "transport_control",
+        }
+    }
+
+    /// The scope with this name, if it exists.
+    pub fn from_name(name: &str) -> Option<Self> {
+        PermissionScope::ALL
+            .into_iter()
+            .find(|scope| scope.name() == name)
+    }
+
+    /// The height of the scope in the permission ladder.
+    ///
+    /// `ReadOnly` is 0, `LibraryRead` is 1, `TransportControl` is 2.
+    pub fn rank(self) -> u8 {
+        match self {
+            PermissionScope::ReadOnly => 0,
+            PermissionScope::LibraryRead => 1,
+            PermissionScope::TransportControl => 2,
+        }
+    }
+
+    /// True when a grant of this scope covers `other`.
+    pub fn implies(self, other: PermissionScope) -> bool {
+        self.rank() >= other.rank()
+    }
+}
+
+/// One tool of the curated set.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum McpToolKind {
+    /// Search the library for tracks.
+    SearchLibrary,
+    /// Read the state of a deck.
+    GetDeckState,
+    /// Load a track onto a deck.
+    LoadTrack,
+    /// Set the tempo ratio of a deck.
+    SetTempoRatio,
+    /// Trigger a hot cue or the play command of a deck.
+    TriggerCue,
+    /// List the macros of the user.
+    ListMacros,
+}
+
+impl McpToolKind {
+    /// Every tool of the curated set, in a stable order.
+    pub const ALL: [McpToolKind; 6] = [
+        McpToolKind::SearchLibrary,
+        McpToolKind::GetDeckState,
+        McpToolKind::LoadTrack,
+        McpToolKind::SetTempoRatio,
+        McpToolKind::TriggerCue,
+        McpToolKind::ListMacros,
+    ];
+
+    /// The stable name of the tool, as the agent sees it.
+    pub fn name(self) -> &'static str {
+        match self {
+            McpToolKind::SearchLibrary => "search_library",
+            McpToolKind::GetDeckState => "get_deck_state",
+            McpToolKind::LoadTrack => "load_track",
+            McpToolKind::SetTempoRatio => "set_tempo_ratio",
+            McpToolKind::TriggerCue => "trigger_cue",
+            McpToolKind::ListMacros => "list_macros",
+        }
+    }
+
+    /// The tool with this name, if it is part of the curated set.
+    pub fn from_name(name: &str) -> Option<Self> {
+        McpToolKind::ALL
+            .into_iter()
+            .find(|tool| tool.name() == name)
+    }
+
+    /// The permission the tool needs.
+    pub fn scope(self) -> PermissionScope {
+        match self {
+            McpToolKind::SearchLibrary => PermissionScope::LibraryRead,
+            McpToolKind::GetDeckState => PermissionScope::ReadOnly,
+            McpToolKind::LoadTrack => PermissionScope::TransportControl,
+            McpToolKind::SetTempoRatio => PermissionScope::TransportControl,
+            McpToolKind::TriggerCue => PermissionScope::TransportControl,
+            McpToolKind::ListMacros => PermissionScope::ReadOnly,
+        }
+    }
+
+    /// A one-line description of the tool, shown to the agent.
+    pub fn description(self) -> &'static str {
+        match self {
+            McpToolKind::SearchLibrary => {
+                "Search the library for tracks by title, artist or album."
+            }
+            McpToolKind::GetDeckState => {
+                "Read the playback state of a deck: loaded track, tempo and position."
+            }
+            McpToolKind::LoadTrack => "Load a track of the library onto a deck.",
+            McpToolKind::SetTempoRatio => {
+                "Set the playback speed of a deck (0.5 to 2.0, 1.0 is normal speed)."
+            }
+            McpToolKind::TriggerCue => "Trigger a hot cue of a deck or start its playback.",
+            McpToolKind::ListMacros => "List the macros the user has recorded.",
+        }
+    }
+}
+
+/// What the bridge lets an agent do.
+///
+/// The policy is a default-deny set: it starts empty and refuses every
+/// call.  A tool becomes reachable only when it is enabled *and* the
+/// granted scopes cover the scope of the tool.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct McpPolicy {
+    /// The tools the user has enabled.
+    enabled_tools: BTreeSet<McpToolKind>,
+    /// The scopes the user has granted.
+    granted_scopes: BTreeSet<PermissionScope>,
+}
+
+impl McpPolicy {
+    /// A policy that allows nothing.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// A policy that allows nothing (the default-deny policy).
+    pub fn deny_all() -> Self {
+        Self::default()
+    }
+
+    /// Enable a tool and return the policy.
+    pub fn with_tool(mut self, tool: McpToolKind) -> Self {
+        self.enable(tool);
+        self
+    }
+
+    /// Grant a scope and return the policy.
+    pub fn with_scope(mut self, scope: PermissionScope) -> Self {
+        self.grant(scope);
+        self
+    }
+
+    /// Enable a tool.
+    pub fn enable(&mut self, tool: McpToolKind) -> &mut Self {
+        self.enabled_tools.insert(tool);
+        self
+    }
+
+    /// Grant a scope.
+    pub fn grant(&mut self, scope: PermissionScope) -> &mut Self {
+        self.granted_scopes.insert(scope);
+        self
+    }
+
+    /// True when the tool is enabled, independently of the granted scopes.
+    pub fn is_enabled(&self, tool: McpToolKind) -> bool {
+        self.enabled_tools.contains(&tool)
+    }
+
+    /// True when the scope was granted.
+    pub fn has_scope(&self, scope: PermissionScope) -> bool {
+        self.granted_scopes.contains(&scope)
+    }
+
+    /// True when the tool may be called with the granted scopes.
+    pub fn allows(&self, tool: McpToolKind) -> bool {
+        self.is_enabled(tool)
+            && self
+                .granted_scopes
+                .iter()
+                .any(|granted| granted.implies(tool.scope()))
+    }
+
+    /// The enabled tools, in a stable order.
+    pub fn enabled_tools(&self) -> Vec<McpToolKind> {
+        self.enabled_tools.iter().copied().collect()
+    }
+
+    /// The granted scopes, from the weakest to the strongest.
+    pub fn granted_scopes(&self) -> Vec<PermissionScope> {
+        self.granted_scopes.iter().copied().collect()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Tests
+// ---------------------------------------------------------------------------
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mcp::McpError;
+
+    #[test]
+    fn the_default_policy_refuses_every_tool() {
+        let policy = McpPolicy::default();
+        for tool in McpToolKind::ALL {
+            assert!(!policy.allows(tool));
+            assert!(!policy.is_enabled(tool));
+        }
+    }
+
+    #[test]
+    fn the_tool_names_are_stable() {
+        assert_eq!(McpToolKind::SearchLibrary.name(), "search_library");
+        assert_eq!(McpToolKind::GetDeckState.name(), "get_deck_state");
+        assert_eq!(McpToolKind::LoadTrack.name(), "load_track");
+        assert_eq!(McpToolKind::SetTempoRatio.name(), "set_tempo_ratio");
+        assert_eq!(McpToolKind::TriggerCue.name(), "trigger_cue");
+        assert_eq!(McpToolKind::ListMacros.name(), "list_macros");
+    }
+
+    #[test]
+    fn every_tool_name_resolves_back_to_its_tool() {
+        for tool in McpToolKind::ALL {
+            assert_eq!(McpToolKind::from_name(tool.name()), Some(tool));
+        }
+    }
+
+    #[test]
+    fn an_unknown_name_resolves_to_nothing() {
+        assert_eq!(McpToolKind::from_name("drop_database"), None);
+        assert_eq!(McpToolKind::from_name(""), None);
+        assert_eq!(McpToolKind::from_name("Search_Library"), None);
+    }
+
+    #[test]
+    fn the_transport_scope_covers_the_weaker_scopes() {
+        assert!(PermissionScope::TransportControl.implies(PermissionScope::ReadOnly));
+        assert!(PermissionScope::TransportControl.implies(PermissionScope::LibraryRead));
+        assert!(PermissionScope::LibraryRead.implies(PermissionScope::ReadOnly));
+        assert!(!PermissionScope::ReadOnly.implies(PermissionScope::LibraryRead));
+        assert!(!PermissionScope::ReadOnly.implies(PermissionScope::TransportControl));
+        assert!(!PermissionScope::LibraryRead.implies(PermissionScope::TransportControl));
+    }
+
+    #[test]
+    fn the_scope_names_round_trip() {
+        for scope in PermissionScope::ALL {
+            assert_eq!(PermissionScope::from_name(scope.name()), Some(scope));
+        }
+    }
+
+    #[test]
+    fn a_read_only_grant_does_not_reach_the_transport_tools() {
+        let policy = McpPolicy::new()
+            .with_scope(PermissionScope::ReadOnly)
+            .with_tool(McpToolKind::GetDeckState)
+            .with_tool(McpToolKind::ListMacros)
+            .with_tool(McpToolKind::SetTempoRatio);
+
+        assert!(policy.allows(McpToolKind::GetDeckState));
+        assert!(policy.allows(McpToolKind::ListMacros));
+        assert!(!policy.allows(McpToolKind::SetTempoRatio));
+        assert!(!policy.allows(McpToolKind::SearchLibrary));
+    }
+
+    #[test]
+    fn a_granted_scope_alone_does_not_enable_a_tool() {
+        let policy = McpPolicy::new().with_scope(PermissionScope::TransportControl);
+        assert!(!policy.allows(McpToolKind::LoadTrack));
+        assert!(policy.has_scope(PermissionScope::TransportControl));
+    }
+
+    #[test]
+    fn an_enabled_tool_without_a_scope_is_refused() {
+        let policy = McpPolicy::new().with_tool(McpToolKind::ListMacros);
+        assert!(!policy.allows(McpToolKind::ListMacros));
+    }
+
+    #[test]
+    fn the_library_scope_reaches_the_search_but_not_the_transport_tools() {
+        let policy = McpPolicy::new()
+            .with_scope(PermissionScope::LibraryRead)
+            .with_tool(McpToolKind::SearchLibrary);
+        assert!(policy.allows(McpToolKind::SearchLibrary));
+        assert!(!policy.allows(McpToolKind::LoadTrack));
+    }
+
+    #[test]
+    fn the_error_type_is_named_for_every_refusal() {
+        let error = McpError::UnknownTool {
+            name: "drop_database".into(),
+        };
+        assert_eq!(error.code(), "unknown_tool");
+    }
+}
