@@ -16,7 +16,7 @@
 
 use std::path::Path;
 
-use phairdj_audio::{analyse_file, BridgeError, Engine, EngineConfig};
+use phairdj_audio::{analyse_file, analyse_file_key, BridgeError, Engine, EngineConfig};
 
 /// Write a 16-bit PCM stereo WAV file with a click track at `bpm`.
 fn write_click_wav(path: &Path, bpm: f32, seconds: f32, sample_rate: u32) {
@@ -37,7 +37,12 @@ fn write_click_wav(path: &Path, bpm: f32, seconds: f32, sample_rate: u32) {
         position += beat_frames;
     }
 
-    let mut data = Vec::with_capacity(frames as usize * 4);
+    write_stereo_wav(path, &mono, sample_rate);
+}
+
+/// Write a 16-bit PCM stereo WAV file from a mono signal.
+fn write_stereo_wav(path: &Path, mono: &[f32], sample_rate: u32) {
+    let mut data = Vec::with_capacity(mono.len() * 4);
     for sample in mono {
         let value = (sample.clamp(-1.0, 1.0) * 32767.0).round() as i16;
         data.extend_from_slice(&value.to_le_bytes());
@@ -60,7 +65,33 @@ fn write_click_wav(path: &Path, bpm: f32, seconds: f32, sample_rate: u32) {
     wav.extend_from_slice(&(data.len() as u32).to_le_bytes());
     wav.extend_from_slice(&data);
 
-    std::fs::write(path, wav).expect("the click track must be writable");
+    std::fs::write(path, wav).expect("the audio file must be writable");
+}
+
+/// Frequency of a MIDI note.
+fn midi_to_frequency(midi: f64) -> f64 {
+    440.0 * 2.0f64.powf((midi - 69.0) / 12.0)
+}
+
+/// Write a WAV file with a triad of sine tones at the given MIDI notes.
+///
+/// The tones have equal amplitudes, so that they weigh the same in the chroma
+/// profile of the estimator.
+fn write_chord_wav(path: &Path, midi_notes: &[f64], seconds: f32, sample_rate: u32) {
+    let frames = (seconds * sample_rate as f32) as usize;
+    let mut mono = vec![0.0f32; frames];
+
+    const AMPLITUDE: f32 = 0.25;
+    for &midi in midi_notes {
+        let frequency = midi_to_frequency(midi);
+        for (index, sample) in mono.iter_mut().enumerate() {
+            let phase =
+                2.0 * std::f64::consts::PI * frequency * index as f64 / f64::from(sample_rate);
+            *sample += (AMPLITUDE as f64 * phase.sin()) as f32;
+        }
+    }
+
+    write_stereo_wav(path, &mono, sample_rate);
 }
 
 /// Create a temporary directory with a click track inside.
@@ -147,4 +178,71 @@ fn the_engine_method_returns_the_same_analysis_as_the_free_function() {
     let from_function = analyse_file(&track).expect("the analysis must succeed");
 
     assert_eq!(from_engine, from_function);
+}
+
+// ---------------------------------------------------------------------------
+// Musical key detection  (BPM-005)
+// ---------------------------------------------------------------------------
+
+/// Create a temporary directory with a triad inside.
+fn chord_track(dir: &Path, name: &str, midi_notes: &[f64]) -> std::path::PathBuf {
+    let path = dir.join(name);
+    write_chord_wav(&path, midi_notes, 12.0, 44_100);
+    path
+}
+
+#[test]
+fn the_key_of_a_c_major_chord_is_c() {
+    let dir = tempfile::tempdir().expect("a temporary directory must be creatable");
+    // C4, E4, G4
+    let track = chord_track(dir.path(), "c_major.wav", &[60.0, 64.0, 67.0]);
+
+    let key = analyse_file_key(&track).expect("the key analysis must succeed");
+
+    assert_eq!(key, "C");
+}
+
+#[test]
+fn the_key_of_an_a_minor_chord_is_am() {
+    let dir = tempfile::tempdir().expect("a temporary directory must be creatable");
+    // A3, C4, E4
+    let track = chord_track(dir.path(), "a_minor.wav", &[57.0, 60.0, 64.0]);
+
+    let key = analyse_file_key(&track).expect("the key analysis must succeed");
+
+    assert_eq!(key, "Am");
+}
+
+#[test]
+fn the_key_analysis_is_deterministic_in_two_consecutive_runs() {
+    let dir = tempfile::tempdir().expect("a temporary directory must be creatable");
+    let track = chord_track(dir.path(), "deterministic.wav", &[57.0, 60.0, 64.0]);
+
+    let first = analyse_file_key(&track).expect("the key analysis must succeed");
+    let second = analyse_file_key(&track).expect("the key analysis must succeed");
+
+    assert_eq!(first, second);
+}
+
+#[test]
+fn a_missing_file_is_reported_as_an_io_error_by_the_key_analysis() {
+    let dir = tempfile::tempdir().expect("a temporary directory must be creatable");
+    let missing = dir.path().join("does_not_exist.wav");
+
+    assert!(matches!(analyse_file_key(&missing), Err(BridgeError::Io)));
+}
+
+#[test]
+fn the_engine_method_returns_the_same_key_as_the_free_function() {
+    let dir = tempfile::tempdir().expect("a temporary directory must be creatable");
+    let track = chord_track(dir.path(), "engine_key.wav", &[60.0, 64.0, 67.0]);
+
+    let engine = Engine::new(EngineConfig::default()).expect("engine creation must succeed");
+    let from_engine = engine
+        .analyse_file_key(&track)
+        .expect("the key analysis must succeed");
+    let from_function = analyse_file_key(&track).expect("the key analysis must succeed");
+
+    assert_eq!(from_engine, from_function);
+    assert_eq!(from_engine, "C");
 }

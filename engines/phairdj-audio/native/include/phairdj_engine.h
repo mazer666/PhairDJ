@@ -509,6 +509,18 @@ PhairdjResult phairdj_engine_analyse_file(const char* file_path,
                                            uint64_t*  out_total_frames,
                                            int*       out_reliable);
 
+/**
+ * Analyse an audio file offline: estimate its musical key.
+ *
+ * Writes the key name ("C", "F#m", …) NUL-terminated into `key_buf`; `buf_len`
+ * must hold at least 4 bytes.  Returns PhairdjResult_InvalidArg for a null
+ * pointer and for a too small buffer, PhairdjResult_Io when the file cannot be
+ * opened or decoded.  Blocking call — run it from a worker thread.
+ */
+PhairdjResult phairdj_engine_analyse_file_key(const char* file_path,
+                                               char*      key_buf,
+                                               uint32_t   buf_len);
+
 /* -------------------------------------------------------------------------
    Tempo control  (vinyl-style: changes speed and pitch together)
 ------------------------------------------------------------------------- */

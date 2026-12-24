@@ -192,6 +192,11 @@ extern "C" {
         out_total_frames: *mut u64,
         out_reliable: *mut c_int,
     ) -> PhairdjResult;
+    pub fn phairdj_engine_analyse_file_key(
+        file_path: *const c_char,
+        key_buf: *mut c_char,
+        buf_len: u32,
+    ) -> PhairdjResult;
 
     // Tempo control
     pub fn phairdj_engine_set_tempo_ratio(
@@ -590,6 +595,31 @@ pub(crate) fn analyse_file(path: &std::ffi::CStr) -> Result<TrackAnalysis, Phair
             total_frames: frames,
             reliable: reliable != 0,
         }),
+        other => Err(other),
+    }
+}
+
+/// Size of the buffer the key analysis writes into (the longest key name is
+/// three characters, the terminator makes four).
+const KEY_BUFFER_LEN: u32 = 16;
+
+/// Analyse a file offline and return the name of its musical key.
+pub(crate) fn analyse_file_key(path: &std::ffi::CStr) -> Result<String, PhairdjResult> {
+    let mut buffer = [0u8; KEY_BUFFER_LEN as usize];
+    // SAFETY: the path is a valid C string for the duration of the call and
+    // the buffer is alive and writable for the whole call.
+    let result = unsafe {
+        phairdj_engine_analyse_file_key(
+            path.as_ptr(),
+            buffer.as_mut_ptr().cast::<c_char>(),
+            KEY_BUFFER_LEN,
+        )
+    };
+    match result {
+        PhairdjResult::Ok => {
+            let text = String::from_utf8_lossy(&buffer);
+            Ok(text.trim_end_matches('\0').to_string())
+        }
         other => Err(other),
     }
 }

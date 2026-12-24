@@ -49,7 +49,7 @@ use std::sync::Mutex;
 
 use tracing::{debug, warn};
 
-pub use analysis::analyse_file;
+pub use analysis::{analyse_file, analyse_file_key};
 pub use devices::list_output_devices;
 pub use types::{
     BridgeError, EngineConfig, EqBand, Result, StemWaveformPeaks, StereoLevels, TrackAnalysis,

@@ -15,9 +15,12 @@
 
 #include "engine_defaults.hpp"
 #include "engine_internal.hpp"
+#include "key_detect.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <string>
 #include <vector>
 
 namespace {
@@ -42,6 +45,57 @@ constexpr uint32_t ANALYSIS_WINDOW_SECONDS = 60;
 
 /** Number of frames read per decoder call during the analysis. */
 constexpr uint32_t ANALYSIS_CHUNK_FRAMES = 4096;
+
+/**
+ * Size of the buffer the key analysis needs.
+ *
+ * The longest key name is three characters ("F#m"); the terminator makes four.
+ */
+constexpr uint32_t KEY_BUFFER_SIZE = 4;
+
+/**
+ * Decode the analysis window of a file into interleaved stereo PCM.
+ *
+ * The file is decoded at its native sample rate, so that the estimates do not
+ * depend on the sample rate of the engine.  Only the window the detectors
+ * work on is decoded; the frame count of the whole file is reported
+ * separately.
+ *
+ * Returns false when the file cannot be opened or holds no audio.
+ */
+bool decode_analysis_window(const char*      file_path,
+                             std::vector<float>& samples,
+                             uint32_t&     sample_rate,
+                             uint64_t&     total_frames) {
+    auto decoder = phairdj::Decoder::open(std::string(file_path), 0);
+    if (!decoder) return false;
+
+    sample_rate = decoder->info().sample_rate;
+    total_frames = decoder->info().total_frames;
+    if (sample_rate == 0 || total_frames == 0) return false;
+
+    const uint64_t window_frames = std::min<uint64_t>(
+        total_frames,
+        static_cast<uint64_t>(sample_rate) * ANALYSIS_WINDOW_SECONDS);
+
+    samples.reserve(static_cast<std::size_t>(window_frames) * 2);
+    std::vector<float> chunk(ANALYSIS_CHUNK_FRAMES * 2);
+
+    uint64_t frames_done = 0;
+    while (frames_done < window_frames) {
+        const uint32_t wanted = static_cast<uint32_t>(
+            std::min<uint64_t>(ANALYSIS_CHUNK_FRAMES, window_frames - frames_done));
+        uint32_t got = 0;
+        const auto res = decoder->read_frames(chunk.data(), wanted, got);
+        if (got == 0) break;
+        samples.insert(samples.end(), chunk.begin(),
+                       chunk.begin() + static_cast<std::size_t>(got) * 2);
+        frames_done += got;
+        if (res != phairdj::DecodeResult::Ok) break;
+    }
+
+    return frames_done > 0;
+}
 
 } // namespace
 
@@ -348,47 +402,42 @@ PhairdjResult phairdj_engine_analyse_file(const char* file_path,
         return PhairdjResult_InvalidArg;
     }
 
-    // Target rate 0: decode at the native sample rate of the file, so that
-    // the tempo estimate does not depend on the sample rate of the engine.
-    auto decoder = phairdj::Decoder::open(std::string(file_path), 0);
-    if (!decoder) return PhairdjResult_Io;
-
-    const uint32_t sample_rate = decoder->info().sample_rate;
-    const uint64_t total_frames = decoder->info().total_frames;
-    if (sample_rate == 0 || total_frames == 0) return PhairdjResult_Io;
-
-    // Decode the window the tempo detector works on.  The frame count of the
-    // whole file is reported separately.
-    const uint64_t window_frames = std::min<uint64_t>(
-        total_frames,
-        static_cast<uint64_t>(sample_rate) * ANALYSIS_WINDOW_SECONDS);
-
     std::vector<float> samples;
-    samples.reserve(static_cast<std::size_t>(window_frames) * 2);
-    std::vector<float> chunk(ANALYSIS_CHUNK_FRAMES * 2);
-
-    uint64_t frames_done = 0;
-    while (frames_done < window_frames) {
-        const uint32_t wanted = static_cast<uint32_t>(
-            std::min<uint64_t>(ANALYSIS_CHUNK_FRAMES, window_frames - frames_done));
-        uint32_t got = 0;
-        const auto res = decoder->read_frames(chunk.data(), wanted, got);
-        if (got == 0) break;
-        samples.insert(samples.end(), chunk.begin(),
-                       chunk.begin() + static_cast<std::size_t>(got) * 2);
-        frames_done += got;
-        if (res != phairdj::DecodeResult::Ok) break;
+    uint32_t sample_rate = 0;
+    uint64_t total_frames = 0;
+    if (!decode_analysis_window(file_path, samples, sample_rate, total_frames)) {
+        return PhairdjResult_Io;
     }
 
-    if (frames_done == 0) return PhairdjResult_Io;
-
     const phairdj::BeatgridResult grid =
-        phairdj::detect_bpm(samples.data(), frames_done, sample_rate);
+        phairdj::detect_bpm(samples.data(), samples.size() / 2, sample_rate);
 
     *out_bpm              = grid.bpm;
     *out_first_beat_frame = grid.first_beat;
     *out_sample_rate      = sample_rate;
     *out_total_frames     = total_frames;
     *out_reliable         = grid.reliable ? 1 : 0;
+    return PhairdjResult_Ok;
+}
+
+PhairdjResult phairdj_engine_analyse_file_key(const char* file_path,
+                                               char*      key_buf,
+                                               uint32_t   buf_len) {
+    if (!file_path || !key_buf) return PhairdjResult_InvalidArg;
+    if (buf_len < KEY_BUFFER_SIZE) return PhairdjResult_InvalidArg;
+
+    std::vector<float> samples;
+    uint32_t sample_rate = 0;
+    uint64_t total_frames = 0;
+    if (!decode_analysis_window(file_path, samples, sample_rate, total_frames)) {
+        return PhairdjResult_Io;
+    }
+
+    const phairdj::KeyEstimate estimate =
+        phairdj::estimate_key(samples.data(), samples.size() / 2, sample_rate);
+
+    const std::string key = estimate.key;
+    if (key.size() + 1 > buf_len) return PhairdjResult_InvalidArg;
+    std::memcpy(key_buf, key.c_str(), key.size() + 1);
     return PhairdjResult_Ok;
 }

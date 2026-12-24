@@ -48,6 +48,7 @@ add_library(phairdj_audio SHARED
     src/portaudio_runtime.cpp
     src/time_stretch.cpp
     src/bpm.cpp
+    src/key_detect.cpp
 )
 
 target_include_directories(phairdj_audio
@@ -92,6 +93,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/engine_stub_test.cpp
       tests/ringbuffer_test.cpp
       tests/bpm_test.cpp
+      tests/key_detect_test.cpp
       tests/mixer_dsp_test.cpp
       tests/cue_bus_test.cpp
       tests/limiter_test.cpp
