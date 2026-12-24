@@ -120,6 +120,11 @@ pub(super) fn apply_event(state: &mut DjState, channel: &str, value: f32) {
         "fader" => state.set_fader(index, value),
         "trim" => state.set_trim(index, value),
         "filter" => state.set_filter(index, value),
+        "fx" => {
+            if let (Some("echo"), Some("wet")) = (parts.next(), parts.next()) {
+                state.set_fx_echo_wet(index, value);
+            }
+        }
         "eq" => match parts.next() {
             Some("low") => state.set_eq(index, 0, value),
             Some("mid") => state.set_eq(index, 1, value),

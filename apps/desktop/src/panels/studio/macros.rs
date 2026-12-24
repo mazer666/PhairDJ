@@ -21,9 +21,9 @@ use iced::widget::{button, container, row, scrollable, text, text_input};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
-use phairdj_macros::MacroSummary;
+use phairdj_macros::{MacroSummary, TransitionMode};
 
-use crate::dj::{DjMessage, MacroState, DECK_B};
+use crate::dj::{transition_target_deck, DjMessage, MacroState, DECK_B};
 use crate::theme::{self, TOKENS};
 
 /// The width of the bar that shows the progress of a running replay.
@@ -46,6 +46,7 @@ pub fn macro_strip(state: &AppState) -> Element<'_, Message> {
     // running replay always stands at the right edge.
     let body = row![
         title_chip(),
+        transition_modes(state),
         name_field(macros),
         record_button(macros.is_recording()),
         saved_macros(macros.saved_macros(), state.dj.macro_anchor_deck()),
@@ -60,6 +61,41 @@ pub fn macro_strip(state: &AppState) -> Element<'_, Message> {
         .style(theme::card_style())
         .width(Length::Fill)
         .into()
+}
+
+/// The buttons of the built-in transitions (MACRO-005).
+///
+/// The three buttons fire the transitions the DJ reaches for most of
+/// the time: a smooth blend, a bass swap and an echo out.  A click
+/// starts the transition at once; the studio anchors it to the deck
+/// that plays, so the transition runs on the beat of the track.
+fn transition_modes(state: &AppState) -> Element<'_, Message> {
+    let target = transition_target_deck(&state.dj);
+
+    let buttons: Vec<Element<'_, Message>> = [
+        (TransitionMode::SmoothBlend, "BLEND"),
+        (TransitionMode::EqBassSwap, "EQ SWAP"),
+        (TransitionMode::EchoOut, "ECHO OUT"),
+    ]
+    .into_iter()
+    .map(|(mode, label)| {
+        button(text(label).size(9).color(TOKENS.text))
+            .on_press(Message::Dj(DjMessage::StartTransitionMacro {
+                mode,
+                target_deck: target,
+            }))
+            .style(theme::chip_button_style(false))
+            .into()
+    })
+    .collect();
+
+    row![
+        text("1-CLICK").size(9).color(TOKENS.text_subtle),
+        row(buttons).spacing(4).align_y(Alignment::Center),
+    ]
+    .spacing(4)
+    .align_y(Alignment::Center)
+    .into()
 }
 
 /// The field that names the macro that is recorded.

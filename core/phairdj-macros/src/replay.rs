@@ -130,6 +130,21 @@ impl MacroReplay {
         self.poll_bars(bars)
     }
 
+    /// The events that are due after a number of beats.
+    ///
+    /// The beats are the musical position of the deck the macro runs
+    /// on: they come from the playhead of the engine, not from the
+    /// clock of the machine (MACRO-004).  The tempo of the replay is
+    /// not needed for them — the events are given in bars.
+    pub fn poll_beats(&mut self, elapsed_beats: f64) -> Vec<MacroEvent> {
+        if !elapsed_beats.is_finite() {
+            return Vec::new();
+        }
+
+        let bars = (elapsed_beats / crate::config::BEATS_PER_BAR as f64) as f32;
+        self.poll_bars(bars.max(0.0))
+    }
+
     /// Take a channel away from the macro.
     ///
     /// The user moved a control the macro drives: the macro stops driving

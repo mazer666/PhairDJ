@@ -34,6 +34,26 @@ pub const TIME_EPSILON: f32 = 1.0e-6;
 /// The number of beats in a bar of the beatgrid.
 pub const BEATS_PER_BAR: f32 = 4.0;
 
+/// The number of beats the built-in smooth blend lasts (MACRO-005).
+///
+/// Sixteen beats are four bars: a blend that lasts longer is a fade,
+/// a blend that lasts less is a cut.
+pub const BLEND_BEATS: u32 = 16;
+
+/// The number of beats the built-in bass swap lasts (MACRO-005).
+pub const EQ_SWAP_BEATS: u32 = 16;
+
+/// The number of beats the built-in echo out lasts (MACRO-005).
+pub const ECHO_BEATS: u32 = 8;
+
+/// The number of beats the crossfader needs inside the echo out.
+///
+/// The echo of the outgoing deck opens and closes over the whole
+/// length of the transition; the crossfader cuts over in its second
+/// half, so that the echo has already coloured the room when the
+/// crossfader moves.
+pub const ECHO_CROSSFADE_BEATS: u32 = 4;
+
 /// Convert a duration in seconds into a number of bars at a given tempo.
 ///
 /// The conversion is the one the beatgrid uses: a beat lasts 60/bpm

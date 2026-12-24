@@ -138,6 +138,13 @@ impl DjState {
         }
 
         self.apply_fx_echo(deck);
+
+        // The macro engine sees every move of the user: a recording
+        // takes the change, a running macro loses the channel.
+        self.note_macro_control(
+            &phairdj_macros::transition::echo_wet_channel(deck as u8),
+            value,
+        );
     }
 
     /// Set the feedback of the echo of a deck.

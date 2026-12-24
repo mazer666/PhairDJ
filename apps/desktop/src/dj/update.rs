@@ -292,6 +292,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.cancel_armed_macro();
             Task::none()
         }
+        DjMessage::StartTransitionMacro { mode, target_deck } => {
+            state.start_transition_macro(mode, target_deck);
+            Task::none()
+        }
         DjMessage::LoadSample { slot, path } => state.load_sample(slot, path),
         DjMessage::SampleLoaded { request, result } => {
             sampler::apply_sample_loaded(state, request, result);

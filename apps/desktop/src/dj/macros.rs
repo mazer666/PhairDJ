@@ -28,11 +28,12 @@ use std::time::Instant;
 use iced::Task;
 use phairdj_core::TrackId;
 use phairdj_macros::{
-    bars_from_seconds, MacroAnchor, MacroEvent, MacroRecorder, MacroReplay, MacroStore,
-    MacroSummary,
+    bars_from_seconds, Macro, MacroAnchor, MacroEvent, MacroRecorder, MacroReplay, MacroStore,
+    MacroSummary, SampleClock,
 };
 
 use super::macro_controls::deck_of;
+use super::macro_transition::ReplayAnchor;
 use super::{DjMessage, DjState};
 
 // ---------------------------------------------------------------------------
@@ -62,6 +63,18 @@ pub struct MacroState {
     saved_macros: Vec<MacroSummary>,
     /// The seconds the running replay has been going.
     replay_elapsed_seconds: f32,
+    /// The bars the running replay has come to.
+    ///
+    /// The number comes from the clock of the deck the replay is
+    /// anchored to; it is the musical position of the replay and not
+    /// the length of the tick (MACRO-004).
+    replay_elapsed_bars: f32,
+    /// The deck the running replay is anchored to.
+    ///
+    /// The anchor names the deck whose playhead carries the replay and
+    /// the frame the replay started at.  Without an anchor the replay
+    /// follows the wall clock of the machine.
+    replay_anchor: Option<ReplayAnchor>,
     /// True while the events of a macro are applied to the studio.
     ///
     /// The flag keeps the events of the macro out of the recorder and
@@ -94,6 +107,8 @@ impl MacroState {
             replay: None,
             saved_macros: Vec::new(),
             replay_elapsed_seconds: 0.0,
+            replay_elapsed_bars: 0.0,
+            replay_anchor: None,
             applying: false,
             replay_finished: false,
             recorded_macros: 0,
@@ -150,7 +165,7 @@ impl MacroState {
     ///
     /// The progress is the musical position of the replay divided by
     /// the length of the macro, so the bar of the interface moves with
-    /// the tempo of the deck.
+    /// the tempo of the deck (MACRO-004).
     pub fn replay_progress(&self) -> f32 {
         let Some(replay) = self.replay.as_ref() else {
             return 0.0;
@@ -165,8 +180,7 @@ impl MacroState {
             return 0.0;
         }
 
-        let bars = bars_from_seconds(self.replay_elapsed_seconds, replay.tempo());
-        (bars / duration).clamp(0.0, 1.0)
+        (self.replay_elapsed_bars / duration).clamp(0.0, 1.0)
     }
 
     /// The number of events of the macro that have not been emitted yet.
@@ -349,8 +363,17 @@ impl MacroState {
         Ok(summary)
     }
 
-    /// Start the replay of a macro of the store.
-    pub fn begin_replay(&mut self, id: &str, tempo: f32) -> Result<(), String> {
+    /// Start the replay of a macro of the store on the clock of a deck.
+    ///
+    /// The anchor names the deck whose playhead carries the replay and
+    /// the frame the replay starts at (MACRO-004).  Without an anchor
+    /// the replay follows the wall clock of the machine.
+    pub fn begin_replay_anchored(
+        &mut self,
+        id: &str,
+        tempo: f32,
+        anchor: Option<ReplayAnchor>,
+    ) -> Result<(), String> {
         if self.recorder.is_some() {
             return Err("A recording is running; stop it before the replay.".to_string());
         }
@@ -360,10 +383,25 @@ impl MacroState {
             store.load(id).map_err(|error| error.to_string())?
         };
 
-        let replay = MacroReplay::start(&macro_, tempo).map_err(|error| error.to_string())?;
+        self.start_replay_of(&macro_, tempo, anchor)
+    }
+
+    /// Start the replay of a macro the studio built itself.
+    ///
+    /// The built-in transitions do not come from the store of the user;
+    /// they are built when the DJ presses their button (MACRO-005).
+    pub(super) fn start_replay_of(
+        &mut self,
+        macro_: &Macro,
+        tempo: f32,
+        anchor: Option<ReplayAnchor>,
+    ) -> Result<(), String> {
+        let replay = MacroReplay::start(macro_, tempo).map_err(|error| error.to_string())?;
 
         self.replay = Some(replay);
         self.replay_elapsed_seconds = 0.0;
+        self.replay_elapsed_bars = 0.0;
+        self.replay_anchor = anchor;
         self.replay_finished = false;
         self.last_tick = Instant::now();
         Ok(())
@@ -373,7 +411,14 @@ impl MacroState {
     pub fn end_replay(&mut self) {
         self.replay = None;
         self.replay_elapsed_seconds = 0.0;
+        self.replay_elapsed_bars = 0.0;
+        self.replay_anchor = None;
         self.replay_finished = false;
+    }
+
+    /// The deck the running replay is anchored to.
+    pub fn replay_anchor(&self) -> Option<ReplayAnchor> {
+        self.replay_anchor
     }
 
     /// Remove a macro from the store.
@@ -392,24 +437,52 @@ impl MacroState {
 
     /// The events of the running replay that are due.
     ///
-    /// The seconds of the tick are added to the time the replay has
-    /// been going, so the events keep their musical position (MACRO-003).
-    pub fn poll_due(&mut self, delta_seconds: f32) -> Vec<MacroEvent> {
+    /// The musical position of the replay comes from the clock of the
+    /// deck it is anchored to, so that a late tick or a busy machine
+    /// cannot move a macro off the beat (MACRO-004).  Only when the
+    /// deck does not play any more does the replay fall back to the
+    /// wall clock of the machine.
+    pub fn poll_due(&mut self, delta_seconds: f32, clock: Option<SampleClock>) -> Vec<MacroEvent> {
         if self.replay.is_none() {
             return Vec::new();
         }
 
+        // The wall clock runs in every case: it is the fallback when
+        // the deck of the anchor stops playing.
         self.replay_elapsed_seconds += delta_seconds.max(0.0);
+
+        let elapsed_bars = match (self.replay_anchor, clock) {
+            (Some(anchor), Some(clock)) => {
+                // The tempo of the deck is the tempo of the replay: the
+                // events keep their musical position when the DJ moves
+                // the pitch fader.
+                if let Some(replay) = self.replay.as_mut() {
+                    let _ = replay.set_tempo(clock.bpm);
+                }
+                clock.bars_elapsed(anchor.frame).max(0.0) as f32
+            }
+            _ => bars_from_seconds(self.replay_elapsed_seconds, self.replay_tempo()),
+        };
+
+        self.replay_elapsed_bars = elapsed_bars;
 
         let Some(replay) = self.replay.as_mut() else {
             return Vec::new();
         };
 
-        let due = replay.poll_seconds(self.replay_elapsed_seconds);
+        let due = replay.poll_bars(elapsed_bars);
         if replay.is_finished() {
             self.replay_finished = true;
         }
         due
+    }
+
+    /// The tempo of the running replay.
+    fn replay_tempo(&self) -> f32 {
+        self.replay
+            .as_ref()
+            .map(MacroReplay::tempo)
+            .unwrap_or(120.0)
     }
 
     /// The event of the user on a channel the macro drives.

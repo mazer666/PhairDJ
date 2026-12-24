@@ -13,24 +13,36 @@
 //!   - MACRO-001 — recording of control events
 //!   - MACRO-002 — macro storage format
 //!   - MACRO-003 — beat-relative anchoring
+//!   - MACRO-004 — the replay follows the clock of the deck
+//!   - MACRO-005 — the built-in transition modes
 //!   - MACRO-007 — live user override
 //!   - MACRO-008 — fidelity and portability
 //!
 //! What this crate deliberately does **not** do: it does not touch the
 //! audio device.  The replay produces the events and their musical
 //! position; the engine schedules them on its own clock (MACRO-004).
+//!
+//! The musical position of a replay can be read from the wall clock of
+//! the machine or from the samples of the engine.  The second way is
+//! the one the studio uses: `clock::beats_elapsed_from_frames` counts
+//! the beats between two positions of a playhead, so that a macro
+//! stays on the beat of the deck even when the tick of the interface
+//! is late or the DJ moves the pitch fader (MACRO-004).
 
 use phairdj_core::types::Deck;
 use phairdj_core::TrackId;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+pub mod clock;
 pub mod config;
 pub mod document;
 pub mod recorder;
 pub mod replay;
 pub mod store;
+pub mod transition;
 
+pub use clock::{beats_elapsed_from_frames, SampleClock};
 pub use config::{
     bars_from_seconds, seconds_from_bars, BEATS_PER_BAR, SCHEMA_VERSION, VALUE_EPSILON,
 };
@@ -38,6 +50,7 @@ pub use document::{parse_macro, render_macro};
 pub use recorder::{MacroRecorder, RecordOutcome};
 pub use replay::MacroReplay;
 pub use store::{MacroStore, MacroSummary};
+pub use transition::{build_transition_macro, TransitionMacro, TransitionMode};
 
 /// The result alias of this crate.
 pub type Result<T> = std::result::Result<T, MacroError>;

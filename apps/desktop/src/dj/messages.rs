@@ -13,6 +13,7 @@ use std::sync::{Arc, Mutex};
 
 use phairdj_audio::{CrossfaderCurve, WaveformPeaks};
 use phairdj_core::TrackId;
+use phairdj_macros::TransitionMode;
 use phairdj_stems::StemPaths;
 
 use crate::analysis::TempoOutcome;
@@ -55,9 +56,9 @@ pub enum DjMessage {
         result: TempoOutcome,
         /// The musical key of the track, when the engine found one.
         ///
-        /// The key is written onto the deck that still holds the track
-        /// and into the library, so that the badge of the Camelot wheel
-        /// and the harmonic filter know it.
+        /// The key is written onto the deck that still holds the track and
+        /// into the library, so that the badge of the Camelot wheel and the
+        /// harmonic filter know it.
         key: Option<String>,
     },
     /// The lyrics of a track were resolved.
@@ -68,31 +69,27 @@ pub enum DjMessage {
         deck: u32,
         /// The track the lyrics belong to.
         ///
-        /// The value is the identifier the lyrics are stored under: the
-        /// identifier of the library, or the one that was derived from the
-        /// content of the file.
+        /// The value is the identifier the lyrics are stored under: the one
+        /// of the library, or the one derived from the content of the file.
         track_id: TrackId,
         /// The file the lyrics were resolved for.
         ///
-        /// A track of the library is named by its identifier; a track that
-        /// was dropped onto a deck is named by the file it lies in, so the
-        /// deck can tell whether it still holds it.
+        /// A track of the library is named by its identifier; a dropped
+        /// track by the file it lies in.
         path: PathBuf,
         /// The result of the resolution.
         result: LyricsOutcome,
     },
     /// The tempo of a deck was halved.
     ///
-    /// The value is stored as a manual beatgrid override and wins over
-    /// the detected tempo (BPM-003).
+    /// The value wins over the detected tempo (BPM-003).
     HalveBpm {
         /// The deck.
         deck: u32,
     },
     /// The tempo of a deck was doubled.
     ///
-    /// The value is stored as a manual beatgrid override and wins over
-    /// the detected tempo (BPM-003).
+    /// The value wins over the detected tempo (BPM-003).
     DoubleBpm {
         /// The deck.
         deck: u32,
@@ -101,8 +98,7 @@ pub enum DjMessage {
     ///
     /// The nudge moves the first beat of the grid by a number of
     /// milliseconds: a positive delta moves the grid later, a negative
-    /// delta moves it earlier.  The shift is stored as a manual
-    /// beatgrid override (BPM-003).
+    /// delta moves it earlier (BPM-003).
     NudgeBeatgrid {
         /// The deck, named by its place in the studio.
         deck: usize,
@@ -483,8 +479,8 @@ pub enum DjMessage {
     ResetCrossfader,
     /// The recording of a transition macro was started.
     ///
-    /// From now on every control change of the user is written into
-    /// the event list of the macro (MACRO-001).
+    /// From now on every control change of the user is written into the
+    /// event list of the macro (MACRO-001).
     StartMacroRecord,
     /// The recording of a transition macro was stopped.
     ///
@@ -492,8 +488,7 @@ pub enum DjMessage {
     StopMacroRecord,
     /// The name of the macro that is recorded was changed.
     ///
-    /// The name the user typed is the name of the macro that is saved;
-    /// without a name the macro keeps the name of the studio.
+    /// Without a name the macro keeps the name of the studio.
     MacroNameChanged(String),
     /// The replay of a macro of the store was started.
     ///
@@ -509,8 +504,7 @@ pub enum DjMessage {
     ///
     /// The message carries the identifier of the macro, the deck the
     /// replay is anchored to and the place where the studio writes the
-    /// outcome of the start.  The agent must know whether the replay
-    /// really began (PLUG-007 criterion 3).
+    /// outcome of the start (PLUG-007 criterion 3).
     StartMacroReplayForAgent {
         /// The identifier of the macro.
         id: String,
@@ -523,13 +517,13 @@ pub enum DjMessage {
     /// The list of the macros of the store was read again.
     ///
     /// The message is sent after a macro was written into the store from
-    /// outside the studio, so that the macro strip of the user shows it.
+    /// outside the studio.
     RefreshMacroList,
     /// A macro of the store was armed on a deck (MACRO-003).
     ///
-    /// The macro waits for the next phrase of the track on the deck —
-    /// for the next downbeat of the beatgrid when the track has no
-    /// phrases — and fires by itself when the playhead reaches it.
+    /// The macro waits for the next phrase of the track on the deck — for
+    /// the next downbeat of the beatgrid when the track has no phrases —
+    /// and fires by itself when the playhead reaches it.
     ArmMacroAtPhrase {
         /// The identifier of the macro.
         id: String,
@@ -540,6 +534,17 @@ pub enum DjMessage {
     ///
     /// The macro stays in the store; only the arming is gone.
     CancelArmedMacro,
+    /// A built-in transition of the studio was fired (MACRO-005).
+    ///
+    /// The message carries the mode of the transition and the deck the
+    /// crossfader moves towards.  The studio builds the macro, anchors it
+    /// to the deck that plays and replays it at once.
+    StartTransitionMacro {
+        /// The mode of the transition.
+        mode: TransitionMode,
+        /// The deck the crossfader moves towards.
+        target_deck: u32,
+    },
     /// A sample is loaded into a pad of the performance sampler.
     ///
     /// The pad is named by its number: 0 = pad 1 … 3 = pad 4.
@@ -551,9 +556,7 @@ pub enum DjMessage {
     },
     /// The worker thread finished loading a sample into a pad.
     ///
-    /// The pad is only filled when it still holds the file of the
-    /// request: a load that arrives after another file was loaded
-    /// changes nothing.
+    /// The pad is only filled when it still holds the file of the request.
     SampleLoaded {
         /// The load the result belongs to.
         request: SampleRequest,
@@ -577,14 +580,12 @@ pub enum DjMessage {
         /// The new linear gain, 0.0 … 2.0.
         gain: f32,
     },
-    /// The loop of a pad of the performance sampler was switched on or
-    /// off.
+    /// The loop of a pad of the performance sampler was switched on or off.
     ToggleSampleLoop {
         /// The pad the loop belongs to.
         slot: u8,
     },
-    /// The choke of a pad of the performance sampler was switched on or
-    /// off.
+    /// The choke of a pad of the performance sampler was switched on or off.
     ToggleSampleChoke {
         /// The pad the choke belongs to.
         slot: u8,
@@ -593,7 +594,6 @@ pub enum DjMessage {
     Tick,
     /// The recording of the master mix was started or stopped.
     ///
-    /// The message is a switch: a running recording is stopped, an
-    /// idle recorder is started (RECORD-001).
+    /// The message is a switch (RECORD-001).
     ToggleRecording,
 }

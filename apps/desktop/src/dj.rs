@@ -45,6 +45,7 @@ pub use loudness::LoudnessMeasurement;
 pub use lyrics::active_line_index;
 pub use macro_arm::ArmedMacro;
 pub use macro_studio::macro_root_in;
+pub use macro_transition::transition_target_deck;
 pub use macros::MacroState;
 pub use messages::DjMessage;
 pub use nudge::BEATGRID_NUDGE_MS;
@@ -503,6 +504,7 @@ mod lyrics;
 mod macro_arm;
 mod macro_controls;
 mod macro_studio;
+mod macro_transition;
 mod macros;
 mod messages;
 mod nudge;
@@ -553,6 +555,8 @@ mod key_tests;
 mod lyrics_tests;
 #[cfg(test)]
 mod macro_arm_tests;
+#[cfg(test)]
+mod macro_transition_tests;
 #[cfg(test)]
 mod macros_tests;
 #[cfg(test)]

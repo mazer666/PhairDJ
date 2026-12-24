@@ -10,7 +10,10 @@
 
 use std::path::{Path, PathBuf};
 
+use phairdj_macros::{SampleClock, TransitionMode};
+
 use super::macro_controls::{anchor_deck, apply_event};
+use super::macro_transition::{transition_outgoing_deck, ReplayAnchor};
 use super::*;
 
 /// The name of the directory the macros live in, inside the data area of
@@ -162,12 +165,130 @@ impl DjState {
             },
         };
 
-        self.macros.begin_replay(id, tempo)?;
+        // The replay is anchored to the deck it starts on, when that
+        // deck plays: the frames of the playhead carry the macro from
+        // then on (MACRO-004).
+        let anchor = self.replay_anchor_for(deck);
+
+        self.macros.begin_replay_anchored(id, tempo, anchor)?;
         self.notice = Some(format!(
             "The macro '{}' is replaying.",
             self.macros.replay_name().unwrap_or_default()
         ));
         Ok(())
+    }
+
+    /// Start a built-in transition of the studio (MACRO-005).
+    ///
+    /// The transition is built by the macro crate, anchored to the deck
+    /// that plays and replayed at once: one click, one transition.
+    pub(super) fn start_transition_macro(&mut self, mode: TransitionMode, target_deck: u32) {
+        if self.macros.is_replaying() {
+            self.notice = Some(MACRO_ALREADY_REPLAYING.to_string());
+            return;
+        }
+
+        let target = if target_deck == DECK_B {
+            DECK_B
+        } else {
+            DECK_A
+        };
+        let outgoing = transition_outgoing_deck(target);
+
+        // The transition follows the deck that plays: the bass that is
+        // taken away and the echo that opens belong to that deck.
+        let anchor_deck = if self.deck(outgoing).playing {
+            Some(outgoing)
+        } else if self.deck(target).playing {
+            Some(target)
+        } else {
+            None
+        };
+
+        let Some(tempo) = anchor_deck
+            .and_then(|deck| self.effective_bpm(deck))
+            .or_else(|| self.known_bpm())
+        else {
+            self.errors.push(MACRO_TEMPO_UNKNOWN.to_string());
+            return;
+        };
+
+        let anchor =
+            anchor_deck.map(|deck| ReplayAnchor::new(deck, self.deck(deck).position_frames));
+
+        match self
+            .macros
+            .begin_transition(mode, target as u8, tempo, anchor)
+        {
+            Ok(()) => {
+                self.notice = Some(format!(
+                    "The transition '{}' runs on deck {}.",
+                    self.macros.replay_name().unwrap_or_default(),
+                    if target == DECK_B { "B" } else { "A" }
+                ));
+            }
+            Err(error) => self.errors.push(error),
+        }
+    }
+
+    /// The anchor of a replay that starts now.
+    ///
+    /// The replay follows the deck it is started on, when that deck
+    /// plays.  A deck that does not play has no playhead to follow,
+    /// and the replay falls back to the clock of the machine.
+    fn replay_anchor_for(&self, deck: Option<u32>) -> Option<ReplayAnchor> {
+        let index = match deck {
+            Some(index) => index,
+            None => anchor_deck(self).map(|(deck, _tempo)| deck)?,
+        };
+
+        let slot = self.deck_at(index as usize)?;
+        if !slot.playing {
+            return None;
+        }
+
+        Some(ReplayAnchor::new(index, slot.position_frames))
+    }
+
+    /// The tempo of a deck, as it sounds: the tempo of the track
+    /// multiplied by the speed it is played at.
+    fn effective_bpm(&self, deck: u32) -> Option<f32> {
+        let slot = self.deck_at(deck as usize)?;
+        if slot.bpm <= 0.0 {
+            return None;
+        }
+        Some(slot.bpm * slot.tempo_ratio)
+    }
+
+    /// The tempo of the first deck that knows one.
+    fn known_bpm(&self) -> Option<f32> {
+        for index in [DECK_A, DECK_B] {
+            if let Some(bpm) = self.effective_bpm(index) {
+                return Some(bpm);
+            }
+        }
+        None
+    }
+
+    /// The clock of the deck the running replay is anchored to.
+    ///
+    /// The clock is the answer of the engine: the position of the
+    /// playhead, the sample rate of the engine and the tempo the deck
+    /// sounds at.  A deck that does not play has no clock, and the
+    /// replay follows the wall clock of the machine instead.
+    fn replay_clock(&self) -> Option<SampleClock> {
+        let anchor = self.macros.replay_anchor()?;
+        let slot = self.deck_at(anchor.deck as usize)?;
+
+        if !slot.playing || slot.bpm <= 0.0 {
+            return None;
+        }
+
+        Some(SampleClock {
+            frames: slot.position_frames,
+            sample_rate: self.sample_rate(),
+            bpm: slot.bpm * slot.tempo_ratio,
+        })
     }
 
     /// Stop the running replay.
@@ -195,7 +316,8 @@ impl DjState {
     /// asked which events are due, and the events are handed to the
     /// very handlers the messages of the interface use.
     pub(super) fn tick_macros(&mut self, delta: f32) {
-        let due = self.macros.poll_due(delta);
+        let clock = self.replay_clock();
+        let due = self.macros.poll_due(delta, clock);
         if due.is_empty() {
             return;
         }
