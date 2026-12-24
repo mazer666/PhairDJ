@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 mazer666
 //
-//! panels/studio/deck/header.rs — the beat counter and the time of a deck.
+//! panels/studio/deck/header.rs — the head of a deck.
 //!
-//! Two readouts stand above the platter of a deck:
+//! Three readouts stand above the platter of a deck:
 //!
+//!   * the name of the deck and the pill that shows which deck has the
+//!     focus.  The pill of the focused deck wears the colour of that
+//!     deck, so the DJ sees at a glance where the next action belongs;
 //!   * the four LEDs of the beat counter.  The LED of the downbeat
 //!     wears the colour of the deck, the LEDs of the other beats wear
 //!     the info colour of the token set.  A deck without a beatgrid
@@ -31,6 +34,61 @@ const LED_SIZE: f32 = 9.0;
 
 /// The width of the time readout.
 const TIME_WIDTH: f32 = 64.0;
+
+/// The width of the pill that shows the focus.
+const FOCUS_WIDTH: f32 = 58.0;
+
+/// The head of a deck: the name of the deck, the focus and the
+/// transport button.
+pub(super) fn deck_header(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
+    let transport = button(
+        text(if deck.playing { "PAUSE" } else { "PLAY" })
+            .size(12)
+            .color(if deck.playing {
+                TOKENS.background
+            } else {
+                accent
+            }),
+    )
+    .on_press(Message::Dj(DjMessage::TogglePlay { deck: index }))
+    .style(theme::toggle_button_style(deck.playing, accent))
+    .width(Length::Fixed(84.0));
+
+    row![
+        container(text(deck.label()).size(12).color(accent))
+            .padding(4)
+            .style(theme::deck_chip_style(accent)),
+        focus_pill(state, index),
+        horizontal_space(),
+        transport,
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// The pill that shows which deck has the focus.
+///
+/// The pill of the deck that has the focus reads "ACTIVE" and wears
+/// the colour of the deck; the pill of the other deck reads "FOCUS"
+/// and stays quiet.  A click on the pill puts the focus on that deck.
+fn focus_pill(state: &AppState, index: u32) -> Element<'_, Message> {
+    let focused = state.dj.focused_deck() == index as usize;
+    let accent = deck_accent(index);
+
+    button(
+        text(if focused { "ACTIVE" } else { "FOCUS" })
+            .size(10)
+            .color(if focused { TOKENS.background } else { accent }),
+    )
+    .on_press(Message::Dj(DjMessage::SetFocusedDeck(index as usize)))
+    .style(theme::toggle_button_style(focused, accent))
+    .width(Length::Fixed(FOCUS_WIDTH))
+    .into()
+}
 
 /// The row with the beat counter, the bar number and the time of a deck.
 pub(super) fn beat_and_time_row(state: &AppState, index: u32) -> Element<'_, Message> {

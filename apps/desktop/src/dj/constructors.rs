@@ -102,6 +102,9 @@ impl DjState {
                 DeckState::with_pitch_range(DECK_A, pitch_range_pct),
                 DeckState::with_pitch_range(DECK_B, pitch_range_pct),
             ],
+            // The focus starts on deck A; the DJ moves it during the
+            // set.
+            focused_deck: super::focus::FOCUS_STARTS_ON_DECK_A,
             // The phrases of a track are read once its beatgrid and
             // its waveform are known (BPM-004).
             phrases: [Vec::new(), Vec::new()],
@@ -183,6 +186,9 @@ impl DjState {
                 DeckState::with_pitch_range(DECK_A, super::types::DEFAULT_PITCH_RANGE_PCT),
                 DeckState::with_pitch_range(DECK_B, super::types::DEFAULT_PITCH_RANGE_PCT),
             ],
+            // The focus starts on deck A; the DJ moves it during the
+            // set.
+            focused_deck: super::focus::FOCUS_STARTS_ON_DECK_A,
             phrases: [Vec::new(), Vec::new()],
             waveform_requests: [super::waveform::new_cell(), super::waveform::new_cell()],
             mixer: MixerState::new(),

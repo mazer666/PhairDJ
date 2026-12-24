@@ -47,6 +47,8 @@ const STATE_WIDTH: f32 = 100.0;
 const LOAD_A_WIDTH: f32 = 34.0;
 /// The width of the button that loads a track onto deck B.
 const LOAD_B_WIDTH: f32 = 34.0;
+/// The width of the button that loads a track onto the focused deck.
+const LOAD_FOCUS_WIDTH: f32 = 40.0;
 /// The width of the button that adds the track to a crate.
 const CRATE_WIDTH: f32 = 58.0;
 /// The width of the column with the buttons of the sampler pads.
@@ -256,7 +258,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
         cell("Analysis".to_string(), STATE_WIDTH, TOKENS.text_muted),
         cell(
             "Deck".to_string(),
-            LOAD_A_WIDTH + LOAD_B_WIDTH + 8.0,
+            LOAD_A_WIDTH + LOAD_B_WIDTH + LOAD_FOCUS_WIDTH + 16.0,
             TOKENS.text_muted
         ),
         cell("Pads".to_string(), PAD_COLUMN_WIDTH, TOKENS.text_muted),
@@ -290,7 +292,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
                 TOKENS.text,
             ),
             badge_cell(track.analysis_state, STATE_WIDTH),
-            load_cell(track),
+            load_cell(track, state.dj.focused_deck()),
             crate::panels::sampler_pads::pad_buttons(&track.path),
             crate_cell(state, track),
         ]
@@ -313,7 +315,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
 }
 
 /// The cell that holds the buttons that load the track onto a deck.
-fn load_cell(track: &Track) -> Element<'static, Message> {
+fn load_cell(track: &Track, focused_deck: usize) -> Element<'static, Message> {
     let loaded = LoadedTrack {
         path: PathBuf::from(track.path.clone()),
         title: model::track_title(track),
@@ -340,14 +342,38 @@ fn load_cell(track: &Track) -> Element<'static, Message> {
     let load_b = button(text("B").size(10).color(TOKENS.deck_b))
         .on_press(Message::Dj(DjMessage::LoadTrack {
             deck: DECK_B,
-            track: loaded,
+            track: loaded.clone(),
         }))
         .style(theme::deck_load_button_style(TOKENS.deck_b))
         .width(Length::Fixed(LOAD_B_WIDTH));
 
-    row![load_a, load_b]
+    // The button that loads onto the deck that has the focus: the DJ
+    // does not have to choose the deck for every track of the crate.
+    let focus_deck = if focused_deck == 1 { DECK_B } else { DECK_A };
+    let focus_letter = if focused_deck == 1 { "B" } else { "A" };
+    let focus_accent = if focused_deck == 1 {
+        TOKENS.deck_b
+    } else {
+        TOKENS.deck_a
+    };
+
+    let load_focus = button(
+        text(format!("→{focus_letter}"))
+            .size(10)
+            .color(focus_accent),
+    )
+    .on_press(Message::Dj(DjMessage::LoadTrack {
+        deck: focus_deck,
+        track: loaded.clone(),
+    }))
+    .style(theme::deck_load_button_style(focus_accent))
+    .width(Length::Fixed(LOAD_FOCUS_WIDTH));
+
+    row![load_a, load_b, load_focus]
         .spacing(4)
-        .width(Length::Fixed(LOAD_A_WIDTH + LOAD_B_WIDTH + 4.0))
+        .width(Length::Fixed(
+            LOAD_A_WIDTH + LOAD_B_WIDTH + LOAD_FOCUS_WIDTH + 8.0,
+        ))
         .into()
 }
 

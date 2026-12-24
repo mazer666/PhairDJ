@@ -304,6 +304,18 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.start_transition_macro(mode, target_deck);
             Task::none()
         }
+        DjMessage::RescueBlend { from_deck } => {
+            macro_transition::rescue_blend(state, from_deck);
+            Task::none()
+        }
+        DjMessage::SetFocusedDeck(deck) => {
+            focus::set_focus(state, deck);
+            Task::none()
+        }
+        DjMessage::ToggleFocusedDeck => {
+            state.toggle_focused_deck();
+            Task::none()
+        }
         DjMessage::LoadSample { slot, path } => state.load_sample(slot, path),
         DjMessage::SampleLoaded { request, result } => {
             sampler::apply_sample_loaded(state, request, result);

@@ -66,6 +66,43 @@ pub fn transition_outgoing_deck(target_deck: u32) -> u32 {
     }
 }
 
+/// Blend into the other deck because a track ends soon.
+///
+/// The rescue is the gesture of the mixer when a track runs out: the
+/// other deck starts and the crossfader sweeps over to it.  The deck
+/// that ends is the deck that leaves, so the blend is anchored to it
+/// and follows its playhead.
+///
+/// The rescue needs a track to blend into.  A deck that waits without
+/// a track is refused with a notice: the studio does not pretend that
+/// a blend into an empty deck is a blend.
+pub fn rescue_blend(state: &mut DjState, from_deck: usize) {
+    let Some(from) = state.deck_at(from_deck) else {
+        state.set_notice("There is no such deck.");
+        return;
+    };
+
+    // The deck that comes in is the other one; the studio knows two
+    // decks, so the other one is well known.
+    let target = if from.index == DECK_A { DECK_B } else { DECK_A };
+
+    if !state.deck(target).is_loaded() {
+        state.set_notice(format!(
+            "There is no track on deck {}: load one before the blend.",
+            if target == DECK_B { "B" } else { "A" }
+        ));
+        return;
+    }
+
+    // The deck that comes in starts when it waits; a deck that already
+    // plays keeps playing.
+    if !state.deck(target).playing {
+        state.toggle_play(target);
+    }
+
+    state.start_transition_macro(TransitionMode::SmoothBlend, target);
+}
+
 // ---------------------------------------------------------------------------
 // The macro engine
 // ---------------------------------------------------------------------------

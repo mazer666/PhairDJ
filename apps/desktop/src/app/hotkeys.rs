@@ -17,7 +17,12 @@
 //!   * F1 and F2 start and stop deck A and deck B,
 //!   * F3 and F4 move deck A one beat back and one beat forward,
 //!   * F5 and F6 send deck A and deck B back to their cue point,
-//!   * F7 and F8 move deck B one beat back and one beat forward.
+//!   * F7 and F8 move deck B one beat back and one beat forward,
+//!   * Tab moves the focus from one deck to the other.
+//!
+//! Tab carries no text either, so it never steals a character of the
+//! search field; it moves the focus of the interface and of the studio
+//! at the same time.
 
 use crate::dj::{DjMessage, DECK_A, DECK_B};
 
@@ -42,6 +47,8 @@ pub enum Hotkey {
     BeatJumpDeckBBack,
     /// Deck B moved one beat forward on its beatgrid.
     BeatJumpDeckBForward,
+    /// The focus of the studio moved to the other deck.
+    ToggleFocusedDeck,
 }
 
 /// The action a key stands for.
@@ -61,6 +68,7 @@ pub fn hotkey_for(key: iced::keyboard::Key) -> Option<Hotkey> {
         iced::keyboard::Key::Named(Named::F7) => Some(Hotkey::BeatJumpDeckBBack),
         iced::keyboard::Key::Named(Named::F8) => Some(Hotkey::BeatJumpDeckBForward),
         iced::keyboard::Key::Named(Named::Escape) => Some(Hotkey::TogglePanicMute),
+        iced::keyboard::Key::Named(Named::Tab) => Some(Hotkey::ToggleFocusedDeck),
         _ => None,
     }
 }
@@ -103,5 +111,6 @@ pub fn hotkey_message(hotkey: Hotkey) -> DjMessage {
             deck: DECK_B as usize,
             beats: 1,
         },
+        Hotkey::ToggleFocusedDeck => DjMessage::ToggleFocusedDeck,
     }
 }

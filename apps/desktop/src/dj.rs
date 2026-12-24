@@ -104,6 +104,12 @@ pub struct DjState {
     buffer_size: u32,
     /// The two decks.
     decks: [DeckState; 2],
+    /// The deck that has the focus.
+    ///
+    /// The focus is the deck the DJ works with: the library loads onto
+    /// it, the header of the deck shows it and the Tab key and the
+    /// MIDI button move it.
+    focused_deck: usize,
     /// The musical phrases of the track on each deck (BPM-004).
     ///
     /// The phrases are read again whenever the beatgrid or the
@@ -228,32 +234,6 @@ pub struct DjState {
     /// The threshold comes from the settings of the user; the readout of
     /// a deck and the alert of the mixer share it.
     ending_soon_seconds: f32,
-}
-
-impl std::fmt::Debug for DjState {
-    /// The state without the engine: the engine has no readable state
-    /// and its handle is not part of the interface.
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter
-            .debug_struct("DjState")
-            .field("status", &self.status)
-            .field("sample_rate", &self.sample_rate)
-            .field("buffer_size", &self.buffer_size)
-            .field("decks", &self.decks)
-            .field("mixer", &self.mixer)
-            .field("sampler", &self.sampler)
-            .field("dispatched", &self.dispatched)
-            .field("errors", &self.errors)
-            .field("notice", &self.notice)
-            .field("underruns", &self.underruns)
-            .field("output_device", &self.output_device)
-            .field("cue_device", &self.cue_device)
-            .field("active_cue_device", &self.active_cue_device)
-            .field("has_cue_output", &self.has_cue_output)
-            .field("macros", &self.macros)
-            .field("recording", &self.recording)
-            .finish()
-    }
 }
 
 impl DjState {
@@ -486,6 +466,7 @@ mod constructors;
 mod content_id;
 mod crossfader;
 mod engine_status;
+mod focus;
 mod fx;
 mod handles;
 mod hot_cue_state;
@@ -513,6 +494,7 @@ mod reopen;
 mod sampler;
 pub(crate) mod sampler_kit;
 mod slip;
+mod state_debug;
 mod stems;
 mod sync;
 mod tap;
@@ -539,6 +521,8 @@ mod controls_tests;
 mod crossfader_tests;
 #[cfg(test)]
 mod cue_tests;
+#[cfg(test)]
+mod focus_tests;
 #[cfg(test)]
 mod fx_mix_tests;
 #[cfg(test)]

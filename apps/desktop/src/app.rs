@@ -332,6 +332,8 @@ mod crossfader_tests;
 #[cfg(test)]
 mod drop_tests;
 #[cfg(test)]
+mod hotkeys_tests;
+#[cfg(test)]
 mod library_filter_tests;
 #[cfg(test)]
 mod manual_crates_tests;

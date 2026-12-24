@@ -548,8 +548,9 @@ fn every_target_of_the_studio_is_in_the_list() {
     assert_eq!(sorted.len(), all.len(), "a target stands twice in the list");
 
     // Two decks with eight controls, five mixer controls, the
-    // performance controls of both decks and the four pads of the
-    // performance sampler.  The quantize mode of both decks is part of
+    // performance controls of both decks, the four pads of the
+    // performance sampler and the button that moves the focus from one
+    // deck to the other.  The quantize mode of both decks is part of
     // the list.
-    assert_eq!(all.len(), 71);
+    assert_eq!(all.len(), 72);
 }

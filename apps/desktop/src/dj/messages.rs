@@ -33,18 +33,16 @@ pub enum DjMessage {
         /// The track.
         track: LoadedTrack,
     },
-    /// The waveform of a deck was measured in the background.
-    ///
-    /// The deck is only filled when it still holds that track.
+    /// The waveform of a deck was measured in the background; the deck
+    /// is only filled when it still holds that track.
     WaveformReady {
         /// The track the waveform was measured for.
         request: WaveformRequest,
         /// The peaks, when the file could be decoded.
         peaks: Option<WaveformPeaks>,
     },
-    /// The offline analysis of a track finished.
-    ///
-    /// The deck is only filled when it still holds the analysed track.
+    /// The offline analysis of a track finished; the deck is only filled
+    /// when it still holds the analysed track.
     AnalysisReady {
         /// The deck the analysis was started for.
         deck: u32,
@@ -335,10 +333,8 @@ pub enum DjMessage {
         /// The new position, 0.0 = deck A, 1.0 = deck B.
         value: f32,
     },
-    /// The curve of the crossfader was changed.
-    ///
-    /// The curve is the shape of the blend between the two decks
-    /// (MIXER-003).
+    /// The curve of the crossfader was changed; the curve is the shape
+    /// of the blend between the two decks (MIXER-003).
     SetCrossfaderCurve(CrossfaderCurve),
     /// The master gain was set.
     SetMasterGain {
@@ -352,19 +348,16 @@ pub enum DjMessage {
     /// The deck is named by its place in the studio: 0 = deck A, 1 = deck B.
     /// A cued deck is heard in the headphones before its fader (AUDIO-009).
     ToggleDeckCue(usize),
-    /// The key lock of a deck was switched.
-    ///
-    /// With the key lock engaged the tempo fader of the deck changes the
-    /// tempo without changing the musical key of the track (DECK-006).
+    /// The key lock of a deck was switched; with the lock engaged the
+    /// tempo fader changes the tempo without changing the musical key
+    /// of the track (DECK-006).
     ToggleKeyLock(usize),
-    /// The blend of the cue bus was set.
-    ///
-    /// The value mixes what the headphones carry between the cued decks
-    /// and the master output: 0.0 = cue only, 1.0 = master only.
+    /// The blend of the cue bus was set; the value mixes what the
+    /// headphones carry between the cued decks and the master output:
+    /// 0.0 = cue only, 1.0 = master only.
     SetCueMix(f32),
-    /// The gain of the cue bus was set.
-    ///
-    /// The value scales the cue bus: 0.0 = muted, 1.0 = unity.
+    /// The gain of the cue bus was set; the value scales the cue bus:
+    /// 0.0 = muted, 1.0 = unity.
     SetCueGain(f32),
     /// The wet mix of the stereo echo of a deck was set.
     SetFxEchoWet {
@@ -401,11 +394,8 @@ pub enum DjMessage {
         /// The new decay, 0.0 … 0.95.
         value: f32,
     },
-    /// The wet/dry mix of the effect rack of a deck was set.
-    ///
-    /// The mix scales the wet share of both effects of the deck: at
-    /// zero the deck is dry, at one the effects are as wet as their
-    /// own wet mix says.
+    /// The wet/dry mix of the effect rack of a deck was set; the mix
+    /// scales the wet share of both effects of the deck.
     SetFxMix {
         /// The deck.
         deck: u32,
@@ -422,10 +412,8 @@ pub enum DjMessage {
         /// The deck.
         deck: u32,
     },
-    /// A deck was synchronised to the other deck.
-    ///
-    /// The deck is named by its place in the studio: 0 = deck A,
-    /// 1 = deck B.
+    /// A deck was synchronised to the other deck; the deck is named by
+    /// its place in the studio: 0 = deck A, 1 = deck B.
     SyncDeck(usize),
     /// A deck jumped to a musical phrase of its track (BPM-004).
     ///
@@ -438,19 +426,14 @@ pub enum DjMessage {
         /// The number of the phrase, counted from the first one.
         phrase: u32,
     },
-    /// A deck jumped to the next drop of its track.
-    ///
-    /// The jump lands on the downbeat of the drop, so the deck is
-    /// exactly on the first beat of the loudest section that lies ahead
-    /// of the playhead.
+    /// A deck jumped to the next drop of its track; the jump lands on
+    /// the downbeat of the drop.
     JumpToNextDrop {
         /// The deck.
         deck: u32,
     },
-    /// A deck jumped by a number of bars of the beatgrid.
-    ///
-    /// The jump lands on a downbeat: it counts the bars from the
-    /// phrase the deck is playing.
+    /// A deck jumped by a number of bars of the beatgrid; the jump
+    /// lands on a downbeat of the phrase the deck is playing.
     PhraseJump {
         /// The deck.
         deck: u32,
@@ -545,6 +528,22 @@ pub enum DjMessage {
         /// The deck the crossfader moves towards.
         target_deck: u32,
     },
+    /// The studio blends into the other deck because a track ends soon.
+    ///
+    /// The message starts the other deck when it waits with a track and
+    /// runs a smooth blend into it.  A deck without a track is refused
+    /// with a notice.
+    RescueBlend {
+        /// The deck whose track ends soon.
+        from_deck: usize,
+    },
+    /// The focus was put on a deck.
+    ///
+    /// The deck is named by its place in the studio: 0 = deck A,
+    /// 1 = deck B.  A deck that is not there is refused.
+    SetFocusedDeck(usize),
+    /// The focus moved to the other deck.
+    ToggleFocusedDeck,
     /// A sample is loaded into a pad of the performance sampler.
     ///
     /// The pad is named by its number: 0 = pad 1 … 3 = pad 4.

@@ -39,7 +39,7 @@ mod mixer_tests;
 
 use beat_roll::beat_roll_row;
 use fx::fx_rack;
-use header::beat_and_time_row;
+use header::{beat_and_time_row, deck_header};
 use hot_cues::hot_cue_row;
 use loops::loop_size_row;
 use mixer::mixer_controls;
@@ -127,36 +127,6 @@ pub(super) fn deck_accent(index: u32) -> iced::Color {
     } else {
         TOKENS.deck_b
     }
-}
-
-/// The head of a deck: the name of the deck and the transport button.
-fn deck_header(state: &AppState, index: u32) -> Element<'_, Message> {
-    let deck = state.dj.deck(index);
-    let accent = deck_accent(index);
-
-    let transport = button(
-        text(if deck.playing { "PAUSE" } else { "PLAY" })
-            .size(12)
-            .color(if deck.playing {
-                TOKENS.background
-            } else {
-                accent
-            }),
-    )
-    .on_press(Message::Dj(DjMessage::TogglePlay { deck: index }))
-    .style(theme::toggle_button_style(deck.playing, accent))
-    .width(Length::Fixed(84.0));
-
-    row![
-        container(text(deck.label()).size(12).color(accent))
-            .padding(4)
-            .style(theme::deck_chip_style(accent)),
-        horizontal_space(),
-        transport,
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center)
-    .into()
 }
 
 /// The title and the artist of the track on a deck.

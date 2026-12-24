@@ -194,6 +194,12 @@ pub enum MidiTarget {
         /// The pad: 0 = pad 1 … 3 = pad 4.
         slot: u8,
     },
+    /// The focus of the studio moves to the other deck.
+    ///
+    /// The target is a trigger: the focus moves to the other deck when
+    /// the button of the controller is pressed, so that the library and
+    /// the deck agree on the deck the DJ works with.
+    FocusDeckToggle,
 }
 
 impl MidiTarget {
@@ -235,6 +241,7 @@ impl MidiTarget {
             MidiTarget::CueMix => "Cue mix".to_string(),
             MidiTarget::CueGain => "Cue gain".to_string(),
             MidiTarget::SamplerPad { slot } => format!("Sampler pad {}", *slot as usize + 1),
+            MidiTarget::FocusDeckToggle => "Focus deck".to_string(),
         }
     }
 
@@ -295,7 +302,8 @@ impl MidiTarget {
             | MidiTarget::MasterGain
             | MidiTarget::CueMix
             | MidiTarget::CueGain
-            | MidiTarget::SamplerPad { .. } => None,
+            | MidiTarget::SamplerPad { .. }
+            | MidiTarget::FocusDeckToggle => None,
         }
     }
 
@@ -310,7 +318,8 @@ impl MidiTarget {
             | MidiTarget::CrossfaderCurveCycle
             | MidiTarget::MasterGain
             | MidiTarget::CueMix
-            | MidiTarget::CueGain => TargetGroup::Mixer,
+            | MidiTarget::CueGain
+            | MidiTarget::FocusDeckToggle => TargetGroup::Mixer,
             MidiTarget::JumpToCue { .. }
             | MidiTarget::PflCue { .. }
             | MidiTarget::KeyLock { .. }
@@ -386,6 +395,10 @@ impl MidiTarget {
         for slot in 0..crate::dj::SAMPLER_SLOT_COUNT {
             targets.push(MidiTarget::SamplerPad { slot: slot as u8 });
         }
+
+        // The focus belongs to the whole studio, not to a deck: it
+        // moves to the other deck.
+        targets.push(MidiTarget::FocusDeckToggle);
 
         targets
     }

@@ -44,6 +44,8 @@ use controls::MidiTarget;
 #[cfg(test)]
 mod beat_roll_tests;
 #[cfg(test)]
+mod focus_tests;
+#[cfg(test)]
 mod learn_tests;
 #[cfg(test)]
 mod profile_tests;
@@ -294,6 +296,9 @@ pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Opti
         MidiTarget::CueMix => Some(DjMessage::SetCueMix(value)),
         MidiTarget::CueGain => Some(DjMessage::SetCueGain(value)),
         MidiTarget::SamplerPad { slot } => Some(DjMessage::TriggerSample { slot: *slot }),
+        // The focus moves to the other deck: the button of the
+        // controller does not carry a value.
+        MidiTarget::FocusDeckToggle => Some(DjMessage::ToggleFocusedDeck),
     }
 }
 

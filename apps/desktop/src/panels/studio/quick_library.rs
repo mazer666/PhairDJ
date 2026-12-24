@@ -6,7 +6,8 @@
 //! The quick library carries the same search field as the library
 //! panel, so the search of the studio and the search of the library are
 //! the same search.  Every track has a button for each deck, so a track
-//! can be loaded straight into deck A or deck B.
+//! can be loaded straight into deck A or deck B, and a button that
+//! loads onto the deck that has the focus.
 
 use std::path::PathBuf;
 
@@ -185,6 +186,29 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
         .style(theme::deck_load_button_style(TOKENS.deck_b))
         .width(Length::Fixed(28.0));
 
+    // The button that loads onto the deck that has the focus: the DJ
+    // does not have to choose the deck for every track of the list.
+    let focused = state.dj.focused_deck() == 1;
+    let focus_deck = if focused { DECK_B } else { DECK_A };
+    let focus_letter = if focused { "B" } else { "A" };
+    let focus_accent = if focused {
+        TOKENS.deck_b
+    } else {
+        TOKENS.deck_a
+    };
+
+    let load_focus = button(
+        text(format!("→{focus_letter}"))
+            .size(10)
+            .color(focus_accent),
+    )
+    .on_press(Message::Dj(DjMessage::LoadTrack {
+        deck: focus_deck,
+        track: loaded.clone(),
+    }))
+    .style(theme::deck_load_button_style(focus_accent))
+    .width(Length::Fixed(30.0));
+
     let key = key_badge(track, fits_to_a_deck(state, track));
 
     // The four buttons load the file of the track into a pad of the
@@ -208,6 +232,7 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
         key,
         load_a,
         load_b,
+        load_focus,
         pads,
     ]
     .spacing(8)
