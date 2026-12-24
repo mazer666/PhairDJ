@@ -135,7 +135,7 @@ fn non_empty(value: &Option<String>) -> Option<String> {
 }
 
 /// Build a LIKE pattern in which the wildcards of the needle are literal.
-fn like_pattern(needle: &str) -> String {
+pub(crate) fn like_pattern(needle: &str) -> String {
     let mut escaped = String::with_capacity(needle.len() + 2);
     escaped.push('%');
     for character in needle.chars() {

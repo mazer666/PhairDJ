@@ -22,24 +22,42 @@
 //!     values and survives a restart (AC-M4-03).
 //!   - A cached beatgrid is invalidated when the content of the source file
 //!     changes (AC-M4-08).
+//!
+//! Smart crates (LIB-006):
+//!   - A smart crate stores the rules that describe a set of tracks —
+//!     tempo range, key, free text, loudness range — and the library
+//!     evaluates those rules when the crate is opened.
+//!   - The Camelot wheel lives here and not in the interface, so that
+//!     the crates and the badges of the keys read the same wheel.
 
 pub mod beatgrid;
+pub mod camelot;
 pub mod connect;
 pub mod glob;
 pub mod hash;
 pub mod import;
 pub mod maintenance;
+pub mod migrations;
 pub mod schema;
 pub mod search;
+pub mod smart_crates;
+pub mod smart_crates_store;
 
 pub use beatgrid::BeatgridRecord;
+pub use camelot::{CamelotKey, CamelotLetter};
 pub use connect::{Library, LibraryError};
 pub use import::{
     import_file, scan_folder, scan_folder_with_defaults, ImportOutcome, ScanOptions, ScanReport,
 };
 pub use maintenance::{FileIntegrityReport, IntegrityReport};
+pub use migrations::{Migration, MIGRATIONS};
 pub use schema::{
-    apply_v1, apply_v2, AnalysisState, StemsState, Track, CURRENT_VERSION, MIGRATIONS, SCHEMA_V1,
-    SCHEMA_V2, SCHEMA_V3, SCHEMA_V4,
+    apply_v1, apply_v2, AnalysisState, StemsState, Track, CURRENT_VERSION, SCHEMA_V1, SCHEMA_V2,
+    SCHEMA_V3, SCHEMA_V4,
 };
 pub use search::{search, Query};
+pub use smart_crates::{SmartCrate, SmartCrateFilter};
+pub use smart_crates_store::{apply_v5, shipped_smart_crates, SCHEMA_V5};
+
+#[cfg(test)]
+mod smart_crates_tests;

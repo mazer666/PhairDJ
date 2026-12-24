@@ -3,9 +3,10 @@
 //
 //! app/library_filter.rs — the filters of the track list.
 //!
-//! The list of the library carries two filters: the free text of the
-//! search field and the harmonic filter, which only shows the tracks
-//! that fit to the keys on the decks.
+//! The list of the library carries three filters: the free text of the
+//! search field, the range of the tempo and the harmonic filter, which
+//! only shows the tracks that fit to the keys on the decks.  A smart
+//! crate adds its own rules on top of them.
 //!
 //! The logic lives in its own file so that the panels stay thin and
 //! the behaviour can be tested without a window.
@@ -36,10 +37,25 @@ pub fn clear_search(state: &mut AppState) -> Task<Message> {
 
 /// Filter and sort the loaded tracks.
 ///
-/// The search text comes first, the harmonic filter afterwards: the
-/// list shows the tracks that match the text *and* fit to the decks.
+/// The filters are applied one after the other, and every one of them
+/// narrows the list: the search text first, the range of the tempo
+/// afterwards, then the rules of the chosen smart crate and finally
+/// the harmonic filter.  A track has to answer to all of them to be
+/// shown.
 pub fn recompute_visible(state: &mut AppState) {
     let mut visible = model::filter_tracks(&state.tracks, &state.filter_text);
+
+    visible = model::filter_tracks_by_tempo(
+        &visible,
+        state.bpm_min_input.trim().parse().ok(),
+        state.bpm_max_input.trim().parse().ok(),
+    );
+
+    // The rules of the crate: the library owns them, so the window only
+    // asks whether a track belongs to the crate.
+    if let Some(crate_) = state.selected_crate() {
+        visible.retain(|track| crate_.matches(track));
+    }
 
     if state.harmonic_filter {
         let references = state.dj.deck_keys();

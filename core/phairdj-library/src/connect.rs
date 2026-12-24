@@ -14,8 +14,9 @@ use rusqlite::{params, Connection, OptionalExtension};
 use thiserror::Error;
 use tracing::{debug, info};
 
+use crate::migrations::MIGRATIONS;
 use crate::schema::{
-    self, AnalysisState, SchemaError, StemsState, Track, CURRENT_VERSION, MIGRATIONS, TRACK_COLUMNS,
+    self, AnalysisState, SchemaError, StemsState, Track, CURRENT_VERSION, TRACK_COLUMNS,
 };
 
 /// Library-specific errors.  Wrapped into `phairdj_core::Error::Database`.

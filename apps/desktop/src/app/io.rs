@@ -9,7 +9,7 @@
 use std::path::Path;
 
 use phairdj_core::config::Settings;
-use phairdj_library::{Library, Query, ScanOptions, ScanReport};
+use phairdj_library::{Library, Query, ScanOptions, ScanReport, SmartCrate, SmartCrateFilter};
 
 use super::{LoadedTracks, TRACK_LIST_LIMIT};
 
@@ -28,6 +28,43 @@ pub fn load_tracks(library_path: &Path) -> Result<LoadedTracks, String> {
         })
         .map_err(|error| error.to_string())?;
     Ok(LoadedTracks { tracks, count })
+}
+
+/// Read the smart crates of the library.
+pub fn load_smart_crates(library_path: &Path) -> Result<Vec<SmartCrate>, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .list_smart_crates()
+        .map_err(|error| error.to_string())
+}
+
+/// Save a smart crate and read the crates of the library again.
+///
+/// The list of the crates is the answer of the write: the chip of the
+/// new crate appears with the name it has in the database.
+pub fn save_smart_crate(
+    library_path: &Path,
+    name: &str,
+    filter: &SmartCrateFilter,
+) -> Result<Vec<SmartCrate>, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .save_smart_crate(name, filter)
+        .map_err(|error| error.to_string())?;
+    library
+        .list_smart_crates()
+        .map_err(|error| error.to_string())
+}
+
+/// Delete a smart crate and read the crates of the library again.
+pub fn delete_smart_crate(library_path: &Path, id: i64) -> Result<Vec<SmartCrate>, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .delete_smart_crate(id)
+        .map_err(|error| error.to_string())?;
+    library
+        .list_smart_crates()
+        .map_err(|error| error.to_string())
 }
 
 /// Scan the music folder and import every supported audio file.

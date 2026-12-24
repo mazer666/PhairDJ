@@ -23,6 +23,7 @@ use crate::app::{AppState, Message};
 use crate::camelot;
 use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
 use crate::model::{self, SortKey};
+use crate::panels::library_smart_crates;
 use crate::theme::{self, StatusBadge, TOKENS};
 
 /// The width of the title column.
@@ -99,13 +100,22 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     .spacing(8)
     .align_y(Alignment::Center);
 
-    let sorts = row(sort_buttons(state))
-        .spacing(6)
-        .align_y(Alignment::Center);
-
     let harmonic = harmonic_filter_row(state);
 
     let report = scan_report(state);
+
+    let mut crate_column = column![library_smart_crates::crate_chips(state)]
+        .spacing(6)
+        .width(Length::Fill);
+
+    if let Some(hint) = library_smart_crates::crate_hint(state) {
+        crate_column = crate_column.push(hint);
+    }
+
+    let crates = container(crate_column.push(library_smart_crates::tempo_inputs(state)))
+        .padding(8)
+        .style(theme::toolbar_style())
+        .width(Length::Fill);
 
     let table = if state.visible_tracks.is_empty() {
         empty_notice(state)
@@ -116,7 +126,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
             .into()
     };
 
-    column![search, actions, sorts, harmonic, report, table]
+    column![search, crates, actions, harmonic, report, table]
         .spacing(10)
         .width(Length::Fill)
         .height(Length::Fill)
@@ -182,25 +192,6 @@ fn harmonic_filter_row(state: &AppState) -> Element<'_, Message> {
         .into()
 }
 
-/// The buttons that select the sort column.
-fn sort_buttons(state: &AppState) -> Vec<Element<'_, Message>> {
-    SortKey::all()
-        .iter()
-        .map(|key| {
-            let selected = state.sort_key == *key;
-            let label = if selected {
-                format!("{} \u{25cf}", key.label())
-            } else {
-                key.label().to_string()
-            };
-            button(text(label).size(11))
-                .on_press(Message::SortBy(*key))
-                .style(theme::chip_button_style(selected))
-                .into()
-        })
-        .collect()
-}
-
 /// The report of the last scan.
 fn scan_report(state: &AppState) -> Element<'_, Message> {
     let mut parts: Vec<Element<'_, Message>> = Vec::new();
@@ -238,14 +229,16 @@ fn scan_report(state: &AppState) -> Element<'_, Message> {
 
 /// The table with the tracks.
 fn track_table(state: &AppState) -> Element<'_, Message> {
+    // The head of a column that can be sorted is a button: the DJ sorts
+    // the list by clicking on the column, not by finding a setting.
     let header = row![
-        cell("Title".to_string(), TITLE_WIDTH, TOKENS.text_muted),
-        cell("Artist".to_string(), ARTIST_WIDTH, TOKENS.text_muted),
-        cell("Album".to_string(), ALBUM_WIDTH, TOKENS.text_muted),
-        cell("Time".to_string(), DURATION_WIDTH, TOKENS.text_muted),
-        cell("BPM".to_string(), BPM_WIDTH, TOKENS.text_muted),
-        cell("Key".to_string(), KEY_WIDTH, TOKENS.text_muted),
-        cell("Loudness".to_string(), LOUDNESS_WIDTH, TOKENS.text_muted),
+        header_cell(state, SortKey::Title, TITLE_WIDTH),
+        header_cell(state, SortKey::Artist, ARTIST_WIDTH),
+        header_cell(state, SortKey::Album, ALBUM_WIDTH),
+        header_cell(state, SortKey::Duration, DURATION_WIDTH),
+        header_cell(state, SortKey::Bpm, BPM_WIDTH),
+        header_cell(state, SortKey::Key, KEY_WIDTH),
+        header_cell(state, SortKey::Loudness, LOUDNESS_WIDTH),
         cell("Analysis".to_string(), STATE_WIDTH, TOKENS.text_muted),
         cell(
             "Deck".to_string(),
@@ -371,6 +364,26 @@ fn key_cell(track: &Track, compatible: bool) -> Element<'static, Message> {
 /// a known key adds nothing to it.
 fn fits_to_a_deck(state: &AppState, track: &Track) -> bool {
     model::track_fits_harmonically(track, &state.dj.deck_keys())
+}
+
+/// The head of a column of the table.
+///
+/// The head of a column that can be sorted is a button; the column the
+/// list is sorted by wears the accent, so the DJ sees the order of the
+/// list at a glance.
+fn header_cell(state: &AppState, key: SortKey, width: f32) -> Element<'static, Message> {
+    let selected = state.sort_key == key;
+    let caption = if selected {
+        format!("{} \u{25cf}", key.label())
+    } else {
+        key.label().to_string()
+    };
+
+    button(text(caption).size(12))
+        .on_press(Message::SortBy(key))
+        .style(theme::sort_header_button_style(selected))
+        .width(Length::Fixed(width))
+        .into()
 }
 
 /// One cell of the table.

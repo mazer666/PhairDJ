@@ -221,6 +221,40 @@ pub fn chip_button_style(
     }
 }
 
+/// The style of the head of a column that sorts the table.
+///
+/// The head of the column the list is sorted by wears the accent, so
+/// the DJ sees the order of the list at a glance.  The other heads stay
+/// quiet until the mouse is over them.
+pub fn sort_header_button_style(
+    selected: bool,
+) -> impl Fn(&Theme, button::Status) -> button::Style + 'static {
+    move |_theme, status| {
+        let (background, text_color, border_color) = if selected {
+            (TOKENS.surface_raised, TOKENS.text_bright, TOKENS.accent)
+        } else {
+            let background = match status {
+                button::Status::Active => TOKENS.surface_raised,
+                button::Status::Hovered => TOKENS.surface_hover,
+                button::Status::Pressed => TOKENS.surface_pressed,
+                button::Status::Disabled => TOKENS.surface_raised,
+            };
+            (background, TOKENS.text_muted, TOKENS.border)
+        };
+
+        button::Style {
+            background: Some(Background::Color(background)),
+            text_color,
+            border: Border {
+                color: border_color,
+                width: 1.0,
+                radius: iced::border::radius(6.0),
+            },
+            shadow: Shadow::default(),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Container styles
 // ---------------------------------------------------------------------------

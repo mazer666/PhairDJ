@@ -26,6 +26,10 @@ pub enum SortKey {
     Duration,
     /// Sort by BPM.
     Bpm,
+    /// Sort by key, in the order of the Camelot wheel.
+    Key,
+    /// Sort by the measured loudness.
+    Loudness,
 }
 
 impl SortKey {
@@ -37,18 +41,9 @@ impl SortKey {
             SortKey::Album => "Album",
             SortKey::Duration => "Duration",
             SortKey::Bpm => "BPM",
+            SortKey::Key => "Key",
+            SortKey::Loudness => "Loudness",
         }
-    }
-
-    /// Every sort key, in the order the buttons are shown.
-    pub fn all() -> [SortKey; 5] {
-        [
-            SortKey::Title,
-            SortKey::Artist,
-            SortKey::Album,
-            SortKey::Duration,
-            SortKey::Bpm,
-        ]
     }
 }
 
@@ -123,6 +118,29 @@ pub fn filter_tracks_harmonically(tracks: &[Track], references: &[&str]) -> Vec<
         .collect()
 }
 
+/// The tracks whose tempo lies inside the given bounds.
+///
+/// The bounds are inclusive.  A track whose tempo was never measured
+/// does not belong to a bounded list: the library must never claim a
+/// tempo it has not measured.
+pub fn filter_tracks_by_tempo(tracks: &[Track], min: Option<f32>, max: Option<f32>) -> Vec<Track> {
+    if min.is_none() && max.is_none() {
+        return tracks.to_vec();
+    }
+
+    tracks
+        .iter()
+        .filter(|track| match track.bpm {
+            Some(bpm) => {
+                min.map(|bound| bpm >= bound).unwrap_or(true)
+                    && max.map(|bound| bpm <= bound).unwrap_or(true)
+            }
+            None => false,
+        })
+        .cloned()
+        .collect()
+}
+
 /// True when the key of the track fits to one of the reference keys.
 pub fn track_fits_harmonically(track: &Track, references: &[&str]) -> bool {
     let Some(key) = track.key.as_deref() else {
@@ -163,6 +181,37 @@ pub fn sort_tracks(tracks: &mut [Track], key: SortKey) {
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then_with(|| compare_text(&track_title(a), &track_title(b)))
         }),
+        SortKey::Key => tracks.sort_by(|a, b| {
+            compare_key(a, b).then_with(|| compare_text(&track_title(a), &track_title(b)))
+        }),
+        SortKey::Loudness => tracks.sort_by(|a, b| {
+            a.loudness_lufs
+                .unwrap_or(f32::MAX)
+                .partial_cmp(&b.loudness_lufs.unwrap_or(f32::MAX))
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then_with(|| compare_text(&track_title(a), &track_title(b)))
+        }),
+    }
+}
+
+/// Compare two tracks by the key, in the order of the Camelot wheel.
+///
+/// A track without a key comes last: a key the library does not know
+/// cannot be placed on the wheel.
+fn compare_key(a: &Track, b: &Track) -> std::cmp::Ordering {
+    let position = |track: &Track| {
+        track
+            .key
+            .as_deref()
+            .and_then(camelot::parse)
+            .map(|key| key.wheel_position())
+    };
+
+    match (position(a), position(b)) {
+        (Some(first), Some(second)) => first.cmp(&second),
+        (Some(_), None) => std::cmp::Ordering::Less,
+        (None, Some(_)) => std::cmp::Ordering::Greater,
+        (None, None) => std::cmp::Ordering::Equal,
     }
 }
 

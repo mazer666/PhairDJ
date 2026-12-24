@@ -126,10 +126,17 @@ pub(super) fn quick_library(state: &AppState) -> Element<'_, Message> {
     };
 
     column![
-        container(column![search, harmonic_filter_chip(state)].spacing(6))
-            .padding(8)
-            .style(theme::toolbar_style())
-            .width(Length::Fill),
+        container(
+            column![
+                search,
+                crate::panels::library_smart_crates::crate_chips(state),
+                harmonic_filter_chip(state),
+            ]
+            .spacing(6),
+        )
+        .padding(8)
+        .style(theme::toolbar_style())
+        .width(Length::Fill),
         body,
     ]
     .spacing(8)

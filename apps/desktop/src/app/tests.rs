@@ -7,6 +7,7 @@
 //! and readable; the behaviour they cover is the behaviour of the
 //! application module.
 
+use super::hotkeys::Hotkey;
 use super::*;
 use std::path::Path;
 

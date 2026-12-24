@@ -14,7 +14,7 @@
 use std::path::{Path, PathBuf};
 
 use phairdj_core::config::{self, Diagnostics, DirectoryPurpose, ResolvedDirectory, Settings};
-use phairdj_library::{Library, Query, Track};
+use phairdj_library::{Library, Query, SmartCrate, Track};
 
 use super::{locate_config_file, AppState, Panel, TRACK_LIST_LIMIT};
 use crate::dj::{audio_configuration, DjState};
@@ -128,6 +128,7 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     let database_present = paths.library_db.exists();
     let mut tracks: Vec<Track> = Vec::new();
     let mut track_count: i64 = 0;
+    let mut smart_crates: Vec<SmartCrate> = Vec::new();
 
     match Library::open(&paths.library_db) {
         Ok(library) => {
@@ -143,6 +144,15 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
             }) {
                 Ok(found) => tracks = found,
                 Err(error) => warnings.push(format!("The track list could not be read ({error}).")),
+            }
+            // The smart crates are read at the start, so that the chips
+            // of the library panel are there before the user asks for
+            // them.
+            match library.list_smart_crates() {
+                Ok(found) => smart_crates = found,
+                Err(error) => {
+                    warnings.push(format!("The smart crates could not be read ({error})."))
+                }
             }
         }
         Err(error) => warnings.push(format!(
@@ -248,6 +258,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         filter_text: String::new(),
         harmonic_filter: false,
         sort_key: SortKey::Title,
+        smart_crates,
+        selected_smart_crate: None,
+        bpm_min_input: String::new(),
+        bpm_max_input: String::new(),
         track_count,
         last_scan_at_ms: None,
         last_scan_summary: None,

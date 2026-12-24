@@ -106,7 +106,7 @@ ALTER TABLE tracks ADD COLUMN true_peak_dbfs REAL;
 "#;
 
 /// Schema version this build of `phairdj-library` writes and reads.
-pub const CURRENT_VERSION: i64 = 4;
+pub const CURRENT_VERSION: i64 = 5;
 
 /// Columns selected for a `Track`, in the order `Track::from_row` expects.
 pub const TRACK_COLUMNS: &str = "id, path, rel_path, title, artist, album,      duration_ms, bpm, key, imported_at, analyzed_at, analysis_state, stems_state,      content_hash, file_size_bytes, file_mtime_ms, notes,      loudness_lufs, peak_dbfs, true_peak_dbfs";
@@ -155,40 +155,6 @@ const REQUIRED_TRACK_COLUMNS: &[&str] = &["id", "path"];
 // Migrations
 // ---------------------------------------------------------------------------
 
-/// One numbered migration step.
-pub struct Migration {
-    /// Schema version this step produces.
-    pub version: i64,
-    /// Human readable description, used in the log.
-    pub description: &'static str,
-    /// The step itself.
-    pub apply: fn(&Connection) -> Result<(), SchemaError>,
-}
-
-/// All migrations, in ascending order.
-pub const MIGRATIONS: &[Migration] = &[
-    Migration {
-        version: 1,
-        description: "baseline tables",
-        apply: apply_v1,
-    },
-    Migration {
-        version: 2,
-        description: "content hash columns for duplicate detection",
-        apply: apply_v2,
-    },
-    Migration {
-        version: 3,
-        description: "beatgrid table with manual override and cache invalidation",
-        apply: apply_v3,
-    },
-    Migration {
-        version: 4,
-        description: "loudness and peak columns for the auto gain",
-        apply: apply_v4,
-    },
-];
-
 /// Version 1: create the baseline tables and complete a legacy table.
 ///
 /// Public so that a test can build a database of an earlier version
@@ -215,7 +181,7 @@ pub fn apply_v2(conn: &Connection) -> Result<(), SchemaError> {
 ///
 /// The statement is idempotent, so the migration can be applied to a
 /// database that already carries the table.
-fn apply_v3(conn: &Connection) -> Result<(), SchemaError> {
+pub fn apply_v3(conn: &Connection) -> Result<(), SchemaError> {
     conn.execute_batch(SCHEMA_V3)?;
     Ok(())
 }
@@ -226,7 +192,7 @@ fn apply_v3(conn: &Connection) -> Result<(), SchemaError> {
 /// database that already carries them is left alone.  The rows of an
 /// existing library keep their values; the new columns stay `NULL` until
 /// a track is measured.
-fn apply_v4(conn: &Connection) -> Result<(), SchemaError> {
+pub fn apply_v4(conn: &Connection) -> Result<(), SchemaError> {
     ensure_columns(conn, V4_TRACK_COLUMNS)?;
     Ok(())
 }
@@ -541,25 +507,6 @@ mod tests {
         let track = Track::new_from_path("/music/song.flac");
         assert!(track.imported_at >= before);
         assert!(track.imported_at > 1_577_836_800_000);
-    }
-
-    #[test]
-    fn the_current_version_is_the_newest_migration() {
-        let newest = MIGRATIONS
-            .iter()
-            .map(|m| m.version)
-            .max()
-            .expect("migrations");
-        assert_eq!(CURRENT_VERSION, newest);
-    }
-
-    #[test]
-    fn the_migrations_are_numbered_in_ascending_order() {
-        let mut previous = 0;
-        for migration in MIGRATIONS {
-            assert!(migration.version > previous, "migrations must ascend");
-            previous = migration.version;
-        }
     }
 
     #[test]

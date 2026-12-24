@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! app/message.rs — everything the panels can tell the application.
+//!
+//! The messages live in their own file, so that the state of the window
+//! and the logic behind it stay readable: a message names what the user
+//! did, and nothing else.
+
+use std::path::PathBuf;
+
+use iced::futures::channel::mpsc::UnboundedSender;
+use phairdj_core::config::Settings;
+use phairdj_core::TrackId;
+use phairdj_library::{ScanReport, SmartCrate};
+
+use crate::analysis::AnalysisOutcome;
+use crate::app::hotkeys::Hotkey;
+use crate::app::panel::Panel;
+use crate::app::stems_model::StemsModelUpdate;
+use crate::app::{AutoGainChange, LoadedTracks, MidiMappingAction};
+use crate::dj::DjMessage;
+use crate::midi::{MidiCommand, MidiUpdate};
+use crate::model::SortKey;
+
+/// Everything the panels can tell the application.
+#[derive(Debug, Clone)]
+pub enum Message {
+    /// Show another panel.
+    SelectPanel(Panel),
+    /// The search field changed.
+    FilterChanged(String),
+    /// The search field was cleared.
+    ClearSearch,
+    /// The harmonic filter was switched on or off.
+    ToggleHarmonicFilter,
+    /// A smart crate was chosen.
+    ///
+    /// `None` stands for every track of the library.
+    SelectSmartCrate(Option<i64>),
+    /// The current filters were saved as a new smart crate.
+    SaveSmartCrate,
+    /// A smart crate was deleted.
+    DeleteSmartCrate(i64),
+    /// The crates of the library were read again.
+    ///
+    /// The list of the crates is the answer of a write: a crate that was
+    /// saved or deleted is read back from the database.
+    SmartCratesLoaded(Result<Vec<SmartCrate>, String>),
+    /// The lower bound of the tempo changed.
+    BpmMinChanged(String),
+    /// The upper bound of the tempo changed.
+    BpmMaxChanged(String),
+    /// The list is sorted by another column.
+    SortBy(SortKey),
+    /// Reload the track list from the database.
+    ReloadLibrary,
+    /// The track list was read.
+    TracksLoaded(Result<LoadedTracks, String>),
+    /// Scan the music folder.
+    ScanMusicFolder,
+    /// The scan finished.
+    ScanFinished(Result<ScanReport, String>),
+    /// The music root field changed.
+    MusicRootChanged(String),
+    /// The sample rate of the audio stream was chosen.
+    ///
+    /// The value takes effect when the settings are written: the audio
+    /// streams are opened again with the new sample rate.
+    AudioSampleRate(u32),
+    /// The buffer size of the audio stream was chosen.
+    ///
+    /// The value takes effect when the settings are written: the audio
+    /// streams are opened again with the new buffer size.
+    AudioBufferSize(u32),
+    /// A named latency preset was chosen.
+    ///
+    /// The preset carries the buffer size it stands for.
+    AudioPresetSelected(crate::dj::AudioPreset),
+    /// The output devices of the system were read again.
+    RefreshOutputDevices,
+    /// The output device of the audio stream was chosen.
+    ///
+    /// An empty name stands for the device of the system.  The value
+    /// takes effect when the settings are written: the audio streams are
+    /// opened again on the new device.
+    OutputDeviceSelected(String),
+    /// The device of the headphone cue was chosen.
+    ///
+    /// An empty name stands for the device of the system: the cue bus
+    /// then plays through the main output.  The value takes effect when
+    /// the settings are written.
+    CueDeviceSelected(String),
+    /// Open the audio streams again with the settings of the window.
+    ///
+    /// The action applies the audio settings without writing the
+    /// settings file; it is useful when a device was plugged in while
+    /// PhairDJ runs.
+    ApplyAudioSettings,
+    /// Write the settings to the user settings file.
+    SaveSettings,
+    /// The settings were written.
+    ///
+    /// The settings are boxed: they are much bigger than the other
+    /// variants of the message.
+    SettingsSaved(Result<Box<Settings>, String>),
+    /// Write the diagnostic dump to a file.
+    ExportDiagnosticDump,
+    /// The diagnostic dump was written.
+    DiagnosticDumpExported(Result<PathBuf, String>),
+    /// The access the user granted to the agent.
+    McpAccessSelected(crate::mcp::McpAccess),
+    /// The auto gain of the settings panel changed.
+    ///
+    /// The change is boxed in the variant, so the message of the window
+    /// stays small.
+    AutoGainChanged(Box<AutoGainChange>),
+    /// Write the audit log of the agent into a text file.
+    ExportMcpAuditLog,
+    /// The mouse entered the row of a track.
+    HoverTrackEntered(TrackId),
+    /// The mouse left the row of a track.
+    HoverTrackLeft(TrackId),
+    /// Analyse every track of the library that has no tempo yet.
+    AnalysePending,
+    /// The analysis of a track of the library finished.
+    AnalysisFinished {
+        /// The track that was analysed.
+        track_id: TrackId,
+        /// The file that was analysed.
+        path: PathBuf,
+        /// The result of the analysis.
+        result: AnalysisOutcome,
+    },
+    /// The studio changed something.
+    ///
+    /// The messages of the studio are boxed in the variant, so the
+    /// message of the window stays small.
+    Dj(DjMessage),
+    /// A shortcut of the studio was pressed.
+    Hotkey(Hotkey),
+    /// A command of the MIDI hub.
+    Midi(MidiCommand),
+    /// The mapping of the controller changed.
+    ///
+    /// The action is boxed, so that the message of the window stays
+    /// small.
+    MidiMapping(Box<MidiMappingAction>),
+    /// The subscription channel of the MIDI events is ready.
+    MidiChannelReady(UnboundedSender<MidiUpdate>),
+    /// The MIDI worker reports something.
+    MidiUpdate(MidiUpdate),
+    /// The download of the separation model was asked for.
+    ///
+    /// The download is an explicit action of the user: it is about
+    /// 290 MB and it never happens on its own (SEC-002).
+    DownloadStemsModel,
+    /// The subscription channel of the model download is ready.
+    StemsModelChannelReady(UnboundedSender<StemsModelUpdate>),
+    /// The download of the separation model reports something.
+    StemsModelUpdate(StemsModelUpdate),
+    /// The download of the separation model finished.
+    ///
+    /// The result carries the path of the model or the reason why the
+    /// download failed.
+    StemsModelDownloadFinished(Result<String, String>),
+    /// A file was dropped onto the window.
+    ///
+    /// The path is the file the user dropped onto the window; the studio
+    /// decides whether the file can be loaded and which deck takes it.
+    FileDropped(PathBuf),
+    /// A file hovers over the window.
+    ///
+    /// The path is the file that is dragged over the window.  The studio
+    /// answers with the deck that would take the file, so the interface
+    /// can show where the file lands.
+    FileHovered(PathBuf),
+    /// The dragged files left the window.
+    FilesHoveredLeft,
+}

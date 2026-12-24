@@ -23,11 +23,10 @@ use iced::futures::channel::mpsc::UnboundedSender;
 use iced::Task;
 use phairdj_core::config::{Diagnostics, Settings};
 use phairdj_core::TrackId;
-use phairdj_library::{ScanOptions, ScanReport, Track};
+use phairdj_library::{ScanOptions, SmartCrate, Track};
 
-use crate::analysis::AnalysisOutcome;
 use crate::dj::{DjMessage, DjState};
-use crate::midi::{MidiCommand, MidiHub, MidiUpdate};
+use crate::midi::MidiHub;
 use crate::model::{self, SortKey};
 
 mod analysis;
@@ -39,11 +38,13 @@ mod hotkeys;
 mod io;
 mod library_filter;
 mod mcp;
+mod message;
 mod midi;
 mod panel;
 mod paths;
 mod report;
 mod settings_apply;
+mod smart_crates;
 pub mod stems_model;
 
 pub use analysis::PendingAnalysis;
@@ -53,8 +54,9 @@ pub use boot::{bootstrap, fallback_state};
 pub use boot::{bootstrap_with, BootstrapPaths};
 #[cfg(test)]
 pub use hotkeys::hotkey_for;
-pub use hotkeys::{hotkey_from_key, hotkey_message, Hotkey};
+pub use hotkeys::{hotkey_from_key, hotkey_message};
 pub use io::{load_tracks, save_settings, scan_music_folder};
+pub use message::Message;
 pub use midi::MidiMappingAction;
 pub use midi::{pending_takeovers, PendingTakeover};
 pub use panel::Panel;
@@ -75,145 +77,6 @@ const TRACK_LIST_LIMIT: u32 = 1000;
 // ---------------------------------------------------------------------------
 // Messages
 // ---------------------------------------------------------------------------
-
-/// Everything the panels can tell the application.
-#[derive(Debug, Clone)]
-pub enum Message {
-    /// Show another panel.
-    SelectPanel(Panel),
-    /// The search field changed.
-    FilterChanged(String),
-    /// The search field was cleared.
-    ClearSearch,
-    /// The harmonic filter was switched on or off.
-    ToggleHarmonicFilter,
-    /// The list is sorted by another column.
-    SortBy(SortKey),
-    /// Reload the track list from the database.
-    ReloadLibrary,
-    /// The track list was read.
-    TracksLoaded(Result<LoadedTracks, String>),
-    /// Scan the music folder.
-    ScanMusicFolder,
-    /// The scan finished.
-    ScanFinished(Result<ScanReport, String>),
-    /// The music root field changed.
-    MusicRootChanged(String),
-    /// The sample rate of the audio stream was chosen.
-    ///
-    /// The value takes effect when the settings are written: the audio
-    /// streams are opened again with the new sample rate.
-    AudioSampleRate(u32),
-    /// The buffer size of the audio stream was chosen.
-    ///
-    /// The value takes effect when the settings are written: the audio
-    /// streams are opened again with the new buffer size.
-    AudioBufferSize(u32),
-    /// A named latency preset was chosen.
-    ///
-    /// The preset carries the buffer size it stands for.
-    AudioPresetSelected(crate::dj::AudioPreset),
-    /// The output devices of the system were read again.
-    RefreshOutputDevices,
-    /// The output device of the audio stream was chosen.
-    ///
-    /// An empty name stands for the device of the system.  The value
-    /// takes effect when the settings are written: the audio streams are
-    /// opened again on the new device.
-    OutputDeviceSelected(String),
-    /// The device of the headphone cue was chosen.
-    ///
-    /// An empty name stands for the device of the system: the cue bus
-    /// then plays through the main output.  The value takes effect when
-    /// the settings are written.
-    CueDeviceSelected(String),
-    /// Open the audio streams again with the settings of the window.
-    ///
-    /// The action applies the audio settings without writing the
-    /// settings file; it is useful when a device was plugged in while
-    /// PhairDJ runs.
-    ApplyAudioSettings,
-    /// Write the settings to the user settings file.
-    SaveSettings,
-    /// The settings were written.
-    ///
-    /// The settings are boxed: they are much bigger than the other
-    /// variants of the message.
-    SettingsSaved(Result<Box<Settings>, String>),
-    /// Write the diagnostic dump to a file.
-    ExportDiagnosticDump,
-    /// The diagnostic dump was written.
-    DiagnosticDumpExported(Result<PathBuf, String>),
-    /// The access the user granted to the agent.
-    McpAccessSelected(crate::mcp::McpAccess),
-    /// The auto gain of the settings panel changed.
-    ///
-    /// The change is boxed in the variant, so the message of the window
-    /// stays small.
-    AutoGainChanged(Box<AutoGainChange>),
-    /// Write the audit log of the agent into a text file.
-    ExportMcpAuditLog,
-    /// The mouse entered the row of a track.
-    HoverTrackEntered(TrackId),
-    /// The mouse left the row of a track.
-    HoverTrackLeft(TrackId),
-    /// Analyse every track of the library that has no tempo yet.
-    AnalysePending,
-    /// The analysis of a track of the library finished.
-    AnalysisFinished {
-        /// The track that was analysed.
-        track_id: TrackId,
-        /// The file that was analysed.
-        path: PathBuf,
-        /// The result of the analysis.
-        result: AnalysisOutcome,
-    },
-    /// The studio changed something.
-    ///
-    /// The messages of the studio are boxed in the variant, so the
-    /// message of the window stays small.
-    Dj(DjMessage),
-    /// A shortcut of the studio was pressed.
-    Hotkey(Hotkey),
-    /// A command of the MIDI hub.
-    Midi(MidiCommand),
-    /// The mapping of the controller changed.
-    ///
-    /// The action is boxed, so that the message of the window stays
-    /// small.
-    MidiMapping(Box<MidiMappingAction>),
-    /// The subscription channel of the MIDI events is ready.
-    MidiChannelReady(UnboundedSender<MidiUpdate>),
-    /// The MIDI worker reports something.
-    MidiUpdate(MidiUpdate),
-    /// The download of the separation model was asked for.
-    ///
-    /// The download is an explicit action of the user: it is about
-    /// 290 MB and it never happens on its own (SEC-002).
-    DownloadStemsModel,
-    /// The subscription channel of the model download is ready.
-    StemsModelChannelReady(UnboundedSender<StemsModelUpdate>),
-    /// The download of the separation model reports something.
-    StemsModelUpdate(StemsModelUpdate),
-    /// The download of the separation model finished.
-    ///
-    /// The result carries the path of the model or the reason why the
-    /// download failed.
-    StemsModelDownloadFinished(Result<String, String>),
-    /// A file was dropped onto the window.
-    ///
-    /// The path is the file the user dropped onto the window; the studio
-    /// decides whether the file can be loaded and which deck takes it.
-    FileDropped(PathBuf),
-    /// A file hovers over the window.
-    ///
-    /// The path is the file that is dragged over the window.  The studio
-    /// answers with the deck that would take the file, so the interface
-    /// can show where the file lands.
-    FileHovered(PathBuf),
-    /// The dragged files left the window.
-    FilesHoveredLeft,
-}
 
 // ---------------------------------------------------------------------------
 // State
@@ -268,6 +131,19 @@ pub struct AppState {
     pub harmonic_filter: bool,
     /// The column the list is sorted by.
     pub sort_key: SortKey,
+    /// The smart crates of the library.
+    ///
+    /// The crates are read from the database; the interface only shows
+    /// them and writes them back.
+    pub smart_crates: Vec<SmartCrate>,
+    /// The crate the list is filtered by.
+    ///
+    /// `None` stands for every track of the library.
+    pub selected_smart_crate: Option<i64>,
+    /// The lower bound of the tempo, as the user typed it.
+    pub bpm_min_input: String,
+    /// The upper bound of the tempo, as the user typed it.
+    pub bpm_max_input: String,
     /// The number of rows in the tracks table.
     pub track_count: i64,
     /// When the last scan finished, in unix milliseconds.
@@ -343,6 +219,14 @@ impl AppState {
         self.recompute_visible();
     }
 
+    /// The crate the list is filtered by.
+    ///
+    /// `None` when every track is shown.
+    pub fn selected_crate(&self) -> Option<&SmartCrate> {
+        let selected = self.selected_smart_crate?;
+        self.smart_crates.iter().find(|value| value.id == selected)
+    }
+
     /// Filter and sort the loaded tracks.
     pub fn recompute_visible(&mut self) {
         library_filter::recompute_visible(self);
@@ -395,13 +279,41 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         }
         Message::ClearSearch => library_filter::clear_search(state),
         Message::ToggleHarmonicFilter => library_filter::toggle_harmonic_filter(state),
+        Message::SelectSmartCrate(id) => smart_crates::select(state, id),
+        Message::SaveSmartCrate => smart_crates::save(state),
+        Message::DeleteSmartCrate(id) => smart_crates::delete(state, id),
+        Message::SmartCratesLoaded(Ok(crates)) => {
+            smart_crates::take_crates(state, crates);
+            Task::none()
+        }
+        Message::SmartCratesLoaded(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+        Message::BpmMinChanged(text) => {
+            smart_crates::set_bpm_min(state, text);
+            Task::none()
+        }
+        Message::BpmMaxChanged(text) => {
+            smart_crates::set_bpm_max(state, text);
+            Task::none()
+        }
         Message::SortBy(key) => {
             state.set_sort(key);
             Task::none()
         }
         Message::ReloadLibrary => {
             let path = state.library_path.clone();
-            Task::perform(async move { load_tracks(&path) }, Message::TracksLoaded)
+            let crates_path = path.clone();
+            Task::batch([
+                Task::perform(async move { load_tracks(&path) }, Message::TracksLoaded),
+                // The crates are read again: a library that was created
+                // by the scan carries the shipped crates from now on.
+                Task::perform(
+                    async move { crate::app::io::load_smart_crates(&crates_path) },
+                    Message::SmartCratesLoaded,
+                ),
+            ])
         }
         Message::TracksLoaded(Ok(loaded)) => {
             state.tracks = loaded.tracks;
@@ -661,5 +573,7 @@ mod drop_tests;
 mod library_filter_tests;
 #[cfg(test)]
 mod midi_tests;
+#[cfg(test)]
+mod smart_crates_tests;
 #[cfg(test)]
 mod tests;
