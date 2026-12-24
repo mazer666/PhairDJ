@@ -74,6 +74,24 @@ constexpr int CUE_SLOT_COUNT = 8;
 /** Highest accepted channel-fader value (unity plus 50 % headroom). */
 constexpr float FADER_MAX_GAIN = 1.5f;
 
+// ---------------------------------------------------------------------------
+// Channel trim (per deck)
+//
+// The trim is a linear gain in front of the equaliser, the channel filter
+// and the DJ effects.  It therefore scales the deck output and the
+// pre-fader tap of the cue bus alike.  A change is ramped, so the trim
+// never clicks (MIXER-006).
+// ---------------------------------------------------------------------------
+
+/** Lowest accepted channel trim (linear gain, about -12 dB). */
+constexpr float TRIM_MIN = 0.25f;
+
+/** Highest accepted channel trim (linear gain, about +6 dB). */
+constexpr float TRIM_MAX = 2.0f;
+
+/** Channel trim the engine starts with (0 dB). */
+constexpr float TRIM_DEFAULT = 1.0f;
+
 /** Highest accepted master gain. */
 constexpr float MASTER_MAX_GAIN = 1.5f;
 

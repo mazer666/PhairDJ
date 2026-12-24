@@ -26,6 +26,7 @@ constexpr float FILTER_BYPASS_EPSILON = 1e-4f;
 // ---------------------------------------------------------------------------
 
 DeckChain::DeckChain() {
+    trim_target_.store(defaults::TRIM_DEFAULT);
     for (int band = 0; band < EQ_BAND_COUNT; ++band) {
         eq_gain_[band].store(defaults::EQ_UNITY_GAIN);
         eq_kill_[band].store(false);
@@ -70,6 +71,13 @@ void DeckChain::set_smoothing_ms(double smoothing_ms) noexcept {
 // ---------------------------------------------------------------------------
 // Control API
 // ---------------------------------------------------------------------------
+
+void DeckChain::set_trim(float linear_gain) noexcept {
+    // A value that is not a number would poison the ramp, so it is ignored
+    // and the current trim stays in place.
+    if (!std::isfinite(linear_gain)) return;
+    trim_target_.store(std::clamp(linear_gain, defaults::TRIM_MIN, defaults::TRIM_MAX));
+}
 
 void DeckChain::set_eq_gain(int band, float linear_gain) noexcept {
     if (band < 0 || band >= EQ_BAND_COUNT) return;
@@ -120,6 +128,10 @@ float DeckChain::fx_reverb_wet() const noexcept {
 // Queries
 // ---------------------------------------------------------------------------
 
+float DeckChain::trim() const noexcept {
+    return trim_target_.load(std::memory_order_relaxed);
+}
+
 float DeckChain::eq_gain(int band) const noexcept {
     if (band < 0 || band >= EQ_BAND_COUNT) return 0.0f;
     if (eq_kill_[band].load(std::memory_order_relaxed)) return 0.0f;
@@ -162,6 +174,7 @@ void DeckChain::process(float* interleaved, uint32_t frames, float* pre_fader_ou
     if (interleaved == nullptr || frames == 0) return;
 
     // Targets are sampled once per block; the ramp itself runs per sample.
+    const float target_trim = trim_target_.load(std::memory_order_relaxed);
     const float target_eq_low =
         eq_kill_[EQ_BAND_LOW].load(std::memory_order_relaxed)
             ? 0.0f
@@ -180,6 +193,7 @@ void DeckChain::process(float* interleaved, uint32_t frames, float* pre_fader_ou
 
     // --- equaliser and channel filter ---------------------------------
     for (uint32_t i = 0; i < frames; ++i) {
+        smoothed_trim_ = smooth_step(smoothed_trim_, target_trim, coef);
         smoothed_eq_[EQ_BAND_LOW] =
             smooth_step(smoothed_eq_[EQ_BAND_LOW], target_eq_low, coef);
         smoothed_eq_[EQ_BAND_MID] =
@@ -193,8 +207,13 @@ void DeckChain::process(float* interleaved, uint32_t frames, float* pre_fader_ou
             coeff_counter_ = defaults::COEFF_UPDATE_FRAMES;
         }
 
-        float left = interleaved[i * 2];
-        float right = interleaved[i * 2 + 1];
+        // The channel trim is the gain of the whole deck.  It is applied
+        // first, so the equaliser, the filter and the effects all work on
+        // the trimmed signal and the pre-fader tap carries the trim as
+        // well.
+        const float trim = smoothed_trim_;
+        float left  = interleaved[i * 2]     * trim;
+        float right = interleaved[i * 2 + 1] * trim;
 
         left = eq_biquads_[EQ_BAND_LOW][0].process(left);
         right = eq_biquads_[EQ_BAND_LOW][1].process(right);

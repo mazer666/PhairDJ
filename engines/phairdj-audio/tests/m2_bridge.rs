@@ -71,6 +71,59 @@ fn filter_and_resonance_are_accepted() {
     ));
 }
 
+// ---------------------------------------------------------------------------
+// Channel trim
+// ---------------------------------------------------------------------------
+
+#[test]
+fn channel_trim_is_accepted_and_read_back() {
+    let engine = engine();
+    assert_eq!(engine.trim(0), 1.0);
+    assert_eq!(engine.trim(1), 1.0);
+    assert!(engine.set_trim(0, 1.5).is_ok());
+    assert_eq!(engine.trim(0), 1.5);
+    assert!(engine.set_trim(1, 0.5).is_ok());
+    assert_eq!(engine.trim(1), 0.5);
+    assert_eq!(engine.trim(0), 1.5);
+}
+
+#[test]
+fn channel_trim_values_outside_the_range_are_clamped() {
+    let engine = engine();
+    // Values outside the accepted range are clamped, not refused.
+    assert!(engine.set_trim(0, 10.0).is_ok());
+    assert_eq!(engine.trim(0), 2.0);
+    assert!(engine.set_trim(0, -1.0).is_ok());
+    assert_eq!(engine.trim(0), 0.25);
+    assert!(engine.set_trim(0, 0.01).is_ok());
+    assert_eq!(engine.trim(0), 0.25);
+}
+
+#[test]
+fn channel_trim_refuses_an_invalid_deck_index() {
+    let engine = engine();
+    assert!(matches!(
+        engine.set_trim(7, 1.0),
+        Err(BridgeError::InvalidArg)
+    ));
+    // An invalid deck reports the neutral trim.
+    assert_eq!(engine.trim(7), 1.0);
+}
+
+#[test]
+fn the_channel_trim_does_not_disturb_the_master_output() {
+    let engine = engine();
+    assert!(engine.set_trim(0, 2.0).is_ok());
+    // The render runs the same chain as the realtime callback.
+    let block = engine.render_block(256).expect("render must succeed");
+    assert_eq!(block.len(), 512);
+    assert!(block.iter().all(|sample| sample.is_finite()));
+}
+
+// ---------------------------------------------------------------------------
+// Smoothing
+// ---------------------------------------------------------------------------
+
 #[test]
 fn smoothing_time_is_accepted() {
     let engine = engine();

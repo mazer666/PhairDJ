@@ -9,6 +9,7 @@
 //!
 //!  - equaliser: linear gain, decibel gain and band kill
 //!  - channel filter and its resonance
+//!  - channel trim: the gain of the whole channel
 //!  - parameter smoothing
 //!  - panic mute
 //!  - deck and master level meters
@@ -111,6 +112,33 @@ impl Engine {
         check_deck(deck)?;
         let res = ffi::set_filter_resonance(self.handle, deck, q);
         types::check_result(res)
+    }
+
+    // ----- Channel trim --------------------------------------------------
+
+    /// Set the channel trim of a deck.
+    ///
+    /// The trim is the gain of the whole channel: it sits in front of the
+    /// equaliser, the channel filter and the DJ effects, so it scales the
+    /// deck output and the pre-fader cue bus alike.  The engine ramps the
+    /// change, so it does not click.
+    ///
+    /// The value is a linear gain; 1.0 is 0 dB.  Values outside the range
+    /// the engine accepts (0.25 … 2.0) are clamped, not refused.
+    ///
+    /// Returns `BridgeError::InvalidArg` for a deck index that does not
+    /// exist.
+    pub fn set_trim(&self, deck: u32, linear_gain: f32) -> Result<()> {
+        check_deck(deck)?;
+        ffi::set_trim(self.handle, deck, linear_gain);
+        Ok(())
+    }
+
+    /// Read the channel trim of a deck (1.0 = 0 dB).
+    ///
+    /// A deck index that does not exist reports the neutral trim (1.0).
+    pub fn trim(&self, deck: u32) -> f32 {
+        ffi::get_trim(self.handle, deck)
     }
 
     // ----- Smoothing -----------------------------------------------------

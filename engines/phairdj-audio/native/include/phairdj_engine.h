@@ -48,8 +48,6 @@ typedef enum {
 /** Number of cue slots per deck. */
 #define PHAIRDJ_CUE_SLOT_COUNT 8
 
-
-
 /** Configuration passed to phairdj_engine_create. */
 typedef struct {
     uint32_t sample_rate;  /**< Output sample rate in Hz (e.g. 44100). */
@@ -89,10 +87,9 @@ void phairdj_engine_destroy(PhairdjEngine* engine);
  *
  * Returns NULL when the engine cannot be created.  A device that was asked
  * for explicitly and cannot be opened makes the call fail: an engine that
- * silently plays through another device — or through none at all — would do
- * the wrong thing.  Without a device name the engine is created even when no
- * output device is available (headless machines); the caller can then check
- * phairdj_engine_is_running().
+ * silently plays through another device would do the wrong thing.  Without a
+ * device name the engine is created even when no output device is available
+ * (headless machines); the caller can then check phairdj_engine_is_running().
  */
 PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* config,
                                                   const char* output_device_name);
@@ -106,8 +103,7 @@ PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* conf
  * the main output.  When both names select the same device, no second
  * stream is opened either: it would play the cue bus twice.
  *
- * The rules of phairdj_engine_create_with_device apply to both names: a
- * device that does not exist or cannot be opened makes the call fail.
+ * The rules of phairdj_engine_create_with_device apply to both names.
  */
 PhairdjEngine* phairdj_engine_create_with_devices(const PhairdjEngineConfig* config,
                                                   const char* output_device_name,
@@ -256,6 +252,24 @@ PhairdjResult phairdj_engine_set_filter_resonance(PhairdjEngine* engine,
 PhairdjResult phairdj_engine_set_smoothing_ms(PhairdjEngine* engine, float ms);
 
 /* -------------------------------------------------------------------------
+   Channel trim  (per deck: linear gain, 1.0 = 0 dB)
+------------------------------------------------------------------------- */
+
+/**
+ * Set the channel trim of a deck.
+ *
+ * The trim is the gain of the whole channel; it sits in front of the equaliser,
+ * the channel filter and the DJ effects, so it scales the deck output and the
+ * pre-fader cue bus alike.  The change is ramped, so it does not click.  Values
+ * outside 0.25 … 2.0 are clamped; an invalid deck index is ignored.
+ */
+void phairdj_engine_set_trim(PhairdjEngine* engine, uint32_t deck_index,
+                              float      linear_gain);
+
+/** Return the channel trim of a deck (1.0 = 0 dB). */
+float phairdj_engine_get_trim(PhairdjEngine* engine, uint32_t deck_index);
+
+/* -------------------------------------------------------------------------
    DJ effects: stereo echo/delay and Schroeder reverb
 ------------------------------------------------------------------------- */
 
@@ -314,10 +328,8 @@ int phairdj_engine_is_panic_muted(PhairdjEngine* engine);
 ------------------------------------------------------------------------- */
 
 /**
- * Read the peak level of one deck (after equaliser, filter and fader).
- *
- * The levels are the real engine values, not simulated ones.  Returns
- * PhairdjResult_InvalidArg for a null pointer or an invalid deck index.
+ * Read the peak level of one deck (after trim, equaliser, filter and fader).
+ * Returns PhairdjResult_InvalidArg for a null pointer or an invalid deck.
  */
 PhairdjResult phairdj_engine_get_deck_levels(PhairdjEngine* engine,
                                               uint32_t   deck_index,
@@ -335,10 +347,8 @@ PhairdjResult phairdj_engine_get_master_levels(PhairdjEngine* engine,
 ------------------------------------------------------------------------- */
 
 /**
- * Store a cue point in one of the eight slots of a deck.
- *
- * slot: 0 … 7.  Returns PhairdjResult_InvalidArg for an invalid deck index
- * or slot.
+ * Store a cue point in one of the eight slots of a deck (slot: 0 … 7).
+ * Returns PhairdjResult_InvalidArg for an invalid deck index or slot.
  */
 PhairdjResult phairdj_engine_set_cue(PhairdjEngine* engine,
                                      uint32_t   deck_index,
@@ -352,7 +362,6 @@ PhairdjResult phairdj_engine_clear_cue(PhairdjEngine* engine,
 
 /**
  * Jump to the cue point stored in a slot.
- *
  * Returns PhairdjResult_NotReady when the slot holds no cue point.
  */
 PhairdjResult phairdj_engine_jump_to_cue(PhairdjEngine* engine,
@@ -384,9 +393,8 @@ PhairdjResult phairdj_engine_clear_loop(PhairdjEngine* engine,
 /**
  * Select or deselect the cue source of a deck.
  *
- * A cued deck feeds the cue bus with its pre-fader signal, so the deck
- * stays audible in the headphones while its channel fader is closed.  An
- * invalid deck index is ignored.
+ * A cued deck feeds the cue bus with its pre-fader signal.  An invalid deck
+ * index is ignored.
  */
 void phairdj_engine_set_deck_cue(PhairdjEngine* engine, uint32_t deck_index, int enabled);
 

@@ -19,8 +19,9 @@
 //!    `unsafe` (the others are `cue`, `fx`, `tempo` and `devices`).
 //!  - `types` — public value types (`EngineConfig`, `EqBand`, `StereoLevels`,
 //!    `BridgeError`, `TrackAnalysis`, waveform peak containers).
-//!  - `mixer` — the M2 mixer chain: equaliser, filter, smoothing, panic
-//!    mute, level meters, cue points, loop region and offline rendering.
+//!  - `mixer` — the M2 mixer chain: equaliser, filter, channel trim,
+//!    smoothing, panic mute, level meters, cue points, loop region and
+//!    offline rendering.
 //!  - `cue` — the cue bus (AUDIO-009): cue source per deck, cue blend, cue
 //!    gain and the cue render; the second place with `unsafe`.
 //!  - `fx` — the DJ effects of a deck: the stereo echo/delay and the

@@ -171,6 +171,22 @@ PhairdjResult phairdj_engine_set_smoothing_ms(PhairdjEngine* engine, float ms) {
 }
 
 // ---------------------------------------------------------------------------
+// Channel trim
+// ---------------------------------------------------------------------------
+
+void phairdj_engine_set_trim(PhairdjEngine* engine, uint32_t deck_index, float linear_gain) {
+    if (!valid_deck(engine, deck_index)) return;
+    // The deck clamps the value to the accepted range and ramps the change,
+    // so a click-free transition is guaranteed.
+    engine->decks[deck_index]->set_trim(linear_gain);
+}
+
+float phairdj_engine_get_trim(PhairdjEngine* engine, uint32_t deck_index) {
+    if (!valid_deck(engine, deck_index)) return phairdj::defaults::TRIM_DEFAULT;
+    return engine->decks[deck_index]->trim();
+}
+
+// ---------------------------------------------------------------------------
 // Key lock / master tempo  (DECK-006)
 // ---------------------------------------------------------------------------
 

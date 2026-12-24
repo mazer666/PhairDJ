@@ -111,6 +111,14 @@ extern "C" {
         ms: c_float,
     ) -> PhairdjResult;
 
+    // Channel trim
+    pub fn phairdj_engine_set_trim(
+        engine: *mut PhairdjEngine,
+        deck_index: u32,
+        linear_gain: c_float,
+    );
+    pub fn phairdj_engine_get_trim(engine: *mut PhairdjEngine, deck_index: u32) -> c_float;
+
     // Panic mute
     pub fn phairdj_engine_set_panic_mute(engine: *mut PhairdjEngine, muted: c_int);
     pub fn phairdj_engine_is_panic_muted(engine: *mut PhairdjEngine) -> c_int;
@@ -384,6 +392,16 @@ pub(crate) fn set_filter_resonance(
 pub(crate) fn set_smoothing_ms(engine: *mut PhairdjEngine, ms: c_float) -> PhairdjResult {
     // SAFETY: handle non-null.
     unsafe { phairdj_engine_set_smoothing_ms(engine, ms) }
+}
+
+pub(crate) fn set_trim(engine: *mut PhairdjEngine, deck: u32, linear_gain: c_float) {
+    // SAFETY: handle non-null.
+    unsafe { phairdj_engine_set_trim(engine, deck, linear_gain) }
+}
+
+pub(crate) fn get_trim(engine: *mut PhairdjEngine, deck: u32) -> c_float {
+    // SAFETY: handle non-null.
+    unsafe { phairdj_engine_get_trim(engine, deck) }
 }
 
 pub(crate) fn set_panic_mute(engine: *mut PhairdjEngine, muted: bool) {

@@ -202,6 +202,22 @@ public:
         chain_.set_filter_resonance(q);
     }
 
+    // --- channel trim ---------------------------------------------------
+    //
+    // The trim is the gain of the whole channel.  It sits in front of the
+    // equaliser, the channel filter and the DJ effects, so it scales the
+    // deck output and the pre-fader tap of the cue bus alike.
+
+    /** Set the channel trim of the deck (linear gain, 0.25 … 2.0). */
+    void set_trim(float linear_gain) noexcept {
+        chain_.set_trim(linear_gain);
+    }
+
+    /** Current channel trim of the deck (linear gain, 1.0 = 0 dB). */
+    float trim() const noexcept {
+        return chain_.trim();
+    }
+
     /** Change the ramp time of every continuous parameter of the chain. */
     void set_smoothing_ms(double ms) noexcept {
         smoothing_ms_ = ms;

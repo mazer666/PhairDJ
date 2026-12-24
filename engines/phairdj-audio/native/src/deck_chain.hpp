@@ -6,8 +6,12 @@
  *
  * The chain sits behind the decoder and in front of the crossfader:
  *
- *     stems -> equaliser (low, mid, high) -> channel filter
+ *     stems -> channel trim -> equaliser (low, mid, high) -> channel filter
  *           -> DJ effects (echo, reverb) -> channel fader
+ *
+ * The channel trim is the gain of the whole deck: it scales the deck output
+ * and the pre-fader tap of the cue bus alike, because it sits in front of
+ * the tap.
  *
  * All setters are atomic stores and may be called from the control thread
  * while the audio callback is running.  `process()` is called from the audio
@@ -21,6 +25,7 @@
 #pragma once
 
 #include "dsp.hpp"
+#include "engine_defaults.hpp"
 #include "fx.hpp"
 
 #include <atomic>
@@ -62,6 +67,18 @@ public:
     // ------------------------------------------------------------------
     // Control API  (control thread; realtime-safe)
     // ------------------------------------------------------------------
+
+    /**
+     * Set the channel trim of the deck.
+     *
+     * @param linear_gain  The gain of the whole channel (0.25 … 2.0);
+     *                      1.0 is 0 dB.  Values outside the range are
+     *                      clamped, values that are not a number are
+     *                      ignored.
+     *
+     * The change is ramped by the audio callback, so it never clicks.
+     */
+    void set_trim(float linear_gain) noexcept;
 
     /** Set the linear gain of one equaliser band.  1.0 is unity. */
     void set_eq_gain(int band, float linear_gain) noexcept;
@@ -115,6 +132,9 @@ public:
     // Queries  (control thread)
     // ------------------------------------------------------------------
 
+    /** Current channel trim of the deck (1.0 = 0 dB). */
+    float trim() const noexcept;
+
     /** Effective linear gain of a band (0 while the band is killed). */
     float eq_gain(int band) const noexcept;
 
@@ -143,12 +163,12 @@ public:
      * @param interleaved   The frames to process; they are replaced by the
      *                      processed signal.
      * @param frames        Number of stereo frames.
-     * @param pre_fader_out Optional buffer that receives the post-equaliser,
-     *                      post-filter but PRE-FADER stereo samples.  It must
-     *                      hold at least `frames * 2` values.  When it is
-     *                      null the tap is skipped.  The cue bus uses it to
-     *                      monitor a deck whose channel fader is closed
-     *                      (AUDIO-009).
+     * @param pre_fader_out Optional buffer that receives the post-trim,
+     *                      post-equaliser, post-filter but PRE-FADER stereo
+     *                      samples.  It must hold at least `frames * 2`
+     *                      values.  When it is null the tap is skipped.  The
+     *                      cue bus uses it to monitor a deck whose channel
+     *                      fader is closed (AUDIO-009).
      *
      * Realtime-safe: no allocation, no locks, no I/O.
      */
@@ -174,6 +194,7 @@ private:
     static double highpass_cutoff(double sweep) noexcept;
 
     // --- targets, written by the control thread ------------------------
+    std::atomic<float>  trim_target_;
     std::atomic<float>  eq_gain_[EQ_BAND_COUNT];
     std::atomic<bool>   eq_kill_[EQ_BAND_COUNT];
     std::atomic<float>  filter_amount_;
@@ -185,6 +206,7 @@ private:
     // control thread and read by the audio callback, so they are atomic.
     std::atomic<double> sample_rate_{44100.0};
     std::atomic<float>  smoothing_coef_{0.002f};
+    float  smoothed_trim_{defaults::TRIM_DEFAULT};
     float  smoothed_eq_[EQ_BAND_COUNT]{1.0f, 1.0f, 1.0f};
     float  smoothed_filter_{0.0f};
     float  smoothed_fader_{1.0f};
