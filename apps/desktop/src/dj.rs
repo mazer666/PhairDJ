@@ -46,6 +46,7 @@ pub use macros::MacroState;
 pub use messages::DjMessage;
 pub use nudge::BEATGRID_NUDGE_MS;
 pub use reopen::ReopenOutcome;
+pub use slip::{BEAT_ROLL_BEATS, BEAT_ROLL_FALLBACK_BPM};
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, MixerMode, MixerState, HOT_CUE_SLOTS,
@@ -370,6 +371,10 @@ impl DjState {
 
         self.mixer.master_levels = engine.master_levels().unwrap_or(StereoLevels::SILENT);
         self.underruns = engine.underrun_count();
+
+        // The hidden playhead of the slip mode moves with the material;
+        // the interface shows it as the ghost playhead of the deck.
+        self.refresh_slip_frames();
     }
 }
 
@@ -415,6 +420,7 @@ mod messages;
 mod nudge;
 mod pitch;
 mod reopen;
+mod slip;
 mod stems;
 mod sync;
 mod tap;
@@ -453,6 +459,8 @@ mod performance_tests;
 mod phase_tests;
 #[cfg(test)]
 mod reopen_tests;
+#[cfg(test)]
+mod slip_tests;
 #[cfg(test)]
 mod stems_tests;
 #[cfg(test)]

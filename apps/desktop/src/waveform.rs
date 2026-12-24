@@ -47,6 +47,11 @@ pub struct WaveformProgram {
     pub beatgrid_sample_rate: u32,
     /// The length of the file in seconds.
     pub total_seconds: f32,
+    /// The hidden playhead of the slip mode, in frames.
+    ///
+    /// The ghost playhead shows where the deck resumes when the slip
+    /// mode is released; it is only drawn while the slip mode runs.
+    pub slip_frame: Option<u64>,
 }
 
 impl WaveformProgram {
@@ -144,6 +149,19 @@ impl canvas::Program<Message> for WaveformProgram {
             frame.stroke(
                 &Path::line(Point::new(x, 0.0), Point::new(x, bounds.height)),
                 Stroke::default().with_color(color).with_width(2.0),
+            );
+        }
+
+        // The ghost playhead of the slip mode: the place where the deck
+        // resumes when the mode is released.  It is drawn translucent,
+        // so it never hides the material behind it.
+        if let Some(slip) = self.slip_frame {
+            let x = x_at_frame(slip, self.total_frames, bounds.width);
+            let ghost = Color::from_rgba(TOKENS.info.r, TOKENS.info.g, TOKENS.info.b, 0.45);
+
+            frame.stroke(
+                &Path::line(Point::new(x, 0.0), Point::new(x, bounds.height)),
+                Stroke::default().with_color(ghost).with_width(2.0),
             );
         }
 

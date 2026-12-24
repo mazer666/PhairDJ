@@ -254,6 +254,14 @@ pub struct DeckState {
     pub loop_enabled: bool,
     /// The size of the auto loop in beats.
     pub loop_beats: u32,
+    /// True while the slip mode of the deck is engaged.
+    pub slip_enabled: bool,
+    /// The hidden playhead of the slip mode, in frames.
+    pub slip_frame: u64,
+    /// The size of the running beat-roll in beats, when one runs.
+    pub beat_roll_beats: Option<f32>,
+    /// True when the slip mode was engaged before the beat-roll.
+    pub slip_before_roll: bool,
     /// The gain of every separated stem, 0.0 … 1.5.
     pub stem_gains: [f32; STEM_COUNT],
     /// Which separated stem is muted.
@@ -392,6 +400,10 @@ impl DeckState {
             hot_cues: [None; HOT_CUE_SLOTS],
             loop_enabled: false,
             loop_beats: DEFAULT_LOOP_BEATS,
+            slip_enabled: false,
+            slip_frame: 0,
+            beat_roll_beats: None,
+            slip_before_roll: false,
             stem_gains: [1.0; STEM_COUNT],
             stem_mutes: [false; STEM_COUNT],
             has_stems: false,

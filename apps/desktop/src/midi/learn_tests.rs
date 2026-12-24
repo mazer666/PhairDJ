@@ -464,7 +464,35 @@ fn every_performance_target_is_in_the_list() {
     assert!(all.contains(&MidiTarget::BeatJump { deck: 0, beats: -1 }));
     assert!(all.contains(&MidiTarget::BeatJump { deck: 1, beats: 1 }));
     assert!(all.contains(&MidiTarget::LoopToggle4 { deck: 1 }));
+    assert!(all.contains(&MidiTarget::SlipToggle { deck: 1 }));
     assert!(all.contains(&MidiTarget::FxMix { deck: 0 }));
+}
+
+#[test]
+fn the_slip_mode_of_a_deck_is_learned_from_a_note() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::SlipToggle { deck: 0 };
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&note_on(4, 63));
+
+    assert_eq!(
+        learned,
+        Some((
+            target,
+            MidiBinding::Note {
+                channel: 4,
+                note: 63
+            }
+        ))
+    );
+    assert_eq!(
+        map.controls().binding_for(target),
+        Some(MidiBinding::Note {
+            channel: 4,
+            note: 63
+        })
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -503,7 +531,7 @@ fn every_target_of_the_studio_is_in_the_list() {
     assert!(all.contains(&MidiTarget::Eq { deck: 1, band: 2 }));
     assert!(all.contains(&MidiTarget::CueGain));
 
-    // Two decks with eight controls, four mixer controls and eleven
+    // Two decks with eight controls, four mixer controls and fourteen
     // performance controls each.
-    assert_eq!(all.len(), 46);
+    assert_eq!(all.len(), 48);
 }

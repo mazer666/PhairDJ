@@ -256,6 +256,7 @@ pub fn dj_message_for(target: &MidiTarget, value: f32) -> Option<DjMessage> {
             deck: *deck as u32,
             beats: controls::LOOP_TOGGLE_BEATS,
         }),
+        MidiTarget::SlipToggle { deck } => Some(DjMessage::ToggleSlip { deck: *deck as u32 }),
         MidiTarget::FxMix { deck } => Some(DjMessage::SetFxMix {
             deck: *deck as u32,
             value,

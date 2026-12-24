@@ -200,6 +200,43 @@ fn the_four_beat_loop_of_a_deck_is_driven_by_a_key() {
 }
 
 #[test]
+fn the_slip_mode_of_a_deck_is_driven_by_a_key() {
+    let target = MidiTarget::SlipToggle { deck: 1 };
+
+    assert_eq!(target.label(), "Slip B");
+    assert!(matches!(
+        dj_message_for(&target, 0.0),
+        Some(DjMessage::ToggleSlip { deck: 1 })
+    ));
+    // The slip mode carries no value: the hardware cannot fight with
+    // the software about it.
+    assert!(!target.is_continuous());
+}
+
+#[test]
+fn the_slip_mode_of_a_deck_is_a_button_of_the_decks() {
+    let target = MidiTarget::SlipToggle { deck: 0 };
+
+    assert_eq!(target.deck(), Some(0));
+    assert_eq!(
+        target.group(),
+        crate::midi::controls::TargetGroup::CuesAndFx
+    );
+    assert_eq!(
+        target.expected_binding(),
+        crate::midi::binding::BindingKind::Note
+    );
+}
+
+#[test]
+fn the_slip_mode_of_every_deck_is_offered_to_the_user() {
+    let targets = MidiTarget::all();
+
+    assert!(targets.contains(&MidiTarget::SlipToggle { deck: 0 }));
+    assert!(targets.contains(&MidiTarget::SlipToggle { deck: 1 }));
+}
+
+#[test]
 fn the_mix_of_the_effect_rack_is_a_continuous_control() {
     let target = MidiTarget::FxMix { deck: 0 };
 

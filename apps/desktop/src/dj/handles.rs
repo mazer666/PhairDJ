@@ -21,6 +21,10 @@ impl DjState {
         let mut total_frames = 0u64;
         let mut failure: Option<String> = None;
 
+        // The slip mode is released before the new file is loaded: the
+        // hidden playhead of the deck belongs to the old track.
+        self.release_slip(deck);
+
         if let Some(engine) = self.engine.clone() {
             self.dispatched.push(EngineCommand::Load {
                 deck,
@@ -40,14 +44,12 @@ impl DjState {
 
         // A new track is not cued: the headphones belong to the track
         // that was cued before, not to the new one.  The engine is told
-        // the same, so the interface and the engine do not disagree
-        // about what is cued.
+        // the same, so both agree about what is cued.
         let cue_released = self.release_deck_cue(deck);
 
         // A new track has another key: the key lock of the deck is
         // released, so the deck plays vinyl-style again.  The engine is
-        // told the same, so the interface and the engine do not disagree
-        // about the key of the deck.
+        // told the same, so both agree about the key of the deck.
         let key_lock_released = self.release_key_lock(deck);
 
         if let Some(slot) = self.deck_mut(deck) {

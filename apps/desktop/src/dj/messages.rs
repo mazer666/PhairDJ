@@ -235,6 +235,24 @@ pub enum DjMessage {
         /// The new size of the loop in beats: 1, 2, 4 or 8.
         beats: u32,
     },
+    /// The slip mode of a deck was switched on or off.
+    ///
+    /// While the slip mode is engaged the deck keeps a hidden playhead
+    /// that advances with the material; releasing the mode snaps the
+    /// deck to the hidden playhead.
+    ToggleSlip {
+        /// The deck.
+        deck: u32,
+    },
+    /// A beat-roll of a deck was switched on or off.
+    ///
+    /// The pad that runs switches the beat-roll off again.
+    ToggleBeatRoll {
+        /// The deck.
+        deck: u32,
+        /// The size of the beat-roll in beats: 0.25, 0.5, 1 or 2.
+        beats: f32,
+    },
     /// The gain of a separated stem was set.
     SetStemGain {
         /// The deck.

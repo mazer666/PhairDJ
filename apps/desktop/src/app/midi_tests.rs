@@ -72,6 +72,31 @@ fn a_message_of_the_controller_does_not_drive_the_studio_while_a_target_learns()
 }
 
 #[test]
+fn a_learned_slip_button_switches_the_slip_mode_of_the_deck() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+
+    // The user learns the slip mode of deck A on a key of the
+    // controller.
+    state.midi.arm_learn(MidiTarget::SlipToggle { deck: 0 });
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(5, 70)));
+
+    assert_eq!(
+        state.midi.binding_for(MidiTarget::SlipToggle { deck: 0 }),
+        Some(MidiBinding::Note {
+            channel: 5,
+            note: 70
+        })
+    );
+    assert!(!state.dj.deck(0).slip_enabled);
+
+    // The next press of the key drives the studio.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(5, 70)));
+
+    assert!(state.dj.deck(0).slip_enabled);
+}
+
+#[test]
 fn the_soft_takeover_survives_a_rebinding() {
     let directory = tempfile::tempdir().unwrap();
     let mut state = temp_state(directory.path());

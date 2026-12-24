@@ -207,6 +207,16 @@ pub enum EngineCommand {
         /// True when the key lock is engaged.
         enabled: bool,
     },
+    /// The slip mode of a deck was engaged or released.
+    ///
+    /// While the slip mode is engaged the deck keeps a hidden playhead
+    /// that advances with the material.
+    SetSlip {
+        /// The deck whose slip mode changed.
+        deck: u32,
+        /// True when the slip mode is engaged.
+        enabled: bool,
+    },
     /// The audio streams were opened again.
     ///
     /// The record names the configuration the streams were opened with.

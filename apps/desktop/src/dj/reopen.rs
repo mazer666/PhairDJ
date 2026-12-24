@@ -17,8 +17,9 @@
 //! mixer and of the decks is sent to it again: the crossfader, the
 //! master gain, the cue bus and the panic mute, and — for every deck —
 //! the file, the position, the fader, the equaliser, the filter, the
-//! playback speed, the key lock, the effects, the cue points, the loop
-//! and the cue source.  A deck that played before plays again afterwards.
+//! playback speed, the key lock, the effects, the cue points, the loop,
+//! the slip mode and the cue source.  A deck that played before plays
+//! again afterwards.
 //!
 //! The state of the interface is not thrown away by the reopening: the
 //! session the user sees stays the session the user has.  Only the
@@ -200,9 +201,11 @@ impl DjState {
         }
 
         let position = rescale_frames(state.position_frames, previous_rate, next_rate);
+        let slip_frame = rescale_frames(state.slip_frame, previous_rate, next_rate);
 
         if let Some(slot) = self.deck_mut(deck) {
             slot.position_frames = position;
+            slot.slip_frame = slip_frame;
         }
 
         if loaded {
@@ -378,9 +381,26 @@ impl DjState {
             }
         }
 
-        // The loop is placed at the playhead of the deck again: the
-        // region of the old loop is not kept in the interface.
-        if state.loop_enabled {
+        // The loop of a running beat-roll comes first: it is shorter
+        // than the auto loop, and the deck resumes at the hidden
+        // playhead when it ends.  Every other loop is placed at the
+        // playhead of the deck again: the region of the old loop is not
+        // kept in the interface.
+        if let Some(beats) = state.beat_roll_beats {
+            let (start, end) = self.beat_roll_region(deck, beats);
+
+            match engine.set_loop(deck, start, end, true) {
+                Ok(()) => self.dispatched.push(EngineCommand::SetLoop {
+                    deck,
+                    start,
+                    end,
+                    enabled: true,
+                }),
+                Err(error) => self
+                    .errors
+                    .push(format!("Deck {}: {error}", deck_label(deck))),
+            }
+        } else if state.loop_enabled {
             let (start, end) = self.loop_region(deck);
 
             match engine.set_loop(deck, start, end, true) {
@@ -388,6 +408,21 @@ impl DjState {
                     deck,
                     start,
                     end,
+                    enabled: true,
+                }),
+                Err(error) => self
+                    .errors
+                    .push(format!("Deck {}: {error}", deck_label(deck))),
+            }
+        }
+
+        // The slip mode of the deck is engaged again: the hidden
+        // playhead belongs to the session of the user and must not be
+        // lost when the streams are opened.
+        if state.slip_enabled {
+            match engine.set_slip(deck, true) {
+                Ok(()) => self.dispatched.push(EngineCommand::SetSlip {
+                    deck,
                     enabled: true,
                 }),
                 Err(error) => self

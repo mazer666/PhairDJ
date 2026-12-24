@@ -128,6 +128,14 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.set_loop_beats(deck, beats);
             Task::none()
         }
+        DjMessage::ToggleSlip { deck } => {
+            state.toggle_slip(deck);
+            Task::none()
+        }
+        DjMessage::ToggleBeatRoll { deck, beats } => {
+            state.toggle_beat_roll(deck, beats);
+            Task::none()
+        }
         DjMessage::SetStemGain { deck, stem, gain } => {
             state.set_stem_gain(deck, stem, gain);
             Task::none()

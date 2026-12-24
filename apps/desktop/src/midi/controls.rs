@@ -126,6 +126,15 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// The slip mode of a deck.
+    ///
+    /// The target engages the slip mode of the deck and releases it
+    /// again: while the mode runs the deck keeps a hidden playhead that
+    /// advances with the material.
+    SlipToggle {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
     /// The wet/dry mix of the effect rack of a deck.
     ///
     /// The mix scales the wet share of both effects of the deck: at
@@ -168,6 +177,7 @@ impl MidiTarget {
                 format!("Beat jump {beats:+} {}", deck_label(*deck))
             }
             MidiTarget::LoopToggle4 { deck } => format!("Loop 4-beat {}", deck_label(*deck)),
+            MidiTarget::SlipToggle { deck } => format!("Slip {}", deck_label(*deck)),
             MidiTarget::FxMix { deck } => format!("FX mix {}", deck_label(*deck)),
             MidiTarget::Crossfader => "Crossfader".to_string(),
             MidiTarget::MasterGain => "Master gain".to_string(),
@@ -224,6 +234,7 @@ impl MidiTarget {
             | MidiTarget::HotCue { deck, .. }
             | MidiTarget::BeatJump { deck, .. }
             | MidiTarget::LoopToggle4 { deck }
+            | MidiTarget::SlipToggle { deck }
             | MidiTarget::FxMix { deck } => Some(*deck),
             MidiTarget::Crossfader
             | MidiTarget::MasterGain
@@ -249,6 +260,7 @@ impl MidiTarget {
             | MidiTarget::HotCue { .. }
             | MidiTarget::BeatJump { .. }
             | MidiTarget::LoopToggle4 { .. }
+            | MidiTarget::SlipToggle { .. }
             | MidiTarget::FxMix { .. } => TargetGroup::CuesAndFx,
             _ => match self.deck() {
                 Some(0) => TargetGroup::DeckA,
@@ -297,6 +309,7 @@ impl MidiTarget {
             }
 
             targets.push(MidiTarget::LoopToggle4 { deck });
+            targets.push(MidiTarget::SlipToggle { deck });
             targets.push(MidiTarget::FxMix { deck });
         }
 

@@ -26,6 +26,7 @@ use crate::platter::platter_view;
 use crate::theme::{self, TOKENS};
 use crate::waveform::{MeterProgram, WaveformProgram};
 
+mod beat_roll;
 mod fx;
 mod hot_cues;
 mod loops;
@@ -34,6 +35,7 @@ mod mixer;
 #[cfg(test)]
 mod mixer_tests;
 
+use beat_roll::beat_roll_row;
 use fx::fx_rack;
 use hot_cues::hot_cue_row;
 use loops::loop_size_row;
@@ -58,7 +60,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
         deck_header(state, index),
         row![
             platter_view(state, index),
-            column![track_line(state, index), transport_row(index),]
+            column![track_line(state, index), transport_row(state, index),]
                 .spacing(8)
                 .width(Length::Fill),
         ]
@@ -67,6 +69,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
         .width(Length::Fill),
         hot_cue_row(state, index),
         loop_size_row(state, index),
+        beat_roll_row(state, index),
         beat_jump_row(index),
         tempo_row(state, index),
         reset_row(index),
@@ -187,7 +190,10 @@ fn track_line(state: &AppState, index: u32) -> Element<'_, Message> {
 }
 
 /// The row with the cue buttons of the transport.
-fn transport_row(index: u32) -> Element<'static, Message> {
+fn transport_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
     let cue_set = button(text("CUE SET").size(10))
         .on_press(Message::Dj(DjMessage::SetCue { deck: index }))
         .style(theme::secondary_button_style())
@@ -198,7 +204,20 @@ fn transport_row(index: u32) -> Element<'static, Message> {
         .style(theme::secondary_button_style())
         .width(Length::Fill);
 
-    row![cue_set, cue_jump]
+    // The slip mode: while it is engaged the deck keeps a hidden
+    // playhead that advances with the material, and the waveform shows
+    // it as the ghost playhead.  The button latches while the mode is
+    // engaged.
+    let slip = button(text("SLIP").size(10).color(if deck.slip_enabled {
+        TOKENS.background
+    } else {
+        accent
+    }))
+    .on_press(Message::Dj(DjMessage::ToggleSlip { deck: index }))
+    .style(theme::toggle_button_style(deck.slip_enabled, accent))
+    .width(Length::Fixed(52.0));
+
+    row![cue_set, cue_jump, slip]
         .spacing(6)
         .width(Length::Fill)
         .into()
@@ -433,6 +452,12 @@ fn waveform_view(state: &AppState, index: u32) -> Element<'_, Message> {
         first_beat_frame: deck.first_beat_frame,
         beatgrid_sample_rate,
         total_seconds: deck.total_seconds(state.dj.sample_rate()),
+        // The ghost playhead is only shown while the slip mode runs.
+        slip_frame: if deck.slip_enabled {
+            Some(deck.slip_frame)
+        } else {
+            None
+        },
     };
 
     container(
