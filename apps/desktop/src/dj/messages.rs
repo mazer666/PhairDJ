@@ -403,6 +403,15 @@ pub enum DjMessage {
         /// The number of the phrase, counted from the first one.
         phrase: u32,
     },
+    /// A deck jumped to the next drop of its track.
+    ///
+    /// The jump lands on the downbeat of the drop, so the deck is
+    /// exactly on the first beat of the loudest section that lies ahead
+    /// of the playhead.
+    JumpToNextDrop {
+        /// The deck.
+        deck: u32,
+    },
     /// A deck jumped by a number of bars of the beatgrid.
     ///
     /// The jump lands on a downbeat: it counts the bars from the
@@ -477,6 +486,21 @@ pub enum DjMessage {
     /// The message is sent after a macro was written into the store from
     /// outside the studio, so that the macro strip of the user shows it.
     RefreshMacroList,
+    /// A macro of the store was armed on a deck (MACRO-003).
+    ///
+    /// The macro waits for the next phrase of the track on the deck —
+    /// for the next downbeat of the beatgrid when the track has no
+    /// phrases — and fires by itself when the playhead reaches it.
+    ArmMacroAtPhrase {
+        /// The identifier of the macro.
+        id: String,
+        /// The deck the macro waits for.
+        deck: u32,
+    },
+    /// The armed macro was taken back.
+    ///
+    /// The macro stays in the store; only the arming is gone.
+    CancelArmedMacro,
     /// The clock of the interface ticked.
     Tick,
 }

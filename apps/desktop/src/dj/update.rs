@@ -22,6 +22,9 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             // The waveform is half of the measurement of the phrases;
             // with it the sections of the track can be named (BPM-004).
             phrases::refresh_phrases(state, deck);
+            // The waveform of the track is kept in the library, so the
+            // next time the track is loaded it is there at once.
+            waveform_store::persist_waveform(state, deck);
             Task::none()
         }
         DjMessage::AnalysisReady {
@@ -229,6 +232,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             phrases::jump_to_phrase(state, deck, phrase);
             Task::none()
         }
+        DjMessage::JumpToNextDrop { deck } => {
+            phrases::jump_to_next_drop(state, deck);
+            Task::none()
+        }
         DjMessage::PhraseJump { deck, bars } => {
             phrases::phrase_jump(state, deck, bars);
             Task::none()
@@ -261,6 +268,14 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         | DjMessage::DeleteMacro(_)
         | DjMessage::StartMacroReplayForAgent { .. }
         | DjMessage::RefreshMacroList => macros::handle(state, message),
+        DjMessage::ArmMacroAtPhrase { id, deck } => {
+            state.arm_macro_at_phrase(&id, deck);
+            Task::none()
+        }
+        DjMessage::CancelArmedMacro => {
+            state.cancel_armed_macro();
+            Task::none()
+        }
         DjMessage::Tick => {
             state.tick();
             Task::none()

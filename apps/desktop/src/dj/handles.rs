@@ -17,7 +17,6 @@ use super::*;
 impl DjState {
     /// Load a track onto a deck.
     pub(super) fn load_track(&mut self, deck: u32, track: LoadedTrack) -> Task<DjMessage> {
-        let mut task = Task::none();
         let mut total_frames = 0u64;
         let mut failure: Option<String> = None;
 
@@ -34,7 +33,6 @@ impl DjState {
             match engine.load(deck, &track.path) {
                 Ok(()) => {
                     total_frames = engine.total_frames(deck);
-                    task = waveform_task(engine, deck);
                 }
                 Err(error) => {
                     failure = Some(format!("The track could not be loaded ({error})."));
@@ -55,6 +53,10 @@ impl DjState {
         if let Some(slot) = self.deck_mut(deck) {
             slot.path = Some(track.path.clone());
             slot.track_id = track.track_id;
+            // The hash of the file belongs to the deck: the cached
+            // waveform is only used when it was computed from this very
+            // file.
+            slot.content_hash = track.content_hash.clone();
             slot.title = track.title.clone();
             slot.artist = track.artist.clone();
             slot.bpm = track.bpm.unwrap_or(0.0);
@@ -106,6 +108,24 @@ impl DjState {
         // The phrases the library already holds are shown at once: the
         // pills of the phrase strip do not wait for the waveform.
         super::phrase_store::rehydrate_phrases(self, deck, &track);
+
+        // The waveform the library already holds is shown at once: the
+        // deck does not wait for another round of decoding.  A cache
+        // that the studio can draw is the whole waveform of the track,
+        // so the file is not decoded again in the background.
+        let cached_waveform = super::waveform_store::rehydrate_waveform(self, deck, &track);
+
+        // The waveform of a track that the library does not know is
+        // measured in the background: the thread that draws the window
+        // never waits for the decoding of the file.
+        let task = if cached_waveform {
+            Task::none()
+        } else {
+            match self.engine.clone() {
+                Some(engine) => waveform_task(engine, deck),
+                None => Task::none(),
+            }
+        };
 
         // The tempo of the new track changes the delay of the echo of
         // the deck.

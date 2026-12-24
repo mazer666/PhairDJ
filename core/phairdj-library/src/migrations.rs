@@ -18,6 +18,7 @@ use crate::manual_crates_store::apply_v6;
 use crate::phrases::apply_v7;
 use crate::schema::{self, SchemaError};
 use crate::smart_crates_store::apply_v5;
+use crate::waveforms::apply_v8;
 
 /// One numbered migration step.
 pub struct Migration {
@@ -65,6 +66,11 @@ pub const MIGRATIONS: &[Migration] = &[
         version: 7,
         description: "phrase and section markers of the tracks",
         apply: apply_v7,
+    },
+    Migration {
+        version: 8,
+        description: "cached waveform of the tracks, invalidated by the content hash",
+        apply: apply_v8,
     },
 ];
 

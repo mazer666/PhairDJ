@@ -6,6 +6,12 @@
 //! The strip is the place where the user records a transition, fires a
 //! macro of the store and stops a running replay (MACRO-001, MACRO-007).
 //!
+//! A macro can also be *armed* on a deck (MACRO-003): the macro then
+//! waits for the next phrase of the track and fires by itself when the
+//! playhead of the deck reaches it.  The badge of the armed macro says
+//! which macro waits, for which deck and for which boundary; the arming
+//! can be taken back at any time.
+//!
 //! The panel holds no state of its own: it shows the state of the macro
 //! engine of the studio and sends the messages of the studio.  Every
 //! colour and every style comes from the token set of the `theme`
@@ -17,7 +23,7 @@ use iced::{Alignment, Element, Length};
 use crate::app::{AppState, Message};
 use phairdj_macros::MacroSummary;
 
-use crate::dj::{DjMessage, MacroState};
+use crate::dj::{DjMessage, MacroState, DECK_B};
 use crate::theme::{self, TOKENS};
 
 /// The width of the bar that shows the progress of a running replay.
@@ -42,7 +48,8 @@ pub fn macro_strip(state: &AppState) -> Element<'_, Message> {
         title_chip(),
         name_field(macros),
         record_button(macros.is_recording()),
-        saved_macros(macros.saved_macros()),
+        saved_macros(macros.saved_macros(), state.dj.macro_anchor_deck()),
+        armed_badge(state),
         replay_status(macros),
     ]
     .spacing(8)
@@ -100,8 +107,10 @@ fn record_button(recording: bool) -> Element<'static, Message> {
 /// The chips of the macros of the store.
 ///
 /// A chip fires the macro it names; the small button behind it removes
-/// the macro from the store (MACRO-002).
-fn saved_macros(summaries: &[MacroSummary]) -> Element<'_, Message> {
+/// the macro from the store (MACRO-002).  The second button arms the
+/// macro on a deck: the macro then waits for the next phrase of that
+/// deck (MACRO-003).
+fn saved_macros(summaries: &[MacroSummary], deck: u32) -> Element<'_, Message> {
     if summaries.is_empty() {
         return container(
             text("no macro saved yet")
@@ -112,7 +121,10 @@ fn saved_macros(summaries: &[MacroSummary]) -> Element<'_, Message> {
         .into();
     }
 
-    let chips: Vec<Element<'_, Message>> = summaries.iter().map(macro_chip).collect();
+    let chips: Vec<Element<'_, Message>> = summaries
+        .iter()
+        .map(|summary| macro_chip(summary, deck))
+        .collect();
 
     scrollable(row(chips).spacing(6).align_y(Alignment::Center))
         .direction(scrollable::Direction::Horizontal(
@@ -125,7 +137,7 @@ fn saved_macros(summaries: &[MacroSummary]) -> Element<'_, Message> {
 }
 
 /// The chip of one macro of the store.
-fn macro_chip(summary: &MacroSummary) -> Element<'_, Message> {
+fn macro_chip(summary: &MacroSummary, deck: u32) -> Element<'_, Message> {
     let label = format!("{}  ({:.0} bars)", summary.name, summary.duration_bars);
 
     row![
@@ -134,8 +146,43 @@ fn macro_chip(summary: &MacroSummary) -> Element<'_, Message> {
                 DjMessage::StartMacroReplay(summary.id.clone(),)
             ))
             .style(theme::chip_button_style(false)),
+        button(text("ARM @ PHRASE").size(9))
+            .on_press(Message::Dj(DjMessage::ArmMacroAtPhrase {
+                id: summary.id.clone(),
+                deck,
+            }))
+            .style(theme::secondary_button_style()),
         button(text("x").size(10).color(TOKENS.danger))
             .on_press(Message::Dj(DjMessage::DeleteMacro(summary.id.clone())))
+            .style(theme::secondary_button_style()),
+    ]
+    .spacing(4)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// The badge of the armed macro.
+///
+/// The badge names the macro that waits, the deck it waits for and the
+/// boundary it waits for, so that the DJ knows what is going to happen
+/// and can take the arming back (MACRO-003).
+fn armed_badge(state: &AppState) -> Element<'_, Message> {
+    let Some(armed) = state.dj.armed_macro() else {
+        return container(text("")).width(Length::Shrink).into();
+    };
+
+    let deck = if armed.deck == DECK_B { "B" } else { "A" };
+    let label = format!(
+        "ARMED {} · DECK {} · {}",
+        armed.macro_name, deck, armed.target_label
+    );
+
+    row![
+        container(text(label).size(10).color(TOKENS.warning))
+            .padding(4)
+            .style(theme::deck_chip_style(TOKENS.warning)),
+        button(text("CANCEL").size(10))
+            .on_press(Message::Dj(DjMessage::CancelArmedMacro))
             .style(theme::secondary_button_style()),
     ]
     .spacing(4)

@@ -41,6 +41,13 @@
 //!     certainty of its naming.
 //!   - The phrases of a track are replaced as a whole, so a track never
 //!     carries the phrases of two measurements at the same time.
+//!
+//! Waveforms (schema version 8):
+//!   - The waveform of a track is cached with the track: a track that is
+//!     loaded again shows its waveform without decoding the file once
+//!     more.
+//!   - The cache carries the hash of the content it was computed from.
+//!     A file that changed invalidates the cache on its own.
 
 pub mod beatgrid;
 pub mod camelot;
@@ -57,6 +64,7 @@ pub mod schema;
 pub mod search;
 pub mod smart_crates;
 pub mod smart_crates_store;
+pub mod waveforms;
 
 pub use beatgrid::BeatgridRecord;
 pub use camelot::{CamelotKey, CamelotLetter};
@@ -76,6 +84,7 @@ pub use schema::{
 pub use search::{search, Query};
 pub use smart_crates::{SmartCrate, SmartCrateFilter};
 pub use smart_crates_store::{apply_v5, shipped_smart_crates, SCHEMA_V5};
+pub use waveforms::{apply_v8, SCHEMA_V8};
 
 #[cfg(test)]
 mod smart_crates_tests;

@@ -277,3 +277,94 @@ fn a_track_without_a_beatgrid_yields_an_empty_phrase_strip_without_panicking() {
 
     assert_eq!(state.deck(DECK_A).position_frames, 0);
 }
+
+// ---------------------------------------------------------------------------
+// The jump to the next drop
+// ---------------------------------------------------------------------------
+
+/// The phrases of a deck: a verse, a drop and a second drop.
+fn drops() -> Vec<PhraseMarker> {
+    vec![
+        PhraseMarker {
+            kind: SectionKind::Verse,
+            label: "Verse".to_string(),
+            start_seconds: 0.0,
+            end_seconds: 8.0,
+            start_frame: 0,
+            confidence: 0.5,
+        },
+        PhraseMarker {
+            kind: SectionKind::Drop,
+            label: "Drop 1".to_string(),
+            start_seconds: 8.0,
+            end_seconds: 16.0,
+            start_frame: 352_800,
+            confidence: 0.9,
+        },
+        PhraseMarker {
+            kind: SectionKind::Drop,
+            label: "Drop 2".to_string(),
+            start_seconds: 16.0,
+            end_seconds: 24.0,
+            start_frame: 705_600,
+            confidence: 0.9,
+        },
+    ]
+}
+
+/// Put the phrases on deck A.
+///
+/// The deck gets a length as well: the playhead never leaves the track.
+fn set_drops(state: &mut DjState) {
+    *state
+        .phrase_slot_mut(DECK_A)
+        .expect("the phrases of deck A") = drops();
+    state.deck_mut(DECK_A).unwrap().total_frames = 1_000_000;
+}
+
+#[test]
+fn the_jump_to_the_next_drop_lands_on_the_downbeat_of_the_drop() {
+    let mut state = DjState::without_engine();
+    set_drops(&mut state);
+    state.deck_mut(DECK_A).unwrap().position_frames = 1_000;
+
+    let _ = update(&mut state, DjMessage::JumpToNextDrop { deck: DECK_A });
+
+    assert_eq!(state.deck(DECK_A).position_frames, 352_800);
+    assert!(state.last_notice().unwrap().contains("Drop 1"));
+}
+
+#[test]
+fn the_jump_to_the_next_drop_skips_the_drop_the_playhead_is_in() {
+    let mut state = DjState::without_engine();
+    set_drops(&mut state);
+    state.deck_mut(DECK_A).unwrap().position_frames = 400_000;
+
+    let _ = update(&mut state, DjMessage::JumpToNextDrop { deck: DECK_A });
+
+    assert_eq!(state.deck(DECK_A).position_frames, 705_600);
+    assert!(state.last_notice().unwrap().contains("Drop 2"));
+}
+
+#[test]
+fn a_track_without_a_drop_ahead_leaves_the_playhead_alone() {
+    let mut state = DjState::without_engine();
+    set_drops(&mut state);
+    state.deck_mut(DECK_A).unwrap().position_frames = 705_600;
+
+    let _ = update(&mut state, DjMessage::JumpToNextDrop { deck: DECK_A });
+
+    assert_eq!(state.deck(DECK_A).position_frames, 705_600);
+    assert!(state.last_notice().unwrap().contains("no drop"));
+}
+
+#[test]
+fn a_track_without_phrases_has_no_drop_to_jump_to() {
+    let mut state = DjState::without_engine();
+
+    assert!(state.next_drop(DECK_A).is_none());
+
+    let _ = update(&mut state, DjMessage::JumpToNextDrop { deck: DECK_A });
+
+    assert_eq!(state.deck(DECK_A).position_frames, 0);
+}

@@ -34,6 +34,9 @@ pub enum LibraryError {
     #[error("invalid beatgrid: {detail}")]
     InvalidBeatgrid { detail: String },
 
+    #[error("invalid waveform: {detail}")]
+    InvalidWaveform { detail: String },
+
     #[error(transparent)]
     Schema(#[from] SchemaError),
 }

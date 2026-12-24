@@ -107,29 +107,6 @@ pub enum MixerMode {
 }
 
 // ---------------------------------------------------------------------------
-// Engine status
-// ---------------------------------------------------------------------------
-
-/// The state of the audio engine.
-#[derive(Debug, Clone, PartialEq)]
-pub enum EngineStatus {
-    /// The engine runs and the interface is connected to it.
-    Ready,
-    /// The engine could not be created.
-    ///
-    /// The reason is the message of the engine; the interface stays
-    /// usable, the audio does not.
-    Unavailable(String),
-}
-
-impl EngineStatus {
-    /// True when the engine is running.
-    pub fn is_ready(&self) -> bool {
-        matches!(self, EngineStatus::Ready)
-    }
-}
-
-// ---------------------------------------------------------------------------
 // Mixer
 // ---------------------------------------------------------------------------
 
@@ -187,6 +164,12 @@ pub struct DeckState {
     pub path: Option<PathBuf>,
     /// The library track on the deck, when it comes from the library.
     pub track_id: Option<TrackId>,
+    /// The hash of the content of the file on the deck.
+    ///
+    /// The hash tells the studio whether the cached waveform still
+    /// belongs to the file that is on the deck: a file that changed
+    /// invalidates the cache on its own.
+    pub content_hash: Option<String>,
     /// The title of the track.
     pub title: String,
     /// The artist of the track.
@@ -377,6 +360,7 @@ impl DeckState {
             index,
             path: None,
             track_id: None,
+            content_hash: None,
             title: String::new(),
             artist: String::new(),
             playing: false,

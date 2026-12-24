@@ -37,10 +37,12 @@ pub use audio_config::{
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use commands::EngineCommand;
+pub use engine_status::EngineStatus;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use loaded_track::LoadedTrack;
 pub use loudness::LoudnessMeasurement;
 pub use lyrics::active_line_index;
+pub use macro_arm::ArmedMacro;
 pub use macro_studio::macro_root_in;
 pub use macros::MacroState;
 pub use messages::DjMessage;
@@ -50,8 +52,8 @@ pub use reopen::ReopenOutcome;
 pub use slip::BEAT_ROLL_BEATS;
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
-    sanitize_pitch_range, DeckState, EngineStatus, MixerMode, MixerState, HOT_CUE_SLOTS,
-    LOOP_BEAT_SIZES, MAX_CUE_GAIN, NO_LOCAL_LYRICS_NOTICE, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
+    sanitize_pitch_range, DeckState, MixerMode, MixerState, HOT_CUE_SLOTS, LOOP_BEAT_SIZES,
+    MAX_CUE_GAIN, NO_LOCAL_LYRICS_NOTICE, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
 };
 pub use update::update;
 
@@ -147,6 +149,11 @@ pub struct DjState {
     /// The macro engine: the recorder, the running replay and the
     /// store of the macros (MACRO-001, MACRO-002, MACRO-007).
     macros: MacroState,
+    /// The macro that waits for the phrase of a deck (MACRO-003).
+    ///
+    /// The armed macro fires as soon as the playhead of its deck
+    /// reaches the next boundary of the track.
+    armed_macro: Option<ArmedMacro>,
     /// The folder the lyrics cache of the studio lives in.
     ///
     /// The folder holds the lyrics that were resolved on this machine.
@@ -246,6 +253,15 @@ impl DjState {
     pub fn phrases(&self, deck: u32) -> &[PhraseMarker] {
         let index = deck as usize % self.phrases.len();
         &self.phrases[index]
+    }
+
+    /// The next drop of the track on a deck, when it lies ahead of the
+    /// playhead.
+    ///
+    /// The strip of the phrases uses it to know whether the jump to the
+    /// next drop is possible at all.
+    pub fn next_drop(&self, deck: u32) -> Option<&PhraseMarker> {
+        phrases::next_drop_ahead(self.deck(deck), self.phrases(deck))
     }
 
     /// The phrases of a deck, mutably.
@@ -427,6 +443,7 @@ mod beatgrid;
 mod commands;
 mod constructors;
 mod content_id;
+mod engine_status;
 mod fx;
 mod handles;
 mod hot_cues;
@@ -435,6 +452,7 @@ mod loaded_track;
 mod loops;
 mod loudness;
 mod lyrics;
+mod macro_arm;
 mod macro_controls;
 mod macro_studio;
 mod macros;
@@ -452,6 +470,7 @@ mod trim;
 mod types;
 mod update;
 mod waveform;
+mod waveform_store;
 
 #[cfg(test)]
 mod audio_config_tests;
@@ -478,6 +497,8 @@ mod key_tests;
 #[cfg(test)]
 mod lyrics_tests;
 #[cfg(test)]
+mod macro_arm_tests;
+#[cfg(test)]
 mod macros_tests;
 #[cfg(test)]
 mod performance_tests;
@@ -503,3 +524,5 @@ mod test_support;
 mod tests;
 #[cfg(test)]
 mod trim_tests;
+#[cfg(test)]
+mod waveform_store_tests;

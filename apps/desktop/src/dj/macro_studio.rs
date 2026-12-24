@@ -212,6 +212,9 @@ impl DjState {
     /// The tick reads the engine and moves the running macro forward.
     pub(super) fn tick(&mut self) {
         self.refresh();
+        // A macro that waits for a phrase of a deck fires as soon as the
+        // playhead of that deck has reached the boundary (MACRO-003).
+        self.tick_armed_macro();
         let delta = self.macros.tick_delta();
         self.tick_macros(delta);
     }

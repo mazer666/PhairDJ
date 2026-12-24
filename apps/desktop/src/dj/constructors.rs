@@ -22,7 +22,8 @@ use std::sync::Arc;
 use phairdj_audio::EngineConfig;
 
 use super::audio_config::{start_engine, AudioConfiguration, EngineStart};
-use super::types::{DeckState, EngineStatus, MixerState, DEFAULT_CUE_GAIN, DEFAULT_CUE_MIX};
+use super::engine_status::EngineStatus;
+use super::types::{DeckState, MixerState, DEFAULT_CUE_GAIN, DEFAULT_CUE_MIX};
 use super::{DjState, DECK_A, DECK_B};
 
 impl DjState {
@@ -116,6 +117,8 @@ impl DjState {
             // area; the studio does not touch the disk until the user
             // records or replays a macro.
             macros: super::macros::MacroState::new(),
+            // No macro waits for a phrase until the user arms one.
+            armed_macro: None,
             // The folder of the lyrics cache is set by the application;
             // the studio alone does not know where the folders of the
             // user are.
@@ -168,6 +171,8 @@ impl DjState {
             notice: None,
             underruns: 0,
             macros: super::macros::MacroState::new(),
+            // No macro waits for a phrase until the user arms one.
+            armed_macro: None,
             lyrics_cache_dir: None,
             stems_cache_dir: PathBuf::new(),
             stems_settings: phairdj_core::StemsSettings::default(),

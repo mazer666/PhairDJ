@@ -388,6 +388,46 @@ fn is_measurable(deck: &DeckState) -> bool {
 // The jumps
 // ---------------------------------------------------------------------------
 
+/// The next drop ahead of the playhead of a deck.
+///
+/// The drop is the section the DJ waits for: the first one that starts
+/// behind the playhead.  A deck that is already inside a drop gets the
+/// next one, so the jump always moves forward.
+pub(super) fn next_drop_ahead<'a>(
+    deck: &DeckState,
+    phrases: &'a [PhraseMarker],
+) -> Option<&'a PhraseMarker> {
+    phrases.iter().find(|marker| {
+        marker.kind == SectionKind::Drop && marker.start_frame > deck.position_frames
+    })
+}
+
+/// Move a deck to the next drop of its track.
+///
+/// The jump lands on the downbeat of the drop, so the deck is exactly
+/// on the first beat of the loudest section of the track.  A track
+/// without a drop behind the playhead leaves the deck alone and says
+/// so.
+pub(super) fn jump_to_next_drop(state: &mut DjState, deck: u32) {
+    let target = next_drop_ahead(state.deck(deck), state.phrases(deck)).cloned();
+
+    let Some(marker) = target else {
+        state.notice = Some(format!(
+            "Deck {}: no drop ahead of the playhead.",
+            deck_label(deck)
+        ));
+        return;
+    };
+
+    state.seek(deck, marker.start_frame);
+
+    state.notice = Some(format!(
+        "Deck {} jumped to {}.",
+        deck_label(deck),
+        marker.label
+    ));
+}
+
 /// Move a deck to the phrase with the given number.
 ///
 /// The number counts the phrases of the track from its first one.  A
