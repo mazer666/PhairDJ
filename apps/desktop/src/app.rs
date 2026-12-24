@@ -36,6 +36,7 @@ mod boot;
 mod drop;
 mod hotkeys;
 mod io;
+mod library_filter;
 mod midi;
 mod paths;
 mod report;
@@ -98,6 +99,10 @@ pub enum Message {
     SelectPanel(Panel),
     /// The search field changed.
     FilterChanged(String),
+    /// The search field was cleared.
+    ClearSearch,
+    /// The harmonic filter was switched on or off.
+    ToggleHarmonicFilter,
     /// The list is sorted by another column.
     SortBy(SortKey),
     /// Reload the track list from the database.
@@ -120,6 +125,10 @@ pub enum Message {
     /// The value takes effect when the settings are written: the audio
     /// streams are opened again with the new buffer size.
     AudioBufferSize(u32),
+    /// A named latency preset was chosen.
+    ///
+    /// The preset carries the buffer size it stands for.
+    AudioPresetSelected(crate::dj::AudioPreset),
     /// The output devices of the system were read again.
     RefreshOutputDevices,
     /// The output device of the audio stream was chosen.
@@ -240,6 +249,11 @@ pub struct AppState {
     pub visible_tracks: Vec<Track>,
     /// The text of the search field.
     pub filter_text: String,
+    /// Whether the list only shows the tracks that fit to the decks.
+    ///
+    /// The filter needs a key on one of the decks; without one it
+    /// cannot decide which tracks fit.
+    pub harmonic_filter: bool,
     /// The column the list is sorted by.
     pub sort_key: SortKey,
     /// The number of rows in the tracks table.
@@ -301,9 +315,7 @@ impl AppState {
 
     /// Filter and sort the loaded tracks.
     pub fn recompute_visible(&mut self) {
-        let mut visible = model::filter_tracks(&self.tracks, &self.filter_text);
-        model::sort_tracks(&mut visible, self.sort_key);
-        self.visible_tracks = visible;
+        library_filter::recompute_visible(self);
     }
 
     /// The options the folder scan runs with.
@@ -368,6 +380,8 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             state.set_filter(text);
             Task::none()
         }
+        Message::ClearSearch => library_filter::clear_search(state),
+        Message::ToggleHarmonicFilter => library_filter::toggle_harmonic_filter(state),
         Message::SortBy(key) => {
             state.set_sort(key);
             Task::none()
@@ -434,6 +448,10 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         }
         Message::AudioBufferSize(size) => {
             state.settings.audio.buffer_size = size;
+            Task::none()
+        }
+        Message::AudioPresetSelected(preset) => {
+            audio_devices::apply_latency_preset(state, preset);
             Task::none()
         }
         Message::RefreshOutputDevices => {
@@ -576,5 +594,7 @@ mod analysis_tests;
 mod audio_devices_tests;
 #[cfg(test)]
 mod drop_tests;
+#[cfg(test)]
+mod library_filter_tests;
 #[cfg(test)]
 mod tests;

@@ -16,6 +16,17 @@
 //! stands for the device of the system.
 
 use super::AppState;
+use crate::dj::AudioPreset;
+
+/// Apply a named latency preset to the settings of the window.
+///
+/// The preset carries the buffer size it stands for, so the mapping
+/// lives in one place only.  The value takes effect when the settings
+/// are written: the audio streams are opened again with the new buffer
+/// size.
+pub fn apply_latency_preset(state: &mut AppState, preset: AudioPreset) {
+    state.settings.audio.buffer_size = preset.buffer_size();
+}
 
 /// Read the output devices of the system again.
 ///

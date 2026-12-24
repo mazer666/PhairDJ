@@ -34,7 +34,7 @@ use phairdj_audio::{Engine, EqBand, StereoLevels};
 
 pub use audio_config::{
     audio_configuration, configured_cue_device, configured_output_device, stream_settings,
-    SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
+    AudioPreset, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
@@ -170,6 +170,18 @@ impl DjState {
     /// One deck.
     pub fn deck(&self, index: u32) -> &DeckState {
         &self.decks[index as usize % self.decks.len()]
+    }
+
+    /// The keys that are on the decks.
+    ///
+    /// A deck without a track, or with a track whose key the library
+    /// does not know, adds nothing to the list: the list is the
+    /// reference of the harmonic fit of the library.
+    pub fn deck_keys(&self) -> Vec<&str> {
+        self.decks
+            .iter()
+            .filter_map(|deck| deck.key.as_deref())
+            .collect()
     }
 
     /// One deck, addressed by its place in the studio.

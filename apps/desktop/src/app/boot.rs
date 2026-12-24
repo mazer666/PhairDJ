@@ -187,6 +187,7 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         tracks: Vec::new(),
         visible_tracks: Vec::new(),
         filter_text: String::new(),
+        harmonic_filter: false,
         sort_key: SortKey::Title,
         track_count,
         last_scan_at_ms: None,

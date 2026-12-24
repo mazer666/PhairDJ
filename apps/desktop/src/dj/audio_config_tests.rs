@@ -16,7 +16,7 @@ use phairdj_core::config::Settings;
 
 use super::audio_config::{
     audio_configuration, configured_cue_device, configured_output_device, start_engine,
-    NO_CUE_DEVICE, SYSTEM_DEFAULT_DEVICE,
+    AudioPreset, NO_CUE_DEVICE, SUPPORTED_BUFFER_SIZES, SYSTEM_DEFAULT_DEVICE,
 };
 
 /// A name no audio backend can offer.
@@ -294,4 +294,57 @@ fn a_cue_device_that_differs_from_the_output_device_opens_a_second_stream() {
 
     assert_eq!(start.cue_device.as_deref(), Some(cue.as_str()));
     assert!(start.has_cue_output);
+}
+
+// ---------------------------------------------------------------------------
+// The latency presets
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_latency_presets_map_onto_their_buffer_size() {
+    assert_eq!(AudioPreset::LowLatency.buffer_size(), 64);
+    assert_eq!(AudioPreset::Balanced.buffer_size(), 128);
+    assert_eq!(AudioPreset::Safe.buffer_size(), 256);
+}
+
+#[test]
+fn the_label_of_a_preset_names_its_buffer_size() {
+    assert_eq!(AudioPreset::LowLatency.label(), "Low Latency (64)");
+    assert_eq!(AudioPreset::Balanced.label(), "Balanced (128)");
+    assert_eq!(AudioPreset::Safe.label(), "Safe (256)");
+}
+
+#[test]
+fn a_buffer_size_names_its_preset() {
+    assert_eq!(
+        AudioPreset::for_buffer_size(64),
+        Some(AudioPreset::LowLatency)
+    );
+    assert_eq!(
+        AudioPreset::for_buffer_size(128),
+        Some(AudioPreset::Balanced)
+    );
+    assert_eq!(AudioPreset::for_buffer_size(256), Some(AudioPreset::Safe));
+}
+
+#[test]
+fn a_buffer_size_without_a_preset_has_none() {
+    assert_eq!(AudioPreset::for_buffer_size(512), None);
+    assert_eq!(AudioPreset::for_buffer_size(0), None);
+}
+
+#[test]
+fn every_preset_is_a_buffer_size_the_engine_supports() {
+    for preset in AudioPreset::all() {
+        assert!(
+            SUPPORTED_BUFFER_SIZES.contains(&preset.buffer_size()),
+            "the preset {} uses a buffer size the engine does not support",
+            preset.label()
+        );
+    }
+}
+
+#[test]
+fn there_are_three_presets() {
+    assert_eq!(AudioPreset::all().len(), 3);
 }

@@ -305,7 +305,7 @@ pub fn is_harmonically_compatible(first: &str, second: &str) -> bool {
 ///
 /// The function answers the question of the library: does this track
 /// fit to what is on one of the decks?
-pub fn fits_any(candidate: &str, references: &[&str]) -> bool {
+pub fn is_compatible_with_any(candidate: &str, references: &[&str]) -> bool {
     let Some(candidate) = parse(candidate) else {
         return false;
     };
@@ -527,11 +527,11 @@ mod tests {
 
     #[test]
     fn a_key_fits_to_one_of_the_given_keys() {
-        assert!(fits_any("Am", &["C"]));
-        assert!(fits_any("C", &["Fm", "C"]));
-        assert!(!fits_any("C", &["Em", "Fm"]));
-        assert!(!fits_any("Blue Monday", &["C"]));
-        assert!(!fits_any("C", &[]));
+        assert!(is_compatible_with_any("Am", &["C"]));
+        assert!(is_compatible_with_any("C", &["Fm", "C"]));
+        assert!(!is_compatible_with_any("C", &["Em", "Fm"]));
+        assert!(!is_compatible_with_any("Blue Monday", &["C"]));
+        assert!(!is_compatible_with_any("C", &[]));
     }
 
     // -----------------------------------------------------------------------

@@ -46,20 +46,10 @@ const LOAD_B_WIDTH: f32 = 34.0;
 
 /// The library panel.
 pub fn view(state: &AppState) -> Element<'_, Message> {
-    let search = container(
-        row![
-            text("Search").size(12).color(TOKENS.text_muted),
-            text_input("Title, artist or album", state.filter_text.as_str())
-                .on_input(Message::FilterChanged)
-                .style(theme::text_input_style())
-                .width(Length::Fill),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center),
-    )
-    .padding(10)
-    .style(theme::toolbar_style())
-    .width(Length::Fill);
+    let search = container(row(search_row(state)).spacing(8).align_y(Alignment::Center))
+        .padding(10)
+        .style(theme::toolbar_style())
+        .width(Length::Fill);
 
     let scan_action: Element<'_, Message> = if state.busy {
         container(text("Scanning ...").size(13).color(TOKENS.text_muted))
@@ -111,6 +101,8 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         .spacing(6)
         .align_y(Alignment::Center);
 
+    let harmonic = harmonic_filter_row(state);
+
     let report = scan_report(state);
 
     let table = if state.visible_tracks.is_empty() {
@@ -122,10 +114,69 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
             .into()
     };
 
-    column![search, actions, sorts, report, table]
+    column![search, actions, sorts, harmonic, report, table]
         .spacing(10)
         .width(Length::Fill)
         .height(Length::Fill)
+        .into()
+}
+
+/// The row of the search field.
+///
+/// The clear button only exists when there is something to clear: an
+/// empty search field needs no button.
+fn search_row(state: &AppState) -> Vec<Element<'_, Message>> {
+    let mut widgets: Vec<Element<'_, Message>> = vec![
+        text("Search").size(12).color(TOKENS.text_muted).into(),
+        text_input("Title, artist or album", state.filter_text.as_str())
+            .on_input(Message::FilterChanged)
+            .style(theme::text_input_style())
+            .width(Length::Fill)
+            .into(),
+    ];
+
+    if !state.filter_text.is_empty() {
+        widgets.push(
+            button(text("x").size(11).color(TOKENS.text_muted))
+                .on_press(Message::ClearSearch)
+                .style(theme::secondary_button_style())
+                .width(Length::Fixed(26.0))
+                .into(),
+        );
+    }
+
+    widgets
+}
+
+/// The chip that switches the harmonic filter on and off.
+///
+/// The filter needs a reference: without a key on one of the decks it
+/// could not decide which tracks fit.  The chip then stays quiet and
+/// says why.
+fn harmonic_filter_row(state: &AppState) -> Element<'_, Message> {
+    let available = !state.dj.deck_keys().is_empty();
+    let label = if state.harmonic_filter {
+        "Harmonic \u{25cf}"
+    } else {
+        "Harmonic"
+    };
+
+    let chip = button(text(label).size(11)).style(theme::chip_button_style(state.harmonic_filter));
+    let chip = if available {
+        chip.on_press(Message::ToggleHarmonicFilter)
+    } else {
+        chip
+    };
+
+    let hint = if available {
+        "Only the tracks that fit to the keys on the decks."
+    } else {
+        "Load a track with a known key onto a deck to filter by key."
+    };
+
+    row![chip, text(hint).size(10).color(TOKENS.text_muted),]
+        .spacing(6)
+        .align_y(Alignment::Center)
         .into()
 }
 
@@ -301,24 +352,12 @@ fn key_cell(track: &Track, compatible: bool) -> Element<'static, Message> {
     }
 }
 
-/// The keys that are on the decks, as the reference of the harmonic fit.
-///
-/// A deck without a track, or with a track whose key the library does
-/// not know, adds nothing to the reference.
-fn deck_keys(state: &AppState) -> Vec<&str> {
-    [DECK_A, DECK_B]
-        .iter()
-        .filter_map(|index| state.dj.deck(*index).key.as_deref())
-        .collect()
-}
-
 /// True when the key of the track fits harmonically to one of the decks.
+///
+/// The keys on the decks are the reference of the fit; a deck without
+/// a known key adds nothing to it.
 fn fits_to_a_deck(state: &AppState, track: &Track) -> bool {
-    let Some(key) = track.key.as_deref() else {
-        return false;
-    };
-
-    camelot::fits_any(key, &deck_keys(state))
+    model::track_fits_harmonically(track, &state.dj.deck_keys())
 }
 
 /// One cell of the table.

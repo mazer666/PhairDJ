@@ -10,6 +10,8 @@
 
 use phairdj_library::{AnalysisState, ScanReport, Track};
 
+use crate::camelot;
+
 /// The column the track list is sorted by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SortKey {
@@ -105,6 +107,28 @@ pub fn filter_tracks(tracks: &[Track], query: &str) -> Vec<Track> {
         })
         .cloned()
         .collect()
+}
+
+/// The tracks whose key fits harmonically to one of the reference keys.
+///
+/// The reference keys are the keys that are on the decks.  A track
+/// without a key fits to nothing: the library must never claim a match
+/// it has not understood.
+pub fn filter_tracks_harmonically(tracks: &[Track], references: &[&str]) -> Vec<Track> {
+    tracks
+        .iter()
+        .filter(|track| track_fits_harmonically(track, references))
+        .cloned()
+        .collect()
+}
+
+/// True when the key of the track fits to one of the reference keys.
+pub fn track_fits_harmonically(track: &Track, references: &[&str]) -> bool {
+    let Some(key) = track.key.as_deref() else {
+        return false;
+    };
+
+    camelot::is_compatible_with_any(key, references)
 }
 
 /// Sort the tracks by the given key.
@@ -471,5 +495,37 @@ mod tests {
     fn the_empty_notices_name_the_next_step() {
         assert!(empty_library_notice().contains("scan your music folder"));
         assert!(empty_filter_notice().contains("filter"));
+    }
+
+    #[test]
+    fn a_track_fits_to_a_reference_key() {
+        let mut fitting = track("Alpha", "A", "One");
+        fitting.key = Some("Am".to_string());
+
+        assert!(track_fits_harmonically(&fitting, &["Am"]));
+        assert!(track_fits_harmonically(&fitting, &["Em", "Am"]));
+        assert!(!track_fits_harmonically(&fitting, &["Db"]));
+        assert!(!track_fits_harmonically(&fitting, &[]));
+    }
+
+    #[test]
+    fn a_track_without_a_key_fits_to_nothing() {
+        let without_key = track("Alpha", "A", "One");
+
+        assert!(!track_fits_harmonically(&without_key, &["Am"]));
+        assert!(!track_fits_harmonically(&without_key, &[]));
+    }
+
+    #[test]
+    fn the_harmonic_filter_keeps_the_tracks_that_fit() {
+        let mut fitting = track("Alpha", "A", "One");
+        fitting.key = Some("Am".to_string());
+        let mut other = track("Beta", "B", "Two");
+        other.key = Some("Db".to_string());
+
+        let filtered = filter_tracks_harmonically(&[fitting, other], &["Am"]);
+
+        assert_eq!(filtered.len(), 1);
+        assert_eq!(track_title(&filtered[0]), "Alpha");
     }
 }

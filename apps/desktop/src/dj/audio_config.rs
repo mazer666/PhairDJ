@@ -44,6 +44,76 @@ pub const SYSTEM_DEFAULT_DEVICE: &str = "default";
 /// this name or no name at all.
 pub const NO_CUE_DEVICE: &str = "none";
 
+/// A named latency preset of the audio engine (AUDIO-004).
+///
+/// The presets are the three settings a DJ chooses between: the lowest
+/// latency the engine offers, the middle ground and the safest one.
+///
+/// The preset names the buffer size it stands for; the sample rate
+/// stays a choice of its own, because a rate is a property of the
+/// device and not of the latency.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioPreset {
+    /// The lowest latency: 64 frames.
+    LowLatency,
+    /// The middle ground: 128 frames.
+    Balanced,
+    /// The safest setting on a noisy system: 256 frames.
+    Safe,
+}
+
+impl AudioPreset {
+    /// The buffer size of the preset, in frames.
+    pub fn buffer_size(self) -> u32 {
+        match self {
+            AudioPreset::LowLatency => LOW_LATENCY_BUFFER_SIZE,
+            AudioPreset::Balanced => BALANCED_BUFFER_SIZE,
+            AudioPreset::Safe => SAFE_BUFFER_SIZE,
+        }
+    }
+
+    /// The label of the preset in the user interface.
+    ///
+    /// The label names the buffer size, so the user sees what the
+    /// preset means without opening the settings.
+    pub fn label(self) -> &'static str {
+        match self {
+            AudioPreset::LowLatency => "Low Latency (64)",
+            AudioPreset::Balanced => "Balanced (128)",
+            AudioPreset::Safe => "Safe (256)",
+        }
+    }
+
+    /// Every preset, in the order the chips are shown.
+    pub fn all() -> [AudioPreset; 3] {
+        [
+            AudioPreset::LowLatency,
+            AudioPreset::Balanced,
+            AudioPreset::Safe,
+        ]
+    }
+
+    /// The preset that stands for a buffer size.
+    ///
+    /// A buffer size that no preset names has no preset: the function
+    /// answers `None` instead of pretending that a custom size is one
+    /// of the three.
+    pub fn for_buffer_size(buffer_size: u32) -> Option<AudioPreset> {
+        AudioPreset::all()
+            .into_iter()
+            .find(|preset| preset.buffer_size() == buffer_size)
+    }
+}
+
+/// The buffer size of the low latency preset, in frames.
+const LOW_LATENCY_BUFFER_SIZE: u32 = 64;
+
+/// The buffer size of the balanced preset, in frames.
+const BALANCED_BUFFER_SIZE: u32 = 128;
+
+/// The buffer size of the safe preset, in frames.
+const SAFE_BUFFER_SIZE: u32 = 256;
+
 /// The audio configuration of the application.
 #[derive(Debug, Clone)]
 pub struct AudioConfiguration {

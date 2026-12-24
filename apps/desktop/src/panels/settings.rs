@@ -17,7 +17,8 @@ use phairdj_midi::MidiDeviceInfo;
 
 use crate::app::{AppState, Message};
 use crate::dj::{
-    configured_cue_device, configured_output_device, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
+    configured_cue_device, configured_output_device, AudioPreset, SUPPORTED_BUFFER_SIZES,
+    SUPPORTED_SAMPLE_RATES,
 };
 use crate::midi::MidiCommand;
 use crate::theme::{self, StatusBadge, TOKENS};
@@ -142,6 +143,7 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
                     )
                 })
                 .collect(),
+            78.0,
         ),
     ]
     .spacing(8)
@@ -161,6 +163,31 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
                     )
                 })
                 .collect(),
+            78.0,
+        ),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+
+    // The presets are the named ways a DJ chooses a buffer size: the
+    // preset that is active carries the accent of the interface.
+    let active = AudioPreset::for_buffer_size(state.settings.audio.buffer_size);
+
+    let presets = row![
+        text("Latency preset").size(12).color(TOKENS.text_muted),
+        horizontal_space(),
+        chip_row(
+            AudioPreset::all()
+                .iter()
+                .map(|preset| {
+                    (
+                        preset.label().to_string(),
+                        active == Some(*preset),
+                        Message::AudioPresetSelected(*preset),
+                    )
+                })
+                .collect(),
+            132.0,
         ),
     ]
     .spacing(8)
@@ -206,6 +233,7 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
     column![
         sample_rate,
         buffer_size,
+        presets,
         supported,
         running,
         output_device_section(state),
@@ -389,8 +417,9 @@ fn device_chip_row(choices: Vec<(String, bool, Message)>) -> Element<'static, Me
 /// A row of buttons that choose a value.
 ///
 /// The chosen value carries the accent of the interface; the other
-/// buttons stay quiet.
-fn chip_row(choices: Vec<(String, bool, Message)>) -> Element<'static, Message> {
+/// buttons stay quiet.  The width is the width of one button, so a
+/// long label stays readable.
+fn chip_row(choices: Vec<(String, bool, Message)>, width: f32) -> Element<'static, Message> {
     let buttons = choices.into_iter().map(|(label, selected, message)| {
         button(text(label).size(11).color(if selected {
             TOKENS.background
@@ -399,7 +428,7 @@ fn chip_row(choices: Vec<(String, bool, Message)>) -> Element<'static, Message> 
         }))
         .on_press(message)
         .style(theme::toggle_button_style(selected, TOKENS.accent))
-        .width(Length::Fixed(78.0))
+        .width(Length::Fixed(width))
         .into()
     });
 
