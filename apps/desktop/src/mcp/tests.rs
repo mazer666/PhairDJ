@@ -12,6 +12,7 @@ use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
+use phairdj_audio::CrossfaderCurve;
 use phairdj_library::Library;
 use serde_json::json;
 
@@ -358,5 +359,49 @@ fn the_agent_and_the_studio_know_the_same_number_of_hot_cues() {
     assert_eq!(
         usize::from(phairdj_plugins::mcp::arguments::HOT_CUE_SLOTS),
         crate::dj::HOT_CUE_SLOTS
+    );
+}
+
+/// The agent changes the curve the crossfader follows.
+#[test]
+fn the_agent_changes_the_curve_of_the_crossfader() {
+    let (mut bridge, temp) = bridge_with_track();
+    bridge.set_access(McpAccess::TransportControl);
+    let (studio, stop, worker) = studio(&bridge, temp.path());
+
+    let outcome = bridge.invoke(
+        "set_crossfader_curve",
+        &json!({ "curve": "scratch_cut" }).to_string(),
+    );
+    let value = outcome.expect("the curve is set");
+    assert_eq!(value["curve"], "scratch_cut");
+
+    let state = studio.lock().unwrap();
+    assert_eq!(
+        state.crossfader_curve(),
+        CrossfaderCurve::ScratchCut,
+        "the mixer of the studio follows the curve the agent named"
+    );
+    drop(state);
+
+    stop.store(true, Ordering::Relaxed);
+    worker.join().expect("the worker stops");
+}
+
+/// The safe mode keeps the curve of the crossfader out of reach.
+#[test]
+fn the_safe_mode_refuses_the_curve_of_the_crossfader() {
+    let (mut bridge, _temp) = bridge_with_track();
+    bridge.set_access(McpAccess::ReadOnly);
+
+    let outcome = bridge.invoke(
+        "set_crossfader_curve",
+        &json!({ "curve": "linear" }).to_string(),
+    );
+
+    assert!(outcome.is_err(), "the safe mode refuses the tool");
+    assert!(
+        bridge.audit_entry_count() > 0,
+        "the refusal is written into the audit log"
     );
 }

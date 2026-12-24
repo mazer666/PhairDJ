@@ -18,6 +18,7 @@
 //! tool does not know made a mistake, and silently ignoring the key would
 //! hide it.
 
+use phairdj_core::config::CrossfaderCurve;
 use phairdj_core::types::{Deck, TrackId};
 use serde_json::{Map, Value};
 
@@ -87,6 +88,25 @@ pub struct ListMacrosArguments {
     pub limit: u32,
 }
 
+/// The names of the curves the crossfader follows, as the agent sees them.
+///
+/// The names are the names of the settings file, so the curve an agent
+/// names is the curve the user finds in the settings of the studio
+/// (MIXER-003).
+pub fn curve_names() -> Vec<&'static str> {
+    CrossfaderCurve::ALL
+        .iter()
+        .map(|curve| curve.as_str())
+        .collect()
+}
+
+/// The arguments of `set_crossfader_curve`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SetCrossfaderCurveArguments {
+    /// The curve the crossfader follows from now on.
+    pub curve: CrossfaderCurve,
+}
+
 /// The parsed arguments of a tool.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ToolArguments {
@@ -106,6 +126,8 @@ pub enum ToolArguments {
     CreateMacro(CreateMacroArguments),
     /// Arguments of `apply_macro`.
     ApplyMacro(ApplyMacroArguments),
+    /// Arguments of `set_crossfader_curve`.
+    SetCrossfaderCurve(SetCrossfaderCurveArguments),
 }
 
 /// Parse the arguments of a tool into their typed form.
@@ -130,6 +152,9 @@ pub fn parse_arguments(tool: McpToolKind, args_json: &str) -> Result<ToolArgumen
         }
         McpToolKind::ApplyMacro => {
             crate::mcp::macro_arguments::parse_apply_macro(&object).map(ToolArguments::ApplyMacro)
+        }
+        McpToolKind::SetCrossfaderCurve => {
+            parse_set_crossfader_curve(&object).map(ToolArguments::SetCrossfaderCurve)
         }
     }
 }
@@ -256,6 +281,30 @@ fn invalid_arguments(tool: McpToolKind, message: String) -> McpError {
         tool: tool.name().to_string(),
         message,
     }
+}
+
+/// Parse the arguments of `set_crossfader_curve`.
+fn parse_set_crossfader_curve(
+    object: &Map<String, Value>,
+) -> Result<SetCrossfaderCurveArguments, McpError> {
+    let tool = McpToolKind::SetCrossfaderCurve;
+    reject_unknown_keys(tool, object, &["curve"])?;
+    let value = object
+        .get("curve")
+        .ok_or_else(|| invalid_arguments(tool, "the argument 'curve' is missing".to_string()))?;
+    let text = value.as_str().ok_or_else(|| {
+        invalid_arguments(tool, "the argument 'curve' must be a string".to_string())
+    })?;
+    let curve = CrossfaderCurve::from_name(text).ok_or_else(|| {
+        invalid_arguments(
+            tool,
+            format!(
+                "the argument 'curve' must be one of {:?}, but is '{text}'",
+                curve_names()
+            ),
+        )
+    })?;
+    Ok(SetCrossfaderCurveArguments { curve })
 }
 
 /// Parse the arguments of `search_library`.

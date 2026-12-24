@@ -26,10 +26,11 @@ use std::time::Duration;
 use iced::futures::channel::mpsc::UnboundedSender;
 use phairdj_midi::{MidiDeviceInfo, MidiEvent, MidiParser, MidiSession};
 
-use crate::dj::DjMessage;
+use crate::dj::{DjMessage, DjState};
 
 pub mod beat_roll;
 pub mod binding;
+pub mod control_map;
 pub mod controls;
 pub mod hub;
 pub mod map;
@@ -223,7 +224,11 @@ fn open_session(
 ///
 /// The value of the message is the value of the software: the target
 /// knows the range of the parameter it drives.
-pub fn dj_message_for(target: &MidiTarget, value: f32) -> Option<DjMessage> {
+///
+/// The studio is part of the signature because one target needs its
+/// state: the cycle of the curve of the crossfader has to know which
+/// curve the mixer follows at the moment (MIXER-003).
+pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Option<DjMessage> {
     match target {
         MidiTarget::TogglePlay { deck } => Some(DjMessage::TogglePlay { deck: *deck as u32 }),
         MidiTarget::JumpToCue { deck } => Some(DjMessage::JumpToCue { deck: *deck as u32 }),
@@ -274,6 +279,12 @@ pub fn dj_message_for(target: &MidiTarget, value: f32) -> Option<DjMessage> {
             value,
         }),
         MidiTarget::Crossfader => Some(DjMessage::SetCrossfader { value }),
+        // The cycle walks through the curves of the mixer: the
+        // equal-power curve, the linear blend, the scratch cut and back
+        // to the equal-power curve.
+        MidiTarget::CrossfaderCurveCycle => Some(DjMessage::SetCrossfaderCurve(
+            crate::dj::next_curve(studio.crossfader_curve()),
+        )),
         MidiTarget::MasterGain => Some(DjMessage::SetMasterGain { value }),
         MidiTarget::CueMix => Some(DjMessage::SetCueMix(value)),
         MidiTarget::CueGain => Some(DjMessage::SetCueGain(value)),

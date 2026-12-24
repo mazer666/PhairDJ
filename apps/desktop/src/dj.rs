@@ -37,7 +37,7 @@ pub use audio_config::{
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use commands::EngineCommand;
-pub use crossfader::{config_curve, curve_label, curve_name, engine_curve};
+pub use crossfader::{config_curve, curve_label, curve_name, engine_curve, next_curve};
 pub use engine_status::EngineStatus;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use loaded_track::LoadedTrack;

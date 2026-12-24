@@ -20,7 +20,8 @@ use serde_json::Value;
 
 use crate::mcp::arguments::{
     ApplyMacroArguments, CreateMacroArguments, GetDeckStateArguments, ListMacrosArguments,
-    LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments, TriggerCueArguments,
+    LoadTrackArguments, SearchLibraryArguments, SetCrossfaderCurveArguments,
+    SetTempoRatioArguments, TriggerCueArguments,
 };
 use crate::mcp::McpError;
 
@@ -60,4 +61,14 @@ pub trait McpBackend: Send + Sync {
     /// The tool moves the decks, so it needs the permission to control the
     /// transport; a host without a studio refuses it with a named error.
     fn apply_macro(&self, arguments: &ApplyMacroArguments) -> Result<Value, McpError>;
+
+    /// Set the curve the crossfader follows (`set_crossfader_curve`).
+    ///
+    /// The curve is a setting of the user (MIXER-003); the tool changes the
+    /// curve of the mixer, so it needs the permission to control the
+    /// transport.  A host without a studio refuses it with a named error.
+    fn set_crossfader_curve(
+        &self,
+        arguments: &SetCrossfaderCurveArguments,
+    ) -> Result<Value, McpError>;
 }

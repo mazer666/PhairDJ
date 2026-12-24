@@ -78,6 +78,13 @@ impl McpBackend for EmptyBackend {
     ) -> Result<Value, McpError> {
         Ok(json!({ "status": "replaying" }))
     }
+
+    fn set_crossfader_curve(
+        &self,
+        _arguments: &crate::mcp::arguments::SetCrossfaderCurveArguments,
+    ) -> Result<Value, McpError> {
+        Ok(json!({ "curve": "constant_power" }))
+    }
 }
 
 /// The answer of a request, read from the document.

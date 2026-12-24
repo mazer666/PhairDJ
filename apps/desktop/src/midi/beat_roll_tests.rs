@@ -10,7 +10,7 @@
 
 use phairdj_midi::parse_event;
 
-use crate::dj::DjMessage;
+use crate::dj::{DjMessage, DjState};
 
 use super::binding::MidiBinding;
 use super::controls::{beat_roll_beats, MidiTarget, BEAT_ROLL_QUARTER_BEATS};
@@ -87,7 +87,8 @@ fn a_learned_pad_runs_the_beat_roll_of_its_deck() {
                 quarter_beats,
             };
 
-            let message = dj_message_for(&target, 0.0).expect("the pad drives the studio");
+            let message = dj_message_for(&DjState::without_engine(), &target, 0.0)
+                .expect("the pad drives the studio");
 
             match message {
                 DjMessage::ToggleBeatRoll { deck: got, beats } => {

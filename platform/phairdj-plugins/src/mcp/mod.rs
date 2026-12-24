@@ -492,6 +492,9 @@ impl McpBridge {
             (McpToolKind::ApplyMacro, ToolArguments::ApplyMacro(arguments)) => {
                 self.handler.apply_macro(arguments)
             }
+            (McpToolKind::SetCrossfaderCurve, ToolArguments::SetCrossfaderCurve(arguments)) => {
+                self.handler.set_crossfader_curve(arguments)
+            }
             _ => Err(McpError::Backend {
                 tool: tool.name().to_string(),
                 message: "the arguments do not belong to the tool".to_string(),

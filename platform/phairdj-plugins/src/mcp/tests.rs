@@ -8,7 +8,8 @@
 
 use crate::mcp::arguments::{
     ApplyMacroArguments, CreateMacroArguments, GetDeckStateArguments, ListMacrosArguments,
-    LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments, TriggerCueArguments,
+    LoadTrackArguments, SearchLibraryArguments, SetCrossfaderCurveArguments,
+    SetTempoRatioArguments, TriggerCueArguments,
 };
 
 use super::*;
@@ -86,39 +87,62 @@ struct CountingBackend {
     calls: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
+impl CountingBackend {
+    /// Count the call and report how many calls the backend received.
+    fn count(&self) -> usize {
+        self.calls
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            + 1
+    }
+}
+
 impl McpBackend for CountingBackend {
     fn search_library(&self, _arguments: &SearchLibraryArguments) -> Result<Value, McpError> {
-        self.calls
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.count();
         Ok(json!({ "tracks": [] }))
     }
 
     fn get_deck_state(&self, _arguments: &GetDeckStateArguments) -> Result<Value, McpError> {
+        self.count();
         Ok(json!({ "decks": [] }))
     }
 
     fn load_track(&self, _arguments: &LoadTrackArguments) -> Result<Value, McpError> {
+        self.count();
         Ok(json!({ "loaded": false }))
     }
 
     fn set_tempo_ratio(&self, _arguments: &SetTempoRatioArguments) -> Result<Value, McpError> {
+        self.count();
         Ok(json!({ "tempo_ratio": 1.0 }))
     }
 
     fn trigger_cue(&self, _arguments: &TriggerCueArguments) -> Result<Value, McpError> {
+        self.count();
         Ok(json!({ "cue": "play" }))
     }
 
     fn list_macros(&self, _arguments: &ListMacrosArguments) -> Result<Value, McpError> {
+        self.count();
         Ok(json!({ "macros": [] }))
     }
 
     fn create_macro(&self, _arguments: &CreateMacroArguments) -> Result<Value, McpError> {
+        self.count();
         Ok(json!({ "id": "agent-test", "name": "Test" }))
     }
 
     fn apply_macro(&self, _arguments: &ApplyMacroArguments) -> Result<Value, McpError> {
+        self.count();
         Ok(json!({ "status": "replaying" }))
+    }
+
+    fn set_crossfader_curve(
+        &self,
+        arguments: &SetCrossfaderCurveArguments,
+    ) -> Result<Value, McpError> {
+        self.count();
+        Ok(json!({ "curve": arguments.curve.as_str() }))
     }
 }
 
@@ -164,4 +188,112 @@ fn the_new_policy_replaces_the_old_one_without_losing_the_backend() {
         bridge.audit_log().len() >= 2,
         "the history of the calls survives the change of the policy"
     );
+}
+
+/// A bridge with the given policy and the counter of its backend.
+fn bridge_with(policy: McpPolicy) -> (McpBridge, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+    let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let backend = CountingBackend {
+        calls: std::sync::Arc::clone(&calls),
+    };
+    let bridge = McpBridge::new(
+        policy,
+        RateLimiter::default(),
+        AuditLog::in_memory(),
+        Box::new(backend),
+    );
+    (bridge, calls)
+}
+
+#[test]
+fn the_transport_scope_reaches_the_curve_of_the_crossfader() {
+    let (mut bridge, calls) = bridge_with(McpPolicy::transport_control());
+
+    let answer = bridge
+        .invoke("set_crossfader_curve", r#"{"curve": "scratch_cut"}"#)
+        .expect("the transport scope reaches the tool");
+    assert_eq!(answer["curve"], json!("scratch_cut"));
+    assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 1);
+}
+
+#[test]
+fn a_read_only_grant_refuses_the_curve_of_the_crossfader() {
+    let mut policy = McpPolicy::deny_all();
+    policy.enable(McpToolKind::SetCrossfaderCurve);
+    policy.grant(PermissionScope::ReadOnly);
+    let (mut bridge, calls) = bridge_with(policy);
+
+    let refused = bridge.invoke("set_crossfader_curve", r#"{"curve": "linear"}"#);
+    assert!(matches!(refused, Err(McpError::PermissionDenied { .. })));
+
+    let entry = bridge
+        .audit_log()
+        .entries()
+        .last()
+        .expect("the refusal is audited");
+    assert_eq!(entry.tool, "set_crossfader_curve");
+    assert!(!entry.allowed);
+    assert!(
+        entry.outcome.starts_with("permission_denied"),
+        "the refusal is audited: {}",
+        entry.outcome
+    );
+    assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 0);
+}
+
+#[test]
+fn the_safe_mode_of_the_bridge_refuses_the_curve_of_the_crossfader() {
+    // The safe mode grants the reading scopes only: the curve of the
+    // mixer is a change of the studio, so it stays out of reach
+    // (SEC-006).
+    let (mut bridge, calls) = bridge_with(McpPolicy::read_only());
+
+    let refused = bridge.invoke("set_crossfader_curve", r#"{"curve": "linear"}"#);
+    assert!(matches!(refused, Err(McpError::PermissionDenied { .. })));
+
+    let entry = bridge
+        .audit_log()
+        .entries()
+        .last()
+        .expect("the refusal is audited");
+    assert_eq!(entry.tool, "set_crossfader_curve");
+    assert_eq!(entry.scope, "transport_control");
+    assert!(!entry.allowed);
+    assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 0);
+}
+
+#[test]
+fn an_unknown_curve_is_refused_before_the_backend() {
+    let (mut bridge, calls) = bridge_with(McpPolicy::transport_control());
+
+    let refused = bridge.invoke("set_crossfader_curve", r#"{"curve": "bezier"}"#);
+    assert!(matches!(refused, Err(McpError::InvalidArgs { .. })));
+    assert_eq!(
+        calls.load(std::sync::atomic::Ordering::Relaxed),
+        0,
+        "the refused call never reaches the backend"
+    );
+
+    let entry = bridge
+        .audit_log()
+        .entries()
+        .last()
+        .expect("the refusal is audited");
+    assert!(
+        entry.outcome.starts_with("invalid_arguments"),
+        "the refusal is audited: {}",
+        entry.outcome
+    );
+}
+
+#[test]
+fn an_unknown_argument_of_the_curve_is_refused() {
+    let (mut bridge, calls) = bridge_with(McpPolicy::transport_control());
+
+    let refused = bridge.invoke(
+        "set_crossfader_curve",
+        r#"{"curve": "linear", "deck": "A"}"#,
+    );
+    assert!(matches!(refused, Err(McpError::InvalidArgs { .. })));
+    assert_eq!(calls.load(std::sync::atomic::Ordering::Relaxed), 0);
 }

@@ -295,6 +295,39 @@ the DJ chooses the curve of the blend and the choice is remembered.
     the buffer size.  The curve applies live and is written into the
     settings file right away.
 
+### Added — the curve of the crossfader for the agent and for the controller
+
+The curve of the crossfader is reachable the way the other controls of the
+studio are: an agent may name it, and a controller may cycle through it.
+
+- **The agent sets the curve of the crossfader (PLUG-007, MIXER-003)**
+  - `platform/phairdj-plugins/src/mcp/tools.rs` — the new tool
+    `set_crossfader_curve` of the curated set. It needs the permission
+    `transport_control`, so the safe mode of the bridge and a read-only
+    grant refuse it; the refusal lands in the audit log.
+  - `platform/phairdj-plugins/src/mcp/arguments.rs` — the argument `curve`
+    with the three curves of the studio: `constant_power`, `linear` and
+    `scratch_cut`. A name that is not one of them is refused.
+  - `apps/desktop/src/mcp/backend.rs` — the tool sets the curve of the mixer
+    of the running studio and writes it into the settings file, so that the
+    curve of the agent survives the next start of PhairDJ.
+  - `platform/phairdj-plugins/src/mcp/headless.rs` — the standalone server
+    has no studio and refuses the tool honestly.
+- **The controller cycles through the curves (MIDI-007, MIXER-003)**
+  - `apps/desktop/src/midi/controls.rs` — the new target
+    `CrossfaderCurveCycle`: a trigger of the group *Mixer* that walks
+    through the equal-power curve, the linear blend and the scratch cut.
+  - `apps/desktop/src/dj/crossfader.rs` — `next_curve()` names the curve
+    that follows a curve in the cycle.
+  - `apps/desktop/src/midi.rs` — the target of the controller sends
+    `DjMessage::SetCrossfaderCurve` with the curve that follows the curve
+    of the moment.
+- **The agent writes a macro of the echo of a deck (MACRO-008)**
+  - `platform/phairdj-plugins/src/mcp/macro_channels.rs` — the wet mix of
+    the echo of a deck (`deck.0.fx.echo.wet`, `deck.1.fx.echo.wet`) joins
+    the curated controls, so an agent can write the macro of an *Echo Out*
+    transition. The names are the names the built-in transition uses.
+
 ### Changed — the hot cues of the agent and of the controller
 
 - **The agent bridge reaches the eight hot cues (PLUG-007)**

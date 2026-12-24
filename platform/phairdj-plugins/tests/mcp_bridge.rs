@@ -20,7 +20,8 @@ use std::sync::{Arc, Mutex};
 
 use phairdj_plugins::mcp::arguments::{
     ApplyMacroArguments, CreateMacroArguments, GetDeckStateArguments, ListMacrosArguments,
-    LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments, TriggerCueArguments,
+    LoadTrackArguments, SearchLibraryArguments, SetCrossfaderCurveArguments,
+    SetTempoRatioArguments, TriggerCueArguments,
 };
 use phairdj_plugins::mcp::audit::AuditLog;
 use phairdj_plugins::mcp::backend::McpBackend;
@@ -84,6 +85,13 @@ impl McpBackend for RecordingBackend {
 
     fn apply_macro(&self, _arguments: &ApplyMacroArguments) -> Result<Value, McpError> {
         self.record("apply_macro")
+    }
+
+    fn set_crossfader_curve(
+        &self,
+        _arguments: &SetCrossfaderCurveArguments,
+    ) -> Result<Value, McpError> {
+        self.record("set_crossfader_curve")
     }
 }
 

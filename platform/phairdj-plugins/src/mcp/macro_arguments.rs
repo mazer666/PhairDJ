@@ -420,6 +420,19 @@ mod tests {
     }
 
     #[test]
+    fn a_macro_of_the_echo_of_a_deck_is_accepted() {
+        // The wet mix of the echo is one of the curated controls, so an
+        // agent can write the macro of an *Echo Out* transition
+        // (MACRO-005, MACRO-008).
+        let arguments = parse_create_macro(&object(
+            r#"{"name": "Echo out", "duration_beats": 16, "steps": [ {"beat_offset": 0, "channel": "deck.0.fx.echo.wet", "value": 0.75} ]}"#,
+        ))
+        .expect("the arguments are valid");
+
+        assert_eq!(arguments.steps[0].channel, "deck.0.fx.echo.wet");
+    }
+
+    #[test]
     fn a_control_outside_the_curated_set_is_refused() {
         let error = parse_create_macro(
             &object(r#"{"name": "Wrong", "duration_beats": 16, "steps": [ {"beat_offset": 0, "channel": "master.gain", "value": 0.5}]}"#),

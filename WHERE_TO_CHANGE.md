@@ -311,6 +311,9 @@ accessibility review
   decks
 - `apps/desktop/src/dj/pitch.rs` — the range of the pitch fader
 - `apps/desktop/src/dj/fx.rs` — the effect controls of a deck
+- `apps/desktop/src/dj/crossfader.rs` — the curve the crossfader follows:
+  the curve of the session, the curve of the engine and `next_curve()`,
+  the curve that follows a curve in the cycle of the mixer
 - `apps/desktop/src/dj/stems.rs` — the stem mixer of a deck
 - `apps/desktop/src/dj/sampler.rs` — the four pads of the performance
   sampler and the choke group that lives in the studio
@@ -365,6 +368,12 @@ walkthrough with a real audio device and a second pair of ears
 
 - `core/phairdj-macros/src/recorder.rs` — the recording of the control
   changes of the user
+- `core/phairdj-macros/src/clock.rs` — the `SampleClock` of the crate: the
+  position of a macro is counted in samples of the engine, not in beats of
+  the interface
+- `core/phairdj-macros/src/transition.rs` — the transition presets
+  (*Cut*, *Echo Out*, *Filter Sweep*), the mode of a transition and the
+  names of the channels they drive
 - `core/phairdj-macros/src/replay.rs` — the beat-anchored replay
 - `core/phairdj-macros/src/document.rs` — the JSON document of a macro
 - `core/phairdj-macros/src/store.rs` — the portable store of the macros
@@ -540,6 +549,9 @@ Architect and the Security Engineer
   track (the phrase table of schema version 7)
 - `core/phairdj-library/src/waveforms.rs` — the cached waveform of a track
   (the waveform table of schema version 8)
+- `core/phairdj-library/src/hot_cues.rs` — the hot cue points of a track
+  (the hot cue table of schema version 10): the frame of a cue point and
+  the sample rate it was counted in
 - `core/phairdj-library/src/cache.rs` — the numbers of the cache of the
   library and the explicit clear of the waveform cache
 - `core/phairdj-library/src/glob.rs` — the matching of the ignore patterns
@@ -750,6 +762,8 @@ in the same change
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
   and the takeover behaviour
+- `apps/desktop/src/midi/control_map.rs` — the binding of the notes and the
+  continuous controls of a controller to those targets
 - `apps/desktop/src/midi/hub.rs` — the hub: the device session, the
   bindings, the active preset and the profile file
 - `apps/desktop/src/midi/map.rs` — the binding map and the state of the
@@ -805,6 +819,8 @@ malformed messages
   (`play`, `hot_cue_1` to `hot_cue_8`) and the slot of a pad
 - `platform/phairdj-plugins/src/mcp/tools.rs` — the catalogue of the tools
   and the schema of their arguments
+- `platform/phairdj-plugins/src/mcp/tools_tests.rs` — the tests of the
+  catalogue: the names, the scopes and the schemas
 - `platform/phairdj-plugins/src/mcp/stdio.rs` — the JSON-RPC transport over
   standard input/output
 - `platform/phairdj-plugins/src/mcp/macro_arguments.rs`,

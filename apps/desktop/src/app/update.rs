@@ -266,6 +266,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                 DjMessage::SetCrossfaderCurve(curve) => Some(*curve),
                 _ => None,
             };
+            let curve_before = state.dj.crossfader_curve();
 
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
 
@@ -275,6 +276,14 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // next call of an agent.
             let agent = state.mcp.apply_actions(&mut state.dj).map(Message::Dj);
             state.mcp.publish_view(&state.dj);
+
+            // The agent may change the curve of the crossfader as well:
+            // the curve is a setting of the user, so that change is
+            // written into the settings file too (MIXER-003).
+            let curve = curve.or_else(|| {
+                let current = state.dj.crossfader_curve();
+                (current != curve_before).then_some(current)
+            });
 
             // The tempo and the key of an analysed track belong into the
             // list, not only onto the deck.

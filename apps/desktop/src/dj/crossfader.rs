@@ -64,6 +64,20 @@ pub fn config_curve(curve: CrossfaderCurve) -> ConfigCurve {
     }
 }
 
+/// The curve that follows the given one in the cycle of the mixer.
+///
+/// The cycle is the equal-power curve, then the linear blend, then the
+/// scratch cut, then the equal-power curve again.  A trigger of the MIDI
+/// controller walks through the cycle, so that one button reaches every
+/// curve of the mixer (MIXER-003, MIDI-007).
+pub fn next_curve(curve: CrossfaderCurve) -> CrossfaderCurve {
+    match curve {
+        CrossfaderCurve::ConstantPower => CrossfaderCurve::Linear,
+        CrossfaderCurve::Linear => CrossfaderCurve::ScratchCut,
+        CrossfaderCurve::ScratchCut => CrossfaderCurve::ConstantPower,
+    }
+}
+
 impl DjState {
     /// The curve the crossfader follows.
     ///

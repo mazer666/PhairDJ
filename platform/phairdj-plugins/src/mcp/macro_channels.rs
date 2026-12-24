@@ -51,6 +51,17 @@ pub fn eq_band(deck: u32, band: u32) -> String {
     format!("deck.{deck}.eq.{}", band_name(band))
 }
 
+/// The name of the channel of the wet mix of the echo of a deck.
+///
+/// The echo is one of the two effects of the rack of a deck; the wet mix
+/// is the share of the effect that is heard.  The name is the one the
+/// built-in transition *Echo Out* uses, so that a macro an agent writes
+/// drives the same control as the transition of the studio (MACRO-005,
+/// MACRO-008).
+pub fn echo_wet(deck: u32) -> String {
+    format!("deck.{deck}.fx.echo.wet")
+}
+
 /// The name of a band of the equaliser.
 fn band_name(band: u32) -> &'static str {
     match band {
@@ -70,6 +81,7 @@ pub fn all() -> Vec<String> {
         names.push(fader(deck));
         names.push(trim(deck));
         names.push(filter(deck));
+        names.push(echo_wet(deck));
         for band in 0..EQ_BANDS {
             names.push(eq_band(deck, band));
         }
@@ -102,9 +114,25 @@ mod tests {
             assert!(is_curated(&fader(deck)));
             assert!(is_curated(&trim(deck)));
             assert!(is_curated(&filter(deck)));
+            assert!(is_curated(&echo_wet(deck)));
             for band in 0..EQ_BANDS {
                 assert!(is_curated(&eq_band(deck, band)));
             }
+        }
+    }
+
+    #[test]
+    fn the_channel_of_the_echo_is_the_one_the_transition_macro_uses() {
+        // The built-in transition *Echo Out* of the core crate drives the
+        // echo of a deck.  An agent that writes such a macro has to name
+        // the very channel the transition uses, otherwise the macro
+        // would sit in the store and do nothing (MACRO-008).
+        for deck in 0..DECKS {
+            assert_eq!(
+                phairdj_macros::transition::echo_wet_channel(deck as u8),
+                echo_wet(deck)
+            );
+            assert!(is_curated(&echo_wet(deck)));
         }
     }
 

@@ -10,13 +10,21 @@
 
 use std::time::Instant;
 
+use phairdj_audio::CrossfaderCurve;
 use phairdj_midi::parse_event;
 
-use crate::dj::DjMessage;
-use crate::midi::binding::MidiBinding;
-use crate::midi::controls::{MidiControlMap, MidiTarget, SoftTakeover, TAKEOVER_TOLERANCE};
+use crate::dj::{DjMessage, DjState};
+use crate::midi::binding::{BindingKind, MidiBinding};
+use crate::midi::controls::{
+    MidiControlMap, MidiTarget, SoftTakeover, TargetGroup, TAKEOVER_TOLERANCE,
+};
 use crate::midi::map::MidiMap;
 use crate::midi::{dj_message_for, takeover_targets_for, MidiHub};
+
+/// A studio without an engine, for the mapping of the targets.
+fn studio() -> DjState {
+    DjState::without_engine()
+}
 
 // ---------------------------------------------------------------------------
 // The packets of the controller
@@ -32,7 +40,7 @@ fn a_key_press_is_read_and_drives_the_transport() {
 
     assert_eq!(target, MidiTarget::TogglePlay { deck: 0 });
     assert!(matches!(
-        dj_message_for(&target, 0.0),
+        dj_message_for(&studio(), &target, 0.0),
         Some(DjMessage::TogglePlay { deck: 0 })
     ));
 }
@@ -51,7 +59,7 @@ fn a_fader_of_the_controller_drives_the_fader_of_the_deck() {
     assert!((value - 64.0 / 127.0).abs() < 1e-6);
 
     assert!(matches!(
-        dj_message_for(&target, value),
+        dj_message_for(&studio(), &target, value),
         Some(DjMessage::SetFader { deck: 0, .. })
     ));
 }
@@ -170,7 +178,7 @@ fn a_hot_cue_pad_is_driven_by_a_key() {
     let target = MidiTarget::HotCue { deck: 1, slot: 2 };
 
     assert!(matches!(
-        dj_message_for(&target, 0.0),
+        dj_message_for(&studio(), &target, 0.0),
         Some(DjMessage::HotCuePad { deck: 1, slot: 2 })
     ));
     // The pad carries no value: the hardware cannot fight with the
@@ -183,7 +191,7 @@ fn a_beat_jump_is_driven_by_a_key() {
     let target = MidiTarget::BeatJump { deck: 0, beats: -1 };
 
     assert!(matches!(
-        dj_message_for(&target, 0.0),
+        dj_message_for(&studio(), &target, 0.0),
         Some(DjMessage::BeatJump { deck: 0, beats: -1 })
     ));
     assert!(!target.is_continuous());
@@ -194,7 +202,7 @@ fn the_four_beat_loop_of_a_deck_is_driven_by_a_key() {
     let target = MidiTarget::LoopToggle4 { deck: 1 };
 
     assert!(matches!(
-        dj_message_for(&target, 0.0),
+        dj_message_for(&studio(), &target, 0.0),
         Some(DjMessage::SetLoopBeats { deck: 1, beats: 4 })
     ));
     assert!(!target.is_continuous());
@@ -206,7 +214,7 @@ fn the_slip_mode_of_a_deck_is_driven_by_a_key() {
 
     assert_eq!(target.label(), "Slip B");
     assert!(matches!(
-        dj_message_for(&target, 0.0),
+        dj_message_for(&studio(), &target, 0.0),
         Some(DjMessage::ToggleSlip { deck: 1 })
     ));
     // The slip mode carries no value: the hardware cannot fight with
@@ -244,7 +252,7 @@ fn the_mix_of_the_effect_rack_is_a_continuous_control() {
     assert!(target.is_continuous());
     assert_eq!(target.software_range(), (0.0, 1.0));
     assert!(matches!(
-        dj_message_for(&target, 0.25),
+        dj_message_for(&studio(), &target, 0.25),
         Some(DjMessage::SetFxMix { deck: 0, value }) if (value - 0.25).abs() < 0.0001
     ));
 }
@@ -309,6 +317,11 @@ fn the_dispatch_of_ten_thousand_events_stays_inside_the_budget() {
     let continuous_target = MidiTarget::Fader { deck: 0 };
     assert!(takeover.accepts(continuous_target, 64.0 / 127.0, 0.5));
 
+    // The studio is built before the measurement starts: the mapping of
+    // a target reads the state of the studio, and the building of a
+    // studio is not part of the dispatch of a MIDI event.
+    let state = studio();
+
     let mut durations_ns: Vec<u128> = Vec::with_capacity(MEASURED_EVENTS);
     let mut applied = 0usize;
 
@@ -330,10 +343,10 @@ fn the_dispatch_of_ten_thousand_events_stays_inside_the_budget() {
             if target.is_continuous() {
                 let software = target.hardware_value(0.5);
                 if takeover.accepts(target, hardware, software) {
-                    message = dj_message_for(&target, target.software_value(hardware));
+                    message = dj_message_for(&state, &target, target.software_value(hardware));
                 }
             } else {
-                message = dj_message_for(&target, 0.0);
+                message = dj_message_for(&studio(), &target, 0.0);
             }
         }
 
@@ -408,7 +421,7 @@ fn a_key_drives_the_key_lock_of_a_deck() {
 
     assert_eq!(target, MidiTarget::KeyLock { deck: 0 });
     assert!(matches!(
-        dj_message_for(&target, 0.0),
+        dj_message_for(&studio(), &target, 0.0),
         Some(DjMessage::ToggleKeyLock(0))
     ));
 }
@@ -437,7 +450,7 @@ fn a_control_drives_the_trim_of_a_deck() {
 
     assert_eq!(target, MidiTarget::Trim { deck: 0 });
     assert!(matches!(
-        dj_message_for(&target, 1.0),
+        dj_message_for(&studio(), &target, 1.0),
         Some(DjMessage::SetTrim { deck: 0, value })
             if (value - 1.0).abs() < 0.0001
     ));
@@ -495,7 +508,7 @@ fn a_sampler_pad_is_triggered_by_a_note() {
     assert_eq!(target.deck(), None);
     assert_eq!(target.group(), crate::midi::controls::TargetGroup::Sampler);
     assert!(matches!(
-        dj_message_for(&target, 0.0),
+        dj_message_for(&studio(), &target, 0.0),
         Some(DjMessage::TriggerSample { slot: 2 })
     ));
 }
@@ -535,4 +548,42 @@ fn a_sampler_pad_is_learned_from_a_note() {
             note: 40
         })
     );
+}
+
+#[test]
+fn the_curve_cycle_is_a_trigger_of_the_mixer() {
+    let target = MidiTarget::CrossfaderCurveCycle;
+
+    assert!(!target.is_continuous(), "the cycle carries no value");
+    assert_eq!(target.expected_binding(), BindingKind::Note);
+    assert_eq!(target.group(), TargetGroup::Mixer);
+    assert_eq!(target.deck(), None);
+    assert!(
+        MidiTarget::all().contains(&target),
+        "the target is offered to the user"
+    );
+}
+
+#[test]
+fn the_cycle_of_the_curve_walks_through_the_curves_of_the_mixer() {
+    // The cycle: equal power, linear, scratch cut, equal power again.
+    let mut state = studio();
+    let target = MidiTarget::CrossfaderCurveCycle;
+
+    assert_eq!(state.crossfader_curve(), CrossfaderCurve::ConstantPower);
+
+    for expected in [
+        CrossfaderCurve::Linear,
+        CrossfaderCurve::ScratchCut,
+        CrossfaderCurve::ConstantPower,
+    ] {
+        let message = dj_message_for(&state, &target, 0.0).expect("the trigger drives the studio");
+        assert!(
+            matches!(message, DjMessage::SetCrossfaderCurve(curve) if curve == expected),
+            "the cycle follows the curve of the studio"
+        );
+
+        let _ = crate::dj::update(&mut state, message);
+        assert_eq!(state.crossfader_curve(), expected);
+    }
 }

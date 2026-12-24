@@ -171,10 +171,11 @@ fn the_standalone_server_answers_a_client_over_the_standard_output() {
     let listed = tools["result"]["tools"]
         .as_array()
         .expect("the answer carries the tool set");
-    assert_eq!(listed.len(), 8);
+    assert_eq!(listed.len(), 9);
     assert_eq!(listed[0]["name"], "search_library");
     assert_eq!(listed[6]["name"], "create_macro");
     assert_eq!(listed[7]["name"], "apply_macro");
+    assert_eq!(listed[8]["name"], "set_crossfader_curve");
 
     let search = server.ask(&json!({
         "jsonrpc": "2.0",

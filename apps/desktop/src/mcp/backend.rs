@@ -20,8 +20,8 @@ use phairdj_core::types::Deck;
 use phairdj_macros::{MacroStore, MacroSummary};
 use phairdj_plugins::mcp::arguments::{
     ApplyMacroArguments, CreateMacroArguments, CuePoint, GetDeckStateArguments,
-    ListMacrosArguments, LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments,
-    TriggerCueArguments,
+    ListMacrosArguments, LoadTrackArguments, SearchLibraryArguments, SetCrossfaderCurveArguments,
+    SetTempoRatioArguments, TriggerCueArguments,
 };
 use phairdj_plugins::mcp::backend::McpBackend;
 use phairdj_plugins::mcp::macro_documents;
@@ -240,6 +240,18 @@ impl McpBackend for AgentBackend {
             "name": macro_.name,
             "status": "replaying",
         }))
+    }
+
+    fn set_crossfader_curve(
+        &self,
+        arguments: &SetCrossfaderCurveArguments,
+    ) -> Result<Value, McpError> {
+        self.request(
+            "set_crossfader_curve",
+            DjMessage::SetCrossfaderCurve(crate::dj::engine_curve(arguments.curve)),
+        )?;
+
+        Ok(json!({ "curve": arguments.curve.as_str() }))
     }
 }
 

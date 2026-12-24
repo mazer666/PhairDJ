@@ -150,7 +150,8 @@ fn dispatch(state: &mut AppState, event: MidiEvent) -> Task<Message> {
         }
     }
 
-    let Some(message) = midi::dj_message_for(&target, target.software_value(hardware)) else {
+    let Some(message) = midi::dj_message_for(&state.dj, &target, target.software_value(hardware))
+    else {
         return Task::none();
     };
 

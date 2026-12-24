@@ -35,7 +35,8 @@ use serde_json::{json, Value};
 
 use crate::mcp::arguments::{
     ApplyMacroArguments, CreateMacroArguments, GetDeckStateArguments, ListMacrosArguments,
-    LoadTrackArguments, SearchLibraryArguments, SetTempoRatioArguments, TriggerCueArguments,
+    LoadTrackArguments, SearchLibraryArguments, SetCrossfaderCurveArguments,
+    SetTempoRatioArguments, TriggerCueArguments,
 };
 use crate::mcp::audit::AuditLog;
 use crate::mcp::backend::McpBackend;
@@ -212,6 +213,15 @@ impl McpBackend for HeadlessBackend {
         // running application, which owns the decks and the engine
         // (SEC-006 criterion 2).
         Err(no_studio("apply_macro"))
+    }
+
+    fn set_crossfader_curve(
+        &self,
+        _arguments: &SetCrossfaderCurveArguments,
+    ) -> Result<Value, McpError> {
+        // The standalone server owns no studio: the mixer of the running
+        // application owns the curve of the crossfader (SEC-006 criterion 2).
+        Err(no_studio("set_crossfader_curve"))
     }
 }
 
