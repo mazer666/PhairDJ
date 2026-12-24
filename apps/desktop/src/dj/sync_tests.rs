@@ -207,6 +207,7 @@ fn a_new_track_releases_the_lock_of_the_deck() {
                 key: None,
                 track_id: None,
                 content_hash: None,
+                loudness: LoudnessMeasurement::none(),
             },
         },
     );

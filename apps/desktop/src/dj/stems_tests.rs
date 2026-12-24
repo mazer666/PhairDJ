@@ -40,6 +40,7 @@ fn studio_with_track(track_id: TrackId, path: &Path) -> DjState {
                 key: None,
                 track_id: Some(track_id),
                 content_hash: None,
+                loudness: LoudnessMeasurement::none(),
             },
         },
     );
@@ -119,6 +120,7 @@ fn the_stems_of_a_loaded_track_are_loaded_from_the_cache() {
                 key: None,
                 track_id: Some(key),
                 content_hash: None,
+                loudness: LoudnessMeasurement::none(),
             },
         },
     );

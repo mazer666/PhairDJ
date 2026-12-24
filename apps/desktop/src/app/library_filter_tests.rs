@@ -13,7 +13,7 @@ use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, StemsState, Track};
 
 use super::*;
-use crate::dj::{DjMessage, LoadedTrack, DECK_A};
+use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A};
 
 /// A track with the given title and key.
 fn track(title: &str, key: Option<&str>) -> Track {
@@ -34,6 +34,9 @@ fn track(title: &str, key: Option<&str>) -> Track {
         content_hash: None,
         file_size_bytes: None,
         file_mtime_ms: None,
+        loudness_lufs: None,
+        peak_dbfs: None,
+        true_peak_dbfs: None,
         notes: None,
     }
 }
@@ -72,6 +75,7 @@ fn load_onto_deck_a(state: &mut AppState, key: &str) {
                 key: Some(key.to_string()),
                 track_id: None,
                 content_hash: None,
+                loudness: LoudnessMeasurement::none(),
             },
         }),
     );

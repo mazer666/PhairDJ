@@ -24,6 +24,7 @@ fn track(title: &str, bpm: Option<f32>) -> LoadedTrack {
         key: None,
         track_id: None,
         content_hash: None,
+        loudness: LoudnessMeasurement::none(),
     }
 }
 

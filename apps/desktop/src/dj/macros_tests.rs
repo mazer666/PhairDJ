@@ -38,6 +38,7 @@ fn studio(root: &TempDir) -> DjState {
                 key: None,
                 track_id: None,
                 content_hash: None,
+                loudness: LoudnessMeasurement::none(),
             },
         },
     );

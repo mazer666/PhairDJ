@@ -25,6 +25,7 @@ fn loaded(track_id: TrackId) -> LoadedTrack {
         key: None,
         track_id: Some(track_id),
         content_hash: Some(CONTENT_HASH.to_string()),
+        loudness: LoudnessMeasurement::none(),
     }
 }
 

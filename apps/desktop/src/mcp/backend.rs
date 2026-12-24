@@ -25,7 +25,7 @@ use phairdj_plugins::mcp::backend::McpBackend;
 use phairdj_plugins::mcp::McpError;
 use serde_json::{json, Value};
 
-use crate::dj::{DeckState, DjMessage, LoadedTrack};
+use crate::dj::{DeckState, DjMessage, LoadedTrack, LoudnessMeasurement};
 
 use super::{lock, StudioAction, StudioView};
 
@@ -121,6 +121,11 @@ impl McpBackend for AgentBackend {
             key: track.key.clone(),
             track_id: Some(track.id),
             content_hash: track.content_hash.clone(),
+            loudness: LoudnessMeasurement::new(
+                track.loudness_lufs,
+                track.peak_dbfs,
+                track.true_peak_dbfs,
+            ),
         };
 
         let deck = index_of_deck(arguments.deck);

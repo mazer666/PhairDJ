@@ -16,6 +16,7 @@ use phairdj_lyrics::Lyrics;
 use super::fx::{
     EchoDivision, DEFAULT_ECHO_FEEDBACK, DEFAULT_REVERB_DECAY, ECHO_FALLBACK_DELAY_MS,
 };
+use super::loudness::LoudnessMeasurement;
 use super::trim::DEFAULT_TRIM;
 use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
 
@@ -102,40 +103,6 @@ pub enum MixerMode {
     Eq,
     /// The separated stems of the deck.
     Stems,
-}
-
-// ---------------------------------------------------------------------------
-// Track
-// ---------------------------------------------------------------------------
-
-/// A track that is loaded into a deck.
-#[derive(Debug, Clone, PartialEq)]
-pub struct LoadedTrack {
-    /// The file the engine reads.
-    pub path: PathBuf,
-    /// The title shown on the deck.
-    pub title: String,
-    /// The artist shown on the deck.
-    pub artist: String,
-    /// The tempo of the track, when the library knows it.
-    pub bpm: Option<f32>,
-    /// The key of the track, when the library knows it.
-    ///
-    /// The key is the text of the library: a standard key ("Am") or a
-    /// code of the Camelot wheel ("8A").  The Camelot wheel reads it
-    /// (see the `camelot` module).
-    pub key: Option<String>,
-    /// The library track, when the track comes from the library.
-    ///
-    /// The identifier is what the beatgrid of the track is stored
-    /// under; a track without an identifier has no beatgrid in the
-    /// database.
-    pub track_id: Option<TrackId>,
-    /// The hash of the file content.
-    ///
-    /// The hash tells the studio whether the stored beatgrid still
-    /// belongs to the file that is on the deck.
-    pub content_hash: Option<String>,
 }
 
 // ---------------------------------------------------------------------------
@@ -374,6 +341,11 @@ pub struct DeckState {
     /// tempo fader, a reset tempo and a new track on the deck all
     /// release it.
     pub sync_locked: bool,
+    /// The loudness of the track on the deck, when it was measured.
+    ///
+    /// The measurement comes from the analysis of the track; the auto
+    /// gain brings it to the target loudness of the user.
+    pub loudness: LoudnessMeasurement,
 }
 
 impl DeckState {
@@ -433,6 +405,7 @@ impl DeckState {
             sync_locked: false,
             lyrics: None,
             lyrics_notice: None,
+            loudness: LoudnessMeasurement::none(),
         }
     }
 

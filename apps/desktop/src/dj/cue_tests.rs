@@ -23,6 +23,7 @@ fn track(title: &str) -> LoadedTrack {
         key: None,
         track_id: None,
         content_hash: None,
+        loudness: LoudnessMeasurement::none(),
     }
 }
 

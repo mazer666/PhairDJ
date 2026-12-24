@@ -23,7 +23,7 @@ use std::path::PathBuf;
 use iced::Task;
 
 use crate::app::{AppState, Message};
-use crate::dj::{DjMessage, LoadedTrack};
+use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement};
 use crate::drop;
 
 /// The deck that takes a file that is dropped onto the window.
@@ -60,6 +60,7 @@ pub fn handle_drop(state: &mut AppState, path: PathBuf) -> Task<Message> {
         key: None,
         track_id: None,
         content_hash: None,
+        loudness: LoudnessMeasurement::none(),
     };
 
     state.dj.set_notice(drop::dropped_notice(&path, deck));

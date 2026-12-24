@@ -123,6 +123,9 @@ impl DjState {
             // The settings of the separation come from the settings of
             // the user; the studio alone uses the default.
             stems_settings: phairdj_core::StemsSettings::default(),
+            // The auto gain works with the shipped defaults until the
+            // application hands over the settings of the user.
+            auto_gain: phairdj_core::config::AutoGainSettings::default(),
         }
     }
 
@@ -161,6 +164,9 @@ impl DjState {
             lyrics_cache_dir: None,
             stems_cache_dir: PathBuf::new(),
             stems_settings: phairdj_core::StemsSettings::default(),
+            // The auto gain works with the shipped defaults until the
+            // application hands over the settings of the user.
+            auto_gain: phairdj_core::config::AutoGainSettings::default(),
         }
     }
 }

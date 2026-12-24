@@ -44,6 +44,9 @@ fn track(title: &str, artist: &str) -> Track {
         content_hash: None,
         file_size_bytes: None,
         file_mtime_ms: None,
+        loudness_lufs: None,
+        peak_dbfs: None,
+        true_peak_dbfs: None,
         notes: None,
     }
 }
@@ -411,6 +414,9 @@ fn the_exported_report_contains_no_track_path_and_no_audio_data() {
         content_hash: None,
         file_size_bytes: None,
         file_mtime_ms: None,
+        loudness_lufs: None,
+        peak_dbfs: None,
+        true_peak_dbfs: None,
         notes: None,
     }];
 

@@ -15,6 +15,7 @@
 use std::path::PathBuf;
 
 use iced::Task;
+use phairdj_audio::TrackAnalysis;
 use phairdj_core::TrackId;
 use phairdj_library::AnalysisState;
 
@@ -95,8 +96,18 @@ pub(super) fn finish_analysis(
                 set_track_key(state, track_id, key);
             }
 
+            // The loudness belongs to the track: the auto gain reads it
+            // for every deck the track is loaded onto.
+            if let Err(error) =
+                analysis::persist_loudness(&library_path, track_id, &output.analysis)
+            {
+                state.last_error = Some(error);
+            }
+            set_track_loudness(state, track_id, &output.analysis);
+
             match analysis::persist_beatgrid(&library_path, track_id, &output.analysis) {
-                Ok(true) => state.set_track_analysis(
+                Ok(true) => set_track_analysis(
+                    state,
                     track_id,
                     Some(output.analysis.bpm),
                     AnalysisState::Done,
@@ -108,7 +119,7 @@ pub(super) fn finish_analysis(
         }
         Err(error) => {
             let _ = analysis::persist_failure(&library_path, track_id, &error);
-            state.set_track_analysis(track_id, None, AnalysisState::Failed);
+            set_track_analysis(state, track_id, None, AnalysisState::Failed);
             state.last_error = Some(format!(
                 "{} could not be analysed ({error}).",
                 path.display()
@@ -132,8 +143,17 @@ pub(super) fn apply_deck_analysis(
     key: Option<String>,
 ) {
     match result {
-        Ok(analysis) => {
-            state.set_track_analysis(track_id, Some(analysis.bpm), AnalysisState::Done);
+        Ok(measurement) => {
+            set_track_analysis(state, track_id, Some(measurement.bpm), AnalysisState::Done);
+
+            // The loudness belongs to the track: the auto gain reads it
+            // for every deck the track is loaded onto.
+            if let Err(error) =
+                analysis::persist_loudness(&state.library_path, track_id, &measurement)
+            {
+                state.last_error = Some(error);
+            }
+            set_track_loudness(state, track_id, &measurement);
 
             if let Some(key) = key.as_deref() {
                 if let Err(error) = analysis::persist_key(&state.library_path, track_id, key) {
@@ -142,7 +162,7 @@ pub(super) fn apply_deck_analysis(
                 set_track_key(state, track_id, key);
             }
         }
-        Err(_) => state.set_track_analysis(track_id, None, AnalysisState::Failed),
+        Err(_) => set_track_analysis(state, track_id, None, AnalysisState::Failed),
     }
 }
 
@@ -154,6 +174,42 @@ fn set_track_key(state: &mut AppState, track_id: TrackId, key: &str) {
     for track in state.tracks.iter_mut() {
         if track.id == track_id {
             track.key = Some(key.to_string());
+        }
+    }
+
+    state.recompute_visible();
+}
+
+/// Write the loudness of a track into the list.
+///
+/// The list shows the measured loudness, so the DJ sees how loud a
+/// track is before it is loaded onto a deck.
+fn set_track_loudness(state: &mut AppState, track_id: TrackId, analysis: &TrackAnalysis) {
+    for track in state.tracks.iter_mut() {
+        if track.id == track_id {
+            track.loudness_lufs = analysis.integrated_lufs.filter(|value| value.is_finite());
+            track.peak_dbfs = analysis.peak_dbfs.filter(|value| value.is_finite());
+            track.true_peak_dbfs = analysis.true_peak_dbfs.filter(|value| value.is_finite());
+        }
+    }
+
+    state.recompute_visible();
+}
+
+/// Write the result of an analysis into the track list.
+///
+/// The tempo and the analysis state of the track are updated and the
+/// list is sorted again, so the user sees the new value at once.
+fn set_track_analysis(
+    state: &mut AppState,
+    track_id: TrackId,
+    bpm: Option<f32>,
+    analysis_state: AnalysisState,
+) {
+    for track in state.tracks.iter_mut() {
+        if track.id == track_id {
+            track.bpm = bpm;
+            track.analysis_state = analysis_state;
         }
     }
 

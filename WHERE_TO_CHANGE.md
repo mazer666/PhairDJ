@@ -50,6 +50,9 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   user overrides
 - `core/phairdj-core/src/config/` — the directory lookup and the
   diagnostics of the resolved paths
+- `core/phairdj-core/src/config/auto_gain.rs` — the settings of the
+  loudness based auto gain: the target loudness, the headroom and the
+  presets the user chooses from
 - `core/phairdj-macros/src/config.rs` — the thresholds that belong to the
   macro crate alone (the schema has no `macros` section yet); this module
   is the only place where they are named
@@ -110,7 +113,7 @@ changed as well)
 - `engines/phairdj-audio/src/cue.rs` — the cue bus
 - `engines/phairdj-audio/benches/latency.rs` — the benchmark harness
 - `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
-  studio, built from the settings
+  studio
 - `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
 
 **Mandatory steps**
@@ -207,6 +210,11 @@ a latency measurement on the reference machine
   the real engine
 - `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
   studio
+- `apps/desktop/src/dj/auto_gain.rs` — the loudness based auto gain of a
+  deck: the matching of a track to the target loudness of the user
+- `apps/desktop/src/dj/loudness.rs` — the loudness measurement of a track
+- `apps/desktop/src/dj/loaded_track.rs` — the track that is loaded into a
+  deck
 - `apps/desktop/src/dj/beatgrid.rs` — the beatgrid of a deck
 - `apps/desktop/src/dj/constructors.rs` — the ways a studio comes into being
 - `apps/desktop/src/dj/fx.rs` — the effects of a deck

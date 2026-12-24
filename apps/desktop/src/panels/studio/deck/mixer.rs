@@ -44,6 +44,7 @@ pub(super) fn mixer_controls(state: &AppState, index: u32) -> Element<'_, Messag
 
     column![
         trim_row(state, index),
+        loudness_line(state, index),
         mode_row(state, index),
         cue_row(state, index),
         body
@@ -80,16 +81,46 @@ fn trim_row(state: &AppState, index: u32) -> Element<'_, Message> {
         .style(theme::secondary_button_style())
         .width(Length::Fixed(44.0));
 
+    // The button is quiet when the track was never measured: there is
+    // no level to match to the target.
+    let measured = deck.loudness.is_measured();
+    let auto_gain = button(text("AUTO").size(9).color(if measured {
+        TOKENS.text
+    } else {
+        TOKENS.text_subtle
+    }))
+    .on_press(Message::Dj(DjMessage::AutoGainTrim(index)))
+    .style(theme::secondary_button_style())
+    .width(Length::Fixed(46.0));
+
     row![
         text("TRIM").size(9).color(TOKENS.text_muted),
         trim_slider,
         readout,
         reset,
+        auto_gain,
     ]
     .spacing(6)
     .align_y(iced::Alignment::Center)
     .width(Length::Fill)
     .into()
+}
+
+/// The measured loudness of the track on the deck.
+///
+/// The line is empty when the track was never measured: the interface
+/// never shows a level that was not measured.
+fn loudness_line(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let label = deck.loudness.label();
+
+    if label == "—" {
+        return row![].width(Length::Fill).into();
+    }
+
+    row![text(label).size(10).color(TOKENS.text_muted)]
+        .width(Length::Fill)
+        .into()
 }
 
 /// The button that puts the deck into the headphones (AUDIO-009).

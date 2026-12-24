@@ -19,7 +19,7 @@ use phairdj_library::Track;
 
 use crate::app::{AppState, Message};
 use crate::camelot;
-use crate::dj::{DjMessage, LoadedTrack, DECK_A, DECK_B};
+use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
 use crate::model;
 use crate::theme::{self, TOKENS};
 
@@ -152,6 +152,11 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
         key: track.key.clone(),
         track_id: Some(track.id),
         content_hash: track.content_hash.clone(),
+        loudness: LoudnessMeasurement::new(
+            track.loudness_lufs,
+            track.peak_dbfs,
+            track.true_peak_dbfs,
+        ),
     };
 
     let load_a = button(text("A").size(10).color(TOKENS.deck_a))

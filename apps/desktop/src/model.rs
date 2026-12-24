@@ -8,6 +8,7 @@
 //! testable without a display server and keeps the panels thin: they
 //! render what the model produces.
 
+use phairdj_core::config::loudness_label;
 use phairdj_library::{AnalysisState, ScanReport, Track};
 
 use crate::camelot;
@@ -203,6 +204,14 @@ pub fn format_bpm(bpm: Option<f32>) -> String {
     }
 }
 
+/// The measured loudness of a track, as the list shows it.
+///
+/// A track that was never measured reads `—`: the list never shows a
+/// level that was not measured.
+pub fn format_loudness(loudness_lufs: Option<f32>) -> String {
+    loudness_label(loudness_lufs)
+}
+
 /// The label of an analysis state in the user interface.
 pub fn analysis_state_label(state: AnalysisState) -> &'static str {
     match state {
@@ -316,6 +325,9 @@ mod tests {
             content_hash: None,
             file_size_bytes: None,
             file_mtime_ms: None,
+            loudness_lufs: None,
+            peak_dbfs: None,
+            true_peak_dbfs: None,
             notes: None,
         }
     }

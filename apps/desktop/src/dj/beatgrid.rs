@@ -28,7 +28,7 @@ use phairdj_library::{BeatgridRecord, Library};
 
 use crate::analysis::{self, TempoOutcome};
 
-use super::{deck_label, DjMessage, DjState, LoadedTrack};
+use super::{auto_gain, deck_label, DjMessage, DjState, LoadedTrack, LoudnessMeasurement};
 
 /// The factor of the halved tempo.
 const HALF: f32 = 0.5;
@@ -219,6 +219,13 @@ fn fill_deck(
                 slot.first_beat_frame = Some(analysis.first_beat_frame);
                 slot.sample_rate = analysis.sample_rate;
                 slot.beatgrid_reliable = analysis.reliable;
+                // The loudness of the track: the auto gain matches it to
+                // the target loudness of the user.
+                slot.loudness = LoudnessMeasurement::new(
+                    analysis.integrated_lufs,
+                    analysis.peak_dbfs,
+                    analysis.true_peak_dbfs,
+                );
                 // The key of the track is the reference of the harmonic
                 // filter of the library (DECK-005).
                 if let Some(key) = key {
@@ -233,6 +240,12 @@ fn fill_deck(
     if filled {
         // A new tempo changes the delay of the echo of the deck.
         state.resync_echo_delay(deck);
+
+        // The track was measured just now: the auto gain can match it
+        // to the target loudness of the user.
+        if state.auto_gain.enabled {
+            auto_gain::apply_auto_gain(state, deck);
+        }
 
         // A deck that is locked onto this one follows the new tempo.
         state.refresh_sync_locks();

@@ -570,6 +570,7 @@ fn loading_a_track_clears_the_cue_points_and_the_stems() {
                 key: None,
                 track_id: None,
                 content_hash: None,
+                loudness: LoudnessMeasurement::none(),
             },
         },
     );

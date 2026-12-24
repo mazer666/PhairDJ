@@ -43,6 +43,22 @@ professional DJ application; see [ADR-0001](docs/adr/ADR-0001-clean-room-reimple
 
 ### Added
 
+- **Loudness based auto gain** — the studio now matches a track to a
+  target loudness instead of leaving the level to the ear of the DJ:
+  - `config/defaults.toml` and `phairdj-core::config` — the settings
+    `audio.auto_gain_enabled`, `audio.auto_gain_target_lufs` and
+    `audio.auto_gain_headroom_dbfs` with the shipped defaults (on,
+    −14 LUFS, −1 dBFS) and the presets −14 LUFS Club, −16 LUFS Stream
+    and −11 LUFS Loud.  A user file that was written before the auto
+    gain existed keeps loading with the shipped defaults.
+  - `engines/phairdj-audio` — `recommended_trim_linear_with_headroom()`,
+    the auto gain with the headroom of the user; a test keeps the
+    constants of the engine and the ones of the configuration aligned.
+  - `apps/desktop` — the loudness the engine measured is stored in the
+    library of the user and shown in the track list; a track that is
+    loaded onto a deck is matched to the target loudness, and the AUTO
+    button of the mixer strip matches it with one click.
+
 - `REQUIREMENTS.md` — 133 requirements across 17 areas, each with acceptance
   criteria and a verification method.
 - `ROADMAP.md`, `project/project.yaml`, `docs/project/` — the milestone

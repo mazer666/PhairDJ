@@ -23,6 +23,7 @@ use crate::dj::{
 use crate::midi::MidiCommand;
 use crate::theme::{self, StatusBadge, TOKENS};
 
+mod auto_gain;
 mod mcp;
 
 /// The sample rates the user can choose for the audio stream.
@@ -108,6 +109,8 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         editor.into(),
         text("Audio").size(15).color(TOKENS.text_bright).into(),
         audio_section(state),
+        text("Auto gain").size(15).color(TOKENS.text_bright).into(),
+        auto_gain::view(state),
         text("MIDI").size(15).color(TOKENS.text_bright).into(),
         midi_section(state),
         text("MCP Agent Bridge")

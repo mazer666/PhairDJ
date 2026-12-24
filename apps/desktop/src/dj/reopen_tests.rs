@@ -348,6 +348,7 @@ fn saving_changed_audio_settings_opens_the_streams_again() {
                 key: None,
                 track_id: None,
                 content_hash: None,
+                loudness: LoudnessMeasurement::none(),
             },
         },
     );

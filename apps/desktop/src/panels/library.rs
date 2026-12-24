@@ -21,7 +21,7 @@ use phairdj_library::{AnalysisState, Track};
 
 use crate::app::{AppState, Message};
 use crate::camelot;
-use crate::dj::{DjMessage, LoadedTrack, DECK_A, DECK_B};
+use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
 use crate::model::{self, SortKey};
 use crate::theme::{self, StatusBadge, TOKENS};
 
@@ -37,6 +37,8 @@ const DURATION_WIDTH: f32 = 70.0;
 const BPM_WIDTH: f32 = 60.0;
 /// The width of the key column.
 const KEY_WIDTH: f32 = 96.0;
+/// The width of the loudness column.
+const LOUDNESS_WIDTH: f32 = 84.0;
 /// The width of the analysis column.
 const STATE_WIDTH: f32 = 100.0;
 /// The width of the button that loads a track onto deck A.
@@ -243,6 +245,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
         cell("Time".to_string(), DURATION_WIDTH, TOKENS.text_muted),
         cell("BPM".to_string(), BPM_WIDTH, TOKENS.text_muted),
         cell("Key".to_string(), KEY_WIDTH, TOKENS.text_muted),
+        cell("Loudness".to_string(), LOUDNESS_WIDTH, TOKENS.text_muted),
         cell("Analysis".to_string(), STATE_WIDTH, TOKENS.text_muted),
         cell(
             "Deck".to_string(),
@@ -272,6 +275,11 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
             ),
             cell(model::format_bpm(track.bpm), BPM_WIDTH, TOKENS.text),
             key_cell(track, compatible),
+            cell(
+                model::format_loudness(track.loudness_lufs),
+                LOUDNESS_WIDTH,
+                TOKENS.text,
+            ),
             badge_cell(track.analysis_state, STATE_WIDTH),
             load_cell(track),
         ]
@@ -303,6 +311,11 @@ fn load_cell(track: &Track) -> Element<'static, Message> {
         key: track.key.clone(),
         track_id: Some(track.id),
         content_hash: track.content_hash.clone(),
+        loudness: LoudnessMeasurement::new(
+            track.loudness_lufs,
+            track.peak_dbfs,
+            track.true_peak_dbfs,
+        ),
     };
 
     let load_a = button(text("A").size(10).color(TOKENS.deck_a))

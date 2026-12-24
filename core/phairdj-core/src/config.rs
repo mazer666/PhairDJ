@@ -20,6 +20,7 @@
 ///
 /// All constants (buffer sizes, paths, colours, ...) must come from here.
 /// Hard-coding a value in business logic is a spec violation.
+pub mod auto_gain;
 pub mod diagnostics;
 pub mod schema;
 
@@ -31,6 +32,12 @@ use tracing::{debug, warn};
 
 use crate::{Error, Result};
 
+pub use auto_gain::{
+    clamp_headroom_dbfs, clamp_target_lufs, loudness_label, preset_for_target, AutoGainPreset,
+    AutoGainSettings, AUTO_GAIN_DEFAULT_HEADROOM_DBFS, AUTO_GAIN_DEFAULT_TARGET_LUFS,
+    AUTO_GAIN_MAX_HEADROOM_DBFS, AUTO_GAIN_MAX_TARGET_LUFS, AUTO_GAIN_MIN_HEADROOM_DBFS,
+    AUTO_GAIN_MIN_TARGET_LUFS, AUTO_GAIN_PRESETS, AUTO_GAIN_TRIM_MAX, AUTO_GAIN_TRIM_MIN,
+};
 pub use diagnostics::{
     describe_permissions, diagnostic_report, diagnostics, ensure_private_dir, ensure_private_file,
     library_cache_root, refuse_symbolic_link, DiagnosticReport, Diagnostics, DirectoryPurpose,
@@ -98,6 +105,15 @@ pub struct AudioSettings {
     pub cue_device: String,
     /// Vinyl-style pitch range in percent.  Default +-8 %.
     pub pitch_range_pct: f32,
+    /// Whether the loudness based auto gain moves the trim of a deck.
+    ///
+    /// The auto gain brings a track to the target loudness when it is
+    /// loaded; a user who mixes by ear switches it off.
+    pub auto_gain_enabled: bool,
+    /// The loudness the auto gain aims at, in LUFS.
+    pub auto_gain_target_lufs: f32,
+    /// The headroom the auto gain leaves below full scale, in dBFS.
+    pub auto_gain_headroom_dbfs: f32,
 }
 
 impl Default for AudioSettings {
@@ -108,6 +124,9 @@ impl Default for AudioSettings {
             output_device: String::new(),
             cue_device: String::new(),
             pitch_range_pct: 8.0,
+            auto_gain_enabled: true,
+            auto_gain_target_lufs: AUTO_GAIN_DEFAULT_TARGET_LUFS,
+            auto_gain_headroom_dbfs: AUTO_GAIN_DEFAULT_HEADROOM_DBFS,
         }
     }
 }

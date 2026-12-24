@@ -38,6 +38,19 @@ cue_device = ""
 # Vinyl-style pitch fader range in percent (symmetric around 0).
 pitch_range_pct = 8.0
 
+# Loudness based auto gain: move the channel trim of a deck when a track
+# is loaded, so that tracks mastered differently play at the same level.
+# Switch it off to mix by ear.
+auto_gain_enabled = true
+
+# The loudness the auto gain aims at, in LUFS.
+# -14 LUFS is the level a streaming service normalises to.
+auto_gain_target_lufs = -14.0
+
+# The headroom the auto gain leaves below full scale, in dBFS.
+# The peak of a track never rises above this level.
+auto_gain_headroom_dbfs = -1.0
+
 # ---------------------------------------------------------------------------
 # Library
 # ---------------------------------------------------------------------------

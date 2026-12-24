@@ -46,6 +46,9 @@ pub fn library_with_track(directory: &Path) -> (PathBuf, TrackId) {
         content_hash: Some(CONTENT_HASH.to_string()),
         file_size_bytes: None,
         file_mtime_ms: None,
+        loudness_lufs: None,
+        peak_dbfs: None,
+        true_peak_dbfs: None,
         notes: None,
     };
 

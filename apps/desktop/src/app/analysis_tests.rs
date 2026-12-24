@@ -46,6 +46,9 @@ fn track(title: &str) -> Track {
         content_hash: Some(format!("hash-{title}")),
         file_size_bytes: None,
         file_mtime_ms: None,
+        loudness_lufs: None,
+        peak_dbfs: None,
+        true_peak_dbfs: None,
         notes: None,
     }
 }
@@ -61,6 +64,34 @@ fn analysis() -> TrackAnalysis {
         integrated_lufs: None,
         peak_dbfs: None,
         true_peak_dbfs: None,
+    }
+}
+
+/// The result of an analysis that also measured the loudness.
+fn analysis_with_loudness() -> AnalysisOutput {
+    let mut measurement = analysis();
+
+    measurement.integrated_lufs = Some(-11.4);
+    measurement.peak_dbfs = Some(-1.2);
+    measurement.true_peak_dbfs = Some(-0.8);
+
+    AnalysisOutput {
+        analysis: measurement,
+        key: None,
+    }
+}
+
+/// The result of an analysis that measured the loudness but no peak.
+fn analysis_with_loudness_only() -> AnalysisOutput {
+    let mut measurement = analysis();
+
+    measurement.integrated_lufs = Some(-11.4);
+    measurement.peak_dbfs = None;
+    measurement.true_peak_dbfs = None;
+
+    AnalysisOutput {
+        analysis: measurement,
+        key: None,
     }
 }
 
@@ -216,4 +247,101 @@ fn the_tracks_without_a_tempo_are_analysed_one_after_the_other() {
         .expect("the track is in the list");
     assert_eq!(analysed.bpm, Some(124.0));
     assert_eq!(analysed.key.as_deref(), Some("Am"));
+}
+
+#[test]
+fn the_loudness_of_an_analysis_reaches_the_library() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let track_id = {
+        let library = Library::open(&paths.library_db).expect("the library opens");
+        library
+            .insert_track(&track("Blue Monday"))
+            .expect("the track is stored")
+    };
+
+    let mut state = bootstrap_with(&paths);
+
+    let _ = update(
+        &mut state,
+        Message::AnalysisFinished {
+            track_id,
+            path: std::path::PathBuf::from("/music/Blue Monday.flac"),
+            result: Ok(analysis_with_loudness()),
+        },
+    );
+
+    // The measurement belongs to the track: the auto gain reads it for
+    // every deck the track is loaded onto.
+    let library = Library::open(&paths.library_db).expect("the library opens");
+    let stored = library.get_track(track_id).expect("the track is read");
+    assert_eq!(stored.loudness_lufs, Some(-11.4));
+    assert_eq!(stored.peak_dbfs, Some(-1.2));
+    assert_eq!(stored.true_peak_dbfs, Some(-0.8));
+
+    // …and the list shows it, so the DJ sees how loud the track is.
+    let listed = state
+        .tracks
+        .iter()
+        .find(|track| track.id == track_id)
+        .expect("the track is in the list");
+    assert_eq!(listed.loudness_lufs, Some(-11.4));
+}
+
+#[test]
+fn a_track_without_a_measurement_keeps_its_values() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let track_id = {
+        let library = Library::open(&paths.library_db).expect("the library opens");
+        library
+            .insert_track(&track("Blue Monday"))
+            .expect("the track is stored")
+    };
+
+    let mut state = bootstrap_with(&paths);
+
+    let _ = update(
+        &mut state,
+        Message::AnalysisFinished {
+            track_id,
+            path: std::path::PathBuf::from("/music/Blue Monday.flac"),
+            result: Ok(analysis_with_key()),
+        },
+    );
+
+    let library = Library::open(&paths.library_db).expect("the library opens");
+    let stored = library.get_track(track_id).expect("the track is read");
+    assert_eq!(stored.loudness_lufs, None);
+}
+
+#[test]
+fn a_peak_that_was_never_measured_stays_empty() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let track_id = {
+        let library = Library::open(&paths.library_db).expect("the library opens");
+        library
+            .insert_track(&track("Blue Monday"))
+            .expect("the track is stored")
+    };
+
+    let mut state = bootstrap_with(&paths);
+
+    let _ = update(
+        &mut state,
+        Message::AnalysisFinished {
+            track_id,
+            path: std::path::PathBuf::from("/music/Blue Monday.flac"),
+            result: Ok(analysis_with_loudness_only()),
+        },
+    );
+
+    // The loudness was measured and is stored; the peaks were not
+    // measured, so they stay empty instead of being made up.
+    let library = Library::open(&paths.library_db).expect("the library opens");
+    let stored = library.get_track(track_id).expect("the track is read");
+    assert_eq!(stored.loudness_lufs, Some(-11.4));
+    assert_eq!(stored.peak_dbfs, None);
+    assert_eq!(stored.true_peak_dbfs, None);
 }

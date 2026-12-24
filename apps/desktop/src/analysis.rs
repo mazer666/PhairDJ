@@ -9,8 +9,10 @@
 //!
 //! Three things are stored afterwards: the beatgrid of the track, the
 //! musical key the engine found (when it found one) and, when the
-//! analysis failed, the reason of the failure.  All of them live in the
-//! library of the user; nothing leaves the machine (BPM-001, BPM-002).
+//! analysis failed, the reason of the failure.  The loudness the engine
+//! measured is stored as well: the auto gain reads it for every deck
+//! the track is loaded onto.  All of them live in the library of the
+//! user; nothing leaves the machine (BPM-001, BPM-002).
 
 use std::path::{Path, PathBuf};
 
@@ -130,8 +132,45 @@ pub fn persist_key(library_path: &Path, track_id: TrackId, key: &str) -> Result<
         .map_err(|error| error.to_string())
 }
 
-/// Store the reason of a failed analysis in the library.
+/// Store the loudness of a track in the library.
 ///
+/// The measurement belongs to the track, not to the deck it was played
+/// on: the auto gain reads it for every deck the track is loaded onto.
+///
+/// A track that was analysed without a loudness measurement keeps its
+/// values; the function then does nothing.  A peak that was not measured
+/// is written as "not a number", which the database stores as an empty
+/// value: the studio never invents a measurement.
+pub fn persist_loudness(
+    library_path: &Path,
+    track_id: TrackId,
+    analysis: &TrackAnalysis,
+) -> Result<(), String> {
+    let Some(integrated_lufs) = analysis.integrated_lufs.filter(|value| value.is_finite()) else {
+        return Ok(());
+    };
+
+    let peak_dbfs = measured(analysis.peak_dbfs);
+    let true_peak_dbfs = measured(analysis.true_peak_dbfs);
+
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .set_loudness_measurement(track_id, integrated_lufs, peak_dbfs, true_peak_dbfs)
+        .map_err(|error| error.to_string())
+}
+
+/// A measured value, or "not a number" when the value was not measured.
+///
+/// The database stores "not a number" as an empty value, so a peak that
+/// was never measured stays unknown.
+fn measured(value: Option<f32>) -> f32 {
+    match value {
+        Some(value) if value.is_finite() => value,
+        _ => f32::NAN,
+    }
+}
+
+/// Store the reason of a failed analysis in the library.///
 /// A track that cannot be analysed ends in the failed state with a reason
 /// and the application stays usable (BPM-001).
 pub fn persist_failure(library_path: &Path, track_id: TrackId, reason: &str) -> Result<(), String> {

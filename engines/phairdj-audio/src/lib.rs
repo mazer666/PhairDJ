@@ -56,8 +56,8 @@ use tracing::{debug, warn};
 pub use analysis::{analyse_file, analyse_file_key};
 pub use devices::list_output_devices;
 pub use loudness::{
-    recommended_trim_linear, AUTO_GAIN_PEAK_CEILING_DBFS, AUTO_GAIN_TARGET_LUFS,
-    AUTO_GAIN_TRIM_MAX, AUTO_GAIN_TRIM_MIN,
+    recommended_trim_linear, recommended_trim_linear_with_headroom, AUTO_GAIN_PEAK_CEILING_DBFS,
+    AUTO_GAIN_TARGET_LUFS, AUTO_GAIN_TRIM_MAX, AUTO_GAIN_TRIM_MIN,
 };
 pub use types::{
     BridgeError, EngineConfig, EqBand, Result, StemWaveformPeaks, StereoLevels, TrackAnalysis,

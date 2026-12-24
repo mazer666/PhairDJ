@@ -8,6 +8,7 @@
 //! interface and it forwards the change to the engine.  A command the
 //! engine refuses is reported in the errors of the state.
 
+use super::auto_gain;
 use super::beatgrid;
 use super::macro_controls;
 use super::stems;
@@ -87,11 +88,22 @@ impl DjState {
             // finishes (LYR-001).
             slot.lyrics = None;
             slot.lyrics_notice = None;
+            // The loudness of the new track: the auto gain matches it to
+            // the target loudness of the user.
+            slot.loudness = track.loudness;
         }
 
         // The tempo of the new track changes the delay of the echo of
         // the deck.
         self.resync_echo_delay(deck);
+
+        // The auto gain brings the new track to the target loudness of
+        // the user.  A track that was never measured keeps the trim of
+        // the deck, and a user who mixes by ear switches the auto gain
+        // off in the settings.
+        if self.auto_gain.enabled {
+            auto_gain::apply_auto_gain(self, deck);
+        }
 
         // The stems of the track may already be in the cache: the deck
         // plays them right away and the stem faders are live.

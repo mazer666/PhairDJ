@@ -28,6 +28,7 @@ use std::sync::Arc;
 
 use iced::Task;
 use phairdj_audio::{Engine, EqBand, StereoLevels};
+use phairdj_core::config::AutoGainSettings;
 use phairdj_core::StemsSettings;
 
 pub use audio_config::{
@@ -37,6 +38,8 @@ pub use audio_config::{
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use commands::EngineCommand;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
+pub use loaded_track::LoadedTrack;
+pub use loudness::LoudnessMeasurement;
 pub use lyrics::active_line_index;
 pub use macros::MacroState;
 pub use messages::DjMessage;
@@ -44,9 +47,8 @@ pub use nudge::BEATGRID_NUDGE_MS;
 pub use reopen::ReopenOutcome;
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
-    sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
-    HOT_CUE_SLOTS, LOOP_BEAT_SIZES, MAX_CUE_GAIN, NO_LOCAL_LYRICS_NOTICE, NO_STEMS_NOTICE,
-    STEM_COUNT, STEM_NAMES,
+    sanitize_pitch_range, DeckState, EngineStatus, MixerMode, MixerState, HOT_CUE_SLOTS,
+    LOOP_BEAT_SIZES, MAX_CUE_GAIN, NO_LOCAL_LYRICS_NOTICE, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
 };
 pub use update::update;
 
@@ -155,6 +157,11 @@ pub struct DjState {
     /// They come from the settings of the user: the number of parallel
     /// jobs decides how much CPU the separation may take.
     stems_settings: StemsSettings,
+    /// The settings of the loudness based auto gain.
+    ///
+    /// They come from the settings of the user: the target loudness and
+    /// the headroom decide how loud a track plays after it was loaded.
+    auto_gain: AutoGainSettings,
 }
 
 impl std::fmt::Debug for DjState {
@@ -384,6 +391,7 @@ fn deck_label(deck: u32) -> &'static str {
 }
 
 mod audio_config;
+mod auto_gain;
 mod beatgrid;
 mod commands;
 mod constructors;
@@ -392,7 +400,9 @@ mod fx;
 mod handles;
 mod hot_cues;
 mod key_lock;
+mod loaded_track;
 mod loops;
+mod loudness;
 mod lyrics;
 mod macro_controls;
 mod macro_studio;
@@ -411,6 +421,8 @@ mod waveform;
 
 #[cfg(test)]
 mod audio_config_tests;
+#[cfg(test)]
+mod auto_gain_tests;
 #[cfg(test)]
 mod beatgrid_tests;
 #[cfg(test)]

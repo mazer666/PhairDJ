@@ -19,7 +19,7 @@ use phairdj_core::TrackId;
 use phairdj_lyrics::{LyricLine, Lyrics, LyricsSource};
 
 use super::lyrics::{active_line_index, apply_lyrics, lyrics_position_ms, LyricsOutcome};
-use super::{DjState, LoadedTrack, DECK_A, NO_LOCAL_LYRICS_NOTICE};
+use super::{DjState, LoadedTrack, LoudnessMeasurement, DECK_A, NO_LOCAL_LYRICS_NOTICE};
 
 /// The sample rate of the tests: 44 100 Hz.
 const SAMPLE_RATE: u32 = 44_100;
@@ -71,6 +71,7 @@ fn dropped_track(path: &Path) -> LoadedTrack {
         key: None,
         track_id: None,
         content_hash: None,
+        loudness: LoudnessMeasurement::none(),
     }
 }
 

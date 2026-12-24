@@ -181,6 +181,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // parallel jobs decides how much CPU the separation may take.
     dj.set_stems_settings(settings.stems.clone());
 
+    // The auto gain takes the settings of the user as well: the target
+    // loudness and the headroom decide how loud a track plays after it
+    // was loaded onto a deck.
+    dj.set_auto_gain_settings(&settings.audio.auto_gain());
+
     // The output devices of the system are read once at the start; the
     // settings panel reads them again when the user asks for it.
     let output_devices = phairdj_audio::list_output_devices();

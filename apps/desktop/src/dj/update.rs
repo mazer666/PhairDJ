@@ -7,6 +7,7 @@
 //! its own file, so that the state module of the studio stays readable
 //! in one go.
 
+use super::auto_gain;
 use super::stems;
 use super::*;
 
@@ -85,6 +86,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         }
         DjMessage::ResetDeckTrim(index) => {
             state.reset_trim(index);
+            Task::none()
+        }
+        DjMessage::AutoGainTrim(deck) => {
+            auto_gain::handle_match(state, deck);
             Task::none()
         }
         DjMessage::SetEq { deck, band, gain } => {

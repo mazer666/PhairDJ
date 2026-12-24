@@ -236,6 +236,7 @@ fn loading_a_track_removes_the_stems_of_the_deck() {
                 key: None,
                 track_id: None,
                 content_hash: None,
+                loudness: LoudnessMeasurement::none(),
             },
         },
     );

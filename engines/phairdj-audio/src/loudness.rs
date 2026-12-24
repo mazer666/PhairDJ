@@ -42,15 +42,42 @@ pub const AUTO_GAIN_TRIM_MAX: f32 = 2.0;
 /// A measurement that is not a number (a track that was never analysed)
 /// yields the neutral gain of 1.0.
 pub fn recommended_trim_linear(integrated_lufs: f32, peak_dbfs: f32, target_lufs: f32) -> f32 {
+    recommended_trim_linear_with_headroom(
+        integrated_lufs,
+        peak_dbfs,
+        target_lufs,
+        AUTO_GAIN_PEAK_CEILING_DBFS,
+    )
+}
+
+/// The linear gain that brings a track to `target_lufs` with a given
+/// headroom.
+///
+/// The function is the same as [`recommended_trim_linear`], but the
+/// headroom is the one the user configured instead of the shipped
+/// ceiling.  A headroom that is not a number falls back to the shipped
+/// ceiling.
+pub fn recommended_trim_linear_with_headroom(
+    integrated_lufs: f32,
+    peak_dbfs: f32,
+    target_lufs: f32,
+    headroom_dbfs: f32,
+) -> f32 {
     if !integrated_lufs.is_finite() || !target_lufs.is_finite() {
         return 1.0;
     }
+
+    let ceiling = if headroom_dbfs.is_finite() {
+        headroom_dbfs
+    } else {
+        AUTO_GAIN_PEAK_CEILING_DBFS
+    };
 
     let mut gain_db = target_lufs - integrated_lufs;
 
     // The headroom rule only applies when the peak is known.
     if peak_dbfs.is_finite() {
-        let headroom_db = AUTO_GAIN_PEAK_CEILING_DBFS - peak_dbfs;
+        let headroom_db = ceiling - peak_dbfs;
         gain_db = gain_db.min(headroom_db);
     }
 
@@ -121,5 +148,60 @@ mod tests {
         // An unknown peak leaves the headroom rule out; the loudness
         // alone decides the gain.
         assert!(recommended_trim_linear(-20.0, f32::NAN, AUTO_GAIN_TARGET_LUFS) > 1.0);
+    }
+
+    #[test]
+    fn a_smaller_headroom_limits_the_gain_more() {
+        // A peak of -6 dBFS leaves 5 dB below the shipped ceiling and
+        // only 3 dB below a headroom of -3 dBFS.
+        let shipped = recommended_trim_linear(-20.0, -6.0, AUTO_GAIN_TARGET_LUFS);
+        let tighter =
+            recommended_trim_linear_with_headroom(-20.0, -6.0, AUTO_GAIN_TARGET_LUFS, -3.0);
+
+        assert!(
+            (to_db(shipped) - 5.0).abs() < 0.01,
+            "unexpected gain: {shipped}"
+        );
+        assert!(
+            (to_db(tighter) - 3.0).abs() < 0.01,
+            "unexpected gain: {tighter}"
+        );
+    }
+
+    #[test]
+    fn the_headroom_of_the_user_is_kept_inside_the_ceiling() {
+        // A headroom that is not a number falls back to the shipped
+        // ceiling instead of taking the peak over it.
+        let gain =
+            recommended_trim_linear_with_headroom(-30.0, -2.0, AUTO_GAIN_TARGET_LUFS, f32::NAN);
+
+        assert!(
+            -2.0 + to_db(gain) <= AUTO_GAIN_PEAK_CEILING_DBFS + 0.001,
+            "the peak ceiling must hold: {}",
+            -2.0 + to_db(gain)
+        );
+    }
+
+    // -----------------------------------------------------------------------
+    // The constants of the engine and the ones of the configuration
+    // -----------------------------------------------------------------------
+
+    /// The constants of the engine and the ones of the configuration must
+    /// name the same values.
+    ///
+    /// The engine owns the calculation, the configuration owns the
+    /// defaults the user sees.  When they drift apart, the auto gain of
+    /// the interface would promise a level the engine does not deliver.
+    #[test]
+    fn the_constants_of_the_engine_match_the_configuration() {
+        use phairdj_core::config::{
+            AUTO_GAIN_DEFAULT_HEADROOM_DBFS, AUTO_GAIN_DEFAULT_TARGET_LUFS, AUTO_GAIN_TRIM_MAX,
+            AUTO_GAIN_TRIM_MIN,
+        };
+
+        assert_eq!(AUTO_GAIN_TARGET_LUFS, AUTO_GAIN_DEFAULT_TARGET_LUFS);
+        assert_eq!(AUTO_GAIN_PEAK_CEILING_DBFS, AUTO_GAIN_DEFAULT_HEADROOM_DBFS);
+        assert_eq!(AUTO_GAIN_TRIM_MIN, AUTO_GAIN_TRIM_MIN);
+        assert_eq!(AUTO_GAIN_TRIM_MAX, AUTO_GAIN_TRIM_MAX);
     }
 }

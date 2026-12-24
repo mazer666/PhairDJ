@@ -165,6 +165,11 @@ pub enum DjMessage {
     },
     /// The channel trim of a deck was put back to 0 dB.
     ResetDeckTrim(usize),
+    /// The auto gain matched the track of a deck to the target loudness.
+    ///
+    /// The button of the mixer strip sends the message; a deck without a
+    /// measured loudness keeps its trim and says why.
+    AutoGainTrim(u32),
     /// A band of the equaliser of a deck was set.
     SetEq {
         /// The deck.

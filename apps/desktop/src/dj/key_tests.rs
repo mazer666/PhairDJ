@@ -19,6 +19,7 @@ fn track_with_key(title: &str, key: &str) -> LoadedTrack {
         key: Some(key.to_string()),
         track_id: None,
         content_hash: None,
+        loudness: LoudnessMeasurement::none(),
     }
 }
 
@@ -70,6 +71,7 @@ fn a_track_without_a_key_leaves_the_deck_without_one() {
                 key: None,
                 track_id: None,
                 content_hash: None,
+                loudness: LoudnessMeasurement::none(),
             },
         },
     );

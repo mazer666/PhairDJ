@@ -29,6 +29,12 @@ pub fn apply_saved_settings(state: &mut AppState, settings: Settings) {
     state.resolve_music_root();
     state.last_error = None;
 
+    // The auto gain takes the new settings over: the target loudness
+    // of the user decides how loud a track plays from now on.
+    state
+        .dj
+        .set_auto_gain_settings(&state.settings.audio.auto_gain());
+
     let after = stream_settings(&state.settings);
 
     if before == after {

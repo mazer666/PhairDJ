@@ -23,7 +23,7 @@ use iced::futures::channel::mpsc::UnboundedSender;
 use iced::Task;
 use phairdj_core::config::{Diagnostics, Settings};
 use phairdj_core::TrackId;
-use phairdj_library::{AnalysisState, ScanOptions, ScanReport, Track};
+use phairdj_library::{ScanOptions, ScanReport, Track};
 
 use crate::analysis::AnalysisOutcome;
 use crate::dj::{DjMessage, DjState};
@@ -32,6 +32,7 @@ use crate::model::{self, SortKey};
 
 mod analysis;
 mod audio_devices;
+mod auto_gain;
 mod boot;
 mod drop;
 mod hotkeys;
@@ -45,6 +46,7 @@ mod report;
 mod settings_apply;
 
 pub use analysis::PendingAnalysis;
+pub use auto_gain::AutoGainChange;
 pub use boot::{bootstrap, fallback_state};
 #[cfg(test)]
 pub use boot::{bootstrap_with, BootstrapPaths};
@@ -140,6 +142,11 @@ pub enum Message {
     DiagnosticDumpExported(Result<PathBuf, String>),
     /// The access the user granted to the agent.
     McpAccessSelected(crate::mcp::McpAccess),
+    /// The auto gain of the settings panel changed.
+    ///
+    /// The change is boxed in the variant, so the message of the window
+    /// stays small.
+    AutoGainChanged(Box<AutoGainChange>),
     /// Write the audit log of the agent into a text file.
     ExportMcpAuditLog,
     /// The mouse entered the row of a track.
@@ -325,26 +332,6 @@ impl AppState {
             .iter()
             .filter(|track| track.bpm.is_none() || track.key.is_none())
             .count()
-    }
-
-    /// Write the result of an analysis into the track list.
-    ///
-    /// The tempo and the analysis state of the track are updated and the
-    /// list is sorted again, so the user sees the new value at once.
-    pub fn set_track_analysis(
-        &mut self,
-        track_id: TrackId,
-        bpm: Option<f32>,
-        analysis_state: AnalysisState,
-    ) {
-        for track in self.tracks.iter_mut() {
-            if track.id == track_id {
-                track.bpm = bpm;
-                track.analysis_state = analysis_state;
-            }
-        }
-
-        self.recompute_visible();
     }
 
     /// The music root the scanner uses, resolved again after a change.
@@ -561,6 +548,10 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             crate::dj::update(&mut state.dj, message).map(Message::Dj)
         }
         Message::McpAccessSelected(access) => mcp::handle_access_selected(state, access),
+        Message::AutoGainChanged(change) => {
+            auto_gain::handle(state, *change);
+            Task::none()
+        }
         Message::ExportMcpAuditLog => mcp::handle_export_audit_log(state),
         Message::HoverTrackLeft(track) => {
             // The row is only cleared when it is still the hovered one:
