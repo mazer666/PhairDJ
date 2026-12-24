@@ -184,6 +184,69 @@ fn underrun_counter_starts_at_zero() {
 }
 
 // ---------------------------------------------------------------------------
+// DJ effects: stereo echo and reverb
+// ---------------------------------------------------------------------------
+
+#[test]
+fn echo_parameters_are_accepted() {
+    let engine = engine();
+    assert!(engine.set_fx_echo(0, 0.0, 0.0, 20.0).is_ok());
+    assert!(engine.set_fx_echo(0, 0.5, 0.35, 250.0).is_ok());
+    assert!(engine.set_fx_echo(1, 1.0, 0.9, 1500.0).is_ok());
+
+    // An invalid deck index is refused before the call reaches the engine.
+    assert!(matches!(
+        engine.set_fx_echo(7, 0.5, 0.35, 250.0),
+        Err(BridgeError::InvalidArg)
+    ));
+}
+
+#[test]
+fn echo_parameters_outside_the_range_are_clamped() {
+    let engine = engine();
+    // Values outside the accepted range are clamped, not refused.
+    assert!(engine.set_fx_echo(0, 2.0, 1.5, 5000.0).is_ok());
+    assert!(engine.set_fx_echo(0, -1.0, -0.5, 1.0).is_ok());
+    // The engine stays usable after the clamped values.
+    assert!(engine.set_fx_echo(0, 0.5, 0.35, 250.0).is_ok());
+}
+
+#[test]
+fn reverb_parameters_are_accepted() {
+    let engine = engine();
+    assert!(engine.set_fx_reverb(0, 0.0, 0.0).is_ok());
+    assert!(engine.set_fx_reverb(0, 0.5, 0.6).is_ok());
+    assert!(engine.set_fx_reverb(1, 1.0, 0.95).is_ok());
+
+    // An invalid deck index is refused before the call reaches the engine.
+    assert!(matches!(
+        engine.set_fx_reverb(7, 0.5, 0.6),
+        Err(BridgeError::InvalidArg)
+    ));
+}
+
+#[test]
+fn reverb_parameters_outside_the_range_are_clamped() {
+    let engine = engine();
+    assert!(engine.set_fx_reverb(0, 2.0, 1.5).is_ok());
+    assert!(engine.set_fx_reverb(0, -1.0, -0.5).is_ok());
+    assert!(engine.set_fx_reverb(0, 0.5, 0.6).is_ok());
+}
+
+#[test]
+fn the_effects_do_not_disturb_the_master_output() {
+    let engine = engine();
+    assert!(engine.set_fx_echo(0, 1.0, 0.9, 250.0).is_ok());
+    assert!(engine.set_fx_reverb(0, 1.0, 0.95).is_ok());
+
+    // The render runs the same chain as the realtime callback, so the
+    // effects are part of the master signal and must stay finite.
+    let block = engine.render_block(256).expect("render must succeed");
+    assert_eq!(block.len(), 512);
+    assert!(block.iter().all(|sample| sample.is_finite()));
+}
+
+// ---------------------------------------------------------------------------
 // Cue bus (AUDIO-009)
 // ---------------------------------------------------------------------------
 

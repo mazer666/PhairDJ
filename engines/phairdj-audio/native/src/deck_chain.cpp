@@ -49,6 +49,10 @@ void DeckChain::configure(double sample_rate, double smoothing_ms) noexcept {
     meter_left_.set_decay(defaults::METER_DECAY_DB_PER_SEC, sample_rate_);
     meter_right_.set_decay(defaults::METER_DECAY_DB_PER_SEC, sample_rate_);
 
+    // The effects follow the stream as well; the method sizes the reverb
+    // network and therefore belongs to the control thread.
+    fx_.configure(sample_rate_, clamped_ms);
+
     // The biquad coefficients are recalculated by the audio callback at
     // `defaults::COEFF_UPDATE_FRAMES` intervals; the control thread must not
     // write them, because the callback reads them concurrently.
@@ -87,6 +91,29 @@ void DeckChain::set_filter_resonance(double q) noexcept {
 
 void DeckChain::set_fader_gain(float gain) noexcept {
     fader_gain_.store(std::clamp(gain, 0.0f, defaults::FADER_MAX_GAIN));
+}
+
+// ---------------------------------------------------------------------------
+// DJ effects
+// ---------------------------------------------------------------------------
+
+void DeckChain::set_fx_echo(float wet, float feedback, float delay_ms) noexcept {
+    fx_.set_echo_wet(wet);
+    fx_.set_echo_feedback(feedback);
+    fx_.set_echo_delay_ms(delay_ms);
+}
+
+void DeckChain::set_fx_reverb(float wet, float decay) noexcept {
+    fx_.set_reverb_wet(wet);
+    fx_.set_reverb_decay(decay);
+}
+
+float DeckChain::fx_echo_wet() const noexcept {
+    return fx_.echo_wet();
+}
+
+float DeckChain::fx_reverb_wet() const noexcept {
+    return fx_.reverb_wet();
 }
 
 // ---------------------------------------------------------------------------
@@ -148,10 +175,10 @@ void DeckChain::process(float* interleaved, uint32_t frames, float* pre_fader_ou
             ? 0.0f
             : eq_gain_[EQ_BAND_HIGH].load(std::memory_order_relaxed);
     const float target_filter = filter_amount_.load(std::memory_order_relaxed);
-    const float target_fader = fader_gain_.load(std::memory_order_relaxed);
 
     const float coef = smoothing_coef_.load(std::memory_order_relaxed);
 
+    // --- equaliser and channel filter ---------------------------------
     for (uint32_t i = 0; i < frames; ++i) {
         smoothed_eq_[EQ_BAND_LOW] =
             smooth_step(smoothed_eq_[EQ_BAND_LOW], target_eq_low, coef);
@@ -160,7 +187,6 @@ void DeckChain::process(float* interleaved, uint32_t frames, float* pre_fader_ou
         smoothed_eq_[EQ_BAND_HIGH] =
             smooth_step(smoothed_eq_[EQ_BAND_HIGH], target_eq_high, coef);
         smoothed_filter_ = smooth_step(smoothed_filter_, target_filter, coef);
-        smoothed_fader_ = smooth_step(smoothed_fader_, target_fader, coef);
 
         if (--coeff_counter_ == 0) {
             update_coefficients();
@@ -185,7 +211,23 @@ void DeckChain::process(float* interleaved, uint32_t frames, float* pre_fader_ou
             right = highpass_biquad_[1].process(right);
         }
 
-        const float gain = smoothed_fader_;
+        interleaved[i * 2]     = left;
+        interleaved[i * 2 + 1] = right;
+    }
+
+    // --- DJ effects ----------------------------------------------------
+    // The effects sit behind the equaliser and the filter and in front of the
+    // channel fader, so the cue bus and the master output both carry them.
+    fx_.process(interleaved, frames);
+
+    // --- channel fader, pre-fader tap and meters -----------------------
+    const float target_fader = fader_gain_.load(std::memory_order_relaxed);
+
+    for (uint32_t i = 0; i < frames; ++i) {
+        smoothed_fader_ = smooth_step(smoothed_fader_, target_fader, coef);
+
+        float left  = interleaved[i * 2];
+        float right = interleaved[i * 2 + 1];
 
         // The pre-fader tap is taken before the channel fader is applied, so
         // the cue bus keeps hearing a deck whose fader is closed.
@@ -194,10 +236,11 @@ void DeckChain::process(float* interleaved, uint32_t frames, float* pre_fader_ou
             pre_fader_out[i * 2 + 1] = right;
         }
 
+        const float gain = smoothed_fader_;
         left *= gain;
         right *= gain;
 
-        interleaved[i * 2] = left;
+        interleaved[i * 2]     = left;
         interleaved[i * 2 + 1] = right;
 
         meter_left_.process(left);

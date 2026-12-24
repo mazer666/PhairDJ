@@ -6,7 +6,8 @@
  *
  * The chain sits behind the decoder and in front of the crossfader:
  *
- *     stems -> equaliser (low, mid, high) -> channel filter -> channel fader
+ *     stems -> equaliser (low, mid, high) -> channel filter
+ *           -> DJ effects (echo, reverb) -> channel fader
  *
  * All setters are atomic stores and may be called from the control thread
  * while the audio callback is running.  `process()` is called from the audio
@@ -20,6 +21,7 @@
 #pragma once
 
 #include "dsp.hpp"
+#include "fx.hpp"
 
 #include <atomic>
 #include <cstdint>
@@ -80,6 +82,34 @@ public:
 
     /** Set the channel fader gain. */
     void set_fader_gain(float gain) noexcept;
+
+    // ------------------------------------------------------------------
+    // DJ effects  (echo/delay and reverb)
+    // ------------------------------------------------------------------
+
+    /**
+     * Set the stereo echo of the deck.
+     *
+     * @param wet       Amount of the echo added to the dry signal (0 … 1).
+     * @param feedback  Feedback of the delay line (0 … 0.9).
+     * @param delay_ms  Delay time of the echo in milliseconds (20 … 1500).
+     */
+    void set_fx_echo(float wet, float feedback, float delay_ms) noexcept;
+
+    /**
+     * Set the stereo reverb of the deck.
+     *
+     * @param wet   Amount of the reverb added to the dry signal (0 … 1).
+     * @param decay Decay of the room, the feedback of the comb filters
+     *              (0 … 0.95).
+     */
+    void set_fx_reverb(float wet, float decay) noexcept;
+
+    /** Wet mix of the echo. */
+    float fx_echo_wet() const noexcept;
+
+    /** Wet mix of the reverb. */
+    float fx_reverb_wet() const noexcept;
 
     // ------------------------------------------------------------------
     // Queries  (control thread)
@@ -166,6 +196,9 @@ private:
     Biquad eq_biquads_[EQ_BAND_COUNT][2];
     Biquad lowpass_biquad_[2];
     Biquad highpass_biquad_[2];
+
+    // DJ effects (stereo echo and stereo reverb) of the deck.
+    DeckFx fx_;
 
     uint32_t coeff_counter_{1};
     int      active_filter_{-1};  ///< -1 = bypass, 0 = low-pass, 1 = high-pass.

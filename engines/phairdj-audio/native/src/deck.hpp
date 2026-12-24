@@ -184,6 +184,18 @@ public:
         chain_.set_smoothing_ms(ms);
     }
 
+    // --- DJ effects (echo and reverb) -----------------------------------
+
+    /** Set the stereo echo of the deck (wet, feedback, delay in milliseconds). */
+    void set_fx_echo(float wet, float feedback, float delay_ms) noexcept {
+        chain_.set_fx_echo(wet, feedback, delay_ms);
+    }
+
+    /** Set the stereo reverb of the deck (wet mix and decay). */
+    void set_fx_reverb(float wet, float decay) noexcept {
+        chain_.set_fx_reverb(wet, decay);
+    }
+
     // ------------------------------------------------------------------
     // Audio callback API  (called from the RT thread only)
     // ------------------------------------------------------------------

@@ -7,8 +7,9 @@
 //! They are unsafe by definition and should only be used from the safe
 //! modules of this crate, which wrap them in a Rust facade.
 //!
-//! The FFI layer of this crate consists of this file and `cue.rs`; the
-//! bindings of the cue bus live in `cue.rs` to keep both files readable.
+//! The FFI layer of this crate consists of this file, `cue.rs` and `fx.rs`;
+//! the bindings of the cue bus live in `cue.rs` and the bindings of the DJ
+//! effects live in `fx.rs`, to keep every file readable.
 //! No other module contains `unsafe`.
 
 #![allow(non_camel_case_types)]

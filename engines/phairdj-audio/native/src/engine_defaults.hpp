@@ -111,6 +111,64 @@ constexpr float CUE_MIX_MAX = 1.0f;
 constexpr float CUE_GAIN_MIN = 0.0f;
 constexpr float CUE_GAIN_MAX = 1.5f;
 
+// ---------------------------------------------------------------------------
+// DJ effects: stereo echo/delay and Schroeder reverb
+//
+// The effects are per deck and sit behind the equaliser and the channel
+// filter, in front of the channel fader.
+// ---------------------------------------------------------------------------
+
+/** Accepted range of the wet mix of an effect (0.0 = dry, 1.0 = full effect). */
+constexpr float FX_WET_MIN = 0.0f;
+constexpr float FX_WET_MAX = 1.0f;
+
+/** Wet mix of the echo the engine starts with (the effect is off). */
+constexpr float FX_ECHO_WET_DEFAULT = 0.0f;
+
+/** Accepted range of the echo feedback. */
+constexpr float FX_ECHO_FEEDBACK_MIN = 0.0f;
+constexpr float FX_ECHO_FEEDBACK_MAX = 0.9f;
+
+/** Echo feedback the engine starts with. */
+constexpr float FX_ECHO_FEEDBACK_DEFAULT = 0.35f;
+
+/** Accepted range of the echo delay time, in milliseconds. */
+constexpr double FX_ECHO_DELAY_MIN_MS = 20.0;
+constexpr double FX_ECHO_DELAY_MAX_MS = 1500.0;
+
+/** Echo delay time the engine starts with, in milliseconds. */
+constexpr double FX_ECHO_DELAY_DEFAULT_MS = 250.0;
+
+/** Wet mix of the reverb the engine starts with (the effect is off). */
+constexpr float FX_REVERB_WET_DEFAULT = 0.0f;
+
+/** Accepted range of the reverb decay (the feedback of the comb filters). */
+constexpr float FX_REVERB_DECAY_MIN = 0.0f;
+constexpr float FX_REVERB_DECAY_MAX = 0.95f;
+
+/** Reverb decay the engine starts with. */
+constexpr float FX_REVERB_DECAY_DEFAULT = 0.6f;
+
+/**
+ * Highest sample rate the effect buffers are dimensioned for.
+ *
+ * The supported rates are 44.1, 48, 88.2 and 96 kHz (see `config/`); the
+ * buffers are sized for the highest of them so that a rate change never
+ * reallocates a line.
+ */
+constexpr double FX_MAX_SAMPLE_RATE = 96000.0;
+
+/** Frames of the echo delay line (1.5 s at `FX_MAX_SAMPLE_RATE`). */
+constexpr uint32_t FX_ECHO_MAX_FRAMES = 144000;
+
+/**
+ * Wet mix below which an effect counts as silent.
+ *
+ * Below that value the effect takes the fast path: the signal is not read
+ * from the lines and not mixed back.
+ */
+constexpr float FX_WET_EPSILON = 1e-4f;
+
 /**
  * Largest block the mixer and the offline renderer process at once.
  *

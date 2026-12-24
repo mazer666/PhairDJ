@@ -117,6 +117,29 @@ PhairdjResult phairdj_engine_set_smoothing_ms(PhairdjEngine* engine, float ms) {
 }
 
 // ---------------------------------------------------------------------------
+// DJ effects: stereo echo and Schroeder reverb
+// ---------------------------------------------------------------------------
+
+PhairdjResult phairdj_engine_set_fx_echo(PhairdjEngine* engine,
+                                          uint32_t   deck_index,
+                                          float      wet,
+                                          float      feedback,
+                                          float      delay_ms) {
+    if (!valid_deck(engine, deck_index)) return PhairdjResult_InvalidArg;
+    engine->decks[deck_index]->set_fx_echo(wet, feedback, delay_ms);
+    return PhairdjResult_Ok;
+}
+
+PhairdjResult phairdj_engine_set_fx_reverb(PhairdjEngine* engine,
+                                            uint32_t   deck_index,
+                                            float      wet,
+                                            float      decay) {
+    if (!valid_deck(engine, deck_index)) return PhairdjResult_InvalidArg;
+    engine->decks[deck_index]->set_fx_reverb(wet, decay);
+    return PhairdjResult_Ok;
+}
+
+// ---------------------------------------------------------------------------
 // Panic mute
 // ---------------------------------------------------------------------------
 

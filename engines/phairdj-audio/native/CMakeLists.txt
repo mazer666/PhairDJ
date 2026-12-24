@@ -41,6 +41,7 @@ add_library(phairdj_audio SHARED
     src/deck.cpp
     src/deck_chain.cpp
     src/dsp.cpp
+    src/fx.cpp
     src/limiter.cpp
     src/mixer.cpp
     src/portaudio_backend.cpp
@@ -93,6 +94,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/mixer_dsp_test.cpp
       tests/cue_bus_test.cpp
       tests/limiter_test.cpp
+      tests/fx_test.cpp
       tests/deck_concurrency_test.cpp
       tests/portaudio_lifecycle_test.cpp
   )
