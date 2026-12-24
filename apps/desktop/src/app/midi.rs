@@ -19,12 +19,71 @@ use phairdj_midi::MidiEvent;
 use crate::app::{AppState, Message};
 use crate::dj::DjState;
 use crate::midi::controls::MidiTarget;
+use crate::midi::profile::ControllerPreset;
 use crate::midi::{self, MidiCommand, MidiUpdate};
+
+/// An action of the mapping of the controller.
+///
+/// The actions come from the table of the settings panel: the learn of
+/// a target, the removal of a binding, the choice of a preset and the
+/// profile of the user.
+#[derive(Debug, Clone)]
+pub enum MidiMappingAction {
+    /// The learn of a target was started, or cancelled by a second
+    /// click on the armed target.
+    LearnToggled(MidiTarget),
+    /// The binding of a target was removed.
+    BindingCleared(MidiTarget),
+    /// A built-in controller preset was chosen.
+    PresetSelected(ControllerPreset),
+    /// The bindings that are shipped with the application were restored.
+    ResetDefaults,
+    /// The controller profile was written to the file of the user.
+    SaveProfile,
+    /// The controller profile was written.
+    ProfileSaved(Result<(), String>),
+}
 
 /// Answer a command of the MIDI hub.
 pub fn handle_command(state: &mut AppState, command: MidiCommand) -> Task<Message> {
     state.midi.send(command);
     Task::none()
+}
+
+/// Answer an action of the mapping of the controller.
+pub fn handle_mapping(state: &mut AppState, action: MidiMappingAction) -> Task<Message> {
+    match action {
+        MidiMappingAction::LearnToggled(target) => {
+            state.midi.toggle_learn(target);
+            Task::none()
+        }
+        MidiMappingAction::BindingCleared(target) => {
+            state.midi.unbind_target(target);
+            Task::none()
+        }
+        MidiMappingAction::PresetSelected(preset) => {
+            state.midi.apply_preset(preset);
+            Task::none()
+        }
+        MidiMappingAction::ResetDefaults => {
+            state.midi.reset_defaults();
+            Task::none()
+        }
+        MidiMappingAction::SaveProfile => {
+            let outcome = state.midi.save_profile();
+            Task::perform(async move { outcome }, |outcome| {
+                Message::MidiMapping(Box::new(MidiMappingAction::ProfileSaved(outcome)))
+            })
+        }
+        MidiMappingAction::ProfileSaved(Ok(())) => {
+            state.last_error = None;
+            Task::none()
+        }
+        MidiMappingAction::ProfileSaved(Err(error)) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+    }
 }
 
 /// Answer what the MIDI worker reports.
@@ -56,6 +115,19 @@ pub fn handle_update(state: &mut AppState, update: MidiUpdate) -> Task<Message> 
 
 /// Let the controller drive the studio.
 fn dispatch(state: &mut AppState, event: MidiEvent) -> Task<Message> {
+    // While a target learns, the messages of the controller belong to
+    // the learn: they are captured and do not drive the studio.
+    if state.midi.is_learning() {
+        if let Some((target, binding)) = state.midi.learn_from_message(&event) {
+            state.midi.set_notice(format!(
+                "{} is now driven by {}.",
+                target.label(),
+                binding.label()
+            ));
+        }
+        return Task::none();
+    }
+
     let Some(target) = state.midi.control_map().target_for(&event) else {
         // A control that is not bound drives nothing.
         return Task::none();

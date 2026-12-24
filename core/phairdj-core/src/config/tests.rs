@@ -437,6 +437,26 @@ fn user_settings_path_points_at_settings_toml() {
 }
 
 #[test]
+fn a_file_of_the_user_configuration_lives_next_to_the_settings() {
+    let path = user_config_file_path("midi_profile.json").expect("configuration file path");
+    assert_eq!(path.file_name().expect("file name"), "midi_profile.json");
+
+    let settings = user_settings_path().expect("user settings path");
+    assert_eq!(
+        path.parent(),
+        settings.parent(),
+        "the file must live in the directory of the settings"
+    );
+}
+
+#[test]
+fn a_file_of_the_user_configuration_may_not_leave_the_directory() {
+    assert!(user_config_file_path("").is_err());
+    assert!(user_config_file_path("../escape.json").is_err());
+    assert!(user_config_file_path("nested/file.json").is_err());
+}
+
+#[test]
 fn library_database_path_points_at_library_db() {
     let path = library_database_path().expect("library database path");
     assert_eq!(path.file_name().expect("file name"), "library.db");

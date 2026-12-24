@@ -60,7 +60,33 @@ pub fn bootstrap() -> phairdj_core::Result<AppState> {
         cache_root: diagnostics.cache_root.clone(),
     };
 
-    Ok(bootstrap_with(&paths))
+    let mut state = bootstrap_with(&paths);
+
+    // The controller profile of the user lives in the configuration
+    // directory of the platform, next to the settings.  The start-up
+    // has already read the profile of the directory of the settings;
+    // the profile is read again only when the two differ.
+    if let Ok(path) = crate::midi::profile::user_profile_path() {
+        if state.midi.profile_path() != Some(path.as_path()) {
+            apply_controller_profile(&mut state, path);
+        }
+    }
+
+    Ok(state)
+}
+
+/// Read the controller profile of the user into the MIDI hub.
+///
+/// A profile that cannot be read is reported as a warning: the
+/// bindings that are shipped with the application stay in place.
+fn apply_controller_profile(state: &mut AppState, path: PathBuf) {
+    state.midi.set_profile_path(path);
+
+    if let Err(error) = state.midi.load_profile() {
+        state.warnings.push(format!(
+            "The controller profile could not be read ({error}). The shipped bindings are used."
+        ));
+    }
 }
 
 /// Start the application with explicit paths.
@@ -254,6 +280,15 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
 
     // The studio reads and writes the beatgrids of the library.
     state.dj.set_library_path(paths.library_db.clone());
+
+    // The controller profile of the user lives next to the settings, so
+    // that the tests of the start-up never touch a real user directory.
+    let profile_path = paths
+        .settings_file
+        .parent()
+        .map(|directory| directory.join(crate::midi::profile::PROFILE_FILE_NAME))
+        .unwrap_or_else(|| PathBuf::from(crate::midi::profile::PROFILE_FILE_NAME));
+    apply_controller_profile(&mut state, profile_path);
 
     // The macros of the user live next to the library of the user, in
     // the application-support area (MACRO-002).

@@ -421,6 +421,26 @@ pub fn user_settings_path() -> Result<PathBuf> {
     Ok(directory.join("settings.toml"))
 }
 
+/// Return the path to a file of the user configuration directory.
+///
+/// The file lives next to the user settings; the directory is created
+/// with the permissions SEC-004 asks for when it does not exist yet.
+/// The name is the plain file name, without a directory: a name with a
+/// path in it is refused, so that a caller cannot write outside the
+/// configuration of the user.
+pub fn user_config_file_path(name: &str) -> Result<PathBuf> {
+    if name.is_empty() || name.contains('/') || name.contains('\\') {
+        return Err(Error::Settings(format!(
+            "{name} is not a plain file name of the user configuration directory"
+        )));
+    }
+
+    let dirs = diagnostics::project_dirs()?;
+    let directory = dirs.config_local_dir().to_path_buf();
+    diagnostics::ensure_private_dir(&directory)?;
+    Ok(directory.join(name))
+}
+
 /// Return the path to the local library database.
 ///
 /// The database lives next to the user settings in the platform-local

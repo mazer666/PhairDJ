@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! midi/profile.rs — the controller profiles of the user.
+//!
+//! A profile is the set of the bindings of a controller.  PhairDJ ships
+//! a few ready-made profiles; the user writes the profile of the
+//! controller at hand into the file of the user configuration and it is
+//! read again when the application starts.
+//!
+//! The file belongs to the user: it is written with the permissions of
+//! a private file and it is never sent anywhere.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use super::binding::MidiBinding;
+use super::controls::{MidiControlMap, MidiTarget};
+
+/// The name of the file the profile of the user is written to.
+pub const PROFILE_FILE_NAME: &str = "midi_profile.json";
+
+/// The revision of the profile format this build understands.
+///
+/// A file that declares another revision is refused instead of being
+/// read with a guess (CORE-006).
+pub const PROFILE_VERSION: u32 = 1;
+
+/// A controller profile that is shipped with the application.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ControllerPreset {
+    /// The bindings PhairDJ ships with.
+    PhairDJDefault,
+    /// The layout of a controller with two decks, one bank of eight
+    /// continuous controls and one bank of eight keys.
+    TwoDeckStandard,
+}
+
+impl ControllerPreset {
+    /// The presets the user can choose.
+    pub fn all() -> [ControllerPreset; 2] {
+        [
+            ControllerPreset::PhairDJDefault,
+            ControllerPreset::TwoDeckStandard,
+        ]
+    }
+
+    /// The identifier of the preset in the profile file.
+    pub fn id(&self) -> &'static str {
+        match self {
+            ControllerPreset::PhairDJDefault => "phairdj_default",
+            ControllerPreset::TwoDeckStandard => "two_deck_standard",
+        }
+    }
+
+    /// The name of the preset in the user interface.
+    pub fn label(&self) -> &'static str {
+        match self {
+            ControllerPreset::PhairDJDefault => "PhairDJ Default",
+            ControllerPreset::TwoDeckStandard => "2-Deck Controller (CC/Note Standard)",
+        }
+    }
+
+    /// The bindings of the preset.
+    pub fn bindings(&self) -> MidiControlMap {
+        match self {
+            ControllerPreset::PhairDJDefault => MidiControlMap::shipped_defaults(),
+            ControllerPreset::TwoDeckStandard => two_deck_standard_bindings(),
+        }
+    }
+
+    /// The preset an identifier belongs to.
+    pub fn from_id(id: &str) -> Option<Self> {
+        Self::all().into_iter().find(|preset| preset.id() == id)
+    }
+}
+
+/// The bindings of a controller with two decks.
+///
+/// The keys drive the transport, the cue points and the cue source; the
+/// continuous controls drive the faders, the crossfader, the master
+/// gain and the filters.
+fn two_deck_standard_bindings() -> MidiControlMap {
+    let mut map = MidiControlMap::default();
+
+    for (note, target) in [
+        (36, MidiTarget::TogglePlay { deck: 0 }),
+        (37, MidiTarget::TogglePlay { deck: 1 }),
+        (38, MidiTarget::JumpToCue { deck: 0 }),
+        (39, MidiTarget::JumpToCue { deck: 1 }),
+        (40, MidiTarget::SyncDeck { deck: 0 }),
+        (41, MidiTarget::SyncDeck { deck: 1 }),
+        (42, MidiTarget::PflCue { deck: 0 }),
+        (43, MidiTarget::PflCue { deck: 1 }),
+    ] {
+        map.bind(MidiBinding::Note { channel: 1, note }, target);
+    }
+
+    for (cc, target) in [
+        (1, MidiTarget::Fader { deck: 0 }),
+        (2, MidiTarget::Fader { deck: 1 }),
+        (3, MidiTarget::Crossfader),
+        (4, MidiTarget::MasterGain),
+        (5, MidiTarget::Filter { deck: 0 }),
+        (6, MidiTarget::Filter { deck: 1 }),
+        (7, MidiTarget::CueMix),
+        (8, MidiTarget::CueGain),
+    ] {
+        map.bind(MidiBinding::ControlChange { channel: 1, cc }, target);
+    }
+
+    map
+}
+
+/// One binding of a profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ProfileAssignment {
+    /// What the binding drives.
+    pub target: MidiTarget,
+    /// The control of the controller that drives it.
+    pub binding: MidiBinding,
+}
+
+/// The controller profile of the user.
+///
+/// The profile is the list of the bindings; the name and the preset are
+/// the information about the controller the profile belongs to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MidiProfile {
+    /// The revision of the profile format.
+    pub version: u32,
+    /// The name of the controller the profile belongs to.
+    pub name: String,
+    /// The identifier of the preset the profile started from.
+    pub preset: String,
+    /// The bindings of the controller.
+    pub assignments: Vec<ProfileAssignment>,
+}
+
+impl MidiProfile {
+    /// The profile of a set of bindings.
+    pub fn from_map(name: &str, preset: ControllerPreset, map: &MidiControlMap) -> Self {
+        let assignments = map
+            .assignments()
+            .into_iter()
+            .map(|(target, binding)| ProfileAssignment { target, binding })
+            .collect();
+
+        Self {
+            version: PROFILE_VERSION,
+            name: name.to_string(),
+            preset: preset.id().to_string(),
+            assignments,
+        }
+    }
+
+    /// The bindings of the profile.
+    pub fn to_map(&self) -> MidiControlMap {
+        MidiControlMap::from_assignments(
+            self.assignments
+                .iter()
+                .map(|assignment| (assignment.target, assignment.binding)),
+        )
+    }
+
+    /// The preset the profile started from, when it is known.
+    pub fn preset(&self) -> Option<ControllerPreset> {
+        ControllerPreset::from_id(&self.preset)
+    }
+
+    /// Write the profile into a file.
+    ///
+    /// The file is written with the permissions of a private file and
+    /// it replaces the old one in one step, so that a half written
+    /// profile can never be read.
+    pub fn save(&self, path: &Path) -> Result<(), String> {
+        let text = serde_json::to_string_pretty(self)
+            .map_err(|error| format!("The controller profile could not be written: {error}"))?;
+
+        let directory = path.parent().ok_or_else(|| {
+            format!(
+                "The controller profile {} has no directory.",
+                path.display()
+            )
+        })?;
+
+        std::fs::create_dir_all(directory).map_err(|error| {
+            format!(
+                "The directory {} could not be created: {error}",
+                directory.display()
+            )
+        })?;
+
+        // A symbolic link in the place of the profile would change a
+        // file the application does not own (SEC-004 criterion 3).
+        if let Ok(metadata) = std::fs::symlink_metadata(path) {
+            if metadata.file_type().is_symlink() {
+                return Err(format!(
+                    "The controller profile {} is a symbolic link; it was not written.",
+                    path.display()
+                ));
+            }
+        }
+
+        let file_name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(PROFILE_FILE_NAME);
+        let temporary = directory.join(format!("{file_name}.tmp"));
+
+        std::fs::write(&temporary, text.as_bytes()).map_err(|error| {
+            format!(
+                "The controller profile {} could not be written: {error}",
+                temporary.display()
+            )
+        })?;
+        set_private_permissions(&temporary)?;
+
+        std::fs::rename(&temporary, path).map_err(|error| {
+            format!(
+                "The controller profile {} could not be written: {error}",
+                path.display()
+            )
+        })?;
+
+        Ok(())
+    }
+
+    /// Read the profile of a file.
+    ///
+    /// A file that does not exist is not an error: the application falls
+    /// back to the bindings that are shipped with it.  A file that
+    /// cannot be read is reported, never guessed.
+    pub fn load(path: &Path) -> Result<Option<Self>, String> {
+        if !path.exists() {
+            return Ok(None);
+        }
+
+        let text = std::fs::read_to_string(path).map_err(|error| {
+            format!(
+                "The controller profile {} could not be read: {error}",
+                path.display()
+            )
+        })?;
+
+        let profile: MidiProfile = serde_json::from_str(&text).map_err(|error| {
+            format!(
+                "The controller profile {} is damaged and was not read: {error}",
+                path.display()
+            )
+        })?;
+
+        if profile.version != PROFILE_VERSION {
+            return Err(format!(
+                "The controller profile {} declares the version {} but this build understands version {PROFILE_VERSION}.",
+                path.display(),
+                profile.version
+            ));
+        }
+
+        Ok(Some(profile))
+    }
+}
+
+/// The path the profile of the user is written to.
+///
+/// The file lives next to the settings of the user, in the
+/// configuration directory of the platform.
+pub fn user_profile_path() -> Result<PathBuf, String> {
+    phairdj_core::config::user_config_file_path(PROFILE_FILE_NAME)
+        .map_err(|error| format!("The path of the controller profile is unknown: {error}"))
+}
+
+/// Give a file the permissions of a private file.
+///
+/// The permissions are a property of the platforms that have them; a
+/// platform without them keeps the default of the file system.
+fn set_private_permissions(path: &Path) -> Result<(), String> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600)).map_err(
+            |error| {
+                format!(
+                    "The permissions of {} could not be set: {error}",
+                    path.display()
+                )
+            },
+        )?;
+    }
+
+    #[cfg(not(unix))]
+    {
+        let _ = path;
+    }
+
+    Ok(())
+}

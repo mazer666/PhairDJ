@@ -19,9 +19,8 @@
 //! has no device in its list; the rest of PhairDJ works as before.
 
 use std::collections::VecDeque;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
-use std::thread;
 use std::time::Duration;
 
 use iced::futures::channel::mpsc::UnboundedSender;
@@ -29,10 +28,21 @@ use phairdj_midi::{MidiDeviceInfo, MidiEvent, MidiParser, MidiSession};
 
 use crate::dj::DjMessage;
 
+pub mod binding;
 pub mod controls;
+pub mod hub;
+pub mod map;
+pub mod profile;
+pub mod takeover;
 
-use controls::{MidiControlMap, MidiTarget, SoftTakeover, TAKEOVER_TOLERANCE};
+pub use hub::MidiHub;
 
+use controls::MidiTarget;
+
+#[cfg(test)]
+mod learn_tests;
+#[cfg(test)]
+mod profile_tests;
 #[cfg(test)]
 mod tests;
 
@@ -80,7 +90,7 @@ pub enum MidiUpdate {
 /// The window may not be ready when the first event arrives; the events
 /// wait here until the subscription channel is attached.
 #[derive(Debug, Default)]
-struct Outbox {
+pub(crate) struct Outbox {
     /// The channel into the window, when it is attached.
     sender: Option<UnboundedSender<MidiUpdate>>,
     /// The events that arrived before the channel was attached.
@@ -101,7 +111,7 @@ impl Outbox {
     }
 
     /// Attach the channel of the window and hand over the waiting events.
-    fn attach(&mut self, sender: UnboundedSender<MidiUpdate>) {
+    pub(crate) fn attach(&mut self, sender: UnboundedSender<MidiUpdate>) {
         self.sender = Some(sender);
 
         while let Some(update) = self.waiting.pop_front() {
@@ -135,7 +145,7 @@ fn emit(outbox: &Arc<Mutex<Outbox>>, update: MidiUpdate) {
 ///
 /// The session is opened here and stays here: dropping it closes the
 /// port of the controller.
-fn midi_worker(commands: Receiver<MidiCommand>, outbox: Arc<Mutex<Outbox>>) {
+pub(crate) fn midi_worker(commands: Receiver<MidiCommand>, outbox: Arc<Mutex<Outbox>>) {
     let mut session: Option<MidiSession> = None;
 
     loop {
@@ -200,151 +210,6 @@ fn open_session(
         }
         Err(error) => emit(&outbox, MidiUpdate::ParseError(error.to_string())),
     })
-}
-
-// ---------------------------------------------------------------------------
-// The hub
-// ---------------------------------------------------------------------------
-
-/// The MIDI hub of the window.
-///
-/// The hub owns the worker thread, the list of the devices and the
-/// bindings of the controller.  It never blocks: the commands go into a
-/// channel and the events come back through the outbox.
-#[derive(Debug)]
-pub struct MidiHub {
-    /// The commands of the worker.
-    commands: Sender<MidiCommand>,
-    /// The outbox the worker and the window share.
-    outbox: Arc<Mutex<Outbox>>,
-    /// The devices the system knows.
-    devices: Vec<MidiDeviceInfo>,
-    /// The device whose session is open.
-    connected: Option<MidiDeviceInfo>,
-    /// The last error of the MIDI subsystem.
-    error: Option<String>,
-    /// The bindings of the controller.
-    control_map: MidiControlMap,
-    /// The soft takeover of the continuous controls.
-    takeover: SoftTakeover,
-}
-
-impl MidiHub {
-    /// Build the hub and start the worker thread.
-    ///
-    /// A machine on which the worker cannot be started still gets a hub:
-    /// the window runs, it simply has no controller.
-    pub fn new() -> Self {
-        let (commands, receiver) = mpsc::channel();
-        let outbox = Arc::new(Mutex::new(Outbox::default()));
-        let worker_outbox = Arc::clone(&outbox);
-
-        if let Err(error) = thread::Builder::new()
-            .name("phairdj-midi".to_string())
-            .spawn(move || midi_worker(receiver, worker_outbox))
-        {
-            tracing::warn!("the MIDI worker could not be started: {}", error);
-        }
-
-        Self {
-            commands,
-            outbox,
-            devices: Vec::new(),
-            connected: None,
-            error: None,
-            control_map: MidiControlMap::shipped_defaults(),
-            takeover: SoftTakeover::new(TAKEOVER_TOLERANCE),
-        }
-    }
-
-    /// The devices the system knows.
-    pub fn devices(&self) -> &[MidiDeviceInfo] {
-        &self.devices
-    }
-
-    /// The device whose session is open.
-    pub fn connected(&self) -> Option<&MidiDeviceInfo> {
-        self.connected.as_ref()
-    }
-
-    /// The last error of the MIDI subsystem.
-    pub fn last_error(&self) -> Option<&str> {
-        self.error.as_deref()
-    }
-
-    /// The text the panels show about the MIDI subsystem.
-    pub fn status_text(&self) -> String {
-        match self.connected.as_ref() {
-            Some(device) => format!("Connected to {}.", device.name),
-            None => match self.error.as_ref() {
-                Some(error) => format!("No device is connected. {error}"),
-                None => "No device is connected.".to_string(),
-            },
-        }
-    }
-
-    /// Send a command to the worker.
-    pub fn send(&mut self, command: MidiCommand) {
-        if self.commands.send(command).is_err() {
-            self.error = Some("The MIDI worker is not running any more.".to_string());
-        }
-    }
-
-    /// Attach the subscription channel of the window.
-    ///
-    /// The events which arrived before the channel existed are handed
-    /// over now.
-    pub fn attach(&mut self, sender: UnboundedSender<MidiUpdate>) {
-        let mut guard = self
-            .outbox
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        guard.attach(sender);
-    }
-
-    /// The bindings of the controller.
-    pub fn control_map(&self) -> &MidiControlMap {
-        &self.control_map
-    }
-
-    /// The takeover of the continuous controls.
-    pub fn takeover(&mut self) -> &mut SoftTakeover {
-        &mut self.takeover
-    }
-
-    /// Arm the takeover of a control.
-    ///
-    /// The software moved the parameter: the hardware is ignored until
-    /// it reaches the new value of the software.
-    pub fn arm(&mut self, target: MidiTarget) {
-        self.takeover.arm(target);
-    }
-
-    /// The bindings of the controller, one line each.
-    pub fn bindings(&self) -> Vec<String> {
-        self.control_map.bindings()
-    }
-
-    /// The devices the system knows.
-    pub fn set_devices(&mut self, devices: Vec<MidiDeviceInfo>) {
-        self.devices = devices;
-    }
-
-    /// The session of a device was opened.
-    pub fn set_connected(&mut self, device: MidiDeviceInfo) {
-        self.connected = Some(device);
-        self.error = None;
-    }
-
-    /// The session was closed.
-    pub fn set_disconnected(&mut self) {
-        self.connected = None;
-    }
-
-    /// The MIDI subsystem reported an error.
-    pub fn set_error(&mut self, message: String) {
-        self.error = Some(message);
-    }
 }
 
 // ---------------------------------------------------------------------------

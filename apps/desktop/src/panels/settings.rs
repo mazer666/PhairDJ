@@ -13,18 +13,16 @@
 use iced::widget::{button, column, container, horizontal_space, row, text, text_input};
 use iced::{Alignment, Element, Length};
 
-use phairdj_midi::MidiDeviceInfo;
-
 use crate::app::{AppState, Message};
 use crate::dj::{
     configured_cue_device, configured_output_device, AudioPreset, SUPPORTED_BUFFER_SIZES,
     SUPPORTED_SAMPLE_RATES,
 };
-use crate::midi::MidiCommand;
 use crate::theme::{self, StatusBadge, TOKENS};
 
 mod auto_gain;
 mod mcp;
+mod midi;
 
 /// The sample rates the user can choose for the audio stream.
 const SAMPLE_RATE_CHOICES: [u32; 3] = [44_100, 48_000, 96_000];
@@ -112,7 +110,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         text("Auto gain").size(15).color(TOKENS.text_bright).into(),
         auto_gain::view(state),
         text("MIDI").size(15).color(TOKENS.text_bright).into(),
-        midi_section(state),
+        midi::view(state),
         text("MCP Agent Bridge")
             .size(15)
             .color(TOKENS.text_bright)
@@ -443,75 +441,6 @@ fn chip_row(choices: Vec<(String, bool, Message)>, width: f32) -> Element<'stati
     });
 
     row(buttons).spacing(6).into()
-}
-
-/// The section of the MIDI devices.
-fn midi_section(state: &AppState) -> Element<'_, Message> {
-    let toolbar = row![
-        button(text("Refresh").size(13))
-            .on_press(Message::Midi(MidiCommand::Refresh))
-            .style(theme::secondary_button_style()),
-        text(state.midi.status_text()).size(12).color(TOKENS.text),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
-
-    let mut devices: Vec<Element<'_, Message>> = Vec::new();
-
-    if state.midi.devices().is_empty() {
-        devices.push(
-            text("No MIDI device was found. Press Refresh to read the list again.")
-                .size(12)
-                .color(TOKENS.text_muted)
-                .into(),
-        );
-    }
-
-    for device in state.midi.devices().iter() {
-        devices.push(device_row(state, device));
-    }
-
-    let list = column(devices).spacing(4);
-
-    column![
-        container(toolbar)
-            .padding(10)
-            .style(theme::toolbar_style())
-            .width(Length::Fill),
-        list,
-    ]
-    .spacing(8)
-    .width(Length::Fill)
-    .into()
-}
-
-/// One device of the list and the button that opens its session.
-fn device_row(state: &AppState, device: &MidiDeviceInfo) -> Element<'static, Message> {
-    let connected = state
-        .midi
-        .connected()
-        .map(|open| open.port_index == device.port_index && open.name == device.name)
-        .unwrap_or(false);
-
-    let action = if connected {
-        button(text("Disconnect").size(12))
-            .on_press(Message::Midi(MidiCommand::Disconnect))
-            .style(theme::secondary_button_style())
-    } else {
-        button(text("Connect").size(12))
-            .on_press(Message::Midi(MidiCommand::Connect(device.clone())))
-            .style(theme::primary_button_style())
-    };
-
-    row![
-        text(device.name.clone()).size(12).color(TOKENS.text),
-        horizontal_space(),
-        action,
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center)
-    .width(Length::Fill)
-    .into()
 }
 
 /// One line of the path list.

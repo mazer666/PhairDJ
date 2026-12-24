@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! app/midi_tests.rs — the tests of the MIDI integration of the window.
+//!
+//! The tests drive the window the way the worker of the MIDI hub does:
+//! a message of the controller arrives and the window has to learn, to
+//! bind or to drive the studio with it.
+
+use phairdj_midi::parse_event;
+
+use super::*;
+use crate::midi::binding::MidiBinding;
+use crate::midi::controls::MidiTarget;
+use crate::midi::profile::ControllerPreset;
+use crate::midi::MidiUpdate;
+use std::path::Path;
+
+/// The paths of a start-up in a temporary directory.
+fn temp_paths(directory: &Path) -> BootstrapPaths {
+    BootstrapPaths {
+        settings_file: directory.join("config").join("settings.toml"),
+        defaults_file: None,
+        schema_file: None,
+        library_db: directory.join("data").join("library.db"),
+        cache_root: directory.join("cache"),
+    }
+}
+
+/// A state of the window in a temporary directory.
+fn temp_state(directory: &Path) -> AppState {
+    bootstrap_with(&temp_paths(directory))
+}
+
+/// A control change of the controller.
+fn control_change(channel: u8, cc: u8, value: u8) -> phairdj_midi::MidiEvent {
+    parse_event(&[0xB0 | (channel - 1), cc, value]).expect("the packet is a control change")
+}
+
+/// A key press of the controller.
+fn note_on(channel: u8, note: u8) -> phairdj_midi::MidiEvent {
+    parse_event(&[0x90 | (channel - 1), note, 0x7F]).expect("the packet is a note on")
+}
+
+#[test]
+fn a_learned_control_becomes_the_binding_of_the_target() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+
+    state.midi.arm_learn(MidiTarget::Crossfader);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(4, 22, 64)));
+
+    assert_eq!(
+        state.midi.binding_for(MidiTarget::Crossfader),
+        Some(MidiBinding::ControlChange { channel: 4, cc: 22 })
+    );
+    assert!(!state.midi.is_learning());
+}
+
+#[test]
+fn a_message_of_the_controller_does_not_drive_the_studio_while_a_target_learns() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+
+    // The control 1 of the shipped map drives the fader of deck A.
+    let fader_before = state.dj.deck(0).fader;
+    state.midi.arm_learn(MidiTarget::TogglePlay { deck: 0 });
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(1, 1, 127)));
+
+    // The learn captured the message: the fader of the deck did not move.
+    assert_eq!(state.dj.deck(0).fader, fader_before);
+}
+
+#[test]
+fn the_soft_takeover_survives_a_rebinding() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::Fader { deck: 0 };
+
+    // The control of the shipped map reaches the value of the software:
+    // the takeover is done.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(1, 1, 127)));
+    assert!(!state.midi.takeover().is_pending(&target));
+
+    // The user binds another knob to the fader.  The new knob has to
+    // reach the value of the software first, so that it does not jump
+    // the volume of the deck (MIDI-007).
+    state.midi.arm_learn(target);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(6, 30, 127)));
+
+    assert_eq!(
+        state.midi.binding_for(target),
+        Some(MidiBinding::ControlChange { channel: 6, cc: 30 })
+    );
+    assert!(state.midi.takeover().is_pending(&target));
+
+    // The new knob stands far away from the value of the software: it is
+    // ignored.
+    let fader_before = state.dj.deck(0).fader;
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(6, 30, 127)));
+    assert_eq!(state.dj.deck(0).fader, fader_before);
+}
+
+#[test]
+fn a_rebound_control_of_the_old_binding_is_free_again() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::Fader { deck: 0 };
+
+    state.midi.arm_learn(target);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(6, 30, 127)));
+
+    assert_eq!(
+        state
+            .midi
+            .control_map()
+            .target_for(&control_change(1, 1, 64)),
+        None,
+        "the old control of the fader does not drive it any more"
+    );
+}
+
+#[test]
+fn the_binding_of_a_target_can_be_removed() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::TogglePlay { deck: 1 };
+
+    state.midi.unbind_target(target);
+
+    assert_eq!(state.midi.binding_for(target), None);
+    assert_eq!(
+        state.midi.control_map().target_for(&note_on(1, 37)),
+        None,
+        "the key does not drive the transport any more"
+    );
+}
+
+#[test]
+fn the_shipped_bindings_come_back_with_the_reset() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+
+    state.midi.unbind_target(MidiTarget::Fader { deck: 0 });
+    state.midi.reset_defaults();
+
+    assert_eq!(
+        state.midi.binding_for(MidiTarget::Fader { deck: 0 }),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 1 })
+    );
+}
+
+#[test]
+fn a_preset_replaces_the_bindings_of_the_controller() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+
+    state.midi.apply_preset(ControllerPreset::TwoDeckStandard);
+
+    assert_eq!(state.midi.preset(), ControllerPreset::TwoDeckStandard);
+    assert_eq!(
+        state.midi.binding_for(MidiTarget::CueMix),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 7 })
+    );
+    assert_eq!(
+        state.midi.binding_for(MidiTarget::Eq { deck: 0, band: 0 }),
+        None,
+        "the preset does not bind the equaliser"
+    );
+}
+
+#[test]
+fn the_profile_of_the_user_is_written_and_read_again() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let path = directory.path().join("config").join("midi_profile.json");
+
+    state.midi.set_profile_path(path.clone());
+    state.midi.arm_learn(MidiTarget::CueGain);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(2, 44, 64)));
+    state.midi.save_profile().expect("the profile is written");
+
+    assert!(path.exists(), "the profile is on the disk");
+
+    // A second window reads the profile of the first one.
+    let mut second = temp_state(directory.path());
+    second.midi.set_profile_path(path);
+    second.midi.load_profile().expect("the profile is read");
+
+    assert_eq!(
+        second.midi.binding_for(MidiTarget::CueGain),
+        Some(MidiBinding::ControlChange { channel: 2, cc: 44 })
+    );
+}
+
+#[test]
+fn a_damaged_profile_is_reported_and_the_shipped_bindings_stay() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let path = directory.path().join("config").join("midi_profile.json");
+    std::fs::create_dir_all(path.parent().expect("a directory")).expect("the directory");
+
+    std::fs::write(&path, "not a profile at all").expect("the file is written");
+
+    state.midi.set_profile_path(path);
+    let outcome = state.midi.load_profile();
+
+    assert!(outcome.is_err(), "the damage is reported");
+    assert_eq!(
+        state.midi.binding_for(MidiTarget::Fader { deck: 0 }),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 1 }),
+        "the shipped bindings stay in place"
+    );
+}
+
+#[test]
+fn a_damaged_profile_is_reported_as_a_warning_of_the_window() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let config_directory = paths
+        .settings_file
+        .parent()
+        .expect("a directory")
+        .to_path_buf();
+    std::fs::create_dir_all(&config_directory).expect("the directory is created");
+    std::fs::write(config_directory.join("midi_profile.json"), "broken {").expect("the file");
+
+    let state = bootstrap_with(&paths);
+
+    assert!(
+        state
+            .warnings
+            .iter()
+            .any(|warning| warning.contains("controller profile")),
+        "the damage is reported: {:?}",
+        state.warnings
+    );
+}

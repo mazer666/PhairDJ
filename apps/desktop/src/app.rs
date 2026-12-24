@@ -54,6 +54,7 @@ pub use boot::{bootstrap_with, BootstrapPaths};
 pub use hotkeys::hotkey_for;
 pub use hotkeys::{hotkey_from_key, hotkey_message, Hotkey};
 pub use io::{load_tracks, save_settings, scan_music_folder};
+pub use midi::MidiMappingAction;
 pub use panel::Panel;
 pub use paths::locate_config_file;
 pub use report::{diagnostic_report, status_summary, write_diagnostic_dump};
@@ -173,6 +174,11 @@ pub enum Message {
     Hotkey(Hotkey),
     /// A command of the MIDI hub.
     Midi(MidiCommand),
+    /// The mapping of the controller changed.
+    ///
+    /// The action is boxed, so that the message of the window stays
+    /// small.
+    MidiMapping(Box<MidiMappingAction>),
     /// The subscription channel of the MIDI events is ready.
     MidiChannelReady(UnboundedSender<MidiUpdate>),
     /// The MIDI worker reports something.
@@ -563,6 +569,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             Task::none()
         }
         Message::Midi(command) => midi::handle_command(state, command),
+        Message::MidiMapping(action) => midi::handle_mapping(state, *action),
         Message::MidiChannelReady(sender) => {
             state.midi.attach(sender);
             Task::none()
@@ -586,5 +593,7 @@ mod audio_devices_tests;
 mod drop_tests;
 #[cfg(test)]
 mod library_filter_tests;
+#[cfg(test)]
+mod midi_tests;
 #[cfg(test)]
 mod tests;

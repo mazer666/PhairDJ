@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 mazer666
 //
-//! midi/controls.rs — what a MIDI control drives and how it takes over.
+//! midi/controls.rs — what a MIDI control drives.
 //!
-//! The module holds three things:
+//! The module holds two things:
 //!
 //!   * [`MidiTarget`], the control of the studio a MIDI message can
 //!     drive;
 //!   * [`MidiControlMap`], the binding of the MIDI controls of a
-//!     controller to those targets;
-//!   * [`SoftTakeover`], the state machine that keeps a hardware fader
-//!     and a software fader from fighting each other (MIDI-007).
+//!     controller to those targets.
+//!
+//! The soft takeover that keeps a hardware fader from fighting with a
+//! software fader lives in [`takeover`](super::takeover); it is
+//! re-exported here for the callers that know the controls and the
+//! takeover together.
 //!
 //! Nothing here knows the engine or the interface: the module speaks
 //! about targets and values, so that it can be tested on its own.
@@ -18,15 +21,11 @@
 use std::collections::BTreeMap;
 
 use phairdj_midi::MidiEvent;
+use serde::{Deserialize, Serialize};
 
-/// The width of the band in which a hardware control is taken to have
-/// reached the value of the software.
-///
-/// The value is a part of the range of the control: 0.02 is about two
-/// and a half steps of the 127 steps of a MIDI controller.  It belongs
-/// into the settings file as soon as the settings know a MIDI section;
-/// until then it lives here, named and documented.
-pub const TAKEOVER_TOLERANCE: f32 = 0.02;
+use super::binding::{BindingKind, MidiBinding};
+
+pub use super::takeover::{SoftTakeover, TAKEOVER_TOLERANCE};
 
 /// The number of the band of the equaliser: 0 = low, 1 = mid, 2 = high.
 pub const EQ_BAND_COUNT: usize = 3;
@@ -35,7 +34,8 @@ pub const EQ_BAND_COUNT: usize = 3;
 ///
 /// A target is either a trigger — the message starts an action — or a
 /// continuous control, whose value the message carries.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum MidiTarget {
     /// The transport of a deck.
     TogglePlay {
@@ -145,6 +145,94 @@ impl MidiTarget {
         )
     }
 
+    /// The kind of binding the target expects.
+    ///
+    /// A continuous control is moved by a continuous control change, a
+    /// button is pressed by a note.  The MIDI learn uses the kind to
+    /// tell the user that a message of the wrong kind was ignored.
+    pub fn expected_binding(&self) -> BindingKind {
+        if self.is_continuous() {
+            BindingKind::ControlChange
+        } else {
+            BindingKind::Note
+        }
+    }
+
+    /// The deck the target belongs to, when it belongs to one.
+    pub fn deck(&self) -> Option<usize> {
+        match self {
+            MidiTarget::TogglePlay { deck }
+            | MidiTarget::JumpToCue { deck }
+            | MidiTarget::SyncDeck { deck }
+            | MidiTarget::Fader { deck }
+            | MidiTarget::Eq { deck, .. }
+            | MidiTarget::Trim { deck }
+            | MidiTarget::Filter { deck }
+            | MidiTarget::PflCue { deck }
+            | MidiTarget::KeyLock { deck } => Some(*deck),
+            MidiTarget::Crossfader
+            | MidiTarget::MasterGain
+            | MidiTarget::CueMix
+            | MidiTarget::CueGain => None,
+        }
+    }
+
+    /// The group of the target in the interface.
+    ///
+    /// The groups keep the table of the mapping readable: the mixer
+    /// sits apart from the two decks, the cues and the key locks form
+    /// the group of the buttons of the decks.
+    pub fn group(&self) -> TargetGroup {
+        match self {
+            MidiTarget::Crossfader
+            | MidiTarget::MasterGain
+            | MidiTarget::CueMix
+            | MidiTarget::CueGain => TargetGroup::Mixer,
+            MidiTarget::JumpToCue { .. }
+            | MidiTarget::PflCue { .. }
+            | MidiTarget::KeyLock { .. } => TargetGroup::CuesAndFx,
+            _ => match self.deck() {
+                Some(0) => TargetGroup::DeckA,
+                Some(1) => TargetGroup::DeckB,
+                _ => TargetGroup::Mixer,
+            },
+        }
+    }
+
+    /// Every target the studio offers.
+    ///
+    /// The list is the complete set of the rows of the mapping table:
+    /// a target without a binding is shown as well, so that the user
+    /// can learn it.
+    pub fn all() -> Vec<MidiTarget> {
+        let mut targets: Vec<MidiTarget> = Vec::new();
+
+        for deck in 0..2 {
+            targets.push(MidiTarget::TogglePlay { deck });
+            targets.push(MidiTarget::SyncDeck { deck });
+            targets.push(MidiTarget::Fader { deck });
+            targets.push(MidiTarget::Trim { deck });
+            targets.push(MidiTarget::Filter { deck });
+
+            for band in 0..EQ_BAND_COUNT {
+                targets.push(MidiTarget::Eq { deck, band });
+            }
+        }
+
+        targets.push(MidiTarget::Crossfader);
+        targets.push(MidiTarget::MasterGain);
+        targets.push(MidiTarget::CueMix);
+        targets.push(MidiTarget::CueGain);
+
+        for deck in 0..2 {
+            targets.push(MidiTarget::JumpToCue { deck });
+            targets.push(MidiTarget::PflCue { deck });
+            targets.push(MidiTarget::KeyLock { deck });
+        }
+
+        targets
+    }
+
     /// The range of the software value the target drives.
     ///
     /// The range is the one of the engine: a fader runs from zero to
@@ -183,6 +271,45 @@ impl std::fmt::Display for MidiTarget {
     }
 }
 
+/// The group a target belongs to in the interface.
+///
+/// The group is a part of the presentation: the target itself does not
+/// know about the table of the settings panel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum TargetGroup {
+    /// The controls of the mixer.
+    Mixer,
+    /// The controls of the first deck.
+    DeckA,
+    /// The controls of the second deck.
+    DeckB,
+    /// The buttons of the decks: the cue points, the cue source and the
+    /// key lock.
+    CuesAndFx,
+}
+
+impl TargetGroup {
+    /// The groups in the order the interface shows them.
+    pub fn all() -> [TargetGroup; 4] {
+        [
+            TargetGroup::Mixer,
+            TargetGroup::DeckA,
+            TargetGroup::DeckB,
+            TargetGroup::CuesAndFx,
+        ]
+    }
+
+    /// The name of the group in the user interface.
+    pub fn label(&self) -> &'static str {
+        match self {
+            TargetGroup::Mixer => "Mixer",
+            TargetGroup::DeckA => "Deck A",
+            TargetGroup::DeckB => "Deck B",
+            TargetGroup::CuesAndFx => "Cues & FX",
+        }
+    }
+}
+
 /// The name of a deck in the user interface.
 fn deck_label(deck: usize) -> &'static str {
     match deck {
@@ -209,9 +336,9 @@ fn eq_band_label(band: usize) -> &'static str {
 #[derive(Debug, Clone, Default)]
 pub struct MidiControlMap {
     /// The bindings of the keys: channel and key number.
-    notes: BTreeMap<(u8, u8), MidiTarget>,
+    pub(super) notes: BTreeMap<(u8, u8), MidiTarget>,
     /// The bindings of the continuous controls: channel and number.
-    controls: BTreeMap<(u8, u8), MidiTarget>,
+    pub(super) controls: BTreeMap<(u8, u8), MidiTarget>,
 }
 
 impl MidiControlMap {
@@ -277,38 +404,6 @@ impl MidiControlMap {
         }
     }
 
-    /// Bind a MIDI control to a target.
-    ///
-    /// An existing binding of the same control is replaced.
-    #[allow(dead_code)]
-    pub fn bind(&mut self, event: &MidiEvent, target: MidiTarget) {
-        match event {
-            MidiEvent::NoteOn { channel, note, .. } => {
-                self.notes.insert((*channel, *note), target);
-            }
-            MidiEvent::ControlChange { channel, cc, .. } => {
-                self.controls.insert((*channel, *cc), target);
-            }
-            MidiEvent::NoteOff { .. } => {}
-        }
-    }
-
-    /// Remove the binding of a MIDI control.
-    ///
-    /// The control is no longer driven by MIDI afterwards.
-    #[allow(dead_code)]
-    pub fn unbind(&mut self, event: &MidiEvent) -> bool {
-        match event {
-            MidiEvent::NoteOn { channel, note, .. } => {
-                self.notes.remove(&(*channel, *note)).is_some()
-            }
-            MidiEvent::ControlChange { channel, cc, .. } => {
-                self.controls.remove(&(*channel, *cc)).is_some()
-            }
-            MidiEvent::NoteOff { .. } => false,
-        }
-    }
-
     /// The bindings of the map, one line each, for the settings view.
     pub fn bindings(&self) -> Vec<String> {
         let mut lines: Vec<String> = Vec::new();
@@ -323,129 +418,38 @@ impl MidiControlMap {
 
         lines
     }
-}
 
-/// The state of the takeover of one continuous control.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum TakeoverState {
-    /// The hardware control drives the parameter.
-    Engaged,
-    /// The hardware control is ignored until it reaches the value of
-    /// the software.
-    Pending {
-        /// The last value of the hardware, when the hardware was moved
-        /// already.
-        last_hardware: Option<f32>,
-    },
-}
-
-/// The soft takeover of the continuous controls (MIDI-007).
-///
-/// A hardware fader that is moved while the software fader stands
-/// somewhere else would jump the volume of the deck.  The takeover
-/// therefore ignores the hardware until its value reaches the value of
-/// the software: the hardware has to cross the software value, or come
-/// so close to it that the difference is inside the tolerance.
-#[derive(Debug, Clone)]
-pub struct SoftTakeover {
-    /// The band in which the hardware has reached the software value.
-    tolerance: f32,
-    /// The state of every control that was seen.
-    states: BTreeMap<MidiTarget, TakeoverState>,
-}
-
-impl SoftTakeover {
-    /// A takeover with the given tolerance.
-    pub fn new(tolerance: f32) -> Self {
-        Self {
-            tolerance,
-            states: BTreeMap::new(),
-        }
-    }
-
-    /// The tolerance of the takeover.
-    #[allow(dead_code)]
-    pub fn tolerance(&self) -> f32 {
-        self.tolerance
-    }
-
-    /// Arm the takeover of a control.
-    ///
-    /// The software moved the parameter: the hardware is ignored again
-    /// until it reaches the new value of the software.
-    pub fn arm(&mut self, target: MidiTarget) {
-        self.states.insert(
-            target,
-            TakeoverState::Pending {
-                last_hardware: None,
-            },
-        );
-    }
-
-    /// The state of the takeover of a control.
-    ///
-    /// A control that was never seen waits for its first value.
-    pub fn state(&self, target: &MidiTarget) -> TakeoverState {
-        self.states
-            .get(target)
-            .copied()
-            .unwrap_or(TakeoverState::Pending {
-                last_hardware: None,
-            })
-    }
-
-    /// True while the hardware is ignored for the control.
-    #[allow(dead_code)]
-    pub fn is_pending(&self, target: &MidiTarget) -> bool {
-        !matches!(self.state(target), TakeoverState::Engaged)
-    }
-
-    /// The controls that wait for their takeover.
-    #[allow(dead_code)]
-    pub fn pending_targets(&self) -> Vec<MidiTarget> {
-        self.states
-            .iter()
-            .filter(|(_, state)| !matches!(state, TakeoverState::Engaged))
-            .map(|(target, _)| *target)
-            .collect()
-    }
-
-    /// Decide whether the hardware may drive the control.
-    ///
-    /// The hardware value and the software value are both from zero to
-    /// one.  The hardware may drive the control when its value has
-    /// reached the value of the software inside the tolerance, or when it
-    /// has crossed it.
-    pub fn accepts(&mut self, target: MidiTarget, hardware: f32, software: f32) -> bool {
-        match self.state(&target) {
-            TakeoverState::Engaged => true,
-            TakeoverState::Pending { last_hardware } => {
-                if (hardware - software).abs() <= self.tolerance {
-                    self.states.insert(target, TakeoverState::Engaged);
-                    return true;
-                }
-
-                if let Some(last) = last_hardware {
-                    if crossed(last, hardware, software) {
-                        self.states.insert(target, TakeoverState::Engaged);
-                        return true;
-                    }
-                }
-
-                self.states.insert(
-                    target,
-                    TakeoverState::Pending {
-                        last_hardware: Some(hardware),
-                    },
-                );
-                false
+    /// The target a MIDI control drives, when the control is bound.
+    pub(super) fn target_of(&self, binding: &MidiBinding) -> Option<MidiTarget> {
+        match binding {
+            MidiBinding::Note { channel, note } => self.notes.get(&(*channel, *note)).copied(),
+            MidiBinding::ControlChange { channel, cc } => {
+                self.controls.get(&(*channel, *cc)).copied()
             }
         }
     }
-}
 
-/// True when the hardware moved from one side of the software value to
-/// the other.
-fn crossed(last: f32, hardware: f32, software: f32) -> bool {
-    (last - software) * (hardware - software) < 0.0
+    /// Insert a binding into the map without touching the other ones.
+    pub(super) fn insert(&mut self, binding: MidiBinding, target: MidiTarget) {
+        match binding {
+            MidiBinding::Note { channel, note } => {
+                self.notes.insert((channel, note), target);
+            }
+            MidiBinding::ControlChange { channel, cc } => {
+                self.controls.insert((channel, cc), target);
+            }
+        }
+    }
+
+    /// Remove a binding from the map.
+    pub(super) fn remove(&mut self, binding: &MidiBinding) {
+        match binding {
+            MidiBinding::Note { channel, note } => {
+                self.notes.remove(&(*channel, *note));
+            }
+            MidiBinding::ControlChange { channel, cc } => {
+                self.controls.remove(&(*channel, *cc));
+            }
+        }
+    }
 }
