@@ -20,6 +20,7 @@
 
 #pragma once
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstring>
@@ -121,6 +122,44 @@ public:
     void reset() noexcept {
         write_idx_.store(0, std::memory_order_relaxed);
         read_idx_.store(0, std::memory_order_relaxed);
+    }
+
+    /**
+     * Drop every buffered element (consumer side only).
+     *
+     * The consumer is the only writer of the read index, and the producer
+     * only ever moves the write index forward, so moving the read index up
+     * to the current write index keeps the "read never ahead of write"
+     * invariant and stays safe while the producer keeps pushing.  The
+     * producer simply refills the buffer afterwards.
+     */
+    void discard() noexcept {
+        read_idx_.store(write_idx_.load(std::memory_order_acquire),
+                        std::memory_order_release);
+    }
+
+    /**
+     * Drop every element that was written before `limit`.
+     *
+     * The limit is an absolute write index, so the producer can tell the
+     * consumer exactly how much of the buffer belongs to an invalidated
+     * stream (a seek or a load) without throwing away the frames that were
+     * decoded afterwards.  The read index never moves backwards, so frames
+     * that were already taken are never returned twice, and the limit is
+     * clamped to the write index, which keeps the "the read index never
+     * runs ahead of the write index" invariant.
+     */
+    void discard_until(std::size_t limit) noexcept {
+        const std::size_t read = read_idx_.load(std::memory_order_relaxed);
+        if (limit <= read) return;
+        const std::size_t write = write_idx_.load(std::memory_order_acquire);
+        const std::size_t target = std::min(limit, write);
+        if (target > read) read_idx_.store(target, std::memory_order_release);
+    }
+
+    /** The current write index — the number of elements ever written. */
+    std::size_t write_index() const noexcept {
+        return write_idx_.load(std::memory_order_acquire);
     }
 
     static constexpr std::size_t capacity() noexcept { return Cap; }

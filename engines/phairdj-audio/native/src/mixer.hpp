@@ -17,6 +17,7 @@
 #include "deck.hpp"
 #include "dsp.hpp"
 #include "engine_defaults.hpp"
+#include "limiter.hpp"
 
 #include <algorithm>
 #include <array>
@@ -102,9 +103,6 @@ private:
     /** Equal-power crossfader gain for one side (0=left, 1=right). */
     static float xfade_gain(float pos, int side) noexcept;
 
-    /** Inline brick-wall limiter at the given ceiling. */
-    static void limit(float* buf, uint32_t samples, float ceil) noexcept;
-
     std::array<Deck*, MAX_DECKS> decks_;
     std::atomic<float>           crossfader_{0.5f};
     std::atomic<float>           master_gain_{1.0f};
@@ -122,6 +120,9 @@ private:
     PeakMeter                    meter_right_;
     std::atomic<float>           peak_left_{0.0f};
     std::atomic<float>           peak_right_{0.0f};
+
+    // Smooth peak limiter (MIXER-005) — the last stage before the mute.
+    PeakLimiter                  limiter_;
 
     // Per-deck scratch buffers (no alloc in callback).
     static constexpr uint32_t SCRATCH = defaults::MAX_BLOCK_FRAMES;

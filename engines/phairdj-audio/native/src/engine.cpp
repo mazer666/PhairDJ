@@ -211,6 +211,7 @@ PhairdjResult phairdj_engine_analyse_bpm(PhairdjEngine*  engine,
     {
         std::lock_guard<std::mutex> lk(engine->control_mutex);
         engine->beatgrids[deck_index] = std::move(result);
+        engine->bpm_analysed[deck_index] = true;
     }
     return PhairdjResult_Ok;
 }
@@ -218,8 +219,12 @@ PhairdjResult phairdj_engine_analyse_bpm(PhairdjEngine*  engine,
 float phairdj_engine_get_bpm(PhairdjEngine* engine, uint32_t deck_index) {
     if (!valid_deck(engine, deck_index)) return 0.0f;
     std::lock_guard<std::mutex> lk(engine->control_mutex);
+    // No analysis yet means no tempo: report 0.0 instead of a made-up
+    // default.  An unreliable estimate is no tempo either.
+    if (!engine->bpm_analysed[deck_index]) return 0.0f;
+    if (!engine->beatgrids[deck_index].reliable) return 0.0f;
     const float bpm = engine->beatgrids[deck_index].bpm;
-    return bpm > 0.0f ? bpm : 120.0f;
+    return bpm > 0.0f ? bpm : 0.0f;
 }
 
 // ---------------------------------------------------------------------------

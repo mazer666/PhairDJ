@@ -140,7 +140,8 @@ TEST(Mixer, SetStemGainAcceptsAllStems) {
 TEST(Bpm, AnalyseRequiresValidArgs) {
     PhairdjEngine* e = make_engine();
     EXPECT_EQ(phairdj_engine_analyse_bpm(e, 0, nullptr, 0), PhairdjResult_InvalidArg);
-    EXPECT_FLOAT_EQ(phairdj_engine_get_bpm(e, 0), 120.0f);  // default
+    // No analysis yet → no tempo.  The engine never invents one.
+    EXPECT_FLOAT_EQ(phairdj_engine_get_bpm(e, 0), 0.0f);
     phairdj_engine_destroy(e);
 }
 

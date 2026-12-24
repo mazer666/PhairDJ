@@ -51,7 +51,8 @@ bool Deck::load(const std::string& path, uint32_t sample_rate) {
     auto dec = Decoder::open(path, sample_rate);
     if (!dec) return false;
 
-    // Swap decoder and reset state (single caller, no RT contention here).
+    // Replace the shared state while the audio callback is quiesced.
+    acquire_exclusive();
     state_.playing.store(false);
     sample_rate_ = sample_rate;
     audio_info_  = dec->info();
@@ -68,8 +69,15 @@ bool Deck::load(const std::string& path, uint32_t sample_rate) {
     has_stems_.store(false);
     primed_.store(false);
     underruns_.store(0);
-    clear_loop();
+    loop_start_.store(0, std::memory_order_relaxed);
+    loop_end_.store(0, std::memory_order_relaxed);
+    loop_enabled_.store(false, std::memory_order_relaxed);
+    seek_pending_.store(false, std::memory_order_release);
+    seek_target_.store(0, std::memory_order_relaxed);
     chain_.configure(sample_rate_, smoothing_ms_);
+    // Rings were reset while the callback was quiesced, so keep consumer in sync.
+    consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
+    release_exclusive();
 
     // Launch new prefetch thread.
     prefetch_run_.store(true);
@@ -100,11 +108,15 @@ bool Deck::load_stems(const std::string& path_main,
         return false;
     }
 
+    // Replace the shared state while the audio callback is quiesced.
+    acquire_exclusive();
     state_.playing.store(false);
     sample_rate_ = sample_rate;
     audio_info_  = dec_v->info(); // Use vocals info as reference
-
-    for (int i = 0; i < 4; ++i) rings_[i].reset();
+    for (int i = 0; i < 4; ++i) {
+        decoders_[i].reset();
+        rings_[i].reset();
+    }
     decoders_[0] = std::move(dec_v);
     decoders_[1] = std::move(dec_d);
     decoders_[2] = std::move(dec_b);
@@ -116,8 +128,14 @@ bool Deck::load_stems(const std::string& path_main,
     has_stems_.store(true);
     primed_.store(false);
     underruns_.store(0);
-    clear_loop();
+    loop_start_.store(0, std::memory_order_relaxed);
+    loop_end_.store(0, std::memory_order_relaxed);
+    loop_enabled_.store(false, std::memory_order_relaxed);
+    seek_pending_.store(false, std::memory_order_release);
+    seek_target_.store(0, std::memory_order_relaxed);
     chain_.configure(sample_rate_, smoothing_ms_);
+    consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
+    release_exclusive();
 
     prefetch_run_.store(true);
     prefetch_thread_ = std::thread(&Deck::prefetch_loop, this);
@@ -216,6 +234,25 @@ uint64_t Deck::loop_end()     const noexcept { return loop_end_.load(std::memory
 // ---------------------------------------------------------------------------
 
 uint32_t Deck::mix_into(float* out, uint32_t frames) noexcept {
+    // Enter the shared-state region.  While the control thread replaces the
+    // decoders the deck stays silent for this block — the audio callback
+    // never waits and never takes a lock.
+    if (!enter_shared_region()) return 0;
+
+    // The region is left on every exit path.
+    struct RegionGuard {
+        const Deck* deck;
+        ~RegionGuard() { deck->leave_shared_region(); }
+    } guard{this};
+
+    // Drop the frames the producer buffered before a seek or a load: they
+    // belong to a different part of the track.
+    const uint64_t generation = stream_generation_.load(std::memory_order_acquire);
+    if (generation != consumer_generation_) {
+        for (int i = 0; i < 4; ++i) rings_[i].discard();
+        consumer_generation_ = generation;
+    }
+
     if (!state_.playing.load()) return 0;
 
     const float pitch = state_.pitch.load();
@@ -347,59 +384,72 @@ void Deck::prefetch_loop() {
     std::vector<float> buf(CHUNK * 2);
 
     while (prefetch_run_.load()) {
-        // Handle pending seek.
-        if (seek_pending_.load()) {
-            seek_pending_.store(false);
-            const uint64_t target = seek_target_.load();
+        // Handle pending seek.  Quiesce the consumer while resetting rings so
+        // pre-seek frames are dropped cleanly without discarding post-seek frames.
+        if (seek_pending_.load(std::memory_order_acquire)) {
+            acquire_exclusive();
+            seek_pending_.store(false, std::memory_order_release);
+            const uint64_t target = seek_target_.load(std::memory_order_acquire);
             for (int i = 0; i < 4; ++i) {
+                rings_[i].reset();
                 if (decoders_[i]) {
                     decoders_[i]->seek_to(target);
-                    rings_[i].reset();
                 }
             }
-            position_.store(target);
-            eof_.store(false);
+            position_.store(target, std::memory_order_relaxed);
+            eof_.store(false, std::memory_order_relaxed);
+            consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
+            release_exclusive();
         }
 
         // Fill the ring buffers up to 75 % capacity.
-        if (!eof_.load()) {
+        if (!eof_.load(std::memory_order_relaxed)) {
             bool any_eof = false;
             for (int i = 0; i < 4; ++i) {
-                if (!decoders_[i]) continue;
-                while (rings_[i].write_available() > CHUNK * 2) {
-                    uint32_t want = CHUNK;
+                for (;;) {
+                    // One chunk per region: the control thread stays
+                    // responsive while the producer decodes.
+                    if (!enter_shared_region()) break;
+                    bool more = false;
+                    if (decoders_[i] && !eof_.load(std::memory_order_relaxed) &&
+                        rings_[i].write_available() > CHUNK * 2) {
+                        uint32_t want = CHUNK;
 
-                    // Inside an active loop the decoder never reads past the
-                    // out-point; it returns to the in-point instead.
-                    const uint64_t loop_start = loop_start_.load(std::memory_order_relaxed);
-                    const uint64_t loop_end   = loop_end_.load(std::memory_order_relaxed);
-                    if (loop_enabled_.load(std::memory_order_relaxed) && loop_end > loop_start) {
-                        uint64_t pos = decoders_[i]->position();
-                        if (pos >= loop_end) {
-                            decoders_[i]->seek_to(loop_start);
-                            pos = loop_start;
+                        // Inside an active loop the decoder never reads past the
+                        // out-point; it returns to the in-point instead.
+                        const uint64_t loop_start = loop_start_.load(std::memory_order_relaxed);
+                        const uint64_t loop_end   = loop_end_.load(std::memory_order_relaxed);
+                        if (loop_enabled_.load(std::memory_order_relaxed) && loop_end > loop_start) {
+                            uint64_t pos = decoders_[i]->position();
+                            if (pos >= loop_end) {
+                                decoders_[i]->seek_to(loop_start);
+                                pos = loop_start;
+                            }
+                            const uint64_t room = loop_end - pos;
+                            if (room < want) want = static_cast<uint32_t>(room);
                         }
-                        const uint64_t room = loop_end - pos;
-                        if (room < want) want = static_cast<uint32_t>(room);
-                    }
-                    if (want == 0) break;
 
-                    uint32_t got = 0;
-                    const auto res = decoders_[i]->read_frames(buf.data(), want, got);
-                    if (got > 0) {
-                        rings_[i].push(buf.data(), got * 2);
+                        if (want > 0) {
+                            uint32_t got = 0;
+                            const auto res = decoders_[i]->read_frames(buf.data(), want, got);
+                            if (got > 0) {
+                                rings_[i].push(buf.data(), got * 2);
+                            }
+                            if (res == DecodeResult::EndOfFile) {
+                                any_eof = true;
+                            } else if (res == DecodeResult::Ok) {
+                                more = true;
+                            }
+                        }
                     }
-                    if (res == DecodeResult::EndOfFile) {
-                        any_eof = true;
-                        break;
-                    }
-                    if (res != DecodeResult::Ok) break;
+                    leave_shared_region();
+                    if (!more) break;
                 }
             }
             if (any_eof) {
                 // The file is fully decoded; the consumer still has the
                 // buffered audio and stops the deck when it runs dry.
-                eof_.store(true);
+                eof_.store(true, std::memory_order_relaxed);
             }
         }
 
@@ -419,6 +469,36 @@ void Deck::prefetch_loop() {
     }
 }
 
+// ---------------------------------------------------------------------------
+// Cross-thread access control  (lock-free)
+// ---------------------------------------------------------------------------
+
+bool Deck::enter_shared_region() const noexcept {
+    // Dekker handshake with the control thread: either it sees this
+    // counter and waits, or this thread sees the flag and backs out.
+    users_.fetch_add(1, std::memory_order_seq_cst);
+    if (exclusive_.load(std::memory_order_seq_cst)) {
+        users_.fetch_sub(1, std::memory_order_seq_cst);
+        return false;
+    }
+    return true;
+}
+
+void Deck::leave_shared_region() const noexcept {
+    users_.fetch_sub(1, std::memory_order_seq_cst);
+}
+
+void Deck::acquire_exclusive() const noexcept {
+    exclusive_.store(true, std::memory_order_seq_cst);
+    while (users_.load(std::memory_order_seq_cst) != 0) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+}
+
+void Deck::release_exclusive() const noexcept {
+    exclusive_.store(false, std::memory_order_seq_cst);
+}
+
 void Deck::wake_prefetch() {
     std::lock_guard<std::mutex> lock(prefetch_mutex_);
     prefetch_cv_.notify_one();
@@ -434,8 +514,11 @@ bool Deck::wait_until_buffered(uint32_t frames, uint32_t timeout_ms) const {
     const std::size_t needed = static_cast<std::size_t>(frames) * 2;
     while (std::chrono::steady_clock::now() < deadline) {
         std::size_t available = 0;
-        for (int i = 0; i < 4; ++i) {
-            if (decoders_[i]) available += rings_[i].read_available();
+        if (enter_shared_region()) {
+            for (int i = 0; i < 4; ++i) {
+                if (decoders_[i]) available += rings_[i].read_available();
+            }
+            leave_shared_region();
         }
         if (available >= needed) return true;
         std::this_thread::sleep_for(std::chrono::milliseconds(2));

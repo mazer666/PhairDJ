@@ -229,6 +229,48 @@ private:
      */
     void advance_position(uint64_t frames) noexcept;
 
+    // ------------------------------------------------------------------
+    // Cross-thread access control  (no locks, no allocation)
+    // ------------------------------------------------------------------
+    //
+    // The decoders, the ring buffers and the metadata are shared between
+    // three parties: the realtime audio callback (consumer), the prefetch
+    // thread (producer) and the control thread (load / seek).
+    //
+    // They coordinate through a lock-free gate:
+    //   * users_ counts the threads that are inside the shared-state region.
+    //   * exclusive_ is raised by the control thread while it replaces the
+    //     decoders or resets the ring buffers.
+    //
+    // The flag and the counter use sequentially consistent ordering, which
+    // turns the handshake into a Dekker pattern: either the control thread
+    // sees the counter and waits for the other thread to leave, or the
+    // other thread sees the flag and backs out.  The audio callback never
+    // takes a lock, never allocates and never blocks.
+
+    /** Enter the shared-state region.  False while an exclusive op runs. */
+    bool enter_shared_region() const noexcept;
+    /** Leave the shared-state region. */
+    void leave_shared_region() const noexcept;
+    /** Wait until the shared state can be replaced (control thread only). */
+    void acquire_exclusive() const noexcept;
+    /** Give the shared state back to the consumer and the producer. */
+    void release_exclusive() const noexcept;
+
+    mutable std::atomic<bool>    exclusive_{false};
+    mutable std::atomic<int32_t> users_{0};
+
+    /**
+     * Generation of the decoded stream.
+     *
+     * The producer raises it whenever the buffered frames become stale (a
+     * seek) and the control thread raises it when the decoders are replaced
+     * (a load).  The consumer watches it and drops the stale frames
+     * instead of playing them.
+     */
+    std::atomic<uint64_t> stream_generation_{0};
+    uint64_t              consumer_generation_{0};  // audio callback only
+
     DeckPlayState  state_;
     DeckChain      chain_;
     std::unique_ptr<Decoder>  decoders_[4];

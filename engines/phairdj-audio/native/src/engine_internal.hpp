@@ -45,6 +45,10 @@ struct PhairdjEngine {
     // BPM result per deck (set after analysis; read by the UI).
     std::array<phairdj::BeatgridResult, 2> beatgrids;
 
+    // True once an analysis ran for the deck.  Without it there is no
+    // tempo to report — the engine never invents one.
+    std::array<bool, 2> bpm_analysed{false, false};
+
     // File path last loaded per deck — used for waveform peak computation.
     std::array<std::string, 2> deck_paths;
 

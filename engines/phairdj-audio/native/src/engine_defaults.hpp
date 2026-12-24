@@ -80,6 +80,18 @@ constexpr float MASTER_MAX_GAIN = 1.5f;
 /** Ceiling of the master limiter (-0.3 dBFS). */
 constexpr float LIMITER_CEILING = 0.966f;
 
+/** Knee of the limiter's soft ceiling, as a fraction of the ceiling. */
+constexpr float LIMITER_KNEE_RATIO = 0.8f;
+
+/** Release time of the limiter's peak envelope, in milliseconds. */
+constexpr double LIMITER_ENVELOPE_RELEASE_MS = 50.0;
+
+/** Attack time of the limiter's gain reduction, in milliseconds. */
+constexpr double LIMITER_ATTACK_MS = 0.3;
+
+/** Release time of the limiter's gain reduction, in milliseconds. */
+constexpr double LIMITER_GAIN_RELEASE_MS = 120.0;
+
 /**
  * Largest block the mixer and the offline renderer process at once.
  *

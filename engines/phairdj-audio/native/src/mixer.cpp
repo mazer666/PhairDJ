@@ -35,6 +35,7 @@ void Mixer::configure(double sample_rate, double smoothing_ms) noexcept {
 
     meter_left_.set_decay(defaults::METER_DECAY_DB_PER_SEC, rate);
     meter_right_.set_decay(defaults::METER_DECAY_DB_PER_SEC, rate);
+    limiter_.configure(rate);
 }
 
 void Mixer::set_smoothing_ms(double smoothing_ms) noexcept {
@@ -102,8 +103,8 @@ void Mixer::process_block(float* out, uint32_t frames) noexcept {
     smoothed_cross_b_ = gain_b;
     smoothed_master_ = gain_master;
 
-    // Brick-wall limiter at -0.3 dBFS — the last stage before the mute.
-    limit(out, frames * 2, defaults::LIMITER_CEILING);
+    // Smooth peak limiter at -0.3 dBFS — the last stage before the mute.
+    limiter_.process(out, frames);
 
     // The master meter reads the signal after the panic mute.
     for (uint32_t i = 0; i < frames; ++i) {
@@ -126,11 +127,5 @@ float Mixer::xfade_gain(float pos, int side) noexcept {
     return std::sin(pos * HALF_PI);
 }
 
-void Mixer::limit(float* buf, uint32_t samples, float ceil) noexcept {
-    for (uint32_t i = 0; i < samples; ++i) {
-        if (buf[i] >  ceil) buf[i] =  ceil;
-        if (buf[i] < -ceil) buf[i] = -ceil;
-    }
-}
 
 } // namespace phairdj

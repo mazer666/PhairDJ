@@ -412,7 +412,7 @@ TEST(Smoothing, FaderStepProducesNoClick) {
 }
 
 TEST(Smoothing, MasterGainStepProducesNoClick) {
-    const std::string path = write_dc_wav("smoothing_master.wav", 1.0f);
+    const std::string path = write_dc_wav("smoothing_master.wav", 0.5f);
 
     static phairdj::Deck deck_a;
     static phairdj::Deck deck_b;
@@ -428,8 +428,7 @@ TEST(Smoothing, MasterGainStepProducesNoClick) {
 
     std::vector<float> block(kRenderChunk * 2, 0.0f);
     mixer.process_block(block.data(), kRenderChunk);
-    // Brick-wall limiter ceiling is -0.3 dBFS (≈ 0.966).
-    EXPECT_NEAR(block[0], 0.966f, 0.02);
+    EXPECT_NEAR(block[0], 0.5f, 0.02);
 
     // Close the master gain and measure the ramp.
     mixer.set_master_gain(0.0f);
@@ -440,7 +439,7 @@ TEST(Smoothing, MasterGainStepProducesNoClick) {
 }
 
 TEST(Smoothing, CrossfaderStepProducesNoClick) {
-    const std::string path = write_dc_wav("smoothing_crossfader.wav", 1.0f);
+    const std::string path = write_dc_wav("smoothing_crossfader.wav", 0.5f);
 
     static phairdj::Deck deck_a;
     static phairdj::Deck deck_b;
@@ -457,8 +456,7 @@ TEST(Smoothing, CrossfaderStepProducesNoClick) {
 
     std::vector<float> block(kRenderChunk * 2, 0.0f);
     mixer.process_block(block.data(), kRenderChunk);
-    // Brick-wall limiter ceiling is -0.3 dBFS (≈ 0.966).
-    EXPECT_NEAR(block[0], 0.966f, 0.02);
+    EXPECT_NEAR(block[0], 0.5f, 0.02);
 
     // Move the crossfader to the other deck: the blend must not click.
     mixer.set_crossfader(1.0f);
