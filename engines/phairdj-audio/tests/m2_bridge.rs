@@ -14,7 +14,9 @@
 //! skipped) and the control path stays fully functional, so these tests also
 //! run in a headless sandbox.
 
-use phairdj_audio::{BridgeError, Engine, EngineConfig, EqBand, MAX_RENDER_FRAMES};
+use phairdj_audio::{
+    list_output_devices, BridgeError, Engine, EngineConfig, EqBand, MAX_RENDER_FRAMES,
+};
 
 /// Create an engine for the tests.
 fn engine() -> Engine {
@@ -416,4 +418,66 @@ fn key_lock_refuses_an_invalid_deck_index() {
     ));
     // An invalid deck never reports a locked key lock.
     assert!(!engine.is_key_lock(7));
+}
+
+// ---------------------------------------------------------------------------
+// Output devices
+// ---------------------------------------------------------------------------
+
+#[test]
+fn output_device_enumeration_answers_with_device_names() {
+    let devices = list_output_devices();
+
+    // Every reported device has a name; the list may be empty on a machine
+    // without an audio backend.
+    for device in &devices {
+        assert!(!device.is_empty(), "a reported device must have a name");
+    }
+
+    // The enumeration is stable within one call — the same call must not
+    // report a device twice.
+    let mut unique = devices.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), devices.len());
+}
+
+#[test]
+fn an_engine_can_be_created_for_the_default_device() {
+    // Without a device name the engine is created even without an audio
+    // device; the output stream may then stay closed.
+    let engine = Engine::with_output_device(EngineConfig::default(), None)
+        .expect("an engine without a device name must be created");
+    let _ = engine.is_running();
+    assert!(!engine.is_loaded(0));
+}
+
+#[test]
+fn an_unknown_output_device_is_refused() {
+    // A device that does not exist must not produce an engine.
+    let result = Engine::with_output_device(EngineConfig::default(), Some("__nonexistent__"));
+    assert!(matches!(result, Err(BridgeError::DeviceNotFound)));
+}
+
+#[test]
+fn a_known_output_device_can_be_selected() {
+    let devices = list_output_devices();
+    let Some(device) = devices.first() else {
+        // No output device on this machine — nothing to select.
+        return;
+    };
+
+    match Engine::with_output_device(EngineConfig::default(), Some(device)) {
+        Ok(engine) => {
+            // The engine plays through the selected device; the stream may
+            // stay closed when the device cannot be opened.
+            let _ = engine.is_running();
+        }
+        Err(BridgeError::CreateFailed) => {
+            // The device exists but could not be opened — for example because
+            // another application holds it.  The device was found, so this is
+            // not a "device not found" error.
+        }
+        Err(other) => panic!("unexpected error for an existing device: {other}"),
+    }
 }

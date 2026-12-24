@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
+#include <vector>
 
 namespace phairdj {
 
@@ -86,6 +87,23 @@ public:
 
     /** True while the given stream is active. */
     bool is_active(PaStream* stream) const;
+
+    /**
+     * Names of all output devices PortAudio reports.
+     *
+     * The query runs under the PortAudio lock, so no other thread can
+     * terminate the runtime while the device list is read — the list is
+     * never a half-torn one.  Devices that cannot play audio (no output
+     * channel) are skipped.
+     *
+     * If PortAudio is not initialised yet, it is initialised for the
+     * duration of the query and terminated again afterwards.  That is safe
+     * because an uninitialised runtime holds no open stream.
+     *
+     * @return The device names in PortAudio order; empty when PortAudio
+     *         cannot be initialised.
+     */
+    std::vector<std::string> output_device_names() const;
 
     /** Number of open output streams — read by the lifecycle tests. */
     unsigned refcount() const;

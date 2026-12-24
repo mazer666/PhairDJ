@@ -77,6 +77,46 @@ PhairdjEngine* phairdj_engine_create(const PhairdjEngineConfig* config);
 void phairdj_engine_destroy(PhairdjEngine* engine);
 
 /* -------------------------------------------------------------------------
+   Output devices
+------------------------------------------------------------------------- */
+
+/**
+ * Create an engine that plays through a specific output device.
+ *
+ * `output_device_name` selects the device; a null or empty name uses the
+ * system default device.  The name selects a device whose name contains it —
+ * the names to choose from are reported by phairdj_engine_output_device_name().
+ *
+ * Returns NULL when the engine cannot be created.  A device that was asked
+ * for explicitly and cannot be opened makes the call fail: an engine that
+ * silently plays through another device — or through none at all — would do
+ * the wrong thing.  Without a device name the engine is created even when no
+ * output device is available (headless machines); the caller can then check
+ * phairdj_engine_is_running().
+ */
+PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* config,
+                                                  const char* output_device_name);
+
+/**
+ * Number of output devices the audio backend reports.
+ *
+ * Only devices that can play audio are counted.  The value is 0 when no
+ * audio backend is available.
+ */
+uint32_t phairdj_engine_output_device_count(void);
+
+/**
+ * Write the name of the output device at `index` into `buf`.
+ *
+ * The name is NUL-terminated.  `buf_len` must be large enough for the name
+ * and its terminator.  Returns PhairdjResult_InvalidArg for an index that is
+ * out of range, a null buffer or a buffer that is too small.
+ */
+PhairdjResult phairdj_engine_output_device_name(uint32_t index,
+                                                 char*      buf,
+                                                 uint32_t   buf_len);
+
+/* -------------------------------------------------------------------------
    Deck control  (deck_index: 0 = Deck A, 1 = Deck B)
 ------------------------------------------------------------------------- */
 

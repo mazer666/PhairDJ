@@ -98,6 +98,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/fx_test.cpp
       tests/deck_concurrency_test.cpp
       tests/portaudio_lifecycle_test.cpp
+      tests/output_device_test.cpp
       tests/key_lock_test.cpp
   )
 

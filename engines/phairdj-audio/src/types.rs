@@ -46,6 +46,10 @@ pub enum BridgeError {
     /// A path could not be converted to a C string (contains a NUL byte).
     #[error("invalid path: contains NUL byte")]
     BadPath,
+
+    /// The requested output device does not exist.
+    #[error("output device not found")]
+    DeviceNotFound,
 }
 
 impl From<BridgeError> for CoreError {

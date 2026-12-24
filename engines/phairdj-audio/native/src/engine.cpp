@@ -37,7 +37,16 @@
 // ---------------------------------------------------------------------------
 
 PhairdjEngine* phairdj_engine_create(const PhairdjEngineConfig* config) {
+    // No device name: the system default device is used.
+    return phairdj_engine_create_with_device(config, "");
+}
+
+PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* config,
+                                                  const char* output_device_name) {
     if (!config) return nullptr;
+
+    // A null name is the same as an empty one: the system default device.
+    const std::string device_name = output_device_name ? output_device_name : "";
 
     auto* e = new PhairdjEngine(*config);
 
@@ -59,9 +68,16 @@ PhairdjEngine* phairdj_engine_create(const PhairdjEngineConfig* config) {
         e->mixer.get(),
         config->sample_rate,
         config->buffer_size,
-        "");  // empty = system default device
+        device_name);
 
     if (result != phairdj::BackendResult::Ok) {
+        if (!device_name.empty()) {
+            // The caller named a device, so the engine must play through
+            // that device.  A silent engine would be a lie — the creation
+            // fails instead and the caller can report the problem.
+            delete e;
+            return nullptr;
+        }
         // Audio device unavailable (headless environment, CI, etc.).
         // Engine still works for deck control — just no sound.
         // Callers can check phairdj_engine_is_running().
@@ -73,6 +89,32 @@ PhairdjEngine* phairdj_engine_create(const PhairdjEngineConfig* config) {
 
 void phairdj_engine_destroy(PhairdjEngine* engine) {
     delete engine;
+}
+
+// ---------------------------------------------------------------------------
+// Output devices
+// ---------------------------------------------------------------------------
+
+uint32_t phairdj_engine_output_device_count(void) {
+    const auto names = phairdj::output_device_names();
+    return static_cast<uint32_t>(names.size());
+}
+
+PhairdjResult phairdj_engine_output_device_name(uint32_t index,
+                                                 char*      buf,
+                                                 uint32_t   buf_len) {
+    if (!buf || buf_len == 0) return PhairdjResult_InvalidArg;
+
+    const auto names = phairdj::output_device_names();
+    if (index >= names.size()) return PhairdjResult_InvalidArg;
+
+    const std::string& name = names[index];
+    // The buffer must hold the name and its terminator; a smaller buffer
+    // would truncate the name and make it unusable as a device selector.
+    if (name.size() + 1 > buf_len) return PhairdjResult_InvalidArg;
+
+    std::memcpy(buf, name.c_str(), name.size() + 1);
+    return PhairdjResult_Ok;
 }
 
 // ---------------------------------------------------------------------------

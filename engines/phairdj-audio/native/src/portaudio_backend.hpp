@@ -15,8 +15,21 @@
 
 #include <portaudio.h>
 #include <string>
+#include <vector>
 
 namespace phairdj {
+
+/**
+ * Names of the output devices the audio backend can play through.
+ *
+ * Only devices that can play audio (at least one output channel) are
+ * listed.  The names are the ones the backend matches a requested device
+ * name against.
+ *
+ * The list is empty when no audio backend is available — for example on a
+ * machine without an audio device.
+ */
+std::vector<std::string> output_device_names();
 
 /**
  * Result of backend initialisation.

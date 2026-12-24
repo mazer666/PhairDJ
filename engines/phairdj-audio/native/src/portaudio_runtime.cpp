@@ -129,6 +129,41 @@ bool PortAudioRuntime::is_active(PaStream* stream) const {
     return stream != nullptr && Pa_IsStreamActive(stream) == 1;
 }
 
+std::vector<std::string> PortAudioRuntime::output_device_names() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+
+    std::vector<std::string> names;
+
+    // An initialised runtime holds at least one open stream, so it must
+    // not be terminated while the device list is read.  An uninitialised
+    // runtime holds none: PortAudio can be started for the query and
+    // stopped again right afterwards.
+    const bool was_initialised = initialised_;
+    if (!was_initialised) {
+        if (Pa_Initialize() != paNoError) {
+            return names;
+        }
+    }
+
+    const int count = Pa_GetDeviceCount();
+    if (count > 0) {
+        names.reserve(static_cast<std::size_t>(count));
+        for (int i = 0; i < count; ++i) {
+            const PaDeviceInfo* info = Pa_GetDeviceInfo(i);
+            if (!info) continue;
+            // Only devices that can play audio are useful as an output.
+            if (info->maxOutputChannels <= 0) continue;
+            names.emplace_back(info->name);
+        }
+    }
+
+    if (!was_initialised) {
+        Pa_Terminate();
+    }
+
+    return names;
+}
+
 unsigned PortAudioRuntime::refcount() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return refcount_;

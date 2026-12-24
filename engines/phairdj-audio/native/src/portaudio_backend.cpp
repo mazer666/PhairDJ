@@ -11,6 +11,10 @@
 
 namespace phairdj {
 
+std::vector<std::string> output_device_names() {
+    return PortAudioRuntime::instance().output_device_names();
+}
+
 PortAudioBackend::PortAudioBackend() = default;
 
 PortAudioBackend::~PortAudioBackend() {

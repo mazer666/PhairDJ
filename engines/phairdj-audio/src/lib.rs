@@ -15,8 +15,8 @@
 //!
 //! The module layout mirrors the C ABI:
 //!
-//!  - `ffi` — raw `extern "C"` declarations; one of the two places with
-//!    `unsafe` (the others are `cue` and `fx`).
+//!  - `ffi` — raw `extern "C"` declarations; one of the places with
+//!    `unsafe` (the others are `cue`, `fx`, `tempo` and `devices`).
 //!  - `types` — public value types (`EngineConfig`, `EqBand`, `StereoLevels`,
 //!    `BridgeError`, `TrackAnalysis`, waveform peak containers).
 //!  - `mixer` — the M2 mixer chain: equaliser, filter, smoothing, panic
@@ -27,11 +27,15 @@
 //!    stereo reverb; the third place with `unsafe`.
 //!  - `tempo` — the key lock (master tempo) of a deck: the tempo changes,
 //!    the musical key survives; the fourth place with `unsafe`.
+//!  - `devices` — the output devices: the enumeration of the available
+//!    outputs and the selection of the device an engine plays through; the
+//!    fifth place with `unsafe`.
 //!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
 //!    of an audio file, without an engine instance.
 
 mod analysis;
 mod cue;
+mod devices;
 mod ffi;
 mod fx;
 mod mixer;
@@ -45,6 +49,7 @@ use std::sync::Mutex;
 use tracing::{debug, warn};
 
 pub use analysis::analyse_file;
+pub use devices::list_output_devices;
 pub use types::{
     BridgeError, EngineConfig, EqBand, Result, StemWaveformPeaks, StereoLevels, TrackAnalysis,
     WaveformPeaks, CUE_SLOT_COUNT, EQ_BAND_COUNT, MAX_RENDER_FRAMES,
