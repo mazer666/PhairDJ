@@ -158,6 +158,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.toggle_beat_roll(deck, beats);
             Task::none()
         }
+        DjMessage::ToggleTimeDisplay { deck } => {
+            state.toggle_time_display(deck);
+            Task::none()
+        }
         DjMessage::SetStemGain { deck, stem, gain } => {
             state.set_stem_gain(deck, stem, gain);
             Task::none()

@@ -18,6 +18,7 @@ use super::fx::{
 };
 use super::hot_cue_state::HotCueMeta;
 use super::loudness::LoudnessMeasurement;
+use super::time_display::TIME_REMAINING_BY_DEFAULT;
 use super::trim::DEFAULT_TRIM;
 use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
 
@@ -270,29 +271,30 @@ pub struct DeckState {
     ///
     /// The flag is only true when the stems of the track were loaded
     /// into the engine, or when the studio runs without an engine at
-    /// all — a machine without an audio device, which the window
-    /// reports anyway.  A deck without stems must not show a live stem
-    /// fader: the interface would promise a control that cannot change
-    /// the sound (QA-003).
+    /// all.  A deck without stems must not show a live stem fader: the
+    /// interface would promise a control that cannot change the sound
+    /// (QA-003).
     pub has_stems: bool,
     /// True while the separation of the track of the deck is running.
     ///
-    /// The separation runs in the background; the deck stays playable
-    /// while it runs.
+    /// The separation runs in the background; the deck stays playable.
     pub stems_separating: bool,
-    /// The notice about the stems of the deck, when there is one.
-    ///
-    /// The notice names the reason why the separation failed, so the
-    /// user knows what to do about it.
+    /// The notice about the stems of the deck, when there is one; the
+    /// notice names the reason why the separation failed.
     pub stems_notice: Option<String>,
     /// The range of the tempo fader in percent, 8.0 = ±8 %.
     ///
     /// The range decides how much the tempo fader moves around the
-    /// normal speed: a narrow range gives the fine beatmatching, a
-    /// wide range reaches the tracks that are far apart in tempo.
+    /// normal speed: a narrow range gives the fine beatmatching.
     pub pitch_range_pct: f32,
     /// What the mixer strip of the deck shows.
     pub mixer_mode: MixerMode,
+    /// True while the deck shows the time that is left on its track.
+    ///
+    /// The remaining time is the default: a DJ needs to know how long
+    /// the track still lasts.  The readout is a button, and a click
+    /// switches it to the elapsed time.
+    pub time_remaining_mode: bool,
     /// The peak levels of the deck.
     pub levels: StereoLevels,
     /// The share of the stereo echo that is added to the dry signal,
@@ -316,8 +318,6 @@ pub struct DeckState {
     ///
     /// The mix scales the wet share of both effects: at zero the deck
     /// is dry, at one the effects are as wet as their own wet mix says.
-    /// The mix is the knob a controller drives, the wet mixes of the
-    /// effects stay as they are.
     pub fx_mix: f32,
     /// True while the effect panel of the deck is open.
     pub fx_expanded: bool,
@@ -346,8 +346,7 @@ pub struct DeckState {
     ///
     /// The list holds the taps of the user that are still in reach: the
     /// oldest tap falls out of the list when there are more taps than
-    /// the studio keeps.  The tempo of the deck is read from the gaps
-    /// between the taps (see the `tap` module).
+    /// the studio keeps.
     pub tap_timestamps_ms: Vec<u64>,
     /// True while the deck is locked to the other deck (DECK-005).
     ///
@@ -416,6 +415,7 @@ impl DeckState {
             stems_notice: None,
             pitch_range_pct: sanitize_pitch_range(pitch_range_pct),
             mixer_mode: MixerMode::Eq,
+            time_remaining_mode: TIME_REMAINING_BY_DEFAULT,
             levels: StereoLevels::SILENT,
             echo_wet: 0.0,
             echo_feedback: DEFAULT_ECHO_FEEDBACK,

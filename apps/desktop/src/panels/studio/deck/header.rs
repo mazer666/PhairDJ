@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! panels/studio/deck/header.rs — the beat counter and the time of a deck.
+//!
+//! Two readouts stand above the platter of a deck:
+//!
+//!   * the four LEDs of the beat counter.  The LED of the downbeat
+//!     wears the colour of the deck, the LEDs of the other beats wear
+//!     the info colour of the token set.  A deck without a beatgrid
+//!     shows four quiet dots and no bar number, because a bar number
+//!     that is guessed is worse than no bar number;
+//!   * the time of the track.  The readout shows the time that is left
+//!     by default and the time that ran after a click; in the last
+//!     thirty seconds of a track it wears the danger colour, so the DJ
+//!     sees the end of the track before the room hears it.
+//!
+//! Every colour comes from the token set of the `theme` module.
+
+use iced::widget::{button, container, horizontal_space, row, text};
+use iced::{Alignment, Element, Length};
+
+use crate::app::{AppState, Message};
+use crate::dj::{deck_beat_position, is_ending_soon, time_label, DjMessage, BEATS_PER_BAR};
+use crate::theme::{self, TOKENS};
+
+use super::deck_accent;
+
+/// The edge of one LED of the beat counter.
+const LED_SIZE: f32 = 9.0;
+
+/// The width of the time readout.
+const TIME_WIDTH: f32 = 64.0;
+
+/// The row with the beat counter, the bar number and the time of a deck.
+pub(super) fn beat_and_time_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    row![
+        beat_led_strip(state, index),
+        bar_readout(state, index),
+        horizontal_space(),
+        time_button(state, index),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The four LEDs that show the beat the deck is on.
+fn beat_led_strip(state: &AppState, index: u32) -> Element<'_, Message> {
+    let accent = deck_accent(index);
+    let deck = state.dj.deck(index);
+    let position = deck_beat_position(deck, state.dj.sample_rate());
+
+    let mut leds: Vec<Element<'_, Message>> = Vec::with_capacity(BEATS_PER_BAR as usize);
+
+    for beat in 1..=BEATS_PER_BAR {
+        // The downbeat wears the colour of the deck, the other beats the
+        // info colour; an LED that is not the beat of the moment stays
+        // a quiet dot.
+        let lit = position
+            .map(|place| place.beat_in_bar == beat)
+            .unwrap_or(false);
+
+        let color = if lit {
+            if beat == 1 {
+                accent
+            } else {
+                TOKENS.info
+            }
+        } else {
+            TOKENS.surface_raised
+        };
+
+        leds.push(
+            container(text("").size(6))
+                .width(Length::Fixed(LED_SIZE))
+                .height(Length::Fixed(LED_SIZE))
+                .style(theme::beat_led_style(color))
+                .into(),
+        );
+    }
+
+    row(leds).spacing(4).into()
+}
+
+/// The bar and the beat the deck is on: "BAR 017 · 3".
+///
+/// A deck without a known tempo shows nothing: there is no bar to name.
+fn bar_readout(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+
+    let label = match deck_beat_position(deck, state.dj.sample_rate()) {
+        Some(place) => format!("BAR {:03} · {}", place.bar_number, place.beat_in_bar),
+        None => String::new(),
+    };
+
+    text(label).size(11).color(TOKENS.text_muted).into()
+}
+
+/// The time of the track: the button that switches between the
+/// remaining and the elapsed time.
+fn time_button(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let rate = state.dj.sample_rate();
+
+    let label = time_label(deck, rate);
+    let ending_soon = is_ending_soon(deck, rate);
+
+    button(text(label).size(13).color(if ending_soon {
+        TOKENS.danger
+    } else {
+        TOKENS.text_bright
+    }))
+    .on_press(Message::Dj(DjMessage::ToggleTimeDisplay { deck: index }))
+    .style(theme::time_button_style(ending_soon))
+    .width(Length::Fixed(TIME_WIDTH))
+    .into()
+}

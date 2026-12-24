@@ -246,6 +246,72 @@ pub fn meter_style() -> impl Fn(&Theme) -> container::Style + 'static {
     }
 }
 
+/// The style of one LED of the beat counter of a deck.
+///
+/// The LED is a small square of the colour it carries: the colour of the
+/// deck on the downbeat, the info colour on the other beats.  A LED that
+/// is not lit keeps the raised surface, so the strip reads as four beats
+/// even when the deck has no beatgrid.
+pub fn beat_led_style(color: Color) -> impl Fn(&Theme) -> container::Style + 'static {
+    move |_theme| container::Style {
+        text_color: Some(color),
+        background: Some(Background::Color(color)),
+        border: Border {
+            color,
+            width: 0.0,
+            radius: iced::border::radius(2.0),
+        },
+        shadow: Shadow::default(),
+    }
+}
+
+/// The style of the time readout of a deck.
+///
+/// The readout is a button, because a click switches it between the
+/// remaining and the elapsed time.  While the track is about to end the
+/// readout wears the danger colour of the token set: the DJ must see
+/// the end of the track before the room hears it.
+pub fn time_button_style(
+    ending_soon: bool,
+) -> impl Fn(&Theme, button::Status) -> button::Style + 'static {
+    move |_theme, status| {
+        let (background, text_color, border_color) = if ending_soon {
+            let background = match status {
+                button::Status::Active => {
+                    Color::from_rgba(TOKENS.danger.r, TOKENS.danger.g, TOKENS.danger.b, 0.18)
+                }
+                button::Status::Hovered => {
+                    Color::from_rgba(TOKENS.danger.r, TOKENS.danger.g, TOKENS.danger.b, 0.28)
+                }
+                button::Status::Pressed => {
+                    Color::from_rgba(TOKENS.danger.r, TOKENS.danger.g, TOKENS.danger.b, 0.38)
+                }
+                button::Status::Disabled => TOKENS.surface,
+            };
+            (background, TOKENS.danger, TOKENS.danger)
+        } else {
+            let background = match status {
+                button::Status::Active => TOKENS.surface,
+                button::Status::Hovered => TOKENS.surface_raised,
+                button::Status::Pressed => TOKENS.surface_pressed,
+                button::Status::Disabled => TOKENS.surface,
+            };
+            (background, TOKENS.text_bright, TOKENS.border)
+        };
+
+        button::Style {
+            background: Some(Background::Color(background)),
+            text_color,
+            border: Border {
+                color: border_color,
+                width: 1.0,
+                radius: iced::border::radius(6.0),
+            },
+            shadow: Shadow::default(),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Hot cue pads
 // ---------------------------------------------------------------------------

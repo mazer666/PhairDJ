@@ -28,6 +28,7 @@ use crate::waveform::{MeterProgram, WaveformProgram};
 
 mod beat_roll;
 mod fx;
+mod header;
 mod hot_cues;
 mod loops;
 mod mixer;
@@ -38,6 +39,7 @@ mod mixer_tests;
 
 use beat_roll::beat_roll_row;
 use fx::fx_rack;
+use header::beat_and_time_row;
 use hot_cues::hot_cue_row;
 use loops::loop_size_row;
 use mixer::mixer_controls;
@@ -60,6 +62,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
     let body = column![
         drop_target_banner(state, index),
         deck_header(state, index),
+        beat_and_time_row(state, index),
         row![
             platter_view(state, index),
             column![track_line(state, index), transport_row(state, index),]

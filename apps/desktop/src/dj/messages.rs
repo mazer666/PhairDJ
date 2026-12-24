@@ -35,7 +35,7 @@ pub enum DjMessage {
     },
     /// The waveform of a deck was measured in the background.
     ///
-    /// The deck is only filled when it still holds the track of the request.
+    /// The deck is only filled when it still holds that track.
     WaveformReady {
         /// The track the waveform was measured for.
         request: WaveformRequest,
@@ -61,9 +61,8 @@ pub enum DjMessage {
         /// harmonic filter know it.
         key: Option<String>,
     },
-    /// The lyrics of a track were resolved.
-    ///
-    /// The deck is only filled when it still holds that track (LYR-001).
+    /// The lyrics of a track were resolved; the deck is only filled when
+    /// it still holds that track (LYR-001).
     LyricsReady {
         /// The deck the resolution was started for.
         deck: u32,
@@ -80,33 +79,28 @@ pub enum DjMessage {
         /// The result of the resolution.
         result: LyricsOutcome,
     },
-    /// The tempo of a deck was halved.
-    ///
-    /// The value wins over the detected tempo (BPM-003).
+    /// The tempo of a deck was halved; the value wins over the detected
+    /// tempo (BPM-003).
     HalveBpm {
         /// The deck.
         deck: u32,
     },
-    /// The tempo of a deck was doubled.
-    ///
-    /// The value wins over the detected tempo (BPM-003).
+    /// The tempo of a deck was doubled; the value wins over the detected
+    /// tempo (BPM-003).
     DoubleBpm {
         /// The deck.
         deck: u32,
     },
-    /// The beatgrid of a deck was nudged.
-    ///
-    /// The nudge moves the first beat of the grid by a number of milliseconds:
-    /// a positive delta moves the grid later, a negative one earlier (BPM-003).
+    /// The beatgrid of a deck was nudged: a positive delta moves the
+    /// first beat of the grid later, a negative one earlier (BPM-003).
     NudgeBeatgrid {
         /// The deck, named by its place in the studio.
         deck: usize,
         /// The step in milliseconds.
         delta_ms: f32,
     },
-    /// The tempo of a deck was tapped.
-    ///
-    /// The tempo is read out of the gaps between the taps of the user.
+    /// The tempo of a deck was tapped; the tempo is read out of the gaps
+    /// between the taps of the user.
     TapBpm(usize),
     /// The play button of a deck was pressed.
     TogglePlay {
@@ -136,7 +130,7 @@ pub enum DjMessage {
     },
     /// The range of the tempo fader of a deck was switched.
     ///
-    /// The message switches to the next range of the cycle: ±4 %, ±8 %, ±16 % and ±50 %.
+    /// The message switches to the next range: ±4 %, ±8 %, ±16 %, ±50 %.
     CyclePitchRange {
         /// The deck.
         deck: u32,
@@ -148,10 +142,8 @@ pub enum DjMessage {
         /// The new position, 0.0 … 1.0.
         value: f32,
     },
-    /// The channel trim of a deck was set.
-    ///
-    /// The trim is the gain in front of the fader; the value is a
-    /// linear gain, 1.0 = 0 dB.
+    /// The channel trim of a deck was set; the trim is the gain in front
+    /// of the fader, a linear gain with 1.0 = 0 dB.
     SetTrim {
         /// The deck.
         deck: u32,
@@ -162,8 +154,7 @@ pub enum DjMessage {
     ResetDeckTrim(usize),
     /// The auto gain matched the track of a deck to the target loudness.
     ///
-    /// The button of the mixer strip sends the message; a deck without a
-    /// measured loudness keeps its trim and says why.
+    /// A deck without a measured loudness keeps its trim and says why.
     AutoGainTrim(u32),
     /// A band of the equaliser of a deck was set.
     SetEq {
@@ -286,6 +277,14 @@ pub enum DjMessage {
         deck: u32,
         /// The size of the beat-roll in beats: 0.25, 0.5, 1 or 2.
         beats: f32,
+    },
+    /// The time readout of a deck was switched.
+    ///
+    /// The deck shows the time that is left by default; the DJ switches
+    /// to the elapsed time with a click on the readout.
+    ToggleTimeDisplay {
+        /// The deck.
+        deck: u32,
     },
     /// The gain of a separated stem was set.
     SetStemGain {

@@ -15,13 +15,11 @@
 //!     asked the engine to do; a refused command is reported in `errors`.
 //!
 //! The beatgrid of a track is part of that state: a deck knows the frame
-//! of its first beat, the sample rate the grid refers to and whether the
-//! detector trusted its own estimate.  A track that is loaded without a
-//! known grid is analysed in the background; the result arrives later as
-//! `DjMessage::AnalysisReady` and fills the deck.
+//! of its first beat and the sample rate the grid refers to.  A track
+//! that is loaded without a known grid is analysed in the background;
+//! the result arrives later as `DjMessage::AnalysisReady`.
 //!
-//! The engine calls themselves are listed in `dispatched`: the list
-//! proves which command left the interface for which deck.
+//! The engine calls themselves are listed in `dispatched`.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -35,6 +33,7 @@ pub use audio_config::{
     audio_configuration, configured_cue_device, configured_output_device, stream_settings,
     AudioPreset, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
+pub use beat_counter::{deck_beat_position, BEATS_PER_BAR};
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use commands::EngineCommand;
 pub use crossfader::{config_curve, curve_label, curve_name, engine_curve, next_curve};
@@ -56,6 +55,7 @@ pub use sampler::{
     SamplerPadState, SamplerState, MAX_SAMPLE_GAIN, MIN_SAMPLE_GAIN, SAMPLER_SLOT_COUNT,
 };
 pub use slip::BEAT_ROLL_BEATS;
+pub use time_display::{is_ending_soon, time_label};
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
     sanitize_pitch_range, DeckState, MixerMode, MixerState, HOT_CUE_SLOTS, LOOP_BEAT_SIZES,
@@ -191,24 +191,21 @@ pub struct DjState {
     armed_macro: Option<ArmedMacro>,
     /// The folder the lyrics cache of the studio lives in.
     ///
-    /// The folder holds the lyrics that were resolved on this machine.
-    /// It belongs to the user and nothing in it is sent anywhere.
+    /// The folder holds the lyrics that were resolved on this machine;
+    /// it belongs to the user and nothing in it is sent anywhere.
     lyrics_cache_dir: Option<PathBuf>,
     /// The folder the separated stems of the studio live in.
     ///
     /// The folder holds the stems that were separated on this machine:
-    /// one folder per track with the four stem files in it.  The folder
-    /// belongs to the user and nothing in it is sent anywhere.
+    /// one folder per track with the four stem files in it.
     stems_cache_dir: PathBuf,
-    /// The settings of the stem separation.
-    ///
-    /// They come from the settings of the user: the number of parallel
-    /// jobs decides how much CPU the separation may take.
+    /// The settings of the stem separation; they come from the settings
+    /// of the user: the parallel jobs decide how much CPU it takes.
     stems_settings: StemsSettings,
     /// The settings of the loudness based auto gain.
     ///
-    /// They come from the settings of the user: the target loudness and
-    /// the headroom decide how loud a track plays after it was loaded.
+    /// They come from the settings of the user: the target loudness
+    /// decides how loud a track plays after it was loaded.
     auto_gain: AutoGainSettings,
     /// The master mix recorder of the studio (RECORD-001).
     ///
@@ -484,6 +481,7 @@ fn deck_label(deck: u32) -> &'static str {
 
 mod audio_config;
 mod auto_gain;
+mod beat_counter;
 mod beatgrid;
 mod commands;
 mod constructors;
@@ -520,6 +518,7 @@ mod slip;
 mod stems;
 mod sync;
 mod tap;
+mod time_display;
 mod trim;
 mod types;
 mod update;
@@ -530,6 +529,8 @@ mod waveform_store;
 mod audio_config_tests;
 #[cfg(test)]
 mod auto_gain_tests;
+#[cfg(test)]
+mod beat_counter_tests;
 #[cfg(test)]
 mod beatgrid_tests;
 #[cfg(test)]
