@@ -3369,6 +3369,7 @@ dependencies = [
  "phairdj-audio",
  "phairdj-core",
  "phairdj-library",
+ "phairdj-midi",
  "tempfile",
  "tracing",
  "tracing-subscriber",
@@ -3416,8 +3417,6 @@ dependencies = [
  "midir",
  "phairdj-core",
  "serde",
- "thiserror 1.0.69",
- "tokio",
  "tracing",
 ]
 

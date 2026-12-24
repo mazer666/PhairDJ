@@ -10,10 +10,13 @@
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
 
-use iced::widget::{button, column, container, row, text, text_input};
+use iced::widget::{button, column, container, horizontal_space, row, text, text_input};
 use iced::{Alignment, Element, Length};
 
+use phairdj_midi::MidiDeviceInfo;
+
 use crate::app::{AppState, Message};
+use crate::midi::MidiCommand;
 use crate::theme::{self, StatusBadge, TOKENS};
 
 /// The settings panel.
@@ -76,6 +79,8 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
             .color(TOKENS.text_bright)
             .into(),
         editor.into(),
+        text("MIDI").size(15).color(TOKENS.text_bright).into(),
+        midi_section(state),
     ];
 
     if let Some(notice) = state.settings_notice.as_ref() {
@@ -88,6 +93,78 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     }
 
     column(parts).spacing(10).width(Length::Fill).into()
+}
+
+/// The MIDI section of the settings panel.
+///
+/// The section lists the devices of the system, lets the user read the
+/// list again and open the session of a device.
+fn midi_section(state: &AppState) -> Element<'_, Message> {
+    let toolbar = row![
+        button(text("Refresh").size(13))
+            .on_press(Message::Midi(MidiCommand::Refresh))
+            .style(theme::secondary_button_style()),
+        text(state.midi.status_text()).size(12).color(TOKENS.text),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center);
+
+    let mut devices: Vec<Element<'_, Message>> = Vec::new();
+
+    if state.midi.devices().is_empty() {
+        devices.push(
+            text("No MIDI device was found. Press Refresh to read the list again.")
+                .size(12)
+                .color(TOKENS.text_muted)
+                .into(),
+        );
+    }
+
+    for device in state.midi.devices().iter() {
+        devices.push(device_row(state, device));
+    }
+
+    let list = column(devices).spacing(4);
+
+    column![
+        container(toolbar)
+            .padding(10)
+            .style(theme::toolbar_style())
+            .width(Length::Fill),
+        list,
+    ]
+    .spacing(8)
+    .width(Length::Fill)
+    .into()
+}
+
+/// One device of the list and the button that opens its session.
+fn device_row(state: &AppState, device: &MidiDeviceInfo) -> Element<'static, Message> {
+    let connected = state
+        .midi
+        .connected()
+        .map(|open| open.port_index == device.port_index && open.name == device.name)
+        .unwrap_or(false);
+
+    let action = if connected {
+        button(text("Disconnect").size(12))
+            .on_press(Message::Midi(MidiCommand::Disconnect))
+            .style(theme::secondary_button_style())
+    } else {
+        button(text("Connect").size(12))
+            .on_press(Message::Midi(MidiCommand::Connect(device.clone())))
+            .style(theme::primary_button_style())
+    };
+
+    row![
+        text(device.name.clone()).size(12).color(TOKENS.text),
+        horizontal_space(),
+        action,
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .width(Length::Fill)
+    .into()
 }
 
 /// One line of the path list.

@@ -19,6 +19,7 @@
 
 use std::path::PathBuf;
 
+use iced::futures::channel::mpsc::UnboundedSender;
 use iced::Task;
 use phairdj_core::config::{Diagnostics, Settings};
 use phairdj_core::TrackId;
@@ -26,11 +27,13 @@ use phairdj_library::{AnalysisState, ScanOptions, ScanReport, Track};
 
 use crate::analysis::AnalysisOutcome;
 use crate::dj::{DjMessage, DjState, DECK_A, DECK_B};
+use crate::midi::{MidiCommand, MidiHub, MidiUpdate};
 use crate::model::{self, SortKey};
 
 mod analysis;
 mod boot;
 mod io;
+mod midi;
 mod paths;
 mod report;
 
@@ -182,6 +185,12 @@ pub enum Message {
     Dj(DjMessage),
     /// A shortcut of the studio was pressed.
     Hotkey(Hotkey),
+    /// A command of the MIDI hub.
+    Midi(MidiCommand),
+    /// The subscription channel of the MIDI events is ready.
+    MidiChannelReady(UnboundedSender<MidiUpdate>),
+    /// The MIDI worker reports something.
+    MidiUpdate(MidiUpdate),
 }
 
 // ---------------------------------------------------------------------------
@@ -260,6 +269,8 @@ pub struct AppState {
     pub analysis_queue: Vec<PendingAnalysis>,
     /// True while a track of the library is analysed.
     pub analysing: bool,
+    /// The MIDI hub: the devices, the bindings and the takeover.
+    pub midi: MidiHub,
 }
 
 impl AppState {
@@ -465,6 +476,13 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             result,
         } => analysis::finish_analysis(state, track_id, path, result),
         Message::Dj(message) => {
+            // A change of the software arms the takeover of the control
+            // it moved: the hardware has to reach the new value of the
+            // software before it drives the parameter again.
+            for target in crate::midi::takeover_targets_for(&message) {
+                state.midi.arm(target);
+            }
+
             // The studio owns its own logic; the window only carries the
             // message on.
             let outcome = match &message {
@@ -511,6 +529,12 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             }
             Task::none()
         }
+        Message::Midi(command) => midi::handle_command(state, command),
+        Message::MidiChannelReady(sender) => {
+            state.midi.attach(sender);
+            Task::none()
+        }
+        Message::MidiUpdate(update) => midi::handle_update(state, update),
     }
 }
 

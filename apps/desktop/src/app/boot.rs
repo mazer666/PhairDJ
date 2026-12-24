@@ -187,6 +187,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         dj: DjState::new(),
         analysis_queue: Vec::new(),
         analysing: false,
+        // The MIDI hub starts its worker thread; a machine without a
+        // MIDI subsystem simply has no device in its list.
+        midi: crate::midi::MidiHub::new(),
     };
 
     // The studio reads and writes the beatgrids of the library.

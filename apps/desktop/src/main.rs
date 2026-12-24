@@ -16,6 +16,7 @@
 mod analysis;
 mod app;
 mod dj;
+mod midi;
 mod model;
 mod panels;
 mod phase_waveform;
@@ -86,6 +87,11 @@ fn main() -> iced::Result {
                 // triggers one: a character key is taken by the search
                 // field itself and never reaches the subscription.
                 iced::keyboard::on_key_press(app::hotkey_from_key),
+                // The events of the MIDI controller.  They travel over
+                // the subscription channel of the window: the worker
+                // thread pushes them into it and the window picks them
+                // up as a message.
+                midi::subscription(),
             ])
         })
         // The dark studio look: the theme is built from the token set of

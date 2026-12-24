@@ -113,6 +113,24 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     engines.push(info_row("Inference backend", &report.inference_backend));
     engines.push(info_row("Platform", &report.platform));
 
+    let mut midi: Vec<Element<'static, Message>> =
+        vec![text("MIDI").size(15).color(TOKENS.text_bright).into()];
+    midi.push(info_row(
+        "Connected device",
+        &match state.midi.connected() {
+            Some(device) => device.name.clone(),
+            None => "not connected".to_string(),
+        },
+    ));
+    midi.push(info_row(
+        "Devices found",
+        &state.midi.devices().len().to_string(),
+    ));
+    midi.push(info_row(
+        "Bindings",
+        &state.midi.bindings().len().to_string(),
+    ));
+
     let export = row![
         button(text("Export diagnostic report").size(13))
             .on_press(Message::ExportDiagnosticDump)
@@ -135,6 +153,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         column(files).spacing(4),
         column(configuration).spacing(4),
         column(engines).spacing(4),
+        column(midi).spacing(4),
         column(library).spacing(4),
         export
     ]

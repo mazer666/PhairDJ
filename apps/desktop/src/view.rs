@@ -62,9 +62,37 @@ fn header_row(state: &AppState) -> Element<'_, Message> {
 
     let status = status_line(state);
 
-    row![title, horizontal_space(), decks, horizontal_space(), status]
-        .spacing(16)
-        .align_y(Alignment::Center)
+    row![
+        title,
+        horizontal_space(),
+        decks,
+        midi_badge(state),
+        horizontal_space(),
+        status
+    ]
+    .spacing(16)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// The badge that names the MIDI controller of the session.
+///
+/// The badge carries the state of the MIDI subsystem: the name of the
+/// connected device, the reason of the last error or the plain fact that
+/// no device is connected.
+fn midi_badge(state: &AppState) -> Element<'_, Message> {
+    let (label, badge) = match (state.midi.connected(), state.midi.last_error()) {
+        (Some(device), _) => (
+            format!("MIDI: {}", device.name),
+            theme::StatusBadge::Success,
+        ),
+        (None, Some(error)) => (format!("MIDI: {error}"), theme::StatusBadge::Danger),
+        (None, None) => ("MIDI: no device".to_string(), theme::StatusBadge::Neutral),
+    };
+
+    container(text(label).size(10).color(badge.color()))
+        .padding(4)
+        .style(theme::badge_style(badge))
         .into()
 }
 
