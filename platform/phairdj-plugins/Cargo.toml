@@ -12,6 +12,8 @@ description = "Plugin hosts: CLAP, JavaScript scripting and the MCP bridge"
 
 [dependencies]
 phairdj-core = { path = "../../core/phairdj-core" }
+phairdj-library = { path = "../../core/phairdj-library" }
+phairdj-macros = { path = "../../core/phairdj-macros" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

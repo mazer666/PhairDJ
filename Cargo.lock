@@ -3484,6 +3484,8 @@ name = "phairdj-plugins"
 version = "0.1.0"
 dependencies = [
  "phairdj-core",
+ "phairdj-library",
+ "phairdj-macros",
  "serde",
  "serde_json",
  "thiserror 1.0.69",

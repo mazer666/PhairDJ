@@ -28,6 +28,19 @@
 //! the transport of the host calls.  A host that offers the Model Context
 //! Protocol over a local transport therefore inherits the guarantee that
 //! no network interface is opened (SEC-005 criterion 4).
+//!
+//! The crate carries two transports and one standalone server:
+//!
+//!   * [`stdio`] — the JSON-RPC 2.0 transport over the standard input and
+//!     the standard output.  It speaks the Model Context Protocol
+//!     (`2024-11-05`): the handshake, the tool list and the tool calls,
+//!     with the error codes of the protocol for the messages it cannot
+//!     read.
+//!   * [`headless`] — the standalone server an external MCP client can
+//!     start: it reads the library and the macro store of the user and
+//!     refuses the tools that belong to the running application.
+//!
+//! The standalone program is `phairdj-mcp` (`src/bin/phairdj-mcp.rs`).
 
 use std::collections::{HashMap, VecDeque};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -38,11 +51,15 @@ use thiserror::Error;
 pub mod arguments;
 pub mod audit;
 pub mod backend;
+pub mod headless;
+pub mod stdio;
 pub mod tools;
 
 use crate::mcp::arguments::ToolArguments;
 pub use crate::mcp::audit::{AuditEntry, AuditLog};
 pub use crate::mcp::backend::McpBackend;
+pub use crate::mcp::headless::{run_stdio_server, HeadlessBackend, HeadlessServerOptions};
+pub use crate::mcp::stdio::{serve_stdio, StdioError, StdioServer};
 pub use crate::mcp::tools::{McpPolicy, McpToolKind, PermissionScope};
 
 /// The number of calls a client may make per second (PLUG-008).

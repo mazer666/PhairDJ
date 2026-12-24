@@ -134,6 +134,84 @@ impl McpToolKind {
         }
     }
 
+    /// The JSON Schema of the arguments of the tool.
+    ///
+    /// The schema is the contract the agent reads in `tools/list`.  It
+    /// describes exactly what [`arguments::parse_arguments`](crate::mcp::arguments::parse_arguments)
+    /// accepts: the same keys, the same types and the same ranges — and
+    /// nothing else, because an unknown key is refused.
+    pub fn input_schema(self) -> serde_json::Value {
+        use serde_json::json;
+
+        let deck = json!({
+            "type": "string",
+            "description": "The deck to address.",
+            "enum": ["A", "B"],
+        });
+        let limit = json!({
+            "type": "integer",
+            "description": "The largest number of rows to return.",
+            "minimum": 1,
+            "maximum": crate::mcp::arguments::MAX_LIST_LIMIT,
+        });
+
+        let (properties, required) = match self {
+            McpToolKind::SearchLibrary => (
+                json!({
+                    "query": {
+                        "type": "string",
+                        "description": "The text matched against title, artist and album.",
+                    },
+                    "limit": limit,
+                }),
+                vec!["query"],
+            ),
+            McpToolKind::GetDeckState => (json!({ "deck": deck }), Vec::new()),
+            McpToolKind::LoadTrack => (
+                json!({
+                    "deck": deck,
+                    "track_id": {
+                        "type": "string",
+                        "description": "The identifier of the track in the library.",
+                        "format": "uuid",
+                    },
+                }),
+                vec!["deck", "track_id"],
+            ),
+            McpToolKind::SetTempoRatio => (
+                json!({
+                    "deck": deck,
+                    "ratio": {
+                        "type": "number",
+                        "description": "The playback speed; 1.0 is normal speed.",
+                        "minimum": 0.5,
+                        "maximum": 2.0,
+                    },
+                }),
+                vec!["deck", "ratio"],
+            ),
+            McpToolKind::TriggerCue => (
+                json!({
+                    "deck": deck,
+                    "cue": {
+                        "type": "string",
+                        "description": "The cue to trigger on the deck.",
+                        "enum": ["play", "hot_cue_1", "hot_cue_2", "hot_cue_3", "hot_cue_4"],
+                    },
+                }),
+                vec!["deck", "cue"],
+            ),
+            McpToolKind::ListMacros => (json!({ "limit": limit }), Vec::new()),
+        };
+
+        json!({
+            "type": "object",
+            "properties": properties,
+            "required": required,
+            "additionalProperties": false,
+        })
+    }
+
     /// A one-line description of the tool, shown to the agent.
     pub fn description(self) -> &'static str {
         match self {
@@ -175,6 +253,35 @@ impl McpPolicy {
     /// A policy that allows nothing (the default-deny policy).
     pub fn deny_all() -> Self {
         Self::default()
+    }
+
+    /// A policy that enables every tool and grants the read-only scopes.
+    ///
+    /// This is the safe mode of the bridge (SEC-006): the library may be
+    /// read, the decks are not moved.  The tools that move the decks stay
+    /// enabled but are unreachable, so a call to them is refused and the
+    /// refusal lands in the audit log.
+    pub fn read_only() -> Self {
+        let mut policy = Self::new();
+        for tool in McpToolKind::ALL {
+            policy.enable(tool);
+        }
+        policy.grant(PermissionScope::ReadOnly);
+        policy.grant(PermissionScope::LibraryRead);
+        policy
+    }
+
+    /// A policy that enables every tool and grants every scope.
+    ///
+    /// The policy reaches the tools that move the decks; only the user
+    /// may ask for it (SEC-005 criterion 1).
+    pub fn transport_control() -> Self {
+        let mut policy = Self::new();
+        for tool in McpToolKind::ALL {
+            policy.enable(tool);
+        }
+        policy.grant(PermissionScope::TransportControl);
+        policy
     }
 
     /// Enable a tool and return the policy.
