@@ -35,11 +35,8 @@ use phairdj_audio::{Engine, EngineConfig, EqBand, StereoLevels};
 pub use audio_config::{
     audio_configuration, AudioConfiguration, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
-
-pub use fx::{EchoDivision, ECHO_DIVISIONS};
-
 pub use beatgrid::BEAT_JUMP_BEATS;
-
+pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use messages::{DjMessage, EngineCommand};
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
@@ -575,6 +572,7 @@ mod loops;
 mod messages;
 mod pitch;
 mod stems;
+mod sync;
 mod types;
 mod waveform;
 
@@ -594,5 +592,7 @@ mod key_tests;
 mod performance_tests;
 #[cfg(test)]
 mod phase_tests;
+#[cfg(test)]
+mod sync_tests;
 #[cfg(test)]
 mod tests;

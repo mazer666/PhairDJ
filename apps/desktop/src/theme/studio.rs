@@ -68,6 +68,44 @@ pub fn deck_card_style(accent: Color) -> impl Fn(&Theme) -> container::Style + '
     }
 }
 
+/// The style of the card of a deck that is the target of a drop.
+///
+/// The card of a deck that would take the dragged file carries a wide
+/// border in the accent of the deck and a faint wash of the same
+/// colour, so the DJ sees where the file lands before letting it go.
+pub fn deck_drop_target_style(accent: Color) -> impl Fn(&Theme) -> container::Style + 'static {
+    move |_theme| container::Style {
+        text_color: Some(TOKENS.text),
+        background: Some(Background::Color(Color::from_rgba(
+            accent.r, accent.g, accent.b, 0.10,
+        ))),
+        border: Border {
+            color: accent,
+            width: 2.0,
+            radius: iced::border::radius(10.0),
+        },
+        shadow: Shadow::default(),
+    }
+}
+
+/// The style of the banner that marks the target of a dropped file.
+///
+/// The banner is filled with the accent of the deck and carries the
+/// background colour as its text, so it is read in a fraction of a
+/// second.
+pub fn drop_target_banner_style(accent: Color) -> impl Fn(&Theme) -> container::Style + 'static {
+    move |_theme| container::Style {
+        text_color: Some(TOKENS.background),
+        background: Some(Background::Color(accent)),
+        border: Border {
+            color: accent,
+            width: 1.0,
+            radius: iced::border::radius(6.0),
+        },
+        shadow: Shadow::default(),
+    }
+}
+
 /// The style of a button that stays pressed, like the loop or a kill.
 ///
 /// A latched button keeps its accent; a released one stays quiet.

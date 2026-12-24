@@ -469,12 +469,28 @@ fn the_shortcuts_of_the_studio_are_the_keys_of_a_deck() {
         Some(Hotkey::TogglePlayDeckB)
     );
     assert_eq!(
+        hotkey_for(Key::Named(Named::F3)),
+        Some(Hotkey::BeatJumpDeckABack)
+    );
+    assert_eq!(
+        hotkey_for(Key::Named(Named::F4)),
+        Some(Hotkey::BeatJumpDeckAForward)
+    );
+    assert_eq!(
         hotkey_for(Key::Named(Named::F5)),
         Some(Hotkey::JumpToCueDeckA)
     );
     assert_eq!(
         hotkey_for(Key::Named(Named::F6)),
         Some(Hotkey::JumpToCueDeckB)
+    );
+    assert_eq!(
+        hotkey_for(Key::Named(Named::F7)),
+        Some(Hotkey::BeatJumpDeckBBack)
+    );
+    assert_eq!(
+        hotkey_for(Key::Named(Named::F8)),
+        Some(Hotkey::BeatJumpDeckBForward)
     );
     assert_eq!(
         hotkey_for(Key::Named(Named::Escape)),
@@ -490,8 +506,66 @@ fn no_character_key_is_a_shortcut() {
     // shortcut, so typing in the search field has no side effect.
     assert_eq!(hotkey_for(Key::Character("a".into())), None);
     assert_eq!(hotkey_for(Key::Character("1".into())), None);
-    assert_eq!(hotkey_for(Key::Named(iced::keyboard::key::Named::F3)), None);
-    assert_eq!(hotkey_for(Key::Named(iced::keyboard::key::Named::F7)), None);
+    assert_eq!(hotkey_for(Key::Character(" ".into())), None);
+}
+
+#[test]
+fn the_beat_jump_keys_move_the_decks_by_one_beat() {
+    use iced::keyboard::key::Named;
+    use iced::keyboard::Key;
+
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    // F4 belongs to deck A: the studio answers for deck A.  The deck
+    // has no tempo in this test, so the studio says that it cannot
+    // move it — the deck it names is the proof that the key arrived.
+    let _ = update(
+        &mut state,
+        Message::Hotkey(hotkey_for(Key::Named(Named::F4)).expect("F4 is a shortcut")),
+    );
+
+    let notice = state.dj.last_notice().unwrap_or_default();
+    assert!(notice.contains("deck A"), "the notice was: {notice}");
+
+    // F8 belongs to deck B.
+    let _ = update(
+        &mut state,
+        Message::Hotkey(hotkey_for(Key::Named(Named::F8)).expect("F8 is a shortcut")),
+    );
+
+    let notice = state.dj.last_notice().unwrap_or_default();
+    assert!(notice.contains("deck B"), "the notice was: {notice}");
+}
+
+#[test]
+fn the_beat_jump_keys_of_the_two_decks_are_different() {
+    use iced::keyboard::key::Named;
+    use iced::keyboard::Key;
+
+    // F3 and F4 belong to deck A, F7 and F8 to deck B: a DJ never
+    // reaches for the same key twice in a row.
+    let jumps = [
+        (Named::F3, crate::dj::DECK_A as usize, -1),
+        (Named::F4, crate::dj::DECK_A as usize, 1),
+        (Named::F7, crate::dj::DECK_B as usize, -1),
+        (Named::F8, crate::dj::DECK_B as usize, 1),
+    ];
+
+    for (key, deck, beats) in jumps {
+        let hotkey = hotkey_for(Key::Named(key)).expect("the key is a shortcut");
+
+        match hotkey_message(hotkey) {
+            crate::dj::DjMessage::BeatJump {
+                deck: got,
+                beats: got_beats,
+            } => {
+                assert_eq!(got, deck, "the key {key:?} belongs to deck {deck}");
+                assert_eq!(got_beats, beats, "the key {key:?} moves {beats} beats");
+            }
+            other => panic!("the key {key:?} did not reach a beat jump: {other:?}"),
+        }
+    }
 }
 
 #[test]

@@ -119,6 +119,9 @@ fn apply_beatgrid(state: &mut DjState, deck: u32, record: &BeatgridRecord) {
 
     // A new tempo changes the delay of the echo of the deck.
     state.resync_echo_delay(deck);
+
+    // A deck that is locked onto this one follows the new tempo.
+    state.refresh_sync_locks();
 }
 
 /// Analyse a file in the background.
@@ -207,6 +210,9 @@ fn fill_deck(
     if filled {
         // A new tempo changes the delay of the echo of the deck.
         state.resync_echo_delay(deck);
+
+        // A deck that is locked onto this one follows the new tempo.
+        state.refresh_sync_locks();
     }
 }
 
@@ -264,6 +270,9 @@ pub(super) fn scale_bpm(state: &mut DjState, deck: u32, factor: f32) {
 
     // A new tempo changes the delay of the echo of the deck.
     state.resync_echo_delay(deck);
+
+    // A deck that is locked onto this one follows the new tempo.
+    state.refresh_sync_locks();
 
     state.notice = Some(format!(
         "The tempo of deck {} is now {:.1} BPM.",

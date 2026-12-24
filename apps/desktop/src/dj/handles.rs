@@ -74,6 +74,10 @@ impl DjState {
             slot.mixer_mode = MixerMode::Eq;
             slot.levels = StereoLevels::SILENT;
             slot.key_lock = !key_lock_released;
+            // A new track has another tempo: the deck no longer plays
+            // in the tempo of the other deck, so the sync lock is
+            // released (DECK-005).
+            slot.sync_locked = false;
         }
 
         // The tempo of the new track changes the delay of the echo of
@@ -83,6 +87,10 @@ impl DjState {
         // The beatgrid of the track: the stored one when it still
         // belongs to the file, otherwise an analysis in the background.
         let grid = beatgrid::prepare_beatgrid(self, deck, &track);
+
+        // The new track may have another tempo: a deck that is locked
+        // onto this one follows it.
+        self.refresh_sync_locks();
 
         if let Some(error) = failure {
             self.errors.push(error);
@@ -144,7 +152,27 @@ impl DjState {
     }
 
     /// Set the playback speed of a deck.
+    ///
+    /// A tempo the user sets by hand releases the sync lock of the deck
+    /// (DECK-005): the deck plays on its own again and the other deck
+    /// is not dragged along by the change.
     pub(super) fn set_tempo(&mut self, deck: u32, ratio: f32) {
+        // The user takes the tempo over: the lock of this deck is
+        // released before the new speed is applied.
+        self.release_sync_lock(deck);
+
+        self.apply_tempo(deck, ratio);
+
+        // A deck that is locked onto this one follows the new speed.
+        self.refresh_sync_locks();
+    }
+
+    /// Apply a playback speed to a deck without touching its lock.
+    ///
+    /// The function is the way the studio sets a speed it has decided
+    /// itself: the sync of a deck and the follow of a locked deck both
+    /// use it, so neither of them breaks the lock it works with.
+    pub(super) fn apply_tempo(&mut self, deck: u32, ratio: f32) {
         let ratio = ratio.clamp(TEMPO_MIN, TEMPO_MAX);
 
         if let Some(engine) = self.engine.clone() {
@@ -439,73 +467,6 @@ impl DjState {
         }
 
         self.mixer.cue_gain = value;
-    }
-
-    /// Synchronise a deck to the other deck.
-    ///
-    /// The ratio is taken from the effective tempo of the other deck:
-    /// its own tempo multiplied by the speed it is played at, divided
-    /// by the tempo of this deck.  The result is limited to the range
-    /// the engine accepts.
-    ///
-    /// After the tempo is set the two beatgrids are put on the same
-    /// beat (AC-M4-09, BPM-007).  A deck without a known beatgrid keeps
-    /// its position: there is no grid to align.
-    ///
-    /// A deck without a known tempo cannot be synced; the studio says
-    /// so and leaves both decks alone.
-    pub(super) fn sync_deck(&mut self, index: usize) {
-        let Some(deck) = self.deck_at(index) else {
-            return;
-        };
-
-        // The other deck of the studio.
-        let other_index = match index {
-            0 => 1,
-            1 => 0,
-            _ => return,
-        };
-
-        let Some(other) = self.deck_at(other_index) else {
-            return;
-        };
-
-        let this_bpm = deck.bpm;
-        let other_bpm = other.bpm;
-        let other_tempo = other.tempo_ratio;
-
-        if this_bpm <= 0.0 || other_bpm <= 0.0 {
-            self.notice = Some(format!(
-                "Deck {} cannot be synced: both decks need a known tempo.",
-                deck_label(index as u32)
-            ));
-            return;
-        }
-
-        let ratio = ((other_bpm * other_tempo) / this_bpm).clamp(TEMPO_MIN, TEMPO_MAX);
-        let deck_number = index as u32;
-
-        self.set_tempo(deck_number, ratio);
-
-        // The tempo alone leaves the two grids apart; the phase of the
-        // grids is what the DJ hears as the beat.
-        let aligned = beatgrid::sync_phase(self, index);
-
-        self.notice = Some(if aligned {
-            format!(
-                "Deck {} is synced to deck {} ({:.2}x) and aligned to the beatgrid.",
-                deck_label(deck_number),
-                deck_label(other_index as u32),
-                ratio
-            )
-        } else {
-            format!(
-                "Deck {} is synced to deck {} ({:.2}x).",
-                deck_label(deck_number),
-                deck_label(other_index as u32),
-                ratio
-            )
-        });
     }
 
     /// Put the playback speed of a deck back to 1.00x.

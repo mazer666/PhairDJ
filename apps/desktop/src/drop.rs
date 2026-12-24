@@ -61,11 +61,16 @@ pub fn title_of(path: &Path) -> String {
         .unwrap_or_else(|| "Dropped track".to_string())
 }
 
-/// The message of a dropped file.
+/// The message of an event of the window.
 ///
 /// The function is the listener of the window events: it picks the
-/// dropped file out of the events and leaves every other event alone.
-pub fn file_dropped_message(
+/// files the user drags over the window and the files the user drops
+/// onto it out of the events and leaves every other event alone.
+///
+/// The hovered files are reported as well: the studio shows on which
+/// deck the file would land, so the DJ sees the target before the file
+/// is let go of.
+pub fn window_event_message(
     event: iced::Event,
     _status: iced::event::Status,
     _window: iced::window::Id,
@@ -73,6 +78,12 @@ pub fn file_dropped_message(
     match event {
         iced::Event::Window(iced::window::Event::FileDropped(path)) => {
             Some(Message::FileDropped(path))
+        }
+        iced::Event::Window(iced::window::Event::FileHovered(path)) => {
+            Some(Message::FileHovered(path))
+        }
+        iced::Event::Window(iced::window::Event::FilesHoveredLeft) => {
+            Some(Message::FilesHoveredLeft)
         }
         _ => None,
     }

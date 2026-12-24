@@ -16,7 +16,7 @@
 //! effect rack and the mixer strip live in their own files, so that
 //! every file of the studio stays readable.
 
-use iced::widget::{button, canvas, column, container, horizontal_space, row, slider, text};
+use iced::widget::{button, canvas, column, container, horizontal_space, row, slider, text, Space};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
@@ -49,7 +49,12 @@ const METER_HEIGHT: f32 = 12.0;
 pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
     let accent = deck_accent(index);
 
+    // A dragged file that would land on this deck marks the card: the
+    // DJ sees the target before the file is let go of.
+    let drop_target = state.drop_hover_deck == Some(index as usize);
+
     let body = column![
+        drop_target_banner(state, index),
         deck_header(state, index),
         row![
             platter_view(state, index),
@@ -74,11 +79,36 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
     .spacing(8)
     .width(Length::Fill);
 
-    container(body)
-        .padding(12)
-        .style(theme::deck_card_style(accent))
-        .width(Length::Fill)
-        .into()
+    let card = container(body).padding(12).width(Length::Fill);
+
+    if drop_target {
+        card.style(theme::deck_drop_target_style(accent)).into()
+    } else {
+        card.style(theme::deck_card_style(accent)).into()
+    }
+}
+
+/// The banner that marks a deck as the target of a dropped file.
+///
+/// The banner only shows while a file the studio can load hovers over
+/// the window; every other deck stays quiet.
+fn drop_target_banner(state: &AppState, index: u32) -> Element<'_, Message> {
+    if state.drop_hover_deck != Some(index as usize) {
+        // No banner and no gap: the deck keeps its place in the studio.
+        return Space::with_height(0.0).into();
+    }
+
+    let accent = deck_accent(index);
+
+    container(
+        text(format!("DROP FILE ON DECK {}", index + 1))
+            .size(11)
+            .color(TOKENS.background),
+    )
+    .padding(6)
+    .style(theme::drop_target_banner_style(accent))
+    .width(Length::Fill)
+    .into()
 }
 
 /// The colour of a deck.
@@ -202,10 +232,17 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
         .style(theme::secondary_button_style())
         .width(Length::Fixed(30.0));
 
-    let sync = button(text("SYNC").size(10).color(accent))
-        .on_press(Message::Dj(DjMessage::SyncDeck(index as usize)))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(56.0));
+    // The sync of the deck: the button latches while the deck follows
+    // the other deck, so the DJ sees at a glance that the two decks
+    // are locked (DECK-005).
+    let sync = button(text("SYNC").size(10).color(if deck.sync_locked {
+        TOKENS.background
+    } else {
+        accent
+    }))
+    .on_press(Message::Dj(DjMessage::SyncDeck(index as usize)))
+    .style(theme::toggle_button_style(deck.sync_locked, accent))
+    .width(Length::Fixed(56.0));
 
     // The key lock (master tempo): with the lock engaged the tempo
     // fader changes the tempo of the track without changing its musical

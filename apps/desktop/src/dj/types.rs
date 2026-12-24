@@ -324,6 +324,15 @@ pub struct DeckState {
     /// released when a new track is loaded onto the deck, because the
     /// key of the new track is not the key of the old one.
     pub key_lock: bool,
+    /// True while the deck is locked to the other deck (DECK-005).
+    ///
+    /// A locked deck follows the tempo of the other deck: every change
+    /// of the tempo of the other deck is answered with a new tempo of
+    /// this deck, so the two decks stay in the same tempo.  The lock is
+    /// released when the user takes the tempo of the deck over: a moved
+    /// tempo fader, a reset tempo and a new track on the deck all
+    /// release it.
+    pub sync_locked: bool,
 }
 
 impl DeckState {
@@ -376,6 +385,7 @@ impl DeckState {
             reverb_decay: DEFAULT_REVERB_DECAY,
             fx_expanded: false,
             key_lock: false,
+            sync_locked: false,
         }
     }
 

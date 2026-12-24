@@ -198,6 +198,8 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // The MIDI hub starts its worker thread; a machine without a
         // MIDI subsystem simply has no device in its list.
         midi: crate::midi::MidiHub::new(),
+        // Nothing is dragged over the window when it opens.
+        drop_hover_deck: None,
     };
 
     // The studio reads and writes the beatgrids of the library.

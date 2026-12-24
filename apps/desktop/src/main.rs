@@ -98,9 +98,11 @@ fn main() -> iced::Result {
                 // thread pushes them into it and the window picks them
                 // up as a message.
                 midi::subscription(),
-                // The files the user drops onto the window.  A dropped
-                // audio file goes onto a deck of the studio.
-                iced::event::listen_with(drop::file_dropped_message),
+                // The files the user drags over the window and the
+                // files the user drops onto it.  A dropped audio file
+                // goes onto a deck of the studio; a dragged file shows
+                // the deck it would land on.
+                iced::event::listen_with(drop::window_event_message),
             ])
         })
         // The dark studio look: the theme is built from the token set of

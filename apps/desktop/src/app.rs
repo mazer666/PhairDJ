@@ -26,13 +26,14 @@ use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, ScanOptions, ScanReport, Track};
 
 use crate::analysis::AnalysisOutcome;
-use crate::dj::{DjMessage, DjState, DECK_A, DECK_B};
+use crate::dj::{DjMessage, DjState};
 use crate::midi::{MidiCommand, MidiHub, MidiUpdate};
 use crate::model::{self, SortKey};
 
 mod analysis;
 mod boot;
 mod drop;
+mod hotkeys;
 mod io;
 mod midi;
 mod paths;
@@ -42,6 +43,9 @@ pub use analysis::PendingAnalysis;
 pub use boot::{bootstrap, fallback_state};
 #[cfg(test)]
 pub use boot::{bootstrap_with, BootstrapPaths};
+#[cfg(test)]
+pub use hotkeys::hotkey_for;
+pub use hotkeys::{hotkey_from_key, hotkey_message, Hotkey};
 pub use io::{load_tracks, save_settings, scan_music_folder};
 pub use paths::locate_config_file;
 pub use report::{diagnostic_report, write_diagnostic_dump};
@@ -84,55 +88,6 @@ impl Panel {
 // ---------------------------------------------------------------------------
 // Messages
 // ---------------------------------------------------------------------------
-
-/// A key of the studio.
-///
-/// The shortcuts are the keys a DJ uses during a set: they work in the
-/// dark and they never interfere with typing in the search field,
-/// because none of them is a character key.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Hotkey {
-    /// The transport of deck A was pressed.
-    TogglePlayDeckA,
-    /// The transport of deck B was pressed.
-    TogglePlayDeckB,
-    /// Deck A jumped to its cue point.
-    JumpToCueDeckA,
-    /// Deck B jumped to its cue point.
-    JumpToCueDeckB,
-    /// The panic mute was engaged or released.
-    TogglePanicMute,
-}
-
-/// The action a key stands for.
-///
-/// The mapping is a pure function so that the tests can prove which
-/// key does what.  Only the keys that carry no text are mapped: a
-/// character key belongs to the search field and is never a shortcut,
-/// which keeps typing in the search field free of side effects.
-pub fn hotkey_for(key: iced::keyboard::Key) -> Option<Hotkey> {
-    use iced::keyboard::key::Named;
-
-    match key {
-        iced::keyboard::Key::Named(Named::F1) => Some(Hotkey::TogglePlayDeckA),
-        iced::keyboard::Key::Named(Named::F2) => Some(Hotkey::TogglePlayDeckB),
-        iced::keyboard::Key::Named(Named::F5) => Some(Hotkey::JumpToCueDeckA),
-        iced::keyboard::Key::Named(Named::F6) => Some(Hotkey::JumpToCueDeckB),
-        iced::keyboard::Key::Named(Named::Escape) => Some(Hotkey::TogglePanicMute),
-        _ => None,
-    }
-}
-
-/// The message of a key press.
-///
-/// The function has the shape the keyboard subscription of `iced`
-/// expects: a plain function from the key to the message.
-pub fn hotkey_from_key(
-    key: iced::keyboard::Key,
-    _modifiers: iced::keyboard::Modifiers,
-) -> Option<Message> {
-    hotkey_for(key).map(Message::Hotkey)
-}
 
 /// Everything the panels can tell the application.
 #[derive(Debug, Clone)]
@@ -207,6 +162,14 @@ pub enum Message {
     /// The path is the file the user dropped onto the window; the studio
     /// decides whether the file can be loaded and which deck takes it.
     FileDropped(PathBuf),
+    /// A file hovers over the window.
+    ///
+    /// The path is the file that is dragged over the window.  The studio
+    /// answers with the deck that would take the file, so the interface
+    /// can show where the file lands.
+    FileHovered(PathBuf),
+    /// The dragged files left the window.
+    FilesHoveredLeft,
 }
 
 // ---------------------------------------------------------------------------
@@ -287,6 +250,13 @@ pub struct AppState {
     pub analysing: bool,
     /// The MIDI hub: the devices, the bindings and the takeover.
     pub midi: MidiHub,
+    /// The deck a dragged file would land on.
+    ///
+    /// The value is the place of the deck in the studio: 0 = deck A,
+    /// 1 is deck B.  It is set while a file the studio can load hovers
+    /// over the window and cleared as soon as the file leaves the window
+    /// or is dropped.
+    pub drop_hover_deck: Option<usize>,
 }
 
 impl AppState {
@@ -531,13 +501,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::Hotkey(hotkey) => {
             // A shortcut is only a shortcut of the studio; the window
             // forwards it and forgets about it.
-            let message = match hotkey {
-                Hotkey::TogglePlayDeckA => DjMessage::TogglePlay { deck: DECK_A },
-                Hotkey::TogglePlayDeckB => DjMessage::TogglePlay { deck: DECK_B },
-                Hotkey::JumpToCueDeckA => DjMessage::JumpToCue { deck: DECK_A },
-                Hotkey::JumpToCueDeckB => DjMessage::JumpToCue { deck: DECK_B },
-                Hotkey::TogglePanicMute => DjMessage::TogglePanicMute,
-            };
+            let message = hotkey_message(hotkey);
 
             crate::dj::update(&mut state.dj, message).map(Message::Dj)
         }
@@ -557,6 +521,8 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         }
         Message::MidiUpdate(update) => midi::handle_update(state, update),
         Message::FileDropped(path) => drop::handle_drop(state, path),
+        Message::FileHovered(path) => drop::handle_file_hovered(state, path),
+        Message::FilesHoveredLeft => drop::handle_files_hovered_left(state),
     }
 }
 

@@ -456,35 +456,6 @@ fn the_sync_uses_the_speed_the_other_deck_is_played_at() {
 }
 
 #[test]
-fn the_sync_stays_inside_the_range_the_engine_accepts() {
-    let mut state = headless();
-
-    {
-        let deck = state.deck_mut(DECK_A).unwrap();
-        deck.bpm = 100.0;
-    }
-    {
-        let deck = state.deck_mut(DECK_B).unwrap();
-        deck.bpm = 300.0;
-    }
-
-    let _ = update(&mut state, DjMessage::SyncDeck(DECK_A as usize));
-    assert_eq!(state.deck(DECK_A).tempo_ratio, TEMPO_MAX);
-
-    {
-        let deck = state.deck_mut(DECK_A).unwrap();
-        deck.bpm = 300.0;
-    }
-    {
-        let deck = state.deck_mut(DECK_B).unwrap();
-        deck.bpm = 100.0;
-    }
-
-    let _ = update(&mut state, DjMessage::SyncDeck(DECK_A as usize));
-    assert_eq!(state.deck(DECK_A).tempo_ratio, TEMPO_MIN);
-}
-
-#[test]
 fn a_deck_without_a_known_tempo_cannot_be_synced() {
     let mut state = headless();
 
