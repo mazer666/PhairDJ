@@ -30,6 +30,9 @@ pub enum LibraryError {
     #[error("track not found: {0}")]
     NotFound(TrackId),
 
+    #[error("invalid beatgrid: {detail}")]
+    InvalidBeatgrid { detail: String },
+
     #[error(transparent)]
     Schema(#[from] SchemaError),
 }

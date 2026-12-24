@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! panels/studio.rs — the DJ studio panel.
+//!
+//! The panel shows the performance surface: deck A, the mixer and deck
+//! B, and under them the library, so that a track can be searched and
+//! loaded straight onto a deck.
+//!
+//! Every control sends a message of the `dj` module; the panel itself
+//! never talks to the engine and never holds state.
+//!
+//! The colours and the widget styles come from the token set of the
+//! `theme` module.
+
+use iced::widget::{button, canvas, column, container, horizontal_space, row, slider, text};
+use iced::{Alignment, Element, Length};
+
+use crate::app::{AppState, Message};
+use crate::dj::{DjMessage, DECK_A, DECK_B};
+use crate::phase_waveform::{PhaseDeck, PhaseWaveformProgram, PHASE_WINDOW_SECONDS};
+use crate::theme::{self, TOKENS};
+use crate::waveform::MeterProgram;
+
+mod deck;
+mod quick_library;
+
+use deck::deck_view;
+use quick_library::quick_library;
+
+/// The height of the level meters.
+const METER_HEIGHT: f32 = 12.0;
+
+/// The height of the zoomed waveform strip.
+///
+/// The strip is compact: it shows a few seconds of both decks at once,
+/// so it does not take the room the decks need.
+const PHASE_STRIP_HEIGHT: f32 = 96.0;
+
+/// The studio panel.
+pub fn view(state: &AppState) -> Element<'_, Message> {
+    let decks = row![
+        deck_view(state, DECK_A),
+        mixer_view(state),
+        deck_view(state, DECK_B),
+    ]
+    .spacing(12)
+    .align_y(Alignment::Start);
+
+    column![
+        phase_strip_view(state),
+        engine_notice(state),
+        decks,
+        quick_library(state)
+    ]
+    .spacing(12)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The zoomed waveform strip of the two decks.
+///
+/// The upper half carries deck A, the lower half deck B.  Both halves
+/// are drawn around their own playhead, so the playhead of a deck
+/// always stands in the middle of the strip and the beats of the two
+/// tracks can be compared across the centre line.
+fn phase_strip_view(state: &AppState) -> Element<'_, Message> {
+    let program = PhaseWaveformProgram {
+        deck_a: phase_deck(state, DECK_A),
+        deck_b: phase_deck(state, DECK_B),
+        sample_rate: state.dj.sample_rate(),
+        window_seconds: PHASE_WINDOW_SECONDS,
+    };
+
+    container(
+        canvas(program)
+            .width(Length::Fill)
+            .height(Length::Fixed(PHASE_STRIP_HEIGHT)),
+    )
+    .padding(2)
+    .style(theme::meter_style())
+    .width(Length::Fill)
+    .into()
+}
+
+/// One deck of the phase strip.
+fn phase_deck(state: &AppState, index: u32) -> PhaseDeck {
+    let deck = state.dj.deck(index);
+
+    // The beatgrid of the file may use another sample rate than the
+    // engine; the ticks are placed in seconds, so both fit together.
+    let beatgrid_sample_rate = if deck.sample_rate > 0 {
+        deck.sample_rate
+    } else {
+        state.dj.sample_rate()
+    };
+
+    PhaseDeck {
+        peaks: deck.peaks.clone(),
+        position_frames: deck.position_frames,
+        total_frames: deck.total_frames,
+        bpm: deck.bpm,
+        first_beat_frame: deck.first_beat_frame,
+        beatgrid_sample_rate,
+        color: if index == DECK_A {
+            TOKENS.deck_a
+        } else {
+            TOKENS.deck_b
+        },
+    }
+}
+
+/// The notice that tells whether the engine runs.
+fn engine_notice(state: &AppState) -> Element<'_, Message> {
+    let studio = &state.dj;
+
+    let underruns = studio.underruns();
+    let (text_value, badge) = match studio.status() {
+        crate::dj::EngineStatus::Ready if underruns > 0 => (
+            format!("The audio engine is running ({underruns} underrun(s))."),
+            theme::StatusBadge::Warning,
+        ),
+        crate::dj::EngineStatus::Ready => (
+            "The audio engine is running.".to_string(),
+            theme::StatusBadge::Success,
+        ),
+        crate::dj::EngineStatus::Unavailable(reason) => {
+            (reason.clone(), theme::StatusBadge::Danger)
+        }
+    };
+
+    let notice = container(text(text_value).size(11).color(badge.color()))
+        .padding(6)
+        .style(theme::badge_style(badge))
+        .width(Length::Fill);
+
+    let _ = studio.is_ready();
+
+    // The status message of the last action.  It is not an error: it
+    // tells the user what the studio did or why it could not do it.
+    let status = match studio.last_notice() {
+        Some(message) => container(text(message).size(11).color(TOKENS.info))
+            .padding(6)
+            .width(Length::Fill),
+        None => container(text("").size(11)).width(Length::Fill),
+    };
+
+    let error = match studio.last_error() {
+        Some(error) => container(text(error).size(11).color(TOKENS.danger))
+            .padding(6)
+            .width(Length::Fill),
+        None => container(text("").size(11)).width(Length::Fill),
+    };
+
+    row![notice, status, error].spacing(8).into()
+}
+
+// ---------------------------------------------------------------------------
+// Mixer
+// ---------------------------------------------------------------------------
+
+/// The mixer in the middle of the studio.
+fn mixer_view(state: &AppState) -> Element<'_, Message> {
+    let body = column![
+        container(text("MIXER").size(12).color(TOKENS.accent))
+            .padding(4)
+            .style(theme::deck_chip_style(TOKENS.accent)),
+        master_meter(state),
+        crossfader_row(state),
+        master_gain_row(state),
+        panic_button(state),
+    ]
+    .spacing(10)
+    .width(Length::Fixed(210.0));
+
+    container(body)
+        .padding(12)
+        .style(theme::deck_card_style(TOKENS.accent))
+        .into()
+}
+
+/// The level meter of the master output.
+fn master_meter(state: &AppState) -> Element<'_, Message> {
+    let mixer = state.dj.mixer();
+
+    container(
+        canvas(MeterProgram {
+            levels: mixer.master_levels,
+            color: TOKENS.accent,
+            master: true,
+        })
+        .width(Length::Fill)
+        .height(Length::Fixed(METER_HEIGHT)),
+    )
+    .padding(1)
+    .style(theme::meter_style())
+    .width(Length::Fill)
+    .into()
+}
+
+/// The crossfader of the mixer and the button that centres it.
+fn crossfader_row(state: &AppState) -> Element<'_, Message> {
+    let mixer = state.dj.mixer();
+
+    let crossfader = slider(0.0..=1.0, mixer.crossfader, move |value| {
+        Message::Dj(DjMessage::SetCrossfader { value })
+    })
+    .step(0.01_f32)
+    .style(theme::slider_style(TOKENS.accent))
+    .width(Length::Fill);
+
+    let centre = button(text("CENTRE").size(9).color(TOKENS.text_muted))
+        .on_press(Message::Dj(DjMessage::ResetCrossfader))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(62.0));
+
+    column![
+        row![
+            text("A").size(10).color(TOKENS.deck_a),
+            horizontal_space(),
+            text("CROSSFADER").size(10).color(TOKENS.text_muted),
+            horizontal_space(),
+            text("B").size(10).color(TOKENS.deck_b),
+        ]
+        .spacing(6),
+        crossfader,
+        centre,
+    ]
+    .spacing(4)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The master gain of the mixer.
+fn master_gain_row(state: &AppState) -> Element<'_, Message> {
+    let mixer = state.dj.mixer();
+
+    let gain = slider(0.0..=1.0, mixer.master_gain, move |value| {
+        Message::Dj(DjMessage::SetMasterGain { value })
+    })
+    .step(0.01_f32)
+    .style(theme::slider_style(TOKENS.accent))
+    .width(Length::Fill);
+
+    column![
+        row![
+            text("MASTER").size(10).color(TOKENS.text_muted),
+            horizontal_space(),
+            text(format!("{:.0} %", mixer.master_gain * 100.0))
+                .size(10)
+                .color(TOKENS.text_muted),
+        ]
+        .spacing(6),
+        gain,
+    ]
+    .spacing(4)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The panic mute button.
+fn panic_button(state: &AppState) -> Element<'_, Message> {
+    let mixer = state.dj.mixer();
+
+    button(
+        text(if mixer.panic_mute {
+            "PANIC MUTE ON"
+        } else {
+            "PANIC MUTE"
+        })
+        .size(12)
+        .color(if mixer.panic_mute {
+            TOKENS.background
+        } else {
+            TOKENS.danger
+        }),
+    )
+    .on_press(Message::Dj(DjMessage::TogglePanicMute))
+    .style(theme::panic_button_style(mixer.panic_mute))
+    .width(Length::Fill)
+    .into()
+}

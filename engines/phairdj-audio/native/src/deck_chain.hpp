@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+/**
+ * deck_chain.hpp — Per-deck processing chain.
+ *
+ * The chain sits behind the decoder and in front of the crossfader:
+ *
+ *     stems -> equaliser (low, mid, high) -> channel filter -> channel fader
+ *
+ * All setters are atomic stores and may be called from the control thread
+ * while the audio callback is running.  `process()` is called from the audio
+ * callback only and is realtime-safe: no allocation, no lock, no syscall.
+ *
+ * Every continuous parameter is ramped (MIXER-006).  The ramp is a one-pole
+ * filter, so the value approaches the target exponentially and never
+ * overshoots it.
+ */
+
+#pragma once
+
+#include "dsp.hpp"
+
+#include <atomic>
+#include <cstdint>
+
+namespace phairdj {
+
+/** Index of the three equaliser bands. */
+enum EqBandIndex : int {
+    EQ_BAND_LOW = 0,
+    EQ_BAND_MID = 1,
+    EQ_BAND_HIGH = 2,
+    EQ_BAND_COUNT = 3
+};
+
+class DeckChain {
+public:
+    DeckChain();
+
+    /**
+     * Prepare the chain for a stream.
+     *
+     * @param sample_rate   Output sample rate in Hz.
+     * @param smoothing_ms  Ramp time of every continuous parameter.
+     *
+     * The biquad coefficients are not touched here: they are recalculated by
+     * the audio callback at a low control rate, so the control thread may
+     * call this method while the callback is running.
+     */
+    void configure(double sample_rate, double smoothing_ms) noexcept;
+
+    /**
+     * Change the ramp time of every continuous parameter.
+     *
+     * Realtime-safe: only the smoothing coefficient is written.
+     */
+    void set_smoothing_ms(double smoothing_ms) noexcept;
+
+    // ------------------------------------------------------------------
+    // Control API  (control thread; realtime-safe)
+    // ------------------------------------------------------------------
+
+    /** Set the linear gain of one equaliser band.  1.0 is unity. */
+    void set_eq_gain(int band, float linear_gain) noexcept;
+
+    /** Kill (mute) one equaliser band. */
+    void set_eq_kill(int band, bool killed) noexcept;
+
+    /**
+     * Set the channel filter.
+     *
+     * Negative values sweep the low-pass down, positive values sweep the
+     * high-pass up, 0 bypasses the filter.
+     */
+    void set_filter_amount(float amount) noexcept;
+
+    /** Set the resonance (Q) of the filter sections. */
+    void set_filter_resonance(double q) noexcept;
+
+    /** Set the channel fader gain. */
+    void set_fader_gain(float gain) noexcept;
+
+    // ------------------------------------------------------------------
+    // Queries  (control thread)
+    // ------------------------------------------------------------------
+
+    /** Effective linear gain of a band (0 while the band is killed). */
+    float eq_gain(int band) const noexcept;
+
+    /** True while the band is killed. */
+    bool eq_kill(int band) const noexcept;
+
+    /** Current filter amount (-1 … +1). */
+    float filter_amount() const noexcept;
+
+    /** Effective cutoff of the active filter section in Hz (0 = bypass). */
+    float filter_cutoff() const noexcept;
+
+    /** Current resonance of the filter sections. */
+    double filter_resonance() const noexcept;
+
+    /** Current channel fader gain. */
+    float fader_gain() const noexcept;
+
+    // ------------------------------------------------------------------
+    // Audio callback API
+    // ------------------------------------------------------------------
+
+    /**
+     * Process `frames` interleaved stereo frames in place.
+     *
+     * Realtime-safe: no allocation, no locks, no I/O.
+     */
+    void process(float* interleaved, uint32_t frames) noexcept;
+
+    /** Peak level of the left channel since the last reset. */
+    float peak_left() const noexcept;
+
+    /** Peak level of the right channel since the last reset. */
+    float peak_right() const noexcept;
+
+    /** Clear both meters. */
+    void reset_meters() noexcept;
+
+private:
+    /** Update the biquad coefficients from the smoothed parameters. */
+    void update_coefficients() noexcept;
+
+    /** Cutoff of the low-pass section for a sweep position of 0 … 1. */
+    static double lowpass_cutoff(double sweep) noexcept;
+
+    /** Cutoff of the high-pass section for a sweep position of 0 … 1. */
+    static double highpass_cutoff(double sweep) noexcept;
+
+    // --- targets, written by the control thread ------------------------
+    std::atomic<float>  eq_gain_[EQ_BAND_COUNT];
+    std::atomic<bool>   eq_kill_[EQ_BAND_COUNT];
+    std::atomic<float>  filter_amount_;
+    std::atomic<double> filter_q_;
+    std::atomic<float>  fader_gain_;
+
+    // --- realtime state, only touched by the audio callback ------------
+    // The sample rate and the smoothing coefficient are written by the
+    // control thread and read by the audio callback, so they are atomic.
+    std::atomic<double> sample_rate_{44100.0};
+    std::atomic<float>  smoothing_coef_{0.002f};
+    float  smoothed_eq_[EQ_BAND_COUNT]{1.0f, 1.0f, 1.0f};
+    float  smoothed_filter_{0.0f};
+    float  smoothed_fader_{1.0f};
+
+    // Every section keeps one filter state per channel.  A shared state
+    // would couple the channels: the right channel would be filtered with the
+    // state the left channel left behind, which changes the measured gain of
+    // the equaliser and the attenuation of the channel filter.
+    Biquad eq_biquads_[EQ_BAND_COUNT][2];
+    Biquad lowpass_biquad_[2];
+    Biquad highpass_biquad_[2];
+
+    uint32_t coeff_counter_{1};
+    int      active_filter_{-1};  ///< -1 = bypass, 0 = low-pass, 1 = high-pass.
+
+    PeakMeter meter_left_;
+    PeakMeter meter_right_;
+    std::atomic<float> peak_left_{0.0f};
+    std::atomic<float> peak_right_{0.0f};
+};
+
+} // namespace phairdj

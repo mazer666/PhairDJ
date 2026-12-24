@@ -39,6 +39,17 @@ typedef enum {
    Engine configuration
 ------------------------------------------------------------------------- */
 
+/** Largest block phairdj_engine_render_block accepts, in frames. */
+#define PHAIRDJ_MAX_RENDER_FRAMES 4096
+
+/** Number of equaliser bands per deck (0 = low, 1 = mid, 2 = high). */
+#define PHAIRDJ_EQ_BAND_COUNT 3
+
+/** Number of cue slots per deck. */
+#define PHAIRDJ_CUE_SLOT_COUNT 8
+
+
+
 /** Configuration passed to phairdj_engine_create. */
 typedef struct {
     uint32_t sample_rate;  /**< Output sample rate in Hz (e.g. 44100). */
@@ -130,6 +141,175 @@ void phairdj_engine_set_stem_gain(PhairdjEngine* engine,
 void phairdj_engine_set_master_gain(PhairdjEngine* engine, float value);
 
 /* -------------------------------------------------------------------------
+   Equaliser, filter and smoothing
+------------------------------------------------------------------------- */
+
+/**
+ * Set the linear gain of one equaliser band of a deck.
+ *
+ * band: 0 = low, 1 = mid, 2 = high.  1.0 is unity, 0.0 mutes the band.
+ * The value is clamped to the range the equaliser accepts (+10 dB).
+ */
+PhairdjResult phairdj_engine_set_eq(PhairdjEngine* engine,
+                                     uint32_t   deck_index,
+                                     uint32_t   band,
+                                     float      linear_gain);
+
+/**
+ * Set the gain of one equaliser band in decibels.
+ *
+ * The range is -40 dB … +10 dB; values outside it are clamped to the
+ * nearest end position.
+ */
+PhairdjResult phairdj_engine_set_eq_db(PhairdjEngine* engine,
+                                        uint32_t   deck_index,
+                                        uint32_t   band,
+                                        float      db);
+
+/**
+ * Kill (mute) one equaliser band.  A killed band is fully attenuated;
+ * releasing the kill restores the previously set band gain.
+ */
+PhairdjResult phairdj_engine_set_eq_kill(PhairdjEngine* engine,
+                                          uint32_t   deck_index,
+                                          uint32_t   band,
+                                          int        kill);
+
+/**
+ * Set the channel filter of a deck.
+ *
+ * The value is bipolar: negative values sweep the low-pass down, positive
+ * values sweep the high-pass up, 0 bypasses the filter.
+ */
+PhairdjResult phairdj_engine_set_filter(PhairdjEngine* engine,
+                                         uint32_t   deck_index,
+                                         float      bipolar_value);
+
+/**
+ * Set the resonance (Q) of the filter sections of a deck (0.5 … 10).
+ */
+PhairdjResult phairdj_engine_set_filter_resonance(PhairdjEngine* engine,
+                                                   uint32_t   deck_index,
+                                                   float      q);
+
+/**
+ * Set the ramp time of every continuous parameter (fader, equaliser, filter,
+ * crossfader, master gain).
+ *
+ * The value is clamped to 0.1 ms … 100 ms; the default is 10 ms.
+ */
+PhairdjResult phairdj_engine_set_smoothing_ms(PhairdjEngine* engine, float ms);
+
+/* -------------------------------------------------------------------------
+   Panic mute
+------------------------------------------------------------------------- */
+
+/**
+ * Engage or release the panic mute.
+ *
+ * While engaged the master output is zeroed immediately; releasing it ramps
+ * the master gain back up, so neither transition produces a click.
+ */
+void phairdj_engine_set_panic_mute(PhairdjEngine* engine, int muted);
+
+/** Returns 1 while the panic mute is engaged, 0 otherwise. */
+int phairdj_engine_is_panic_muted(PhairdjEngine* engine);
+
+/* -------------------------------------------------------------------------
+   Level meters
+------------------------------------------------------------------------- */
+
+/**
+ * Read the peak level of one deck (after equaliser, filter and fader).
+ *
+ * The levels are the real engine values, not simulated ones.  Returns
+ * PhairdjResult_InvalidArg for a null pointer or an invalid deck index.
+ */
+PhairdjResult phairdj_engine_get_deck_levels(PhairdjEngine* engine,
+                                              uint32_t   deck_index,
+                                              float*     left,
+                                              float*     right);
+
+/**
+ * Read the peak level of the master output (after crossfader, master gain,
+ * limiter and panic mute).
+ */
+PhairdjResult phairdj_engine_get_master_levels(PhairdjEngine* engine,
+                                                float*     left,
+                                                float*     right);
+
+/* -------------------------------------------------------------------------
+   Cue points and loop
+------------------------------------------------------------------------- */
+
+/**
+ * Store a cue point in one of the eight slots of a deck.
+ *
+ * slot: 0 … 7.  Returns PhairdjResult_InvalidArg for an invalid deck index
+ * or slot.
+ */
+PhairdjResult phairdj_engine_set_cue(PhairdjEngine* engine,
+                                     uint32_t   deck_index,
+                                     uint32_t   slot,
+                                     uint64_t   frame);
+
+/** Remove the cue point stored in a slot. */
+PhairdjResult phairdj_engine_clear_cue(PhairdjEngine* engine,
+                                        uint32_t   deck_index,
+                                        uint32_t   slot);
+
+/**
+ * Jump to the cue point stored in a slot.
+ *
+ * Returns PhairdjResult_NotReady when the slot holds no cue point.
+ */
+PhairdjResult phairdj_engine_jump_to_cue(PhairdjEngine* engine,
+                                          uint32_t   deck_index,
+                                          uint32_t   slot);
+
+/**
+ * Set the loop region of a deck.
+ *
+ * The region is given in output frames.  Enabling a loop confines the
+ * playback to the region: the deck returns to the in-point when the
+ * out-point is reached.  A region whose end is not after its start is
+ * refused with PhairdjResult_InvalidArg.
+ */
+PhairdjResult phairdj_engine_set_loop(PhairdjEngine* engine,
+                                       uint32_t   deck_index,
+                                       uint64_t   start_frame,
+                                       uint64_t   end_frame,
+                                       int        enabled);
+
+/** Remove the loop region of a deck. */
+PhairdjResult phairdj_engine_clear_loop(PhairdjEngine* engine,
+                                         uint32_t   deck_index);
+
+/* -------------------------------------------------------------------------
+   Diagnostics and offline rendering
+------------------------------------------------------------------------- */
+
+/**
+ * Number of times a deck could not deliver the requested audio because its
+ * buffer ran dry while playing.  The value is the sum over both decks.
+ */
+uint64_t phairdj_engine_underrun_count(PhairdjEngine* engine);
+
+/**
+ * Render `num_frames` frames of the master output into `interleaved_out`
+ * (interleaved stereo float).
+ *
+ * The render uses the same chain as the realtime callback — equaliser,
+ * filter, fader, crossfader, master gain, limiter and panic mute — and
+ * consumes the deck buffers, so it reflects the real engine state.
+ *
+ * `num_frames` must not exceed PHAIRDJ_MAX_RENDER_FRAMES.
+ */
+PhairdjResult phairdj_engine_render_block(PhairdjEngine* engine,
+                                          float*     interleaved_out,
+                                          uint32_t   num_frames);
+
+/* -------------------------------------------------------------------------
    Status queries
 ------------------------------------------------------------------------- */
 
@@ -162,6 +342,42 @@ PhairdjResult phairdj_engine_analyse_bpm(PhairdjEngine*   engine,
  * Returns 0.0 if no analysis has been performed yet.
  */
 float phairdj_engine_get_bpm(PhairdjEngine* engine, uint32_t deck_index);
+
+/* -------------------------------------------------------------------------
+   Offline file analysis  (run on a background thread, not in the audio callback)
+------------------------------------------------------------------------- */
+
+/**
+ * Analyse an audio file offline: estimate its tempo and the position of its
+ * first beat.
+ *
+ * The file is decoded locally (never over the network) and the tempo is
+ * estimated with the same detector the decks use.  No engine instance is
+ * needed for the call.
+ *
+ *   file_path            — path of the file to analyse.
+ *   out_bpm              — estimated tempo in beats per minute.
+ *   out_first_beat_frame — frame of the first detected beat, counted in
+ *                          frames of `out_sample_rate`.
+ *   out_sample_rate      — sample rate the analysis ran at.  The file is
+ *                          analysed at its native sample rate, so the estimate
+ *                          does not depend on the sample rate of the engine.
+ *   out_total_frames     — total number of frames of the file.
+ *   out_reliable         — 1 when the tempo estimate is confident, 0 when it
+ *                          is a fallback value.
+ *
+ * All output pointers must be non-null.
+ * Returns PhairdjResult_InvalidArg for a null pointer and PhairdjResult_Io
+ * when the file cannot be opened or decoded.
+ *
+ * Blocking call — run it from a worker thread, never from the UI thread.
+ */
+PhairdjResult phairdj_engine_analyse_file(const char* file_path,
+                                           float*     out_bpm,
+                                           uint64_t*  out_first_beat_frame,
+                                           uint32_t*  out_sample_rate,
+                                           uint64_t*  out_total_frames,
+                                           int*       out_reliable);
 
 /* -------------------------------------------------------------------------
    Tempo control  (vinyl-style: changes speed and pitch together)

@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! app/boot.rs — the start-up of the desktop shell.
+//!
+//! The start-up reads the settings, opens the library and builds the
+//! state of the window.  It never fails the application: a broken
+//! settings file, a missing database or a missing music folder is
+//! reported as a warning and the window still opens.
+//!
+//! The code lives in its own file so that the application module stays
+//! small enough to be read in one go.
+
+use std::path::{Path, PathBuf};
+
+use phairdj_core::config::{self, Diagnostics, DirectoryPurpose, ResolvedDirectory, Settings};
+use phairdj_library::{Library, Query, Track};
+
+use super::{locate_config_file, AppState, Panel, TRACK_LIST_LIMIT};
+use crate::dj::DjState;
+use crate::model::SortKey;
+
+/// The paths the start-up needs.
+///
+/// The production start-up resolves them from the platform conventions
+/// (see [bootstrap]); the tests build them from a temporary directory, so
+/// no test ever touches a real user path.
+#[derive(Debug, Clone)]
+pub struct BootstrapPaths {
+    /// The user settings file.
+    pub settings_file: PathBuf,
+    /// The shipped defaults file, when it exists.
+    pub defaults_file: Option<PathBuf>,
+    /// The schema file, when it exists.
+    pub schema_file: Option<PathBuf>,
+    /// The library database.
+    pub library_db: PathBuf,
+    /// The cache root, used when the settings do not name one.
+    pub cache_root: PathBuf,
+}
+
+/// Start the application.
+///
+/// The settings are read, the library is opened and the tracks are
+/// loaded.  A broken settings file, a missing database or a missing
+/// music folder is reported as a warning: the application starts in any
+/// case.
+///
+/// The error type is the one of `phairdj-core`; the only error it can
+/// report is that the application directories cannot be determined.
+pub fn bootstrap() -> phairdj_core::Result<AppState> {
+    let diagnostics = config::diagnostics()?;
+    let settings_path = config::user_settings_path()?;
+
+    let paths = BootstrapPaths {
+        settings_file: settings_path,
+        defaults_file: locate_config_file("defaults.toml"),
+        schema_file: locate_config_file("schema.json"),
+        library_db: diagnostics.library_database_path.clone(),
+        cache_root: diagnostics.cache_root.clone(),
+    };
+
+    Ok(bootstrap_with(&paths))
+}
+
+/// Start the application with explicit paths.
+///
+/// This is the function the tests use; it never touches a real user
+/// directory.
+pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
+    let mut warnings: Vec<String> = Vec::new();
+
+    // --- settings -------------------------------------------------------
+    let settings =
+        match Settings::load_with_user_file(paths.defaults_file.as_deref(), &paths.settings_file) {
+            Ok(settings) => settings,
+            Err(error) => {
+                warnings.push(format!(
+                    "The settings could not be loaded ({error}). The built-in defaults are used."
+                ));
+                Settings::default()
+            }
+        };
+
+    // --- schema ---------------------------------------------------------
+    let mut schema_validated = false;
+    match paths.schema_file.as_ref() {
+        Some(schema) if schema.exists() => match settings.validate_against_schema(schema) {
+            Ok(()) => schema_validated = true,
+            Err(error) => warnings.push(format!("The settings do not match the schema ({error}).")),
+        },
+        Some(schema) => warnings.push(format!(
+            "The schema file {} was not found, the settings were not validated.",
+            schema.display()
+        )),
+        None => {
+            warnings.push("No schema file was found, the settings were not validated.".to_string())
+        }
+    }
+
+    // --- library --------------------------------------------------------
+    let database_present = paths.library_db.exists();
+    let mut tracks: Vec<Track> = Vec::new();
+    let mut track_count: i64 = 0;
+
+    match Library::open(&paths.library_db) {
+        Ok(library) => {
+            match library.count() {
+                Ok(count) => track_count = count,
+                Err(error) => {
+                    warnings.push(format!("The number of tracks could not be read ({error})."))
+                }
+            }
+            match library.search(&Query {
+                limit: Some(TRACK_LIST_LIMIT),
+                ..Query::default()
+            }) {
+                Ok(found) => tracks = found,
+                Err(error) => warnings.push(format!("The track list could not be read ({error}).")),
+            }
+        }
+        Err(error) => warnings.push(format!(
+            "The library database could not be opened ({error})."
+        )),
+    }
+
+    // --- paths ----------------------------------------------------------
+    let user_config_dir = paths
+        .settings_file
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+    let user_data_dir = paths
+        .library_db
+        .parent()
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| PathBuf::from("."));
+
+    let cache_root = match settings.library.cache_root.trim() {
+        "" => paths.cache_root.clone(),
+        configured => config::expand_home(configured).unwrap_or_else(|_| PathBuf::from(configured)),
+    };
+
+    let diagnostics = Diagnostics {
+        settings_path: paths.settings_file.clone(),
+        library_database_path: paths.library_db.clone(),
+        cache_root: cache_root.clone(),
+        user_config_dir: user_config_dir.clone(),
+        user_data_dir: user_data_dir.clone(),
+        directories: vec![
+            ResolvedDirectory::new(DirectoryPurpose::Settings, &user_config_dir),
+            ResolvedDirectory::new(DirectoryPurpose::Library, &user_data_dir),
+            ResolvedDirectory::new(DirectoryPurpose::Cache, &cache_root),
+        ],
+    };
+
+    let mut state = AppState {
+        music_root: PathBuf::new(),
+        music_root_input: settings.library.music_root.clone(),
+        music_root_present: false,
+        settings,
+        settings_path: paths.settings_file.clone(),
+        defaults_path: paths.defaults_file.clone(),
+        schema_path: paths.schema_file.clone(),
+        schema_validated,
+        diagnostics,
+        library_path: paths.library_db.clone(),
+        database_present,
+        cache_root,
+        tracks: Vec::new(),
+        visible_tracks: Vec::new(),
+        filter_text: String::new(),
+        sort_key: SortKey::Title,
+        track_count,
+        last_scan_at_ms: None,
+        last_scan_summary: None,
+        last_scan_failures: Vec::new(),
+        last_error: None,
+        warnings,
+        settings_notice: None,
+        panel: Panel::Studio,
+        busy: false,
+        dump_path: None,
+        hovered_track: None,
+        // The studio starts its own engine; a machine without an audio
+        // device gets a studio without sound, never a crash.
+        dj: DjState::new(),
+        analysis_queue: Vec::new(),
+        analysing: false,
+    };
+
+    // The studio reads and writes the beatgrids of the library.
+    state.dj.set_library_path(paths.library_db.clone());
+
+    state.resolve_music_root();
+    state.tracks = tracks;
+    state.recompute_visible();
+
+    if !state.music_root_present {
+        state.warnings.push(format!(
+            "The music folder {} does not exist yet.",
+            state.music_root.display()
+        ));
+    }
+
+    state
+}
+
+/// A state for the case where the platform directories are unknown.
+///
+/// The application still starts: the paths are relative to the working
+/// directory and the problem is reported in the panels.
+pub fn fallback_state(reason: &str) -> AppState {
+    let paths = BootstrapPaths {
+        settings_file: PathBuf::from("PhairDJ").join("settings.toml"),
+        defaults_file: locate_config_file("defaults.toml"),
+        schema_file: locate_config_file("schema.json"),
+        library_db: PathBuf::from("PhairDJ").join("library.db"),
+        cache_root: PathBuf::from("PhairDJ").join("cache"),
+    };
+
+    let mut state = bootstrap_with(&paths);
+    state.warnings.push(format!(
+        "The application directories could not be determined ({reason}). Relative paths are used."
+    ));
+    state
+}

@@ -112,6 +112,8 @@ a latency measurement on the reference machine
 
 - `apps/desktop/src/main.rs` — the iced application, its `Message` enum and
   its `view`
+- `apps/desktop/src/theme.rs` — the colour tokens and the widget styles of
+  the interface; no colour is named outside this module
 - `core/phairdj-core/src/types.rs` — shared value types that the interface
   uses (identifier types, normalised values)
 - `config/keymap.toml` — the keyboard and controller bindings

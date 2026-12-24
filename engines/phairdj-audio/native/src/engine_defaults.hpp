@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+/**
+ * engine_defaults.hpp — Named defaults of the native audio engine.
+ *
+ * Single source of truth for every tunable constant of the audio chain.
+ *
+ * The native engine has no configuration file of its own: the values below
+ * are the defaults the C++ layer starts with, and every one of them can be
+ * overridden at runtime through the C ABI setters (for example
+ * `phairdj_engine_set_smoothing_ms`).  The Rust facade reads the same
+ * defaults and never re-declares them, so there is exactly one copy of each
+ * constant in the repository.
+ */
+
+#pragma once
+
+#include <cstdint>
+
+namespace phairdj {
+namespace defaults {
+
+/** Ramp time of every continuous mixer parameter (MIXER-006). */
+constexpr double SMOOTHING_MS = 10.0;
+
+/** Accepted range of the ramp time, in milliseconds. */
+constexpr double SMOOTHING_MIN_MS = 0.1;
+constexpr double SMOOTHING_MAX_MS = 100.0;
+
+/** Centre frequency of the three equaliser bands (MIXER-001). */
+constexpr double EQ_LOW_HZ = 100.0;
+constexpr double EQ_MID_HZ = 1000.0;
+constexpr double EQ_HIGH_HZ = 10000.0;
+
+/** Q factor of the equaliser bands. */
+constexpr double EQ_SHELF_Q = 0.70710678118654752;  // Butterworth
+constexpr double EQ_MID_Q = 0.9;
+
+/** Gain range of the equaliser bands in dB (MIXER-001, AC 2). */
+constexpr double EQ_MIN_DB = -40.0;
+constexpr double EQ_MAX_DB = 10.0;
+
+/** Linear gain that corresponds to 0 dB. */
+constexpr float EQ_UNITY_GAIN = 1.0f;
+
+/** Highest linear gain the equaliser accepts (+10 dB). */
+constexpr float EQ_MAX_LINEAR_GAIN = 3.16227766f;  // 10^(10/20)
+
+/** Linear gain of a killed band: the band is fully attenuated. */
+constexpr float EQ_KILL_GAIN = 0.0f;
+
+/** Cutoff range of the channel filter in Hz (MIXER-002). */
+constexpr double FILTER_MIN_HZ = 50.0;
+constexpr double FILTER_MAX_HZ = 20000.0;
+
+/** Lower edge of the high-pass section: at it the high-pass is neutral. */
+constexpr double FILTER_HP_MIN_HZ = 20.0;
+
+/** Resonance (Q) of the filter sections. */
+constexpr double FILTER_DEFAULT_Q = 0.70710678118654752;  // Butterworth
+constexpr double FILTER_MIN_Q = 0.5;
+constexpr double FILTER_MAX_Q = 10.0;
+
+/** Peak meter decay in dB per second (AC-M2-09). */
+constexpr double METER_DECAY_DB_PER_SEC = 20.0;
+
+/** Frames between two updates of the biquad coefficients. */
+constexpr uint32_t COEFF_UPDATE_FRAMES = 8;
+
+/** Number of cue slots per deck (DECK-003, AC 1). */
+constexpr int CUE_SLOT_COUNT = 8;
+
+/** Highest accepted channel-fader value (unity plus 50 % headroom). */
+constexpr float FADER_MAX_GAIN = 1.5f;
+
+/** Highest accepted master gain. */
+constexpr float MASTER_MAX_GAIN = 1.5f;
+
+/** Ceiling of the master limiter (-0.3 dBFS). */
+constexpr float LIMITER_CEILING = 0.966f;
+
+/**
+ * Largest block the mixer and the offline renderer process at once.
+ *
+ * The mixer keeps its per-deck scratch buffers in the object, so the block
+ * size is fixed and no allocation ever happens in the audio callback.
+ */
+constexpr uint32_t MAX_BLOCK_FRAMES = 4096;
+
+} // namespace defaults
+} // namespace phairdj

@@ -10,6 +10,9 @@
  * Output is always resampled to the engine's target sample rate using a
  * simple linear interpolation.  A higher-quality SRC (libsamplerate) can
  * replace this in a later phase without changing the Decoder interface.
+ *
+ * The offline analysis opens the file with a target rate of 0; the decoder
+ * then keeps the native sample rate of the file and does not resample.
  */
 
 #include "decoder.hpp"
@@ -101,25 +104,28 @@ public:
                    uint32_t target_rate)
         : sf_(sf)
         , info_in_(info_in)
-        , target_rate_(target_rate)
+        // A target rate of 0 means: keep the native rate of the file.
+        , target_rate_(target_rate == 0 ? static_cast<uint32_t>(info_in.samplerate)
+                                        : target_rate)
         , position_(0)
     {
         // Build the AudioInfo struct (output frame count may differ from
         // source when sample rates differ).
-        const double ratio = static_cast<double>(target_rate) /
+        const double ratio = static_cast<double>(target_rate_) /
                              static_cast<double>(info_in.samplerate);
-        info_.sample_rate   = target_rate;
-        info_.channels      = 2;   // always stereo output
-        info_.total_frames  = static_cast<uint64_t>(
+        info_.sample_rate       = target_rate_;
+        info_.source_sample_rate = static_cast<uint32_t>(info_in.samplerate);
+        info_.channels          = 2;   // always stereo output
+        info_.total_frames      = static_cast<uint64_t>(
             static_cast<double>(info_in.frames) * ratio);
-        info_.duration_secs = static_cast<double>(info_in.frames) /
-                              static_cast<double>(info_in.samplerate);
+        info_.duration_secs     = static_cast<double>(info_in.frames) /
+                                  static_cast<double>(info_in.samplerate);
 
         // Only create the resampler if rates differ.
-        if (info_in.samplerate != static_cast<int>(target_rate)) {
+        if (info_in.samplerate != static_cast<int>(target_rate_)) {
             resampler_ = std::make_unique<LinearResampler>(
                 static_cast<uint32_t>(info_in.samplerate),
-                target_rate,
+                target_rate_,
                 info_in.channels);
         }
 

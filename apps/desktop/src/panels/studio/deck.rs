@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! panels/studio/deck.rs — one deck of the studio.
+//!
+//! The deck carries the track, the transport, the tempo, the waveform,
+//! the hot cue pads, the auto loop, the mixer strip, the filter and the
+//! fader.  Every control sends a message of the `dj` module; the view
+//! never holds state and never talks to the engine.
+//!
+//! The colours and the widget styles come from the token set of the
+//! `theme` module.
+//!
+//! The deck is split into parts: the hot cue pads, the auto loop and
+//! the mixer strip live in their own files, so that every file of the
+//! studio stays readable.
+
+use iced::widget::{button, canvas, column, container, horizontal_space, row, slider, text};
+use iced::{Alignment, Element, Length};
+
+use crate::app::{AppState, Message};
+use crate::dj::{DjMessage, DECK_A};
+use crate::platter::platter_view;
+use crate::theme::{self, TOKENS};
+use crate::waveform::{MeterProgram, WaveformProgram};
+
+mod hot_cues;
+mod loops;
+mod mixer;
+
+use hot_cues::hot_cue_row;
+use loops::loop_size_row;
+use mixer::mixer_controls;
+
+/// The height of the waveform of a deck.
+const WAVEFORM_HEIGHT: f32 = 116.0;
+
+/// The height of the level meters.
+const METER_HEIGHT: f32 = 12.0;
+
+/// One deck of the studio.
+pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
+    let accent = deck_accent(index);
+
+    let body = column![
+        deck_header(state, index),
+        row![
+            platter_view(state, index),
+            column![track_line(state, index), transport_row(index),]
+                .spacing(8)
+                .width(Length::Fill),
+        ]
+        .spacing(10)
+        .align_y(Alignment::Start)
+        .width(Length::Fill),
+        hot_cue_row(state, index),
+        loop_size_row(state, index),
+        tempo_row(state, index),
+        reset_row(index),
+        waveform_view(state, index),
+        mixer_controls(state, index),
+        filter_row(state, index),
+        fader_row(state, index),
+    ]
+    .spacing(8)
+    .width(Length::Fill);
+
+    container(body)
+        .padding(12)
+        .style(theme::deck_card_style(accent))
+        .width(Length::Fill)
+        .into()
+}
+
+/// The colour of a deck.
+pub(super) fn deck_accent(index: u32) -> iced::Color {
+    if index == DECK_A {
+        TOKENS.deck_a
+    } else {
+        TOKENS.deck_b
+    }
+}
+
+/// The head of a deck: the name of the deck and the transport button.
+fn deck_header(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
+    let transport = button(
+        text(if deck.playing { "PAUSE" } else { "PLAY" })
+            .size(12)
+            .color(if deck.playing {
+                TOKENS.background
+            } else {
+                accent
+            }),
+    )
+    .on_press(Message::Dj(DjMessage::TogglePlay { deck: index }))
+    .style(theme::toggle_button_style(deck.playing, accent))
+    .width(Length::Fixed(84.0));
+
+    row![
+        container(text(deck.label()).size(12).color(accent))
+            .padding(4)
+            .style(theme::deck_chip_style(accent)),
+        horizontal_space(),
+        transport,
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// The title and the artist of the track on a deck.
+fn track_line(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+
+    let title = if deck.is_loaded() {
+        deck.title.clone()
+    } else {
+        "No track loaded".to_string()
+    };
+
+    column![
+        text(title).size(14).color(TOKENS.text_bright),
+        text(deck.artist.clone()).size(11).color(TOKENS.text_muted),
+    ]
+    .spacing(2)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The row with the cue buttons of the transport.
+fn transport_row(index: u32) -> Element<'static, Message> {
+    let cue_set = button(text("CUE SET").size(10))
+        .on_press(Message::Dj(DjMessage::SetCue { deck: index }))
+        .style(theme::secondary_button_style())
+        .width(Length::Fill);
+
+    let cue_jump = button(text("CUE JUMP").size(10))
+        .on_press(Message::Dj(DjMessage::JumpToCue { deck: index }))
+        .style(theme::secondary_button_style())
+        .width(Length::Fill);
+
+    row![cue_set, cue_jump]
+        .spacing(6)
+        .width(Length::Fill)
+        .into()
+}
+
+/// The row with the tempo of the deck, the sync button and the nudges.
+fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
+    let bpm = if deck.bpm > 0.0 {
+        format!("{:.1} BPM", deck.bpm)
+    } else {
+        "BPM unknown".to_string()
+    };
+
+    let percentage = format!("{:.1} %", deck.tempo_ratio * 100.0);
+
+    let halve = button(text("½×").size(10))
+        .on_press(Message::Dj(DjMessage::HalveBpm { deck: index }))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(30.0));
+
+    let double = button(text("2×").size(10))
+        .on_press(Message::Dj(DjMessage::DoubleBpm { deck: index }))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(30.0));
+
+    let sync = button(text("SYNC").size(10).color(accent))
+        .on_press(Message::Dj(DjMessage::SyncDeck(index as usize)))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(56.0));
+
+    let slider_widget = slider(
+        crate::dj::TEMPO_MIN..=crate::dj::TEMPO_MAX,
+        deck.tempo_ratio,
+        move |ratio| Message::Dj(DjMessage::SetTempo { deck: index, ratio }),
+    )
+    .step(0.001_f32)
+    .style(theme::slider_style(accent))
+    .width(Length::Fill);
+
+    let nudge_down = button(text("-").size(12))
+        .on_press(Message::Dj(DjMessage::NudgeTempo {
+            deck: index,
+            delta: -crate::dj::TEMPO_NUDGE,
+        }))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(28.0));
+
+    let nudge_up = button(text("+").size(12))
+        .on_press(Message::Dj(DjMessage::NudgeTempo {
+            deck: index,
+            delta: crate::dj::TEMPO_NUDGE,
+        }))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(28.0));
+
+    column![
+        row![
+            text(bpm).size(11).color(TOKENS.text),
+            halve,
+            double,
+            sync,
+            horizontal_space(),
+            text(percentage).size(11).color(TOKENS.text_muted),
+        ]
+        .spacing(8),
+        row![nudge_down, slider_widget, nudge_up].spacing(6),
+    ]
+    .spacing(4)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The row that puts the deck back to its neutral state.
+///
+/// The three buttons are the way back from a mistake during a set:
+/// the tempo, the filter and the equaliser of the deck are the
+/// controls that are moved most often.
+fn reset_row(index: u32) -> Element<'static, Message> {
+    let tempo = button(text("RESET TEMPO").size(9))
+        .on_press(Message::Dj(DjMessage::ResetTempo(index as usize)))
+        .style(theme::secondary_button_style())
+        .width(Length::Fill);
+
+    let filter = button(text("RESET FILTER").size(9))
+        .on_press(Message::Dj(DjMessage::ResetFilter(index as usize)))
+        .style(theme::secondary_button_style())
+        .width(Length::Fill);
+
+    let equaliser = button(text("RESET EQ").size(9))
+        .on_press(Message::Dj(DjMessage::ResetDeckEq(index as usize)))
+        .style(theme::secondary_button_style())
+        .width(Length::Fill);
+
+    row![tempo, filter, equaliser]
+        .spacing(6)
+        .width(Length::Fill)
+        .into()
+}
+
+/// The waveform of a deck.
+fn waveform_view(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+
+    // The beatgrid of the file may use another sample rate than the
+    // engine; the ticks are placed in seconds, so both fit together.
+    let beatgrid_sample_rate = if deck.sample_rate > 0 {
+        deck.sample_rate
+    } else {
+        state.dj.sample_rate()
+    };
+
+    let program = WaveformProgram {
+        deck: index,
+        peaks: deck.peaks.clone(),
+        position_frames: deck.position_frames,
+        total_frames: deck.total_frames,
+        cue_frame: deck.cue_frame,
+        hot_cues: deck.hot_cues,
+        bpm: deck.bpm,
+        first_beat_frame: deck.first_beat_frame,
+        beatgrid_sample_rate,
+        total_seconds: deck.total_seconds(state.dj.sample_rate()),
+    };
+
+    container(
+        canvas(program)
+            .width(Length::Fill)
+            .height(Length::Fixed(WAVEFORM_HEIGHT)),
+    )
+    .padding(2)
+    .style(theme::meter_style())
+    .width(Length::Fill)
+    .into()
+}
+
+/// The bipolar filter of a deck.
+fn filter_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
+    let filter_slider = slider(-1.0..=1.0, deck.filter, move |value| {
+        Message::Dj(DjMessage::SetFilter { deck: index, value })
+    })
+    .step(0.01_f32)
+    .style(theme::slider_style(accent))
+    .width(Length::Fill);
+
+    row![
+        text("FILTER").size(10).color(TOKENS.text_muted),
+        filter_slider,
+        text(format!("{:+.2}", deck.filter))
+            .size(10)
+            .color(TOKENS.text_muted),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The channel fader and the level meter of a deck.
+fn fader_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
+    let fader = slider(0.0..=1.0, deck.fader, move |value| {
+        Message::Dj(DjMessage::SetFader { deck: index, value })
+    })
+    .step(0.01_f32)
+    .style(theme::slider_style(accent))
+    .width(Length::Fill);
+
+    let meter = container(
+        canvas(MeterProgram {
+            levels: deck.levels,
+            color: accent,
+            master: false,
+        })
+        .width(Length::Fill)
+        .height(Length::Fixed(METER_HEIGHT)),
+    )
+    .padding(1)
+    .style(theme::meter_style())
+    .width(Length::Fill);
+
+    column![
+        row![
+            text("FADER").size(10).color(TOKENS.text_muted),
+            horizontal_space(),
+            text(format!("{:.0} %", deck.fader * 100.0))
+                .size(10)
+                .color(TOKENS.text_muted),
+        ]
+        .spacing(6),
+        fader,
+        meter,
+    ]
+    .spacing(4)
+    .width(Length::Fill)
+    .into()
+}

@@ -4,9 +4,10 @@
 /**
  * deck.hpp — One playback deck.
  *
- * A Deck owns a Decoder and a RingBuffer.  A background thread keeps the
- * RingBuffer filled.  The realtime audio callback reads from the buffer
- * without any locking.
+ * A Deck owns a Decoder, a RingBuffer and a DeckChain.  A background thread
+ * keeps the RingBuffer filled.  The realtime audio callback reads from the
+ * buffer without any locking and runs the DeckChain (equaliser, filter,
+ * channel fader) on the audio it produces.
  *
  * Thread model:
  *   - Loader thread: calls load(), prefill().
@@ -20,11 +21,14 @@
 
 #pragma once
 
+#include "deck_chain.hpp"
 #include "decoder.hpp"
+#include "engine_defaults.hpp"
 #include "ringbuffer.hpp"
 
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -41,7 +45,6 @@ constexpr std::size_t DECK_RING_CAP = 1 << 18;  // 262 144 floats (~1 MB)
  */
 struct DeckPlayState {
     std::atomic<bool>     playing{false};
-    std::atomic<float>    gain{1.0f};    ///< Channel fader (0–1).
     std::atomic<float>    pitch{1.0f};   ///< Playback rate (1.0 = normal).
 
     // Stem gains: [0]=vocals [1]=drums [2]=bass [3]=other.
@@ -98,16 +101,80 @@ public:
     const AudioInfo* audio_info() const;
 
     // ------------------------------------------------------------------
+    // Cue points  (DECK-003)
+    // ------------------------------------------------------------------
+
+    /** Store a cue point in `slot`.  Returns false for an invalid slot. */
+    bool set_cue(int slot, uint64_t frame) noexcept;
+
+    /** Remove the cue point of `slot`.  Returns false for an invalid slot. */
+    bool clear_cue(int slot) noexcept;
+
+    /** True when `slot` holds a cue point. */
+    bool has_cue(int slot) const noexcept;
+
+    /** The frame stored in `slot` (0 when the slot is empty). */
+    uint64_t cue_frame(int slot) const noexcept;
+
+    /**
+     * Jump to the cue point of `slot`.
+     * Returns false for an invalid slot or an empty slot.
+     */
+    bool jump_to_cue(int slot);
+
+    // ------------------------------------------------------------------
+    // Loop region  (DECK-004)
+    // ------------------------------------------------------------------
+
+    /**
+     * Set the loop region of the deck.
+     *
+     * A region whose end is not after its start is refused (returns false).
+     * Enabling a loop anchors the deck at the in-point, so the region is
+     * entered from its beginning.
+     */
+    bool set_loop(uint64_t start_frame, uint64_t end_frame, bool enabled);
+
+    /** Remove the loop region of the deck. */
+    void clear_loop();
+
+    bool     loop_enabled() const noexcept;
+    uint64_t loop_start()   const noexcept;
+    uint64_t loop_end()     const noexcept;
+
+    // ------------------------------------------------------------------
     // Realtime-safe setters  (called from the audio callback)
     // ------------------------------------------------------------------
 
-    void set_gain(float v)             noexcept { state_.gain.store(v);         }
-    void set_pitch(float v)            noexcept { state_.pitch.store(v);        }
-    float get_pitch()            const noexcept { return state_.pitch.load();   }
+    /** The channel fader is applied by the deck chain. */
+    void set_gain(float v)         noexcept { chain_.set_fader_gain(v);   }
+    void set_pitch(float v)        noexcept { state_.pitch.store(v);      }
+    float get_pitch()         const noexcept { return state_.pitch.load(); }
     void set_stem_gain(int s, float v) noexcept {
         if (s >= 0 && s < 4) state_.stem_gain[s].store(v);
     }
-    void set_playing(bool v)           noexcept { state_.playing.store(v);      }
+    void set_playing(bool v)           noexcept { state_.playing.store(v);  }
+
+    // --- equaliser and filter (MIXER-001, MIXER-002) -------------------
+
+    void set_eq_gain(int band, float linear_gain) noexcept {
+        chain_.set_eq_gain(band, linear_gain);
+    }
+    void set_eq_kill(int band, bool killed) noexcept {
+        chain_.set_eq_kill(band, killed);
+    }
+    void set_filter(float amount) noexcept {
+        chain_.set_filter_amount(amount);
+    }
+    void set_filter_resonance(double q) noexcept {
+        chain_.set_filter_resonance(q);
+    }
+
+    /** Change the ramp time of every continuous parameter of the chain. */
+    void set_smoothing_ms(double ms) noexcept {
+        smoothing_ms_ = ms;
+        chain_.set_smoothing_ms(ms);
+    }
 
     // ------------------------------------------------------------------
     // Audio callback API  (called from the RT thread only)
@@ -116,8 +183,9 @@ public:
     /**
      * Mix `frames` stereo frames into `out` (interleaved L/R floats).
      *
-     * Applies channel gain.  Returns the number of frames actually mixed
-     * (may be less if the buffer runs dry — caller should zero-fill the rest).
+     * Applies the stem gains and the deck chain (equaliser, filter, fader).
+     * Returns the number of frames actually mixed (may be less if the buffer
+     * runs dry — caller should zero-fill the rest).
      *
      * Realtime-safe: no allocation, no locks, no I/O.
      */
@@ -126,6 +194,27 @@ public:
     bool is_playing()  const noexcept { return state_.playing.load(); }
     bool is_loaded()   const noexcept { return loaded_.load();        }
 
+    // ------------------------------------------------------------------
+    // Meters and diagnostics
+    // ------------------------------------------------------------------
+
+    /** Peak level of the deck output (after equaliser, filter and fader). */
+    float peak_left()  const noexcept { return chain_.peak_left();  }
+    float peak_right() const noexcept { return chain_.peak_right(); }
+
+    /** Number of buffer underruns since the deck was loaded. */
+    uint64_t underrun_count() const noexcept {
+        return underruns_.load(std::memory_order_relaxed);
+    }
+
+    /**
+     * Wait until the deck buffer holds at least `frames` frames.
+     *
+     * Control thread only — it sleeps and therefore must never be called
+     * from the audio callback.  Returns false on timeout.
+     */
+    bool wait_until_buffered(uint32_t frames, uint32_t timeout_ms) const;
+
 private:
     /** Background thread that keeps the ring buffer full. */
     void prefetch_loop();
@@ -133,7 +222,15 @@ private:
     /** Trigger the prefetch thread to wake and fill. */
     void wake_prefetch();
 
+    /**
+     * Advance the playback position by `frames` consumed frames.
+     *
+     * Inside an active loop the position wraps around the out-point.
+     */
+    void advance_position(uint64_t frames) noexcept;
+
     DeckPlayState  state_;
+    DeckChain      chain_;
     std::unique_ptr<Decoder>  decoders_[4];
     RingBuffer<float, DECK_RING_CAP> rings_[4];
 
@@ -142,6 +239,17 @@ private:
     std::atomic<bool>         loaded_{false};
     std::atomic<bool>         has_stems_{false};
     std::atomic<bool>         eof_{false};
+    std::atomic<uint64_t>     underruns_{0};
+    std::atomic<bool>         primed_{false};
+
+    // Cue points (DECK-003).
+    std::atomic<uint64_t>     cue_frames_[defaults::CUE_SLOT_COUNT];
+    std::atomic<bool>         cue_set_[defaults::CUE_SLOT_COUNT];
+
+    // Loop region (DECK-004).
+    std::atomic<uint64_t>     loop_start_{0};
+    std::atomic<uint64_t>     loop_end_{0};
+    std::atomic<bool>         loop_enabled_{false};
 
     // Prefetch thread synchronisation.
     std::thread               prefetch_thread_;
@@ -152,6 +260,7 @@ private:
     std::atomic<uint64_t>     seek_target_{0};
 
     uint32_t  sample_rate_{44100};
+    double    smoothing_ms_{defaults::SMOOTHING_MS};
 
     // Small mix scratch buffer (no alloc in callback).
     static constexpr uint32_t SCRATCH_FRAMES = 4096;

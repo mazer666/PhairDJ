@@ -74,8 +74,28 @@ pub const SCHEMA_V2: &str = r#"
 CREATE INDEX IF NOT EXISTS idx_tracks_content_hash ON tracks(content_hash);
 "#;
 
+/// Version 3 statements: the beatgrid table.
+///
+/// The beatgrid is stored apart from the `tracks` row because it has its
+/// own life cycle: it is invalidated when the file content changes, and it
+/// can be replaced by a manual override without touching the rest of the
+/// analysis.  The foreign key ties every beatgrid to a track and removes
+/// it together with the track.
+pub const SCHEMA_V3: &str = r#"
+CREATE TABLE IF NOT EXISTS beatgrids (
+    track_id           TEXT PRIMARY KEY REFERENCES tracks(id) ON DELETE CASCADE,
+    bpm                REAL NOT NULL,
+    first_beat_frame   INTEGER NOT NULL,
+    sample_rate        INTEGER NOT NULL,
+    reliable           INTEGER NOT NULL,
+    manual_override    INTEGER NOT NULL DEFAULT 0,
+    content_hash       TEXT NOT NULL,
+    updated_at         INTEGER NOT NULL
+);
+"#;
+
 /// Schema version this build of `phairdj-library` writes and reads.
-pub const CURRENT_VERSION: i64 = 2;
+pub const CURRENT_VERSION: i64 = 3;
 
 /// Columns selected for a `Track`, in the order `Track::from_row` expects.
 pub const TRACK_COLUMNS: &str = "id, path, rel_path, title, artist, album,      duration_ms, bpm, key, imported_at, analyzed_at, analysis_state, stems_state,      content_hash, file_size_bytes, file_mtime_ms, notes";
@@ -139,10 +159,18 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "content hash columns for duplicate detection",
         apply: apply_v2,
     },
+    Migration {
+        version: 3,
+        description: "beatgrid table with manual override and cache invalidation",
+        apply: apply_v3,
+    },
 ];
 
 /// Version 1: create the baseline tables and complete a legacy table.
-fn apply_v1(conn: &Connection) -> Result<(), SchemaError> {
+///
+/// Public so that a test can build a database of an earlier version
+/// without repeating the column definitions.
+pub fn apply_v1(conn: &Connection) -> Result<(), SchemaError> {
     conn.execute_batch(SCHEMA_V1)?;
     // The columns come before the indexes: a table of an older build may
     // not have the indexed columns yet.
@@ -152,9 +180,20 @@ fn apply_v1(conn: &Connection) -> Result<(), SchemaError> {
 }
 
 /// Version 2: add the content hash columns and their index.
-fn apply_v2(conn: &Connection) -> Result<(), SchemaError> {
+///
+/// Public for the same reason as `apply_v1`.
+pub fn apply_v2(conn: &Connection) -> Result<(), SchemaError> {
     ensure_columns(conn, V2_TRACK_COLUMNS)?;
     conn.execute_batch(SCHEMA_V2)?;
+    Ok(())
+}
+
+/// Version 3: add the beatgrid table.
+///
+/// The statement is idempotent, so the migration can be applied to a
+/// database that already carries the table.
+fn apply_v3(conn: &Connection) -> Result<(), SchemaError> {
+    conn.execute_batch(SCHEMA_V3)?;
     Ok(())
 }
 

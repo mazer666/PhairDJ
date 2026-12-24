@@ -3,21 +3,56 @@
 //
 //! PhairDJ desktop shell — plain Rust user interface (iced).
 //!
-//! Scope of this milestone (see ROADMAP.md, milestone M1):
-//!   - the application window and its three panels
+//! What the shell does:
+//!   - the application window and its four panels
+//!   - the DJ studio: two decks, the mixer and the quick library, all
+//!     driven by the real `phairdj-audio` engine
 //!   - reading the real local library database and listing its tracks
 //!   - reading and writing the real user settings
 //!
-//! Deliberately *not* in this milestone: the mixer surface, the audio
-//! engine and the waveform.  The panels state that scope honestly
-//! instead of faking a player.
+//! The studio never fakes a player: every control is forwarded to the
+//! engine, and a machine without an audio device says so.
 
+mod analysis;
 mod app;
+mod dj;
 mod model;
 mod panels;
+mod phase_waveform;
+mod platter;
+mod theme;
 mod view;
+mod waveform;
 
+use std::time::Duration;
+
+use iced::time::every;
 use iced::Task;
+
+/// The width of the window when it opens.
+const WINDOW_WIDTH: f32 = 1280.0;
+
+/// The height of the window when it opens.
+const WINDOW_HEIGHT: f32 = 840.0;
+
+/// The narrowest width the window may take.
+const MIN_WINDOW_WIDTH: f32 = 1024.0;
+
+/// The smallest height the window may take.
+const MIN_WINDOW_HEIGHT: f32 = 700.0;
+
+/// The settings of the window.
+///
+/// The studio needs room for two decks, the mixer and the quick
+/// library.  The window opens at that size and never becomes smaller
+/// than the size where the panels still fit side by side.
+pub fn window_settings() -> iced::window::Settings {
+    iced::window::Settings {
+        size: iced::Size::new(WINDOW_WIDTH, WINDOW_HEIGHT),
+        min_size: Some(iced::Size::new(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)),
+        ..iced::window::Settings::default()
+    }
+}
 
 fn main() -> iced::Result {
     tracing_subscriber::fmt()
@@ -37,5 +72,25 @@ fn main() -> iced::Result {
         }
     };
 
-    iced::application("PhairDJ", app::update, view::view).run_with(move || (state, Task::none()))
+    iced::application("PhairDJ", app::update, view::view)
+        // The window opens big enough for the whole studio and never
+        // becomes smaller than the size where the panels fit.
+        .window(window_settings())
+        // The clock of the studio: every 33 ms the playhead and the
+        // level meters are read from the engine.
+        .subscription(|_state| {
+            iced::Subscription::batch([
+                every(Duration::from_millis(33)).map(|_| app::Message::Dj(dj::DjMessage::Tick)),
+                // The shortcuts of the studio.  They are the keys that
+                // carry no text, so typing in the search field never
+                // triggers one: a character key is taken by the search
+                // field itself and never reaches the subscription.
+                iced::keyboard::on_key_press(app::hotkey_from_key),
+            ])
+        })
+        // The dark studio look: the theme is built from the token set of
+        // the `theme` module and never changes while the application
+        // runs.
+        .theme(|_state| theme::theme())
+        .run_with(move || (state, Task::none()))
 }

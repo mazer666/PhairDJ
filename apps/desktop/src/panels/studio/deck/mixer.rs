@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! panels/studio/deck/mixer.rs — the mixer strip of a deck.
+//!
+//! The strip of a deck either shows the three bands of the equaliser
+//! or the four separated stems.  The two buttons at the top switch
+//! between them; the choice belongs to the deck, so deck A and deck B
+//! can show different things at the same time.
+//!
+//! Every stem has its own fader and its own mute.  A muted stem is
+//! played with the gain zero, whatever its fader says.
+
+use iced::widget::{button, column, row, slider, text};
+use iced::{Element, Length};
+
+use crate::app::{AppState, Message};
+use crate::dj::{DjMessage, MixerMode, STEM_COUNT, STEM_NAMES};
+use crate::theme::{self, TOKENS};
+
+use super::deck_accent;
+
+/// The mixer strip of a deck.
+pub(super) fn mixer_controls(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+
+    let body = match deck.mixer_mode {
+        MixerMode::Eq => column![equaliser_row(state, index)].spacing(4),
+        MixerMode::Stems => column![stems_row(state, index)].spacing(4),
+    };
+
+    column![mode_row(state, index), body]
+        .spacing(6)
+        .width(Length::Fill)
+        .into()
+}
+
+/// The row that switches the mixer strip between equaliser and stems.
+fn mode_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
+    let equaliser = button(
+        text("EQ")
+            .size(10)
+            .color(if deck.mixer_mode == MixerMode::Eq {
+                TOKENS.background
+            } else {
+                TOKENS.text_muted
+            }),
+    )
+    .on_press(Message::Dj(DjMessage::SetMixerMode {
+        deck: index,
+        mode: MixerMode::Eq,
+    }))
+    .style(theme::toggle_button_style(
+        deck.mixer_mode == MixerMode::Eq,
+        accent,
+    ))
+    .width(Length::Fixed(52.0));
+
+    let stems = button(
+        text("STEMS")
+            .size(10)
+            .color(if deck.mixer_mode == MixerMode::Stems {
+                TOKENS.background
+            } else {
+                TOKENS.text_muted
+            }),
+    )
+    .on_press(Message::Dj(DjMessage::SetMixerMode {
+        deck: index,
+        mode: MixerMode::Stems,
+    }))
+    .style(theme::toggle_button_style(
+        deck.mixer_mode == MixerMode::Stems,
+        accent,
+    ))
+    .width(Length::Fixed(72.0));
+
+    row![
+        text("MIXER").size(10).color(TOKENS.text_muted),
+        equaliser,
+        stems,
+    ]
+    .spacing(8)
+    .align_y(iced::Alignment::Center)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The three bands of the equaliser and their kill buttons.
+fn equaliser_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
+    let names = ["LOW", "MID", "HIGH"];
+    let mut columns: Vec<Element<'_, Message>> = Vec::new();
+
+    for band in 0..3u32 {
+        let gain = deck.eq_gain(band);
+        let killed = deck.eq_kill[band as usize];
+
+        let band_slider = slider(0.0..=2.0, gain, move |value| {
+            Message::Dj(DjMessage::SetEq {
+                deck: index,
+                band,
+                gain: value,
+            })
+        })
+        .step(0.01_f32)
+        .style(theme::slider_style(accent))
+        .width(Length::Fill);
+
+        let kill = button(text(names[band as usize]).size(9).color(if killed {
+            TOKENS.background
+        } else {
+            TOKENS.text_muted
+        }))
+        .on_press(Message::Dj(DjMessage::ToggleEqKill { deck: index, band }))
+        .style(theme::toggle_button_style(killed, accent))
+        .width(Length::Fill);
+
+        columns.push(
+            column![
+                kill,
+                band_slider,
+                text(format!("{:.2}", gain))
+                    .size(9)
+                    .color(TOKENS.text_muted),
+            ]
+            .spacing(3)
+            .width(Length::Fill)
+            .into(),
+        );
+    }
+
+    row(columns).spacing(6).width(Length::Fill).into()
+}
+
+/// The four separated stems with their faders and their mutes.
+fn stems_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+
+    let mut columns: Vec<Element<'_, Message>> = Vec::with_capacity(STEM_COUNT);
+
+    for (stem, name) in STEM_NAMES.iter().enumerate() {
+        let color = theme::stem_color(stem);
+        let gain = deck.stem_gain(stem);
+        let muted = deck.is_stem_muted(stem);
+
+        let stem_slider = slider(0.0..=1.5, gain, move |value| {
+            Message::Dj(DjMessage::SetStemGain {
+                deck: index,
+                stem: stem as u32,
+                gain: value,
+            })
+        })
+        .step(0.01_f32)
+        .style(theme::slider_style(color))
+        .width(Length::Fill);
+
+        let mute = button(text("MUTE").size(9).color(if muted {
+            TOKENS.background
+        } else {
+            TOKENS.text_muted
+        }))
+        .on_press(Message::Dj(DjMessage::ToggleStemMute {
+            deck: index,
+            stem: stem as u32,
+        }))
+        .style(theme::toggle_button_style(muted, color))
+        .width(Length::Fill);
+
+        columns.push(
+            column![
+                text(*name).size(9).color(color),
+                mute,
+                stem_slider,
+                text(format!("{:.2}", gain))
+                    .size(9)
+                    .color(TOKENS.text_muted),
+            ]
+            .spacing(3)
+            .width(Length::Fill)
+            .into(),
+        );
+    }
+
+    row(columns).spacing(6).width(Length::Fill).into()
+}

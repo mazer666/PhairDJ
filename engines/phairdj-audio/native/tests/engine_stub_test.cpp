@@ -14,6 +14,9 @@
 
 #include <gtest/gtest.h>
 
+#include <atomic>
+#include <thread>
+
 namespace {
 
 /// Create an engine with standard config for testing.
@@ -36,6 +39,37 @@ TEST(EngineLifecycle, CreateAndDestroy) {
 
 TEST(EngineLifecycle, CreateWithNullConfigReturnsNull) {
     EXPECT_EQ(phairdj_engine_create(nullptr), nullptr);
+}
+
+TEST(EngineLifecycle, ConcurrentCreateAndDestroyDoesNotCrash) {
+    // Two engines live and die at the same time.  The PortAudio lifecycle is
+    // guarded by a reference count, so the parallel Pa_Initialize() and
+    // Pa_Terminate() calls cannot tear the runtime down underneath a running
+    // engine.
+    constexpr int kIterations = 8;
+
+    std::atomic<int> created{0};
+    std::atomic<bool> failed{false};
+
+    auto worker = [&]() {
+        for (int i = 0; i < kIterations; ++i) {
+            PhairdjEngine* e = make_engine();
+            if (!e) {
+                failed.store(true);
+                return;
+            }
+            created.fetch_add(1);
+            phairdj_engine_destroy(e);
+        }
+    };
+
+    std::thread first(worker);
+    std::thread second(worker);
+    first.join();
+    second.join();
+
+    EXPECT_FALSE(failed.load());
+    EXPECT_EQ(created.load(), 2 * kIterations);
 }
 
 // ---------------------------------------------------------------------------

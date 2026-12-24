@@ -1,0 +1,451 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! dj/handles.rs — what every message of the studio does.
+//!
+//! The handlers live in their own file so that the state module stays
+//! readable.  A handler does two things: it changes the state of the
+//! interface and it forwards the change to the engine.  A command the
+//! engine refuses is reported in the errors of the state.
+
+use super::*;
+
+impl DjState {
+    /// Load a track onto a deck.
+    pub(super) fn load_track(&mut self, deck: u32, track: LoadedTrack) -> Task<DjMessage> {
+        let mut task = Task::none();
+        let mut total_frames = 0u64;
+        let mut failure: Option<String> = None;
+
+        if let Some(engine) = self.engine.clone() {
+            self.dispatched.push(EngineCommand::Load {
+                deck,
+                path: track.path.clone(),
+            });
+
+            match engine.load(deck, &track.path) {
+                Ok(()) => {
+                    total_frames = engine.total_frames(deck);
+                    task = waveform_task(engine, deck);
+                }
+                Err(error) => {
+                    failure = Some(format!("The track could not be loaded ({error})."));
+                }
+            }
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.path = Some(track.path.clone());
+            slot.track_id = track.track_id;
+            slot.title = track.title.clone();
+            slot.artist = track.artist.clone();
+            slot.bpm = track.bpm.unwrap_or(0.0);
+            slot.first_beat_frame = None;
+            slot.sample_rate = 0;
+            slot.beatgrid_reliable = false;
+            slot.playing = false;
+            slot.position_frames = 0;
+            slot.total_frames = total_frames;
+            slot.peaks = None;
+            slot.cue_frame = None;
+            slot.hot_cues = [None; HOT_CUE_SLOTS];
+            slot.loop_enabled = false;
+            slot.stem_gains = [1.0; STEM_COUNT];
+            slot.stem_mutes = [false; STEM_COUNT];
+            slot.levels = StereoLevels::SILENT;
+        }
+
+        // The beatgrid of the track: the stored one when it still
+        // belongs to the file, otherwise an analysis in the background.
+        let grid = beatgrid::prepare_beatgrid(self, deck, &track);
+
+        if let Some(error) = failure {
+            self.errors.push(error);
+        }
+
+        Task::batch([task, grid])
+    }
+
+    /// Start or stop a deck.
+    pub(super) fn toggle_play(&mut self, deck: u32) {
+        let playing = self.deck(deck).playing;
+
+        if let Some(engine) = self.engine.clone() {
+            let result = if playing {
+                engine.pause(deck)
+            } else {
+                engine.play(deck)
+            };
+
+            match result {
+                Ok(()) => {
+                    self.dispatched.push(if playing {
+                        EngineCommand::Pause { deck }
+                    } else {
+                        EngineCommand::Play { deck }
+                    });
+                }
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
+                    return;
+                }
+            }
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.playing = !playing;
+        }
+    }
+
+    /// Move a deck to another position.
+    pub(super) fn seek(&mut self, deck: u32, frame: u64) {
+        let frame = frame.min(self.deck(deck).total_frames);
+
+        if let Some(engine) = self.engine.clone() {
+            match engine.seek(deck, frame) {
+                Ok(()) => self.dispatched.push(EngineCommand::Seek { deck, frame }),
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
+                    return;
+                }
+            }
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.position_frames = frame;
+        }
+    }
+
+    /// Set the playback speed of a deck.
+    pub(super) fn set_tempo(&mut self, deck: u32, ratio: f32) {
+        let ratio = ratio.clamp(TEMPO_MIN, TEMPO_MAX);
+
+        if let Some(engine) = self.engine.clone() {
+            engine.set_tempo_ratio(deck, ratio);
+            self.dispatched
+                .push(EngineCommand::SetTempoRatio { deck, ratio });
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.tempo_ratio = ratio;
+        }
+    }
+
+    /// Nudge the playback speed of a deck.
+    pub(super) fn nudge_tempo(&mut self, deck: u32, delta: f32) {
+        let current = self.deck(deck).tempo_ratio;
+        self.set_tempo(deck, current + delta);
+    }
+
+    /// Set the channel fader of a deck.
+    pub(super) fn set_fader(&mut self, deck: u32, value: f32) {
+        let value = value.clamp(0.0, 1.0);
+
+        if let Some(engine) = self.engine.clone() {
+            engine.set_fader(deck, value);
+            self.dispatched
+                .push(EngineCommand::SetFader { deck, value });
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.fader = value;
+        }
+    }
+
+    /// Set a band of the equaliser of a deck.
+    pub(super) fn set_eq(&mut self, deck: u32, band: u32, gain: f32) {
+        let gain = gain.clamp(0.0, 2.0);
+        let Some(eq_band) = EqBand::from_index(band) else {
+            return;
+        };
+
+        if let Some(engine) = self.engine.clone() {
+            match engine.set_eq(deck, eq_band, gain) {
+                Ok(()) => self
+                    .dispatched
+                    .push(EngineCommand::SetEq { deck, band, gain }),
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
+                    return;
+                }
+            }
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            match band {
+                0 => slot.eq_low = gain,
+                1 => slot.eq_mid = gain,
+                _ => slot.eq_high = gain,
+            }
+        }
+    }
+
+    /// Kill or release a band of the equaliser of a deck.
+    pub(super) fn toggle_eq_kill(&mut self, deck: u32, band: u32) {
+        let Some(eq_band) = EqBand::from_index(band) else {
+            return;
+        };
+
+        let kill = !self.deck(deck).eq_kill[band as usize];
+
+        if let Some(engine) = self.engine.clone() {
+            match engine.set_eq_kill(deck, eq_band, kill) {
+                Ok(()) => self
+                    .dispatched
+                    .push(EngineCommand::SetEqKill { deck, band, kill }),
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
+                    return;
+                }
+            }
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.eq_kill[band as usize] = kill;
+        }
+    }
+
+    /// Set the filter of a deck.
+    pub(super) fn set_filter(&mut self, deck: u32, value: f32) {
+        let value = value.clamp(-1.0, 1.0);
+
+        if let Some(engine) = self.engine.clone() {
+            match engine.set_filter(deck, value) {
+                Ok(()) => self
+                    .dispatched
+                    .push(EngineCommand::SetFilter { deck, value }),
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
+                    return;
+                }
+            }
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.filter = value;
+        }
+    }
+
+    /// Store the playhead of a deck as its cue point.
+    pub(super) fn set_cue(&mut self, deck: u32) {
+        let frame = self.deck(deck).position_frames;
+
+        if let Some(engine) = self.engine.clone() {
+            match engine.set_cue(deck, MAIN_CUE_SLOT, frame) {
+                Ok(()) => self.dispatched.push(EngineCommand::SetCue {
+                    deck,
+                    slot: MAIN_CUE_SLOT,
+                    frame,
+                }),
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
+                    return;
+                }
+            }
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.cue_frame = Some(frame);
+        }
+    }
+
+    /// Jump a deck to its cue point.
+    pub(super) fn jump_to_cue(&mut self, deck: u32) {
+        if self.deck(deck).cue_frame.is_none() {
+            self.errors
+                .push(format!("Deck {} has no cue point.", deck_label(deck)));
+            return;
+        }
+
+        if let Some(engine) = self.engine.clone() {
+            match engine.jump_to_cue(deck, MAIN_CUE_SLOT) {
+                Ok(()) => self.dispatched.push(EngineCommand::JumpToCue {
+                    deck,
+                    slot: MAIN_CUE_SLOT,
+                }),
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
+                    return;
+                }
+            }
+
+            let position = engine.position(deck);
+            if let Some(slot) = self.deck_mut(deck) {
+                slot.position_frames = position;
+            }
+        }
+    }
+
+    /// Move the crossfader.
+    pub(super) fn set_crossfader(&mut self, value: f32) {
+        let value = value.clamp(0.0, 1.0);
+
+        if let Some(engine) = self.engine.clone() {
+            engine.set_crossfader(value);
+            self.dispatched.push(EngineCommand::SetCrossfader { value });
+        }
+
+        self.mixer.crossfader = value;
+    }
+
+    /// Set the master gain.
+    pub(super) fn set_master_gain(&mut self, value: f32) {
+        let value = value.clamp(0.0, 1.0);
+
+        if let Some(engine) = self.engine.clone() {
+            engine.set_master_gain(value);
+            self.dispatched.push(EngineCommand::SetMasterGain { value });
+        }
+
+        self.mixer.master_gain = value;
+    }
+
+    /// Engage or release the panic mute.
+    pub(super) fn toggle_panic_mute(&mut self) {
+        let muted = !self.mixer.panic_mute;
+
+        if let Some(engine) = self.engine.clone() {
+            engine.set_panic_mute(muted);
+            self.dispatched.push(EngineCommand::SetPanicMute { muted });
+        }
+
+        self.mixer.panic_mute = muted;
+    }
+
+    /// Synchronise a deck to the other deck.
+    ///
+    /// The ratio is taken from the effective tempo of the other deck:
+    /// its own tempo multiplied by the speed it is played at, divided
+    /// by the tempo of this deck.  The result is limited to the range
+    /// the engine accepts.
+    ///
+    /// A deck without a known tempo cannot be synced; the studio says
+    /// so and leaves both decks alone.
+    pub(super) fn sync_deck(&mut self, index: usize) {
+        let Some(deck) = self.deck_at(index) else {
+            return;
+        };
+
+        // The other deck of the studio.
+        let other_index = match index {
+            0 => 1,
+            1 => 0,
+            _ => return,
+        };
+
+        let Some(other) = self.deck_at(other_index) else {
+            return;
+        };
+
+        let this_bpm = deck.bpm;
+        let other_bpm = other.bpm;
+        let other_tempo = other.tempo_ratio;
+
+        if this_bpm <= 0.0 || other_bpm <= 0.0 {
+            self.notice = Some(format!(
+                "Deck {} cannot be synced: both decks need a known tempo.",
+                deck_label(index as u32)
+            ));
+            return;
+        }
+
+        let ratio = ((other_bpm * other_tempo) / this_bpm).clamp(TEMPO_MIN, TEMPO_MAX);
+        let deck_number = index as u32;
+
+        self.set_tempo(deck_number, ratio);
+        self.notice = Some(format!(
+            "Deck {} is synced to deck {} ({:.2}x).",
+            deck_label(deck_number),
+            deck_label(other_index as u32),
+            ratio
+        ));
+    }
+
+    /// Put the playback speed of a deck back to 1.00x.
+    pub(super) fn reset_tempo(&mut self, index: usize) {
+        if self.deck_at(index).is_none() {
+            return;
+        }
+
+        let deck = index as u32;
+        self.set_tempo(deck, 1.0);
+        self.notice = Some(format!(
+            "The tempo of deck {} is back to 1.00x.",
+            deck_label(deck)
+        ));
+    }
+
+    /// Put the filter of a deck back to the bypass position.
+    pub(super) fn reset_filter(&mut self, index: usize) {
+        if self.deck_at(index).is_none() {
+            return;
+        }
+
+        let deck = index as u32;
+        self.set_filter(deck, 0.0);
+        self.notice = Some(format!(
+            "The filter of deck {} is bypassed.",
+            deck_label(deck)
+        ));
+    }
+
+    /// Put the equaliser of a deck back to unity.
+    ///
+    /// Every band goes back to 1.0 and every killed band is released.
+    pub(super) fn reset_deck_eq(&mut self, index: usize) {
+        if self.deck_at(index).is_none() {
+            return;
+        }
+
+        let deck = index as u32;
+
+        for band in 0..3u32 {
+            self.set_eq(deck, band, 1.0);
+            self.release_eq_kill(deck, band);
+        }
+
+        self.notice = Some(format!(
+            "The equaliser of deck {} is back to unity.",
+            deck_label(deck)
+        ));
+    }
+
+    /// Release a killed band of the equaliser of a deck.
+    fn release_eq_kill(&mut self, deck: u32, band: u32) {
+        let Some(eq_band) = EqBand::from_index(band) else {
+            return;
+        };
+
+        if let Some(engine) = self.engine.clone() {
+            match engine.set_eq_kill(deck, eq_band, false) {
+                Ok(()) => self.dispatched.push(EngineCommand::SetEqKill {
+                    deck,
+                    band,
+                    kill: false,
+                }),
+                Err(error) => {
+                    self.errors
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
+                    return;
+                }
+            }
+        }
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.eq_kill[band as usize] = false;
+        }
+    }
+
+    /// Put the crossfader back to the centre.
+    pub(super) fn reset_crossfader(&mut self) {
+        self.set_crossfader(0.5);
+        self.notice = Some("The crossfader is back in the centre.".to_string());
+    }
+}

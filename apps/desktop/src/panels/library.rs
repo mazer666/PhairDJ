@@ -6,14 +6,23 @@
 //! The panel shows the real content of the library: the tracks that were
 //! read from the database, the result of the last scan and the state of
 //! the database.
+//!
+//! The colours and the widget styles come from the token set of the
+//! `theme` module.
+
+use std::path::PathBuf;
 
 use iced::widget::{
-    button, column, container, horizontal_space, row, scrollable, text, text_input,
+    button, column, container, horizontal_space, mouse_area, row, scrollable, text, text_input,
 };
 use iced::{Alignment, Element, Length};
 
+use phairdj_library::{AnalysisState, Track};
+
 use crate::app::{AppState, Message};
+use crate::dj::{DjMessage, LoadedTrack, DECK_A, DECK_B};
 use crate::model::{self, SortKey};
+use crate::theme::{self, StatusBadge, TOKENS};
 
 /// The width of the title column.
 const TITLE_WIDTH: f32 = 260.0;
@@ -26,37 +35,71 @@ const DURATION_WIDTH: f32 = 70.0;
 /// The width of the BPM column.
 const BPM_WIDTH: f32 = 60.0;
 /// The width of the analysis column.
-const STATE_WIDTH: f32 = 90.0;
+const STATE_WIDTH: f32 = 100.0;
+/// The width of the button that loads a track onto deck A.
+const LOAD_A_WIDTH: f32 = 34.0;
+/// The width of the button that loads a track onto deck B.
+const LOAD_B_WIDTH: f32 = 34.0;
 
 /// The library panel.
 pub fn view(state: &AppState) -> Element<'_, Message> {
-    let search = row![
-        text("Search").size(13),
-        text_input("Title, artist or album", state.filter_text.as_str())
-            .on_input(Message::FilterChanged)
-            .width(Length::Fill),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
+    let search = container(
+        row![
+            text("Search").size(12).color(TOKENS.text_muted),
+            text_input("Title, artist or album", state.filter_text.as_str())
+                .on_input(Message::FilterChanged)
+                .style(theme::text_input_style())
+                .width(Length::Fill),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+    )
+    .padding(10)
+    .style(theme::toolbar_style())
+    .width(Length::Fill);
 
     let scan_action: Element<'_, Message> = if state.busy {
-        text("Scanning ...").size(13).into()
-    } else {
-        button("Scan music folder")
-            .on_press(Message::ScanMusicFolder)
+        container(text("Scanning ...").size(13).color(TOKENS.text_muted))
+            .padding(6)
             .into()
+    } else {
+        button(text("Scan music folder").size(13))
+            .on_press(Message::ScanMusicFolder)
+            .style(theme::primary_button_style())
+            .into()
+    };
+
+    let analyse_action: Element<'_, Message> = if state.analysing {
+        container(text("Analysing ...").size(13).color(TOKENS.text_muted))
+            .padding(6)
+            .into()
+    } else {
+        button(
+            text(format!(
+                "Analyse {} pending",
+                state.pending_analysis_count()
+            ))
+            .size(13),
+        )
+        .on_press(Message::AnalysePending)
+        .style(theme::secondary_button_style())
+        .into()
     };
 
     let actions = row![
         scan_action,
-        button("Reload library").on_press(Message::ReloadLibrary),
+        analyse_action,
+        button(text("Reload library").size(13))
+            .on_press(Message::ReloadLibrary)
+            .style(theme::secondary_button_style()),
         horizontal_space(),
         text(format!(
             "{} of {} track(s) shown",
             state.visible_tracks.len(),
             state.track_count
         ))
-        .size(12),
+        .size(11)
+        .color(TOKENS.text_muted),
     ]
     .spacing(8)
     .align_y(Alignment::Center);
@@ -70,7 +113,10 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     let table = if state.visible_tracks.is_empty() {
         empty_notice(state)
     } else {
-        scrollable(track_table(state)).height(Length::Fill).into()
+        scrollable(track_table(state))
+            .height(Length::Fill)
+            .style(theme::scrollable_style())
+            .into()
     };
 
     column![search, actions, sorts, report, table]
@@ -85,13 +131,15 @@ fn sort_buttons(state: &AppState) -> Vec<Element<'_, Message>> {
     SortKey::all()
         .iter()
         .map(|key| {
-            let label = if state.sort_key == *key {
+            let selected = state.sort_key == *key;
+            let label = if selected {
                 format!("{} \u{25cf}", key.label())
             } else {
                 key.label().to_string()
             };
-            button(text(label).size(12))
+            button(text(label).size(11))
                 .on_press(Message::SortBy(*key))
+                .style(theme::chip_button_style(selected))
                 .into()
         })
         .collect()
@@ -102,9 +150,14 @@ fn scan_report(state: &AppState) -> Element<'_, Message> {
     let mut parts: Vec<Element<'_, Message>> = Vec::new();
 
     if let Some(summary) = state.last_scan_summary.as_ref() {
-        parts.push(text(summary.as_str()).size(13).into());
+        parts.push(text(summary.as_str()).size(12).color(TOKENS.text).into());
     } else {
-        parts.push(text("No scan has been run yet.").size(13).into());
+        parts.push(
+            text("No scan has been run yet.")
+                .size(12)
+                .color(TOKENS.text_muted)
+                .into(),
+        );
     }
 
     if !state.last_scan_failures.is_empty() {
@@ -112,11 +165,13 @@ fn scan_report(state: &AppState) -> Element<'_, Message> {
             state
                 .last_scan_failures
                 .iter()
-                .map(|line| text(line.as_str()).size(12).into()),
+                .map(|line| text(line.as_str()).size(11).color(TOKENS.danger).into()),
         )
         .spacing(2);
         parts.push(
             container(scrollable(failures).height(Length::Fixed(90.0)))
+                .padding(8)
+                .style(theme::toolbar_style())
                 .width(Length::Fill)
                 .into(),
         );
@@ -128,42 +183,119 @@ fn scan_report(state: &AppState) -> Element<'_, Message> {
 /// The table with the tracks.
 fn track_table(state: &AppState) -> Element<'_, Message> {
     let header = row![
-        cell("Title".to_string(), TITLE_WIDTH),
-        cell("Artist".to_string(), ARTIST_WIDTH),
-        cell("Album".to_string(), ALBUM_WIDTH),
-        cell("Time".to_string(), DURATION_WIDTH),
-        cell("BPM".to_string(), BPM_WIDTH),
-        cell("Analysis".to_string(), STATE_WIDTH),
+        cell("Title".to_string(), TITLE_WIDTH, TOKENS.text_muted),
+        cell("Artist".to_string(), ARTIST_WIDTH, TOKENS.text_muted),
+        cell("Album".to_string(), ALBUM_WIDTH, TOKENS.text_muted),
+        cell("Time".to_string(), DURATION_WIDTH, TOKENS.text_muted),
+        cell("BPM".to_string(), BPM_WIDTH, TOKENS.text_muted),
+        cell("Analysis".to_string(), STATE_WIDTH, TOKENS.text_muted),
+        cell(
+            "Deck".to_string(),
+            LOAD_A_WIDTH + LOAD_B_WIDTH + 8.0,
+            TOKENS.text_muted
+        ),
     ]
     .spacing(8);
 
-    let mut rows: Vec<Element<'_, Message>> = vec![header.into()];
-    for track in state.visible_tracks.iter() {
+    let mut rows: Vec<Element<'_, Message>> = vec![container(header)
+        .padding(6)
+        .style(theme::table_header_style())
+        .width(Length::Fill)
+        .into()];
+
+    for (index, track) in state.visible_tracks.iter().enumerate() {
+        let hovered = state.hovered_track == Some(track.id);
+        let row = row![
+            cell(model::track_title(track), TITLE_WIDTH, TOKENS.text_bright),
+            cell(model::track_artist(track), ARTIST_WIDTH, TOKENS.text),
+            cell(model::track_album(track), ALBUM_WIDTH, TOKENS.text_muted),
+            cell(
+                model::format_duration(track.duration_ms),
+                DURATION_WIDTH,
+                TOKENS.text
+            ),
+            cell(model::format_bpm(track.bpm), BPM_WIDTH, TOKENS.text),
+            badge_cell(track.analysis_state, STATE_WIDTH),
+            load_cell(track),
+        ]
+        .spacing(8);
+
         rows.push(
-            row![
-                cell(model::track_title(track), TITLE_WIDTH),
-                cell(model::track_artist(track), ARTIST_WIDTH),
-                cell(model::track_album(track), ALBUM_WIDTH),
-                cell(model::format_duration(track.duration_ms), DURATION_WIDTH),
-                cell(model::format_bpm(track.bpm), BPM_WIDTH),
-                cell(
-                    model::analysis_state_label(track.analysis_state).to_string(),
-                    STATE_WIDTH,
-                ),
-            ]
-            .spacing(8)
+            mouse_area(
+                container(row)
+                    .padding(6)
+                    .style(theme::table_row_style(index % 2 == 1, hovered))
+                    .width(Length::Fill),
+            )
+            .on_enter(Message::HoverTrackEntered(track.id))
+            .on_exit(Message::HoverTrackLeft(track.id))
             .into(),
         );
     }
 
-    column(rows).spacing(4).into()
+    column(rows).spacing(0).into()
+}
+
+/// The cell that holds the buttons that load the track onto a deck.
+fn load_cell(track: &Track) -> Element<'static, Message> {
+    let loaded = LoadedTrack {
+        path: PathBuf::from(track.path.clone()),
+        title: model::track_title(track),
+        artist: model::track_artist(track),
+        bpm: track.bpm,
+        track_id: Some(track.id),
+        content_hash: track.content_hash.clone(),
+    };
+
+    let load_a = button(text("A").size(10).color(TOKENS.deck_a))
+        .on_press(Message::Dj(DjMessage::LoadTrack {
+            deck: DECK_A,
+            track: loaded.clone(),
+        }))
+        .style(theme::deck_load_button_style(TOKENS.deck_a))
+        .width(Length::Fixed(LOAD_A_WIDTH));
+
+    let load_b = button(text("B").size(10).color(TOKENS.deck_b))
+        .on_press(Message::Dj(DjMessage::LoadTrack {
+            deck: DECK_B,
+            track: loaded,
+        }))
+        .style(theme::deck_load_button_style(TOKENS.deck_b))
+        .width(Length::Fixed(LOAD_B_WIDTH));
+
+    row![load_a, load_b]
+        .spacing(4)
+        .width(Length::Fixed(LOAD_A_WIDTH + LOAD_B_WIDTH + 4.0))
+        .into()
 }
 
 /// One cell of the table.
-fn cell(content: String, width: f32) -> Element<'static, Message> {
-    container(text(content).size(12))
+fn cell(content: String, width: f32, color: iced::Color) -> Element<'static, Message> {
+    container(text(content).size(12).color(color))
         .width(Length::Fixed(width))
         .into()
+}
+
+/// The cell that holds the status badge of a track.
+fn badge_cell(state: AnalysisState, width: f32) -> Element<'static, Message> {
+    let badge = badge_of(state);
+    let label = model::analysis_state_label(state);
+
+    container(text(label).size(11).color(badge.color()))
+        .padding(4)
+        .style(theme::badge_style(badge))
+        .width(Length::Fixed(width))
+        .into()
+}
+
+/// The badge that belongs to an analysis state.
+fn badge_of(state: AnalysisState) -> StatusBadge {
+    match state {
+        AnalysisState::Pending => StatusBadge::Neutral,
+        AnalysisState::Analysing => StatusBadge::Info,
+        AnalysisState::Done => StatusBadge::Success,
+        AnalysisState::Failed => StatusBadge::Danger,
+    }
 }
 
 /// The notice shown when the list is empty.
@@ -173,5 +305,7 @@ fn empty_notice(state: &AppState) -> Element<'_, Message> {
     } else {
         model::empty_filter_notice()
     };
-    container(text(notice).size(14)).padding(20).into()
+    container(text(notice).size(14).color(TOKENS.text_muted))
+        .padding(20)
+        .into()
 }

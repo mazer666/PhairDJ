@@ -17,18 +17,27 @@
 //!   - every number the user sees comes from the real library, never from
 //!     a placeholder.
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use iced::Task;
-use phairdj_core::config::{self, Diagnostics, DirectoryPurpose, ResolvedDirectory, Settings};
-use phairdj_library::{Library, Query, ScanOptions, ScanReport, Track};
+use phairdj_core::config::{Diagnostics, Settings};
+use phairdj_core::TrackId;
+use phairdj_library::{AnalysisState, ScanOptions, ScanReport, Track};
 
+use crate::analysis::AnalysisOutcome;
+use crate::dj::{DjMessage, DjState, DECK_A, DECK_B};
 use crate::model::{self, SortKey};
 
+mod analysis;
+mod boot;
 mod io;
 mod paths;
 mod report;
 
+pub use analysis::PendingAnalysis;
+pub use boot::{bootstrap, fallback_state};
+#[cfg(test)]
+pub use boot::{bootstrap_with, BootstrapPaths};
 pub use io::{load_tracks, save_settings, scan_music_folder};
 pub use paths::locate_config_file;
 pub use report::{diagnostic_report, write_diagnostic_dump};
@@ -46,6 +55,8 @@ const TRACK_LIST_LIMIT: u32 = 1000;
 /// The panel the window shows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Panel {
+    /// The performance surface: two decks, the mixer and the library.
+    Studio,
     /// The track list, the search field and the import action.
     Library,
     /// The resolved paths and the music root editor.
@@ -58,6 +69,7 @@ impl Panel {
     /// The label of the panel button.
     pub fn label(self) -> &'static str {
         match self {
+            Panel::Studio => "Studio",
             Panel::Library => "Library",
             Panel::Settings => "Settings",
             Panel::Diagnostics => "Diagnostics",
@@ -68,6 +80,55 @@ impl Panel {
 // ---------------------------------------------------------------------------
 // Messages
 // ---------------------------------------------------------------------------
+
+/// A key of the studio.
+///
+/// The shortcuts are the keys a DJ uses during a set: they work in the
+/// dark and they never interfere with typing in the search field,
+/// because none of them is a character key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hotkey {
+    /// The transport of deck A was pressed.
+    TogglePlayDeckA,
+    /// The transport of deck B was pressed.
+    TogglePlayDeckB,
+    /// Deck A jumped to its cue point.
+    JumpToCueDeckA,
+    /// Deck B jumped to its cue point.
+    JumpToCueDeckB,
+    /// The panic mute was engaged or released.
+    TogglePanicMute,
+}
+
+/// The action a key stands for.
+///
+/// The mapping is a pure function so that the tests can prove which
+/// key does what.  Only the keys that carry no text are mapped: a
+/// character key belongs to the search field and is never a shortcut,
+/// which keeps typing in the search field free of side effects.
+pub fn hotkey_for(key: iced::keyboard::Key) -> Option<Hotkey> {
+    use iced::keyboard::key::Named;
+
+    match key {
+        iced::keyboard::Key::Named(Named::F1) => Some(Hotkey::TogglePlayDeckA),
+        iced::keyboard::Key::Named(Named::F2) => Some(Hotkey::TogglePlayDeckB),
+        iced::keyboard::Key::Named(Named::F5) => Some(Hotkey::JumpToCueDeckA),
+        iced::keyboard::Key::Named(Named::F6) => Some(Hotkey::JumpToCueDeckB),
+        iced::keyboard::Key::Named(Named::Escape) => Some(Hotkey::TogglePanicMute),
+        _ => None,
+    }
+}
+
+/// The message of a key press.
+///
+/// The function has the shape the keyboard subscription of `iced`
+/// expects: a plain function from the key to the message.
+pub fn hotkey_from_key(
+    key: iced::keyboard::Key,
+    _modifiers: iced::keyboard::Modifiers,
+) -> Option<Message> {
+    hotkey_for(key).map(Message::Hotkey)
+}
 
 /// Everything the panels can tell the application.
 #[derive(Debug, Clone)]
@@ -99,6 +160,28 @@ pub enum Message {
     ExportDiagnosticDump,
     /// The diagnostic dump was written.
     DiagnosticDumpExported(Result<PathBuf, String>),
+    /// The mouse entered the row of a track.
+    HoverTrackEntered(TrackId),
+    /// The mouse left the row of a track.
+    HoverTrackLeft(TrackId),
+    /// Analyse every track of the library that has no tempo yet.
+    AnalysePending,
+    /// The analysis of a track of the library finished.
+    AnalysisFinished {
+        /// The track that was analysed.
+        track_id: TrackId,
+        /// The file that was analysed.
+        path: PathBuf,
+        /// The result of the analysis.
+        result: AnalysisOutcome,
+    },
+    /// The studio changed something.
+    ///
+    /// The messages of the studio are boxed in the variant, so the
+    /// message of the window stays small.
+    Dj(DjMessage),
+    /// A shortcut of the studio was pressed.
+    Hotkey(Hotkey),
 }
 
 // ---------------------------------------------------------------------------
@@ -169,6 +252,14 @@ pub struct AppState {
     pub busy: bool,
     /// The file the last diagnostic dump was written to.
     pub dump_path: Option<PathBuf>,
+    /// The track whose row is under the mouse.
+    pub hovered_track: Option<TrackId>,
+    /// The DJ studio: two decks, the mixer and the audio engine.
+    pub dj: DjState,
+    /// The tracks that wait for their analysis.
+    pub analysis_queue: Vec<PendingAnalysis>,
+    /// True while a track of the library is analysed.
+    pub analysing: bool,
 }
 
 impl AppState {
@@ -200,6 +291,34 @@ impl AppState {
         }
     }
 
+    /// The number of tracks of the library that have no tempo yet.
+    pub fn pending_analysis_count(&self) -> usize {
+        self.tracks
+            .iter()
+            .filter(|track| track.bpm.is_none())
+            .count()
+    }
+
+    /// Write the result of an analysis into the track list.
+    ///
+    /// The tempo and the analysis state of the track are updated and the
+    /// list is sorted again, so the user sees the new value at once.
+    pub fn set_track_analysis(
+        &mut self,
+        track_id: TrackId,
+        bpm: Option<f32>,
+        analysis_state: AnalysisState,
+    ) {
+        for track in self.tracks.iter_mut() {
+            if track.id == track_id {
+                track.bpm = bpm;
+                track.analysis_state = analysis_state;
+            }
+        }
+
+        self.recompute_visible();
+    }
+
     /// The music root the scanner uses, resolved again after a change.
     pub fn resolve_music_root(&mut self) {
         self.music_root = self
@@ -208,207 +327,6 @@ impl AppState {
             .unwrap_or_else(|_| PathBuf::from(self.settings.library.music_root.trim()));
         self.music_root_present = self.music_root.exists();
     }
-}
-
-// ---------------------------------------------------------------------------
-// Start-up
-// ---------------------------------------------------------------------------
-
-/// The paths the start-up needs.
-///
-/// The production start-up resolves them from the platform conventions
-/// (see [bootstrap]); the tests build them from a temporary directory, so
-/// no test ever touches a real user path.
-#[derive(Debug, Clone)]
-pub struct BootstrapPaths {
-    /// The user settings file.
-    pub settings_file: PathBuf,
-    /// The shipped defaults file, when it exists.
-    pub defaults_file: Option<PathBuf>,
-    /// The schema file, when it exists.
-    pub schema_file: Option<PathBuf>,
-    /// The library database.
-    pub library_db: PathBuf,
-    /// The cache root, used when the settings do not name one.
-    pub cache_root: PathBuf,
-}
-
-/// Start the application.
-///
-/// The settings are read, the library is opened and the tracks are
-/// loaded.  A broken settings file, a missing database or a missing
-/// music folder is reported as a warning: the application starts in any
-/// case.
-///
-/// The error type is the one of `phairdj-core`; the only error it can
-/// report is that the application directories cannot be determined.
-pub fn bootstrap() -> phairdj_core::Result<AppState> {
-    let diagnostics = config::diagnostics()?;
-    let settings_path = config::user_settings_path()?;
-
-    let paths = BootstrapPaths {
-        settings_file: settings_path,
-        defaults_file: locate_config_file("defaults.toml"),
-        schema_file: locate_config_file("schema.json"),
-        library_db: diagnostics.library_database_path.clone(),
-        cache_root: diagnostics.cache_root.clone(),
-    };
-
-    Ok(bootstrap_with(&paths))
-}
-
-/// Start the application with explicit paths.
-///
-/// This is the function the tests use; it never touches a real user
-/// directory.
-pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
-    let mut warnings: Vec<String> = Vec::new();
-
-    // --- settings -------------------------------------------------------
-    let settings =
-        match Settings::load_with_user_file(paths.defaults_file.as_deref(), &paths.settings_file) {
-            Ok(settings) => settings,
-            Err(error) => {
-                warnings.push(format!(
-                    "The settings could not be loaded ({error}). The built-in defaults are used."
-                ));
-                Settings::default()
-            }
-        };
-
-    // --- schema ---------------------------------------------------------
-    let mut schema_validated = false;
-    match paths.schema_file.as_ref() {
-        Some(schema) if schema.exists() => match settings.validate_against_schema(schema) {
-            Ok(()) => schema_validated = true,
-            Err(error) => warnings.push(format!("The settings do not match the schema ({error}).")),
-        },
-        Some(schema) => warnings.push(format!(
-            "The schema file {} was not found, the settings were not validated.",
-            schema.display()
-        )),
-        None => {
-            warnings.push("No schema file was found, the settings were not validated.".to_string())
-        }
-    }
-
-    // --- library --------------------------------------------------------
-    let database_present = paths.library_db.exists();
-    let mut tracks: Vec<Track> = Vec::new();
-    let mut track_count: i64 = 0;
-
-    match Library::open(&paths.library_db) {
-        Ok(library) => {
-            match library.count() {
-                Ok(count) => track_count = count,
-                Err(error) => {
-                    warnings.push(format!("The number of tracks could not be read ({error})."))
-                }
-            }
-            match library.search(&Query {
-                limit: Some(TRACK_LIST_LIMIT),
-                ..Query::default()
-            }) {
-                Ok(found) => tracks = found,
-                Err(error) => warnings.push(format!("The track list could not be read ({error}).")),
-            }
-        }
-        Err(error) => warnings.push(format!(
-            "The library database could not be opened ({error})."
-        )),
-    }
-
-    // --- paths ----------------------------------------------------------
-    let user_config_dir = paths
-        .settings_file
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
-    let user_data_dir = paths
-        .library_db
-        .parent()
-        .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("."));
-
-    let cache_root = match settings.library.cache_root.trim() {
-        "" => paths.cache_root.clone(),
-        configured => config::expand_home(configured).unwrap_or_else(|_| PathBuf::from(configured)),
-    };
-
-    let diagnostics = Diagnostics {
-        settings_path: paths.settings_file.clone(),
-        library_database_path: paths.library_db.clone(),
-        cache_root: cache_root.clone(),
-        user_config_dir: user_config_dir.clone(),
-        user_data_dir: user_data_dir.clone(),
-        directories: vec![
-            ResolvedDirectory::new(DirectoryPurpose::Settings, &user_config_dir),
-            ResolvedDirectory::new(DirectoryPurpose::Library, &user_data_dir),
-            ResolvedDirectory::new(DirectoryPurpose::Cache, &cache_root),
-        ],
-    };
-
-    let mut state = AppState {
-        music_root: PathBuf::new(),
-        music_root_input: settings.library.music_root.clone(),
-        music_root_present: false,
-        settings,
-        settings_path: paths.settings_file.clone(),
-        defaults_path: paths.defaults_file.clone(),
-        schema_path: paths.schema_file.clone(),
-        schema_validated,
-        diagnostics,
-        library_path: paths.library_db.clone(),
-        database_present,
-        cache_root,
-        tracks: Vec::new(),
-        visible_tracks: Vec::new(),
-        filter_text: String::new(),
-        sort_key: SortKey::Title,
-        track_count,
-        last_scan_at_ms: None,
-        last_scan_summary: None,
-        last_scan_failures: Vec::new(),
-        last_error: None,
-        warnings,
-        settings_notice: None,
-        panel: Panel::Library,
-        busy: false,
-        dump_path: None,
-    };
-
-    state.resolve_music_root();
-    state.tracks = tracks;
-    state.recompute_visible();
-
-    if !state.music_root_present {
-        state.warnings.push(format!(
-            "The music folder {} does not exist yet.",
-            state.music_root.display()
-        ));
-    }
-
-    state
-}
-
-/// A state for the case where the platform directories are unknown.
-///
-/// The application still starts: the paths are relative to the working
-/// directory and the problem is reported in the panels.
-pub fn fallback_state(reason: &str) -> AppState {
-    let paths = BootstrapPaths {
-        settings_file: PathBuf::from("PhairDJ").join("settings.toml"),
-        defaults_file: locate_config_file("defaults.toml"),
-        schema_file: locate_config_file("schema.json"),
-        library_db: PathBuf::from("PhairDJ").join("library.db"),
-        cache_root: PathBuf::from("PhairDJ").join("cache"),
-    };
-
-    let mut state = bootstrap_with(&paths);
-    state.warnings.push(format!(
-        "The application directories could not be determined ({reason}). Relative paths are used."
-    ));
-    state
 }
 
 // ---------------------------------------------------------------------------
@@ -536,6 +454,63 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             state.last_error = Some(error);
             Task::none()
         }
+        Message::HoverTrackEntered(track) => {
+            state.hovered_track = Some(track);
+            Task::none()
+        }
+        Message::AnalysePending => analysis::start_pending_analysis(state),
+        Message::AnalysisFinished {
+            track_id,
+            path,
+            result,
+        } => analysis::finish_analysis(state, track_id, path, result),
+        Message::Dj(message) => {
+            // The studio owns its own logic; the window only carries the
+            // message on.
+            let outcome = match &message {
+                DjMessage::AnalysisReady {
+                    track_id, result, ..
+                } => Some((*track_id, result.clone())),
+                _ => None,
+            };
+
+            let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
+
+            // The tempo of an analysed track belongs into the list, not
+            // only onto the deck.
+            if let Some((track_id, result)) = outcome {
+                match result {
+                    Ok(analysis) => {
+                        state.set_track_analysis(track_id, Some(analysis.bpm), AnalysisState::Done)
+                    }
+                    Err(_) => state.set_track_analysis(track_id, None, AnalysisState::Failed),
+                }
+            }
+
+            task
+        }
+        Message::Hotkey(hotkey) => {
+            // A shortcut is only a shortcut of the studio; the window
+            // forwards it and forgets about it.
+            let message = match hotkey {
+                Hotkey::TogglePlayDeckA => DjMessage::TogglePlay { deck: DECK_A },
+                Hotkey::TogglePlayDeckB => DjMessage::TogglePlay { deck: DECK_B },
+                Hotkey::JumpToCueDeckA => DjMessage::JumpToCue { deck: DECK_A },
+                Hotkey::JumpToCueDeckB => DjMessage::JumpToCue { deck: DECK_B },
+                Hotkey::TogglePanicMute => DjMessage::TogglePanicMute,
+            };
+
+            crate::dj::update(&mut state.dj, message).map(Message::Dj)
+        }
+        Message::HoverTrackLeft(track) => {
+            // The row is only cleared when it is still the hovered one:
+            // moving up the list enters the next row before it leaves
+            // the previous one.
+            if state.hovered_track == Some(track) {
+                state.hovered_track = None;
+            }
+            Task::none()
+        }
     }
 }
 
@@ -568,5 +543,7 @@ pub fn status_summary(state: &AppState) -> String {
     parts.join("  |  ")
 }
 
+#[cfg(test)]
+mod analysis_tests;
 #[cfg(test)]
 mod tests;

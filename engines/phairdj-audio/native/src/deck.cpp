@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+#include <thread>
 #include <vector>
 
 namespace phairdj {
@@ -21,7 +22,13 @@ namespace phairdj {
 // Lifecycle
 // ---------------------------------------------------------------------------
 
-Deck::Deck() = default;
+Deck::Deck() {
+    for (int slot = 0; slot < defaults::CUE_SLOT_COUNT; ++slot) {
+        cue_frames_[slot].store(0);
+        cue_set_[slot].store(false);
+    }
+    chain_.configure(sample_rate_, smoothing_ms_);
+}
 
 Deck::~Deck() {
     // Signal the prefetch thread to stop and wait for it to exit.
@@ -48,7 +55,7 @@ bool Deck::load(const std::string& path, uint32_t sample_rate) {
     state_.playing.store(false);
     sample_rate_ = sample_rate;
     audio_info_  = dec->info();
-    
+
     for (int i = 0; i < 4; ++i) {
         decoders_[i].reset();
         rings_[i].reset();
@@ -59,6 +66,10 @@ bool Deck::load(const std::string& path, uint32_t sample_rate) {
     eof_.store(false);
     loaded_.store(true);
     has_stems_.store(false);
+    primed_.store(false);
+    underruns_.store(0);
+    clear_loop();
+    chain_.configure(sample_rate_, smoothing_ms_);
 
     // Launch new prefetch thread.
     prefetch_run_.store(true);
@@ -103,6 +114,10 @@ bool Deck::load_stems(const std::string& path_main,
     eof_.store(false);
     loaded_.store(true);
     has_stems_.store(true);
+    primed_.store(false);
+    underruns_.store(0);
+    clear_loop();
+    chain_.configure(sample_rate_, smoothing_ms_);
 
     prefetch_run_.store(true);
     prefetch_thread_ = std::thread(&Deck::prefetch_loop, this);
@@ -130,6 +145,73 @@ const AudioInfo* Deck::audio_info() const {
 }
 
 // ---------------------------------------------------------------------------
+// Cue points
+// ---------------------------------------------------------------------------
+
+bool Deck::set_cue(int slot, uint64_t frame) noexcept {
+    if (slot < 0 || slot >= defaults::CUE_SLOT_COUNT) return false;
+    cue_frames_[slot].store(frame, std::memory_order_relaxed);
+    cue_set_[slot].store(true, std::memory_order_relaxed);
+    return true;
+}
+
+bool Deck::clear_cue(int slot) noexcept {
+    if (slot < 0 || slot >= defaults::CUE_SLOT_COUNT) return false;
+    cue_set_[slot].store(false, std::memory_order_relaxed);
+    cue_frames_[slot].store(0, std::memory_order_relaxed);
+    return true;
+}
+
+bool Deck::has_cue(int slot) const noexcept {
+    if (slot < 0 || slot >= defaults::CUE_SLOT_COUNT) return false;
+    return cue_set_[slot].load(std::memory_order_relaxed);
+}
+
+uint64_t Deck::cue_frame(int slot) const noexcept {
+    if (slot < 0 || slot >= defaults::CUE_SLOT_COUNT) return 0;
+    return cue_frames_[slot].load(std::memory_order_relaxed);
+}
+
+bool Deck::jump_to_cue(int slot) {
+    if (!has_cue(slot)) return false;
+    seek(cue_frame(slot));
+    return true;
+}
+
+// ---------------------------------------------------------------------------
+// Loop region
+// ---------------------------------------------------------------------------
+
+bool Deck::set_loop(uint64_t start_frame, uint64_t end_frame, bool enabled) {
+    // A region of zero (or negative) length is refused.
+    if (end_frame <= start_frame) return false;
+
+    loop_start_.store(start_frame, std::memory_order_relaxed);
+    loop_end_.store(end_frame, std::memory_order_relaxed);
+
+    if (!enabled) {
+        clear_loop();
+        return true;
+    }
+
+    loop_enabled_.store(true, std::memory_order_relaxed);
+    // Anchor the deck at the in-point so the region is entered from its
+    // beginning and the producer and the consumer stay aligned.
+    seek(start_frame);
+    return true;
+}
+
+void Deck::clear_loop() {
+    loop_enabled_.store(false, std::memory_order_relaxed);
+    // Re-align the producer with the position the consumer has reached.
+    if (loaded_.load()) seek(position_.load());
+}
+
+bool     Deck::loop_enabled() const noexcept { return loop_enabled_.load(std::memory_order_relaxed); }
+uint64_t Deck::loop_start()   const noexcept { return loop_start_.load(std::memory_order_relaxed);   }
+uint64_t Deck::loop_end()     const noexcept { return loop_end_.load(std::memory_order_relaxed);     }
+
+// ---------------------------------------------------------------------------
 // Audio callback — mix_into  (realtime-safe)
 // ---------------------------------------------------------------------------
 
@@ -137,19 +219,27 @@ uint32_t Deck::mix_into(float* out, uint32_t frames) noexcept {
     if (!state_.playing.load()) return 0;
 
     const float pitch = state_.pitch.load();
-    const float g     = state_.gain.load();
 
     // Fast path: no resampling when pitch is within 0.1 % of unity.
     if (pitch >= 0.999f && pitch <= 1.001f) {
         const uint32_t to_read = std::min(frames, SCRATCH_FRAMES);
-        
+
         std::size_t available = to_read * 2;
         for (int i = 0; i < 4; ++i) {
             if (decoders_[i]) available = std::min(available, rings_[i].read_available());
         }
         const uint32_t frames_got = static_cast<uint32_t>(available) / 2;
-        if (frames_got == 0) return 0;
-        
+        if (frames_got == 0) {
+            if (eof_.load()) {
+                // End of the file and the buffer is empty: the deck stops.
+                state_.playing.store(false);
+            } else if (primed_.load(std::memory_order_relaxed)) {
+                underruns_.fetch_add(1, std::memory_order_relaxed);
+            }
+            return 0;
+        }
+        primed_.store(true, std::memory_order_relaxed);
+
         std::fill_n(scratch_, frames_got * 2, 0.0f);
         for (int s = 0; s < 4; ++s) {
             if (decoders_[s]) {
@@ -160,11 +250,13 @@ uint32_t Deck::mix_into(float* out, uint32_t frames) noexcept {
                 }
             }
         }
-        
+
         for (uint32_t i = 0; i < frames_got * 2; ++i) {
-            out[i] += scratch_[i] * g;
+            out[i] += scratch_[i];
         }
-        position_.fetch_add(frames_got);
+        advance_position(frames_got);
+        // Equaliser, filter and channel fader run on the deck output.
+        chain_.process(out, frames_got);
         return frames_got;
     }
 
@@ -183,7 +275,15 @@ uint32_t Deck::mix_into(float* out, uint32_t frames) noexcept {
         if (decoders_[i]) available = std::min(available, rings_[i].read_available());
     }
     const uint32_t got_frames = static_cast<uint32_t>(available) / 2;
-    if (got_frames == 0) return 0;
+    if (got_frames == 0) {
+        if (eof_.load()) {
+            state_.playing.store(false);
+        } else if (primed_.load(std::memory_order_relaxed)) {
+            underruns_.fetch_add(1, std::memory_order_relaxed);
+        }
+        return 0;
+    }
+    primed_.store(true, std::memory_order_relaxed);
 
     std::fill_n(scratch_, got_frames * 2, 0.0f);
     for (int s = 0; s < 4; ++s) {
@@ -212,15 +312,29 @@ uint32_t Deck::mix_into(float* out, uint32_t frames) noexcept {
         const uint32_t hi   = std::min(lo + 1u, got_frames - 1u);
         // Left channel
         out[i * 2]     += (scratch_[lo * 2]     * (1.0f - frac)
-                         + scratch_[hi * 2]     * frac) * g;
+                         + scratch_[hi * 2]     * frac);
         // Right channel
         out[i * 2 + 1] += (scratch_[lo * 2 + 1] * (1.0f - frac)
-                         + scratch_[hi * 2 + 1] * frac) * g;
+                         + scratch_[hi * 2 + 1] * frac);
     }
 
     // Position advances by the number of content frames we consumed.
-    position_.fetch_add(got_frames);
+    advance_position(got_frames);
+    chain_.process(out, out_frames);
     return out_frames;
+}
+
+void Deck::advance_position(uint64_t frames) noexcept {
+    uint64_t next = position_.load(std::memory_order_relaxed) + frames;
+    if (loop_enabled_.load(std::memory_order_relaxed)) {
+        const uint64_t start = loop_start_.load(std::memory_order_relaxed);
+        const uint64_t end   = loop_end_.load(std::memory_order_relaxed);
+        if (end > start && next >= end) {
+            // The region repeats: wrap back to the in-point.
+            next = start + (next - end);
+        }
+    }
+    position_.store(next, std::memory_order_relaxed);
 }
 
 // ---------------------------------------------------------------------------
@@ -253,8 +367,25 @@ void Deck::prefetch_loop() {
             for (int i = 0; i < 4; ++i) {
                 if (!decoders_[i]) continue;
                 while (rings_[i].write_available() > CHUNK * 2) {
+                    uint32_t want = CHUNK;
+
+                    // Inside an active loop the decoder never reads past the
+                    // out-point; it returns to the in-point instead.
+                    const uint64_t loop_start = loop_start_.load(std::memory_order_relaxed);
+                    const uint64_t loop_end   = loop_end_.load(std::memory_order_relaxed);
+                    if (loop_enabled_.load(std::memory_order_relaxed) && loop_end > loop_start) {
+                        uint64_t pos = decoders_[i]->position();
+                        if (pos >= loop_end) {
+                            decoders_[i]->seek_to(loop_start);
+                            pos = loop_start;
+                        }
+                        const uint64_t room = loop_end - pos;
+                        if (room < want) want = static_cast<uint32_t>(room);
+                    }
+                    if (want == 0) break;
+
                     uint32_t got = 0;
-                    const auto res = decoders_[i]->read_frames(buf.data(), CHUNK, got);
+                    const auto res = decoders_[i]->read_frames(buf.data(), want, got);
                     if (got > 0) {
                         rings_[i].push(buf.data(), got * 2);
                     }
@@ -266,8 +397,9 @@ void Deck::prefetch_loop() {
                 }
             }
             if (any_eof) {
+                // The file is fully decoded; the consumer still has the
+                // buffered audio and stops the deck when it runs dry.
                 eof_.store(true);
-                state_.playing.store(false);
             }
         }
 
@@ -290,6 +422,25 @@ void Deck::prefetch_loop() {
 void Deck::wake_prefetch() {
     std::lock_guard<std::mutex> lock(prefetch_mutex_);
     prefetch_cv_.notify_one();
+}
+
+// ---------------------------------------------------------------------------
+// Control-thread helper
+// ---------------------------------------------------------------------------
+
+bool Deck::wait_until_buffered(uint32_t frames, uint32_t timeout_ms) const {
+    const auto deadline =
+        std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+    const std::size_t needed = static_cast<std::size_t>(frames) * 2;
+    while (std::chrono::steady_clock::now() < deadline) {
+        std::size_t available = 0;
+        for (int i = 0; i < 4; ++i) {
+            if (decoders_[i]) available += rings_[i].read_available();
+        }
+        if (available >= needed) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    return false;
 }
 
 } // namespace phairdj

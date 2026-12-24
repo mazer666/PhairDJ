@@ -36,10 +36,14 @@ find_package(Threads REQUIRED)
 
 add_library(phairdj_audio SHARED
     src/engine.cpp
+    src/engine_dsp.cpp
     src/decoder.cpp
     src/deck.cpp
+    src/deck_chain.cpp
+    src/dsp.cpp
     src/mixer.cpp
     src/portaudio_backend.cpp
+    src/portaudio_runtime.cpp
     src/bpm.cpp
 )
 
@@ -85,6 +89,8 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/engine_stub_test.cpp
       tests/ringbuffer_test.cpp
       tests/bpm_test.cpp
+      tests/mixer_dsp_test.cpp
+      tests/portaudio_lifecycle_test.cpp
   )
 
   target_include_directories(phairdj_audio_tests PRIVATE
@@ -94,6 +100,8 @@ if(PHAIRDJ_FETCH_GTEST)
   target_link_libraries(phairdj_audio_tests
       PRIVATE phairdj_audio
       PRIVATE GTest::gtest_main
+      PRIVATE Threads::Threads
+      PRIVATE PkgConfig::PORTAUDIO
   )
   apply_strict_warnings(phairdj_audio_tests)
 

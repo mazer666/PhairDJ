@@ -6,48 +6,145 @@
 //! The window has three parts: a header with the status line, a sidebar
 //! that switches between the panels and the panel itself.  Every panel
 //! lives in its own module under `panels/`.
+//!
+//! All colours and all widget styles come from the token set of the
+//! `theme` module; this file never names a colour of its own.
 
 use iced::widget::{button, column, container, horizontal_space, row, text};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{status_summary, AppState, Message, Panel};
 use crate::panels;
+use crate::theme::{self, TOKENS};
 
 /// The whole window.
 pub fn view(state: &AppState) -> Element<'_, Message> {
-    let header = row![
-        text("PhairDJ").size(26),
-        horizontal_space(),
-        text(status_summary(state)).size(12),
+    let header = container(header_row(state))
+        .padding(14)
+        .style(theme::header_style())
+        .width(Length::Fill);
+
+    let sidebar = container(sidebar_column(state))
+        .padding(10)
+        .style(theme::card_style())
+        .width(Length::Fixed(196.0));
+
+    let content = container(panel_content(state))
+        .padding(16)
+        .style(theme::card_style())
+        .width(Length::Fill)
+        .height(Length::Fill);
+
+    container(
+        column![header, row![sidebar, content].spacing(16)]
+            .spacing(16)
+            .padding(16),
+    )
+    .width(Length::Fill)
+    .height(Length::Fill)
+    .into()
+}
+
+/// The header of the window: the name, the decks and the status line.
+fn header_row(state: &AppState) -> Element<'_, Message> {
+    let title = column![
+        text("PhairDJ").size(24).color(TOKENS.text_bright),
+        text("DJ studio").size(11).color(TOKENS.text_muted),
     ]
-    .spacing(16)
+    .spacing(2);
+
+    let decks = row![
+        deck_chip("DECK A", TOKENS.deck_a),
+        deck_chip("DECK B", TOKENS.deck_b),
+    ]
+    .spacing(6)
     .align_y(Alignment::Center);
 
-    let sidebar = column![
-        panel_button(Panel::Library),
-        panel_button(Panel::Settings),
-        panel_button(Panel::Diagnostics),
-    ]
-    .spacing(8)
-    .width(Length::Fixed(170.0));
+    let status = status_line(state);
 
-    let content = match state.panel {
-        Panel::Library => panels::library::view(state),
-        Panel::Settings => panels::settings::view(state),
-        Panel::Diagnostics => panels::diagnostics::view(state),
-    };
-
-    container(column![header, row![sidebar, content].spacing(16)].spacing(12))
-        .padding(16)
-        .width(Length::Fill)
-        .height(Length::Fill)
+    row![title, horizontal_space(), decks, horizontal_space(), status]
+        .spacing(16)
+        .align_y(Alignment::Center)
         .into()
 }
 
-/// A button that switches to a panel.
-fn panel_button(panel: Panel) -> Element<'static, Message> {
-    button(panel.label())
-        .on_press(Message::SelectPanel(panel))
-        .width(Length::Fill)
+/// The status line of the header.
+fn status_line(state: &AppState) -> Element<'_, Message> {
+    let summary = text(status_summary(state))
+        .size(11)
+        .color(TOKENS.text_muted);
+
+    match state.last_error.as_ref() {
+        Some(error) => row![
+            summary,
+            container(text("error").size(11).color(TOKENS.danger))
+                .padding(4)
+                .style(theme::badge_style(theme::StatusBadge::Danger)),
+            text(error.as_str()).size(11).color(TOKENS.text_muted),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .into(),
+        None => summary.into(),
+    }
+}
+
+/// The chip that names a deck and carries the colour of that deck.
+fn deck_chip(label: &'static str, color: iced::Color) -> Element<'static, Message> {
+    container(text(label).size(10).color(color))
+        .padding(4)
+        .style(theme::deck_chip_style(color))
         .into()
+}
+
+/// The sidebar with the panel buttons.
+fn sidebar_column(state: &AppState) -> Element<'_, Message> {
+    column![
+        text("Panels").size(11).color(TOKENS.text_muted),
+        panel_button(state, Panel::Studio),
+        panel_button(state, Panel::Library),
+        panel_button(state, Panel::Settings),
+        panel_button(state, Panel::Diagnostics),
+    ]
+    .spacing(8)
+    .width(Length::Fill)
+    .into()
+}
+
+/// A button that switches to a panel.
+///
+/// The panel that is open is marked with the accent bar and the accent
+/// border; the other panels stay quiet.
+fn panel_button(state: &AppState, panel: Panel) -> Element<'_, Message> {
+    let active = state.panel == panel;
+
+    let button = button(text(panel.label()).size(13))
+        .on_press(Message::SelectPanel(panel))
+        .style(theme::sidebar_button_style(active))
+        .width(Length::Fill);
+
+    if !active {
+        return button.into();
+    }
+
+    row![
+        container("")
+            .width(Length::Fixed(3.0))
+            .height(Length::Fixed(22.0))
+            .style(theme::accent_bar_style(TOKENS.accent)),
+        button,
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// The panel the window shows.
+fn panel_content(state: &AppState) -> Element<'_, Message> {
+    match state.panel {
+        Panel::Studio => panels::studio::view(state),
+        Panel::Library => panels::library::view(state),
+        Panel::Settings => panels::settings::view(state),
+        Panel::Diagnostics => panels::diagnostics::view(state),
+    }
 }

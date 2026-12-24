@@ -3,7 +3,7 @@
 //
 //! phairdj-engine-bridge — Safe Rust facade over the C++ phairdj_audio engine.
 //!
-//! The C++ engine is a shared library produced by `native/audio/CMakeLists.txt`.
+//! The C++ engine is a shared library produced by `native/CMakeLists.txt`.
 //! This crate provides a memory-safe Rust API that:
 //!
 //!  - Owns the engine handle (`Drop` calls `phairdj_engine_destroy`).
@@ -12,102 +12,68 @@
 //!
 //! Thread safety: `Engine` is `Send + Sync`.  All audio-control functions
 //! are realtime-safe on the C++ side (atomics + lock-free buffers).
+//!
+//! The module layout mirrors the C ABI:
+//!
+//!  - `ffi` — raw `extern "C"` declarations; the only place with `unsafe`.
+//!  - `types` — public value types (`EngineConfig`, `EqBand`, `StereoLevels`,
+//!    `BridgeError`, `TrackAnalysis`, waveform peak containers).
+//!  - `mixer` — the M2 mixer chain: equaliser, filter, smoothing, panic
+//!    mute, level meters, cue points, loop region and offline rendering.
+//!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
+//!    of an audio file, without an engine instance.
 
+mod analysis;
 mod ffi;
+mod mixer;
+mod types;
 
 use std::ffi::CString;
 use std::path::Path;
+use std::sync::Mutex;
 
-use phairdj_core::Error as CoreError;
-use thiserror::Error;
 use tracing::{debug, warn};
 
-// ---------------------------------------------------------------------------
-// Public types
-// ---------------------------------------------------------------------------
-
-/// Errors raised by the bridge.
-#[derive(Debug, Error)]
-pub enum BridgeError {
-    /// The engine could not be created (no audio device, bad config).
-    #[error("failed to create audio engine")]
-    CreateFailed,
-
-    /// A function argument was invalid (e.g. deck index out of range).
-    #[error("invalid argument")]
-    InvalidArg,
-
-    /// File loading or seeking failed.
-    #[error("I/O error from engine")]
-    Io,
-
-    /// An unexpected internal error.
-    #[error("engine internal error")]
-    Internal,
-
-    /// A path could not be converted to a C string (contains a NUL byte).
-    #[error("invalid path: contains NUL byte")]
-    BadPath,
-}
-
-impl From<BridgeError> for CoreError {
-    fn from(e: BridgeError) -> Self {
-        CoreError::other(e.to_string())
-    }
-}
-
-/// Convenience alias.
-pub type Result<T> = std::result::Result<T, BridgeError>;
-
-/// Waveform peak data returned by `Engine::compute_waveform`.
-///
-/// Both vecs have the same length (`num_bins`).
-/// `peaks_min[i]` ≤ 0, `peaks_max[i]` ≥ 0.
-#[derive(Debug, Clone)]
-pub struct WaveformPeaks {
-    pub peaks_min: Vec<f32>,
-    pub peaks_max: Vec<f32>,
-}
-
-/// Stem waveform peak data returned by `Engine::compute_stem_waveforms`.
-#[derive(Debug, Clone)]
-pub struct StemWaveformPeaks {
-    pub vocals: Vec<f32>,
-    pub drums: Vec<f32>,
-    pub bass: Vec<f32>,
-    pub other: Vec<f32>,
-}
-
-/// Configuration for engine creation.
-#[derive(Debug, Clone, Copy)]
-pub struct EngineConfig {
-    pub sample_rate: u32,
-    pub buffer_size: u32,
-    pub channel_count: u32,
-}
-
-impl Default for EngineConfig {
-    fn default() -> Self {
-        Self {
-            sample_rate: 44_100,
-            buffer_size: 128,
-            channel_count: 2,
-        }
-    }
-}
+pub use analysis::analyse_file;
+pub use types::{
+    BridgeError, EngineConfig, EqBand, Result, StemWaveformPeaks, StereoLevels, TrackAnalysis,
+    WaveformPeaks, CUE_SLOT_COUNT, EQ_BAND_COUNT, MAX_RENDER_FRAMES,
+};
 
 // ---------------------------------------------------------------------------
 // Engine wrapper
 // ---------------------------------------------------------------------------
 
-/// Safe wrapper around the C++ audio engine.
-pub struct Engine {
-    handle: *mut ffi::PhairdjEngine,
+/// Serialises engine creation and destruction.
+///
+/// The native engine opens a PortAudio output stream on creation and
+/// terminates the PortAudio runtime when that stream is closed.  PortAudio
+/// is not safe for concurrent initialisation, so two threads that create an
+/// engine at the same time would crash inside the native library.  The
+/// native layer is out of the reach of this crate's change scope, therefore
+/// the façade serialises the lifecycle calls that touch the PortAudio
+/// runtime.
+///
+/// The lock is held only while an engine is created or destroyed, never
+/// while audio is rendered, so it cannot affect the realtime path.
+static ENGINE_LIFECYCLE_LOCK: Mutex<()> = Mutex::new(());
+
+/// Take the engine lifecycle lock.
+///
+/// A poisoned lock (a previous holder panicked) is recovered instead of
+/// propagated: the lock only guards the PortAudio runtime, and refusing to
+/// create an engine because of an unrelated panic would be worse than
+/// continuing.
+fn lifecycle_guard() -> std::sync::MutexGuard<'static, ()> {
+    ENGINE_LIFECYCLE_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-// SAFETY: All C functions are thread-safe (atomics + internal mutex on C++ side).
-unsafe impl Send for Engine {}
-unsafe impl Sync for Engine {}
+/// Safe wrapper around the C++ audio engine.
+pub struct Engine {
+    pub(crate) handle: *mut ffi::PhairdjEngine,
+}
 
 impl Engine {
     /// Create a new engine.  Opens the default audio output device.
@@ -116,23 +82,26 @@ impl Engine {
     /// but `is_running()` returns false.  This lets tests run without a
     /// real audio device.
     pub fn new(config: EngineConfig) -> Result<Self> {
-        let cfg = ffi::PhairdjEngineConfig {
+        let cfg = types::PhairdjEngineConfig {
             sample_rate: config.sample_rate,
             buffer_size: config.buffer_size,
             channel_count: config.channel_count,
         };
-        // SAFETY: passing a valid pointer; engine handle returned by C++.
-        let handle = unsafe { ffi::phairdj_engine_create(&cfg) };
-        if handle.is_null() {
+        // The lock serialises the PortAudio initialisation inside the native
+        // engine; see ENGINE_LIFECYCLE_LOCK.
+        let lifecycle_guard = lifecycle_guard();
+        let handle = ffi::create(&cfg);
+        drop(lifecycle_guard);
+        let Some(handle) = handle else {
             return Err(BridgeError::CreateFailed);
-        }
+        };
         debug!(?config, "Audio engine created");
         Ok(Self { handle })
     }
 
     /// True if the audio output stream is running.
     pub fn is_running(&self) -> bool {
-        unsafe { ffi::phairdj_engine_is_running(self.handle) != 0 }
+        ffi::is_running(self.handle)
     }
 
     // ----- Track loading -------------------------------------------------
@@ -143,8 +112,8 @@ impl Engine {
         let path_str = path.to_string_lossy();
         let cpath = CString::new(path_str.as_ref()).map_err(|_| BridgeError::BadPath)?;
         // SAFETY: handle non-null; path is a valid CString for the call duration.
-        let res = unsafe { ffi::phairdj_engine_load(self.handle, deck, cpath.as_ptr()) };
-        check_result(res)
+        let res = ffi::load(self.handle, deck, &cpath);
+        types::check_result(res)
     }
 
     /// Load 4 separated stems onto a deck.
@@ -161,69 +130,32 @@ impl Engine {
         let po =
             CString::new(stems[3].to_string_lossy().as_ref()).map_err(|_| BridgeError::BadPath)?;
 
-        let res = unsafe {
-            ffi::phairdj_engine_load_stems(
-                self.handle,
-                deck,
-                pm.as_ptr(),
-                pv.as_ptr(),
-                pd.as_ptr(),
-                pb.as_ptr(),
-                po.as_ptr(),
-            )
-        };
-        check_result(res)
+        let res = ffi::load_stems(self.handle, deck, &pm, &pv, &pd, &pb, &po);
+        types::check_result(res)
     }
 
     // ----- Transport -----------------------------------------------------
 
     pub fn play(&self, deck: u32) -> Result<()> {
         check_deck(deck)?;
-        check_result(unsafe { ffi::phairdj_engine_play(self.handle, deck) })
+        types::check_result(ffi::play(self.handle, deck))
     }
 
     pub fn pause(&self, deck: u32) -> Result<()> {
         check_deck(deck)?;
-        check_result(unsafe { ffi::phairdj_engine_pause(self.handle, deck) })
+        types::check_result(ffi::pause(self.handle, deck))
     }
 
     pub fn seek(&self, deck: u32, position_frames: u64) -> Result<()> {
         check_deck(deck)?;
-        check_result(unsafe { ffi::phairdj_engine_seek(self.handle, deck, position_frames) })
+        types::check_result(ffi::seek(self.handle, deck, position_frames))
     }
 
     pub fn position(&self, deck: u32) -> u64 {
         if check_deck(deck).is_err() {
             return 0;
         }
-        unsafe { ffi::phairdj_engine_position(self.handle, deck) }
-    }
-
-    // ----- Mixer ---------------------------------------------------------
-
-    pub fn set_fader(&self, deck: u32, value: f32) {
-        if check_deck(deck).is_err() {
-            return;
-        }
-        unsafe { ffi::phairdj_engine_set_fader(self.handle, deck, value.clamp(0.0, 1.0)) }
-    }
-
-    pub fn set_crossfader(&self, value: f32) {
-        unsafe { ffi::phairdj_engine_set_crossfader(self.handle, value.clamp(0.0, 1.0)) }
-    }
-
-    pub fn set_master_gain(&self, value: f32) {
-        unsafe { ffi::phairdj_engine_set_master_gain(self.handle, value.clamp(0.0, 1.5)) }
-    }
-
-    pub fn set_stem_gain(&self, deck: u32, stem: u32, value: f32) {
-        if check_deck(deck).is_err() {
-            return;
-        }
-        if stem >= 4 {
-            return;
-        }
-        unsafe { ffi::phairdj_engine_set_stem_gain(self.handle, deck, stem, value.clamp(0.0, 1.5)) }
+        ffi::position(self.handle, deck)
     }
 
     // ----- Status --------------------------------------------------------
@@ -232,14 +164,14 @@ impl Engine {
         if check_deck(deck).is_err() {
             return false;
         }
-        unsafe { ffi::phairdj_engine_is_playing(self.handle, deck) != 0 }
+        ffi::is_playing(self.handle, deck)
     }
 
     pub fn is_loaded(&self, deck: u32) -> bool {
         if check_deck(deck).is_err() {
             return false;
         }
-        unsafe { ffi::phairdj_engine_is_loaded(self.handle, deck) != 0 }
+        ffi::is_loaded(self.handle, deck)
     }
 
     // ----- BPM -----------------------------------------------------------
@@ -250,17 +182,15 @@ impl Engine {
         if samples.len() < (frame_count.saturating_mul(2)) as usize {
             return Err(BridgeError::InvalidArg);
         }
-        let res = unsafe {
-            ffi::phairdj_engine_analyse_bpm(self.handle, deck, samples.as_ptr(), frame_count)
-        };
-        check_result(res)
+        let res = ffi::analyse_bpm(self.handle, deck, samples, frame_count);
+        types::check_result(res)
     }
 
     pub fn get_bpm(&self, deck: u32) -> f32 {
         if check_deck(deck).is_err() {
             return 0.0;
         }
-        unsafe { ffi::phairdj_engine_get_bpm(self.handle, deck) }
+        ffi::get_bpm(self.handle, deck)
     }
 
     // ----- Tempo ratio ---------------------------------------------------
@@ -273,7 +203,7 @@ impl Engine {
         if check_deck(deck).is_err() {
             return;
         }
-        unsafe { ffi::phairdj_engine_set_tempo_ratio(self.handle, deck, ratio) }
+        ffi::set_tempo_ratio(self.handle, deck, ratio)
     }
 
     /// Return the current tempo ratio for a deck (1.0 if unset).
@@ -281,7 +211,7 @@ impl Engine {
         if check_deck(deck).is_err() {
             return 1.0;
         }
-        unsafe { ffi::phairdj_engine_get_tempo_ratio(self.handle, deck) }
+        ffi::get_tempo_ratio(self.handle, deck)
     }
 
     /// Nudge the playback speed by a small delta (positive = faster).
@@ -315,16 +245,9 @@ impl Engine {
         let mut peaks_min = vec![0.0f32; num_bins as usize];
         let mut peaks_max = vec![0.0f32; num_bins as usize];
 
-        let res = unsafe {
-            ffi::phairdj_engine_compute_waveform(
-                self.handle,
-                deck,
-                num_bins,
-                peaks_min.as_mut_ptr(),
-                peaks_max.as_mut_ptr(),
-            )
-        };
-        check_result(res)?;
+        let res =
+            ffi::compute_waveform(self.handle, deck, num_bins, &mut peaks_min, &mut peaks_max);
+        types::check_result(res)?;
         Ok(WaveformPeaks {
             peaks_min,
             peaks_max,
@@ -342,18 +265,16 @@ impl Engine {
         let mut bass = vec![0.0f32; num_bins as usize];
         let mut other = vec![0.0f32; num_bins as usize];
 
-        let res = unsafe {
-            ffi::phairdj_engine_compute_stem_waveforms(
-                self.handle,
-                deck,
-                num_bins,
-                vocals.as_mut_ptr(),
-                drums.as_mut_ptr(),
-                bass.as_mut_ptr(),
-                other.as_mut_ptr(),
-            )
-        };
-        check_result(res)?;
+        let res = ffi::compute_stem_waveforms(
+            self.handle,
+            deck,
+            num_bins,
+            &mut vocals,
+            &mut drums,
+            &mut bass,
+            &mut other,
+        );
+        types::check_result(res)?;
         Ok(StemWaveformPeaks {
             vocals,
             drums,
@@ -367,7 +288,7 @@ impl Engine {
         if check_deck(deck).is_err() {
             return 0;
         }
-        unsafe { ffi::phairdj_engine_total_frames(self.handle, deck) }
+        ffi::total_frames(self.handle, deck)
     }
 
     /// Synchronise `deck`'s tempo to the opposite deck's BPM.
@@ -392,9 +313,12 @@ impl Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        // SAFETY: phairdj_engine_destroy(NULL) is documented as safe.
-        unsafe { ffi::phairdj_engine_destroy(self.handle) }
+        // The lock serialises the PortAudio teardown inside the native
+        // engine; see ENGINE_LIFECYCLE_LOCK.
+        let lifecycle_guard = lifecycle_guard();
+        ffi::destroy(self.handle);
         self.handle = std::ptr::null_mut();
+        drop(lifecycle_guard);
     }
 }
 
@@ -402,23 +326,15 @@ impl Drop for Engine {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const MAX_DECK_INDEX: u32 = 1;
+/// Highest valid deck index (deck 0 = Deck A, deck 1 = Deck B).
+pub(crate) const MAX_DECK_INDEX: u32 = 1;
 
-fn check_deck(deck: u32) -> Result<()> {
+pub(crate) fn check_deck(deck: u32) -> Result<()> {
     if deck > MAX_DECK_INDEX {
         warn!(deck, "deck index out of range");
         return Err(BridgeError::InvalidArg);
     }
     Ok(())
-}
-
-fn check_result(r: ffi::PhairdjResult) -> Result<()> {
-    match r {
-        ffi::PhairdjResult::Ok => Ok(()),
-        ffi::PhairdjResult::InvalidArg => Err(BridgeError::InvalidArg),
-        ffi::PhairdjResult::Io => Err(BridgeError::Io),
-        ffi::PhairdjResult::NotReady | ffi::PhairdjResult::Internal => Err(BridgeError::Internal),
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -435,5 +351,12 @@ mod tests {
         assert!(check_deck(1).is_ok());
         assert!(check_deck(2).is_err());
         assert!(check_deck(99).is_err());
+    }
+
+    #[test]
+    fn band_and_slot_counts_match_the_c_abi() {
+        assert_eq!(EQ_BAND_COUNT, 3);
+        assert_eq!(CUE_SLOT_COUNT, 8);
+        assert_eq!(MAX_RENDER_FRAMES, 4096);
     }
 }

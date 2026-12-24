@@ -33,6 +33,10 @@ enum class BackendResult {
  * PortAudio output backend.
  *
  * Lifecycle: construct → open() → (stream runs) → close() → destruct.
+ *
+ * The global PortAudio lifecycle is not owned by this class: it holds one
+ * reference in PortAudioRuntime for its lifetime, so several backends can
+ * exist at the same time without racing on Pa_Initialize() / Pa_Terminate().
  */
 class PortAudioBackend {
 public:
@@ -78,7 +82,6 @@ private:
 
     PaStream* stream_{nullptr};
     Mixer*    mixer_{nullptr};
-    bool      pa_initialised_{false};
     PaError   last_pa_error_{paNoError};
 };
 

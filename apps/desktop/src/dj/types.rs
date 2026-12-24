@@ -1,0 +1,323 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! dj/types.rs — the values the studio hands around.
+//!
+//! The types live in their own file so that the state module stays
+//! readable.  Every type here is plain data: the state of a deck, the
+//! state of the mixer and the track that is loaded onto a deck.
+
+use std::path::PathBuf;
+
+use phairdj_audio::{StereoLevels, WaveformPeaks};
+use phairdj_core::TrackId;
+
+use super::{DECK_A, DECK_B};
+
+// ---------------------------------------------------------------------------
+// The shape of a deck
+// ---------------------------------------------------------------------------
+
+/// The number of hot cue pads of a deck.
+///
+/// The pads are numbered from zero to three; the pad of the number zero
+/// is the first pad of the interface.
+pub const HOT_CUE_SLOTS: usize = 4;
+
+/// The number of separated stems of a deck.
+///
+/// The stems are addressed in the order of the engine: 0 = vocals,
+/// 1 = drums, 2 = bass, 3 = other.
+pub const STEM_COUNT: usize = 4;
+
+/// The names of the separated stems, in the order of the engine.
+pub const STEM_NAMES: [&str; STEM_COUNT] = ["VOC", "DRM", "BAS", "OTH"];
+
+/// The sizes of the auto loop, in beats.
+///
+/// The loop of a deck is as long as one of these sizes; the size the
+/// deck starts with is [`DEFAULT_LOOP_BEATS`].
+pub const LOOP_BEAT_SIZES: [u32; 4] = [1, 2, 4, 8];
+
+/// The size of the auto loop a deck starts with.
+pub const DEFAULT_LOOP_BEATS: u32 = 4;
+
+/// What the mixer strip of a deck shows.
+///
+/// The strip of a deck either shows the three bands of the equaliser or
+/// the four separated stems; the mode is a property of the deck, so
+/// both decks can show different things at the same time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MixerMode {
+    /// The equaliser of the deck.
+    Eq,
+    /// The separated stems of the deck.
+    Stems,
+}
+
+// ---------------------------------------------------------------------------
+// Track
+// ---------------------------------------------------------------------------
+
+/// A track that is loaded into a deck.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LoadedTrack {
+    /// The file the engine reads.
+    pub path: PathBuf,
+    /// The title shown on the deck.
+    pub title: String,
+    /// The artist shown on the deck.
+    pub artist: String,
+    /// The tempo of the track, when the library knows it.
+    pub bpm: Option<f32>,
+    /// The library track, when the track comes from the library.
+    ///
+    /// The identifier is what the beatgrid of the track is stored
+    /// under; a track without an identifier has no beatgrid in the
+    /// database.
+    pub track_id: Option<TrackId>,
+    /// The hash of the file content.
+    ///
+    /// The hash tells the studio whether the stored beatgrid still
+    /// belongs to the file that is on the deck.
+    pub content_hash: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// Engine status
+// ---------------------------------------------------------------------------
+
+/// The state of the audio engine.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EngineStatus {
+    /// The engine runs and the interface is connected to it.
+    Ready,
+    /// The engine could not be created.
+    ///
+    /// The reason is the message of the engine; the interface stays
+    /// usable, the audio does not.
+    Unavailable(String),
+}
+
+impl EngineStatus {
+    /// True when the engine is running.
+    pub fn is_ready(&self) -> bool {
+        matches!(self, EngineStatus::Ready)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Mixer
+// ---------------------------------------------------------------------------
+
+/// The state of the mixer.
+#[derive(Debug, Clone)]
+pub struct MixerState {
+    /// The crossfader position, 0.0 = deck A, 1.0 = deck B.
+    pub crossfader: f32,
+    /// The master gain, 0.0 … 1.0.
+    pub master_gain: f32,
+    /// True while the panic mute is engaged.
+    pub panic_mute: bool,
+    /// The peak levels of the master output.
+    pub master_levels: StereoLevels,
+}
+
+impl MixerState {
+    /// A mixer in its neutral state.
+    pub(super) fn new() -> Self {
+        Self {
+            crossfader: 0.5,
+            master_gain: 1.0,
+            panic_mute: false,
+            master_levels: StereoLevels::SILENT,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Deck
+// ---------------------------------------------------------------------------
+
+/// The state of one deck.
+///
+/// The deck holds the track, the transport, the tempo, the cue points,
+/// the loop and the mixer strip.  Every value here is the truth about
+/// what the interface asked the engine to do.
+#[derive(Debug, Clone)]
+pub struct DeckState {
+    /// The index of the deck: 0 = deck A, 1 = deck B.
+    pub index: u32,
+    /// The file on the deck.
+    pub path: Option<PathBuf>,
+    /// The library track on the deck, when it comes from the library.
+    pub track_id: Option<TrackId>,
+    /// The title of the track.
+    pub title: String,
+    /// The artist of the track.
+    pub artist: String,
+    /// True while the deck plays.
+    pub playing: bool,
+    /// The playhead in frames.
+    pub position_frames: u64,
+    /// The length of the track in frames.
+    pub total_frames: u64,
+    /// The tempo of the track, 0.0 when it is unknown.
+    pub bpm: f32,
+    /// The frame of the first beat of the beatgrid.
+    ///
+    /// The frame counts in the sample rate of the grid, not in the
+    /// sample rate of the engine; `sample_rate` names that rate.
+    pub first_beat_frame: Option<u64>,
+    /// The sample rate the beatgrid refers to.
+    pub sample_rate: u32,
+    /// True when the detector trusted its own tempo estimate.
+    pub beatgrid_reliable: bool,
+    /// The playback speed, 1.0 = normal.
+    pub tempo_ratio: f32,
+    /// The peaks of the waveform, when the analysis is done.
+    pub peaks: Option<WaveformPeaks>,
+    /// The channel fader, 0.0 … 1.0.
+    pub fader: f32,
+    /// The gain of the low band, 0.0 … 2.0.
+    pub eq_low: f32,
+    /// The gain of the mid band, 0.0 … 2.0.
+    pub eq_mid: f32,
+    /// The gain of the high band, 0.0 … 2.0.
+    pub eq_high: f32,
+    /// Which band of the equaliser is killed.
+    pub eq_kill: [bool; 3],
+    /// The bipolar filter, −1.0 … 1.0.
+    pub filter: f32,
+    /// The cue point of the deck, when one is set.
+    pub cue_frame: Option<u64>,
+    /// The hot cue points of the deck, one per pad.
+    ///
+    /// A pad without a cue point holds `None`; the first pad of the
+    /// interface is the pad with the number zero.
+    pub hot_cues: [Option<u64>; HOT_CUE_SLOTS],
+    /// True while the loop region is active.
+    pub loop_enabled: bool,
+    /// The size of the auto loop in beats.
+    pub loop_beats: u32,
+    /// The gain of every separated stem, 0.0 … 1.5.
+    pub stem_gains: [f32; STEM_COUNT],
+    /// Which separated stem is muted.
+    pub stem_mutes: [bool; STEM_COUNT],
+    /// What the mixer strip of the deck shows.
+    pub mixer_mode: MixerMode,
+    /// The peak levels of the deck.
+    pub levels: StereoLevels,
+}
+
+impl DeckState {
+    /// An empty deck.
+    pub(super) fn new(index: u32) -> Self {
+        Self {
+            index,
+            path: None,
+            track_id: None,
+            title: String::new(),
+            artist: String::new(),
+            playing: false,
+            position_frames: 0,
+            total_frames: 0,
+            bpm: 0.0,
+            first_beat_frame: None,
+            sample_rate: 0,
+            beatgrid_reliable: false,
+            tempo_ratio: 1.0,
+            peaks: None,
+            fader: 1.0,
+            eq_low: 1.0,
+            eq_mid: 1.0,
+            eq_high: 1.0,
+            eq_kill: [false; 3],
+            filter: 0.0,
+            cue_frame: None,
+            hot_cues: [None; HOT_CUE_SLOTS],
+            loop_enabled: false,
+            loop_beats: DEFAULT_LOOP_BEATS,
+            stem_gains: [1.0; STEM_COUNT],
+            stem_mutes: [false; STEM_COUNT],
+            mixer_mode: MixerMode::Eq,
+            levels: StereoLevels::SILENT,
+        }
+    }
+
+    /// The name of the deck, as the interface shows it.
+    pub fn label(&self) -> &'static str {
+        match self.index {
+            DECK_A => "DECK A",
+            DECK_B => "DECK B",
+            _ => "DECK",
+        }
+    }
+
+    /// True when a track is on the deck.
+    pub fn is_loaded(&self) -> bool {
+        self.path.is_some()
+    }
+
+    /// The gain of one equaliser band.
+    pub fn eq_gain(&self, band: u32) -> f32 {
+        match band {
+            0 => self.eq_low,
+            1 => self.eq_mid,
+            _ => self.eq_high,
+        }
+    }
+
+    /// The hot cue point of a pad, when the pad holds one.
+    pub fn hot_cue(&self, slot: usize) -> Option<u64> {
+        self.hot_cues.get(slot).copied().flatten()
+    }
+
+    /// True when the pad holds a cue point.
+    pub fn has_hot_cue(&self, slot: usize) -> bool {
+        self.hot_cue(slot).is_some()
+    }
+
+    /// The gain of a separated stem.
+    pub fn stem_gain(&self, stem: usize) -> f32 {
+        self.stem_gains.get(stem).copied().unwrap_or(1.0)
+    }
+
+    /// True when a separated stem is muted.
+    pub fn is_stem_muted(&self, stem: usize) -> bool {
+        self.stem_mutes.get(stem).copied().unwrap_or(false)
+    }
+
+    /// The gain a separated stem is played with.
+    ///
+    /// A muted stem is played with the gain zero, whatever the fader of
+    /// the stem says.
+    pub fn effective_stem_gain(&self, stem: usize) -> f32 {
+        if self.is_stem_muted(stem) {
+            0.0
+        } else {
+            self.stem_gain(stem)
+        }
+    }
+
+    /// True when the loop of the deck is active in the given size.
+    pub fn loop_is_active_at(&self, beats: u32) -> bool {
+        self.loop_enabled && self.loop_beats == beats
+    }
+
+    /// The position in seconds.
+    pub fn position_seconds(&self, sample_rate: u32) -> f32 {
+        if sample_rate == 0 {
+            return 0.0;
+        }
+        self.position_frames as f32 / sample_rate as f32
+    }
+
+    /// The length in seconds.
+    pub fn total_seconds(&self, sample_rate: u32) -> f32 {
+        if sample_rate == 0 {
+            return 0.0;
+        }
+        self.total_frames as f32 / sample_rate as f32
+    }
+}

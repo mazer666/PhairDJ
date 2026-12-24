@@ -27,7 +27,8 @@ namespace phairdj {
 /** Metadata read from the file without a full decode. */
 struct AudioInfo {
     uint64_t    total_frames;  ///< Total PCM frames in the file.
-    uint32_t    sample_rate;   ///< Native sample rate of the file.
+    uint32_t    sample_rate;   ///< Sample rate of the decoded output.
+    uint32_t    source_sample_rate; ///< Native sample rate of the file.
     int         channels;      ///< Channel count in the file.
     double      duration_secs; ///< Derived: total_frames / sample_rate.
 };
@@ -53,7 +54,14 @@ class Decoder {
 public:
     virtual ~Decoder() = default;
 
-    /** Open a file.  Returns nullptr on format or I/O error. */
+    /**
+     * Open a file.  Returns nullptr on format or I/O error.
+     *
+     * `target_sample_rate` is the sample rate of the decoded output.  A value
+     * of 0 keeps the native sample rate of the file; no resampling happens
+     * then.  The offline analysis uses that mode, so that the tempo estimate
+     * does not depend on the sample rate of the engine.
+     */
     static std::unique_ptr<Decoder> open(const std::string& path,
                                           uint32_t target_sample_rate);
 

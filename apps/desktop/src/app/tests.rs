@@ -8,8 +8,11 @@
 //! application module.
 
 use super::*;
+use std::path::Path;
+
+use phairdj_core::config::DirectoryPurpose;
 use phairdj_core::TrackId;
-use phairdj_library::{AnalysisState, StemsState};
+use phairdj_library::{AnalysisState, Library, StemsState};
 
 /// The paths of a start-up in a temporary directory.
 fn temp_paths(directory: &Path) -> BootstrapPaths {
@@ -267,6 +270,27 @@ fn the_status_line_names_the_last_scan_and_the_last_error() {
 }
 
 #[test]
+fn the_hovered_row_is_cleared_only_when_it_is_the_hovered_one() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let first = TrackId::new();
+    let second = TrackId::new();
+
+    let _ = update(&mut state, Message::HoverTrackEntered(first));
+    assert_eq!(state.hovered_track, Some(first));
+
+    // Moving up the list enters the next row before it leaves the
+    // previous one: the row that is left must not clear the new hover.
+    let _ = update(&mut state, Message::HoverTrackEntered(second));
+    let _ = update(&mut state, Message::HoverTrackLeft(first));
+    assert_eq!(state.hovered_track, Some(second));
+
+    let _ = update(&mut state, Message::HoverTrackLeft(second));
+    assert_eq!(state.hovered_track, None);
+}
+
+#[test]
 fn the_diagnostics_panel_knows_every_resolved_path() {
     let directory = tempfile::tempdir().unwrap();
     let paths = temp_paths(directory.path());
@@ -381,4 +405,67 @@ fn the_exported_report_is_readable_by_the_owner_only() {
         mode, 0o600,
         "the dump must not be readable by other accounts"
     );
+}
+
+#[test]
+fn the_shortcuts_of_the_studio_are_the_keys_of_a_deck() {
+    use iced::keyboard::key::Named;
+    use iced::keyboard::Key;
+
+    assert_eq!(
+        hotkey_for(Key::Named(Named::F1)),
+        Some(Hotkey::TogglePlayDeckA)
+    );
+    assert_eq!(
+        hotkey_for(Key::Named(Named::F2)),
+        Some(Hotkey::TogglePlayDeckB)
+    );
+    assert_eq!(
+        hotkey_for(Key::Named(Named::F5)),
+        Some(Hotkey::JumpToCueDeckA)
+    );
+    assert_eq!(
+        hotkey_for(Key::Named(Named::F6)),
+        Some(Hotkey::JumpToCueDeckB)
+    );
+    assert_eq!(
+        hotkey_for(Key::Named(Named::Escape)),
+        Some(Hotkey::TogglePanicMute)
+    );
+}
+
+#[test]
+fn no_character_key_is_a_shortcut() {
+    use iced::keyboard::Key;
+
+    // A character key belongs to the search field; it never carries a
+    // shortcut, so typing in the search field has no side effect.
+    assert_eq!(hotkey_for(Key::Character("a".into())), None);
+    assert_eq!(hotkey_for(Key::Character("1".into())), None);
+    assert_eq!(hotkey_for(Key::Named(iced::keyboard::key::Named::F3)), None);
+    assert_eq!(hotkey_for(Key::Named(iced::keyboard::key::Named::F7)), None);
+}
+
+#[test]
+fn a_shortcut_reaches_the_studio() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let _ = update(&mut state, Message::Hotkey(Hotkey::TogglePanicMute));
+    assert!(state.dj.mixer().panic_mute);
+
+    let _ = update(&mut state, Message::Hotkey(Hotkey::TogglePanicMute));
+    assert!(!state.dj.mixer().panic_mute);
+}
+
+#[test]
+fn the_window_opens_at_the_size_of_the_studio() {
+    let settings = crate::window_settings();
+
+    assert_eq!(settings.size.width, 1280.0);
+    assert_eq!(settings.size.height, 840.0);
+
+    let minimum = settings.min_size.expect("the window has a minimum size");
+    assert_eq!(minimum.width, 1024.0);
+    assert_eq!(minimum.height, 700.0);
 }

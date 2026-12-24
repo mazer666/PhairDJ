@@ -17,6 +17,7 @@ use iced::{Element, Length};
 use phairdj_core::config::describe_permissions;
 
 use crate::app::{AppState, Message};
+use crate::theme::{self, TOKENS};
 
 /// The version of the application.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -24,7 +25,7 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// The diagnostics panel.
 pub fn view(state: &AppState) -> Element<'_, Message> {
     let version = column![
-        text("Application").size(16),
+        text("Application").size(15).color(TOKENS.text_bright),
         info_row("Version", VERSION),
         info_row(
             "Configuration file",
@@ -62,7 +63,10 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     ]
     .spacing(4);
 
-    let mut directories: Vec<Element<'static, Message>> = vec![text("Directories").size(16).into()];
+    let mut directories: Vec<Element<'static, Message>> = vec![text("Directories")
+        .size(15)
+        .color(TOKENS.text_bright)
+        .into()];
     for directory in state.diagnostics.directories.iter() {
         directories.push(directory_row(
             directory.purpose.label(),
@@ -72,7 +76,8 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         ));
     }
 
-    let mut files: Vec<Element<'static, Message>> = vec![text("Files").size(16).into()];
+    let mut files: Vec<Element<'static, Message>> =
+        vec![text("Files").size(15).color(TOKENS.text_bright).into()];
     files.push(file_row(
         "Configuration file",
         &state.settings_path.display().to_string(),
@@ -88,27 +93,37 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
 
     let report = crate::app::diagnostic_report(state);
 
-    let mut configuration: Vec<Element<'static, Message>> =
-        vec![text("Configuration").size(16).into()];
+    let mut configuration: Vec<Element<'static, Message>> = vec![text("Configuration")
+        .size(15)
+        .color(TOKENS.text_bright)
+        .into()];
     for (key, value) in &report.settings {
         configuration.push(info_row(key, value));
     }
 
-    let mut library: Vec<Element<'static, Message>> = vec![text("Library").size(16).into()];
+    let mut library: Vec<Element<'static, Message>> =
+        vec![text("Library").size(15).color(TOKENS.text_bright).into()];
     for (key, value) in &report.library_counts {
         library.push(info_row(key, value));
     }
 
-    let mut engines: Vec<Element<'static, Message>> = vec![text("Engines").size(16).into()];
+    let mut engines: Vec<Element<'static, Message>> =
+        vec![text("Engines").size(15).color(TOKENS.text_bright).into()];
     engines.push(info_row("Audio backend", &report.audio_backend));
     engines.push(info_row("Inference backend", &report.inference_backend));
     engines.push(info_row("Platform", &report.platform));
 
     let export = row![
-        button("Export diagnostic report").on_press(Message::ExportDiagnosticDump),
+        button(text("Export diagnostic report").size(13))
+            .on_press(Message::ExportDiagnosticDump)
+            .style(theme::primary_button_style()),
         match state.dump_path.as_ref() {
-            Some(path) => text(format!("written to {}", path.display())).size(12),
-            None => text("the report contains no track path and no audio data").size(12),
+            Some(path) => text(format!("written to {}", path.display()))
+                .size(11)
+                .color(TOKENS.text_muted),
+            None => text("the report contains no track path and no audio data")
+                .size(11)
+                .color(TOKENS.text_muted),
         },
     ]
     .spacing(10)
@@ -131,8 +146,9 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
 /// One line of the header block.
 fn info_row(label: &str, value: &str) -> Element<'static, Message> {
     row![
-        container(text(label.to_string()).size(13)).width(Length::Fixed(240.0)),
-        text(value.to_string()).size(13),
+        container(text(label.to_string()).size(12).color(TOKENS.text_muted))
+            .width(Length::Fixed(240.0)),
+        text(value.to_string()).size(12).color(TOKENS.text),
     ]
     .spacing(8)
     .into()
@@ -146,10 +162,18 @@ fn directory_row(
     permissions: &str,
 ) -> Element<'static, Message> {
     row![
-        container(text(label.to_string()).size(13)).width(Length::Fixed(120.0)),
-        container(text(path.to_string()).size(13)).width(Length::Fixed(420.0)),
-        container(text(format!("exists: {exists}")).size(13)).width(Length::Fixed(120.0)),
-        text(format!("permissions: {permissions}")).size(13),
+        container(text(label.to_string()).size(12).color(TOKENS.text_muted))
+            .width(Length::Fixed(120.0)),
+        container(text(path.to_string()).size(12).color(TOKENS.text)).width(Length::Fixed(420.0)),
+        container(
+            text(format!("exists: {exists}"))
+                .size(12)
+                .color(TOKENS.text)
+        )
+        .width(Length::Fixed(120.0)),
+        text(format!("permissions: {permissions}"))
+            .size(12)
+            .color(TOKENS.text),
     ]
     .spacing(8)
     .into()
@@ -158,15 +182,21 @@ fn directory_row(
 /// One line of the file list.
 fn file_row(label: &str, path: &str) -> Element<'static, Message> {
     row![
-        container(text(label.to_string()).size(13)).width(Length::Fixed(240.0)),
-        container(text(path.to_string()).size(13)).width(Length::Fixed(420.0)),
-        container(text(format!("exists: {}", path_exists(path))).size(13))
-            .width(Length::Fixed(120.0)),
+        container(text(label.to_string()).size(12).color(TOKENS.text_muted))
+            .width(Length::Fixed(240.0)),
+        container(text(path.to_string()).size(12).color(TOKENS.text)).width(Length::Fixed(420.0)),
+        container(
+            text(format!("exists: {}", path_exists(path)))
+                .size(12)
+                .color(TOKENS.text)
+        )
+        .width(Length::Fixed(120.0)),
         text(format!(
             "permissions: {}",
             describe_permissions(std::path::Path::new(path))
         ))
-        .size(13),
+        .size(12)
+        .color(TOKENS.text),
     ]
     .spacing(8)
     .into()

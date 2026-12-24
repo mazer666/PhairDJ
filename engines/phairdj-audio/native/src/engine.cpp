@@ -18,6 +18,7 @@
 #include "bpm.hpp"
 #include "deck.hpp"
 #include "decoder.hpp"
+#include "engine_internal.hpp"
 #include "mixer.hpp"
 #include "portaudio_backend.hpp"
 
@@ -30,48 +31,6 @@
 #include <mutex>
 #include <string>
 #include <vector>
-
-// ---------------------------------------------------------------------------
-// PhairdjEngine struct — the opaque handle returned to callers
-// ---------------------------------------------------------------------------
-
-struct PhairdjEngine {
-    PhairdjEngineConfig config;
-
-    // Two decks.
-    std::array<std::unique_ptr<phairdj::Deck>, 2> decks;
-
-    // Mixer that sums the decks.
-    std::unique_ptr<phairdj::Mixer> mixer;
-
-    // Audio output backend.
-    std::unique_ptr<phairdj::PortAudioBackend> backend;
-
-    // BPM result per deck (set after analysis; read by the UI).
-    std::array<phairdj::BeatgridResult, 2> beatgrids;
-
-    // File path last loaded per deck — used for waveform peak computation.
-    std::array<std::string, 2> deck_paths;
-
-    // Stem paths last loaded per deck. Empty if stems not loaded.
-    std::array<std::array<std::string, 4>, 2> deck_stem_paths;
-
-    // Mutex protects beatgrids and non-RT control operations.
-    std::mutex control_mutex;
-
-    // Per-deck crossfader position (exposed via setter).
-    std::atomic<float> crossfader{0.5f};
-
-    explicit PhairdjEngine(const PhairdjEngineConfig& cfg) : config(cfg), beatgrids{} {}
-};
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-static bool valid_deck(const PhairdjEngine* e, uint32_t idx) {
-    return e != nullptr && idx < 2;
-}
 
 // ---------------------------------------------------------------------------
 // Lifecycle
@@ -92,6 +51,7 @@ PhairdjEngine* phairdj_engine_create(const PhairdjEngineConfig* config) {
         e->decks[0].get(), e->decks[1].get()
     };
     e->mixer = std::make_unique<phairdj::Mixer>(deck_ptrs);
+    e->mixer->configure(config->sample_rate, e->smoothing_ms);
 
     // Open PortAudio output.
     e->backend = std::make_unique<phairdj::PortAudioBackend>();

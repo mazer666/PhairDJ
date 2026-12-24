@@ -8,6 +8,9 @@
 #   * retired identifiers (pdj_*, PhraseDJ) outside the legacy archive
 #   * file length limits (CODE-001)
 #   * version consistency between VERSION, Cargo.toml and the changelog
+#
+# The script runs on the macOS default shell (/bin/bash, Bash 3.2), so it must
+# not use associative arrays or other Bash 4 only features.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -22,6 +25,20 @@ fail() {
 
 ok() {
   printf 'ok    %s\n' "$1"
+}
+
+# The source files that belong to the repository.
+#
+# The CMake output directory of the native engine is pruned: it is a gitignored
+# build artefact that holds vendored third-party code (GoogleTest) and CMake
+# compiler probes.  Those files are generated, never hand-edited, and carry
+# their own upstream licences — they are not repository sources.  Every other
+# file below the layer directories is scanned, tracked or not.
+repo_sources() {
+  find core engines formats platform apps \
+    -path '*/native/build' -prune -o \
+    -type f \( -name '*.rs' -o -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) -print \
+    | sort
 }
 
 # ---------------------------------------------------------------------------
@@ -44,23 +61,30 @@ done
 # ---------------------------------------------------------------------------
 # 2. Dependency direction
 # ---------------------------------------------------------------------------
-declare -A allowed=(
-  [core]="core"
-  [formats]="core formats"
-  [engines]="core formats engines"
-  [platform]="core formats engines platform"
-  [apps]="core formats engines platform apps"
-)
+# macOS ships Bash 3.2, which has no associative arrays.  The allowed
+# dependency layers are therefore provided by a helper function instead of a
+# `declare -A` map.  The permitted sets are unchanged.
+allowed_layers() {
+  case "$1" in
+    core)     printf '%s\n' "core" ;;
+    formats)  printf '%s\n' "core formats" ;;
+    engines)  printf '%s\n' "core formats engines" ;;
+    platform) printf '%s\n' "core formats engines platform" ;;
+    apps)     printf '%s\n' "core formats engines platform apps" ;;
+    *)        printf '%s\n' "" ;;
+  esac
+}
 
 while IFS= read -r manifest; do
   crate_dir="$(dirname "$manifest")"
   layer="$(basename "$(dirname "$crate_dir")")"
   crate_name="$(basename "$crate_dir")"
-  [[ -n "${allowed[$layer]:-}" ]] || continue
+  allowed="$(allowed_layers "$layer")"
+  [[ -n "$allowed" ]] || continue
 
   while IFS= read -r dep; do
     dep_layer="${dep%%/*}"
-    if [[ " ${allowed[$layer]} " != *" $dep_layer "* ]]; then
+    if [[ " $allowed " != *" $dep_layer "* ]]; then
       fail "$crate_name must not depend on $dep (layer $dep_layer is not allowed for $layer)"
     fi
   done < <(grep -oE 'path = "\.\./\.\./[a-z]+/[a-z0-9-]+"' "$manifest" \
@@ -93,7 +117,7 @@ while IFS= read -r source; do
     missing_header=$((missing_header + 1))
     printf 'FAIL  missing SPDX licence header: %s\n' "$source" >&2
   fi
-done < <(find core engines formats platform apps -type f \( -name '*.rs' -o -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) | sort)
+done < <(repo_sources)
 if [[ "$missing_header" -eq 0 ]]; then
   ok "all source files carry the AGPL licence header"
 fi
@@ -162,7 +186,7 @@ while IFS= read -r source; do
   elif [[ "$lines" -gt 600 ]]; then
     printf 'WARN  %s has %s lines (target is at most 600)\n' "$source" "$lines" >&2
   fi
-done < <(find core engines formats platform apps -type f \( -name '*.rs' -o -name '*.cpp' -o -name '*.hpp' -o -name '*.h' \) | sort)
+done < <(repo_sources)
 
 # ---------------------------------------------------------------------------
 # 8. Version consistency

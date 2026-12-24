@@ -1,0 +1,349 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! dj/messages.rs — the messages of the studio and the commands it sends.
+//!
+//! A message is what the interface tells the studio; a command is what
+//! the studio tells the engine.  The two are kept apart so that the
+//! tests can read what left the interface for the engine.
+
+use std::path::PathBuf;
+
+use phairdj_audio::WaveformPeaks;
+use phairdj_core::TrackId;
+
+use crate::analysis::AnalysisOutcome;
+
+use super::{LoadedTrack, MixerMode};
+
+/// A command the interface dispatched to the engine.
+///
+/// The list is the trace of the session: it names every call that left
+/// the interface, with the value it carried.
+#[derive(Debug, Clone, PartialEq)]
+pub enum EngineCommand {
+    /// A track was loaded onto a deck.
+    Load {
+        /// The deck the track was loaded onto.
+        deck: u32,
+        /// The file that was loaded.
+        path: PathBuf,
+    },
+    /// A deck was started.
+    Play {
+        /// The deck that was started.
+        deck: u32,
+    },
+    /// A deck was stopped.
+    Pause {
+        /// The deck that was stopped.
+        deck: u32,
+    },
+    /// A deck was moved to another position.
+    Seek {
+        /// The deck that was moved.
+        deck: u32,
+        /// The new position in frames.
+        frame: u64,
+    },
+    /// The channel fader of a deck was changed.
+    SetFader {
+        /// The deck whose fader changed.
+        deck: u32,
+        /// The new fader position, 0.0 … 1.0.
+        value: f32,
+    },
+    /// A band of the equaliser was changed.
+    SetEq {
+        /// The deck whose equaliser changed.
+        deck: u32,
+        /// The band: 0 = low, 1 = mid, 2 = high.
+        band: u32,
+        /// The new linear gain.
+        gain: f32,
+    },
+    /// A band of the equaliser was killed or released.
+    SetEqKill {
+        /// The deck whose equaliser changed.
+        deck: u32,
+        /// The band: 0 = low, 1 = mid, 2 = high.
+        band: u32,
+        /// True when the band is muted.
+        kill: bool,
+    },
+    /// The filter of a deck was changed.
+    SetFilter {
+        /// The deck whose filter changed.
+        deck: u32,
+        /// The new bipolar filter value, −1.0 … 1.0.
+        value: f32,
+    },
+    /// The playback speed of a deck was changed.
+    SetTempoRatio {
+        /// The deck whose speed changed.
+        deck: u32,
+        /// The new speed, 0.5 … 2.0.
+        ratio: f32,
+    },
+    /// A cue point was stored.
+    SetCue {
+        /// The deck the cue point belongs to.
+        deck: u32,
+        /// The slot the cue point was written to.
+        slot: u32,
+        /// The position of the cue point in frames.
+        frame: u64,
+    },
+    /// A cue point was played.
+    JumpToCue {
+        /// The deck the cue point belongs to.
+        deck: u32,
+        /// The slot the cue point was read from.
+        slot: u32,
+    },
+    /// A cue point was removed.
+    ClearCue {
+        /// The deck the cue point belongs to.
+        deck: u32,
+        /// The slot the cue point was removed from.
+        slot: u32,
+    },
+    /// The gain of a separated stem was changed.
+    SetStemGain {
+        /// The deck the stem belongs to.
+        deck: u32,
+        /// The stem: 0 = vocals, 1 = drums, 2 = bass, 3 = other.
+        stem: u32,
+        /// The new linear gain.
+        gain: f32,
+    },
+    /// The loop region of a deck was changed.
+    SetLoop {
+        /// The deck the loop belongs to.
+        deck: u32,
+        /// The first frame of the loop.
+        start: u64,
+        /// The frame behind the loop.
+        end: u64,
+        /// True when the loop is active.
+        enabled: bool,
+    },
+    /// The loop region of a deck was removed.
+    ClearLoop {
+        /// The deck the loop belonged to.
+        deck: u32,
+    },
+    /// The crossfader was moved.
+    SetCrossfader {
+        /// The new position, 0.0 = deck A, 1.0 = deck B.
+        value: f32,
+    },
+    /// The master gain was changed.
+    SetMasterGain {
+        /// The new gain, 0.0 … 1.0.
+        value: f32,
+    },
+    /// The panic mute was engaged or released.
+    SetPanicMute {
+        /// True when the master output is muted.
+        muted: bool,
+    },
+}
+
+/// Everything the studio can be told.
+#[derive(Debug, Clone)]
+pub enum DjMessage {
+    /// A track is loaded onto a deck.
+    LoadTrack {
+        /// The deck the track is loaded onto.
+        deck: u32,
+        /// The track.
+        track: LoadedTrack,
+    },
+    /// The waveform of a deck was computed.
+    WaveformReady {
+        /// The deck the waveform belongs to.
+        deck: u32,
+        /// The peaks, when the analysis succeeded.
+        peaks: Option<WaveformPeaks>,
+    },
+    /// The offline analysis of a track finished.
+    ///
+    /// The message carries the deck the analysis was started for, the
+    /// track it belongs to and the file that was analysed.  The deck is
+    /// only filled when it still holds that track: an analysis that
+    /// finishes after another track was loaded changes nothing.
+    AnalysisReady {
+        /// The deck the analysis was started for.
+        deck: u32,
+        /// The track that was analysed.
+        track_id: TrackId,
+        /// The file that was analysed.
+        path: PathBuf,
+        /// The result of the analysis.
+        result: AnalysisOutcome,
+    },
+    /// The tempo of a deck was halved.
+    ///
+    /// The value is stored as a manual beatgrid override and wins over
+    /// the detected tempo (BPM-003).
+    HalveBpm {
+        /// The deck.
+        deck: u32,
+    },
+    /// The tempo of a deck was doubled.
+    ///
+    /// The value is stored as a manual beatgrid override and wins over
+    /// the detected tempo (BPM-003).
+    DoubleBpm {
+        /// The deck.
+        deck: u32,
+    },
+    /// The play button of a deck was pressed.
+    TogglePlay {
+        /// The deck.
+        deck: u32,
+    },
+    /// A deck was moved to another position.
+    Seek {
+        /// The deck.
+        deck: u32,
+        /// The new position in frames.
+        frame: u64,
+    },
+    /// The playback speed of a deck was set.
+    SetTempo {
+        /// The deck.
+        deck: u32,
+        /// The new speed, 0.5 … 2.0.
+        ratio: f32,
+    },
+    /// The playback speed of a deck was nudged.
+    NudgeTempo {
+        /// The deck.
+        deck: u32,
+        /// The step, negative for slower.
+        delta: f32,
+    },
+    /// The channel fader of a deck was set.
+    SetFader {
+        /// The deck.
+        deck: u32,
+        /// The new position, 0.0 … 1.0.
+        value: f32,
+    },
+    /// A band of the equaliser of a deck was set.
+    SetEq {
+        /// The deck.
+        deck: u32,
+        /// The band: 0 = low, 1 = mid, 2 = high.
+        band: u32,
+        /// The new linear gain.
+        gain: f32,
+    },
+    /// A band of the equaliser of a deck was killed or released.
+    ToggleEqKill {
+        /// The deck.
+        deck: u32,
+        /// The band: 0 = low, 1 = mid, 2 = high.
+        band: u32,
+    },
+    /// The filter of a deck was set.
+    SetFilter {
+        /// The deck.
+        deck: u32,
+        /// The new bipolar value, −1.0 … 1.0.
+        value: f32,
+    },
+    /// The cue point of a deck was stored at the playhead.
+    SetCue {
+        /// The deck.
+        deck: u32,
+    },
+    /// The deck jumped to its cue point.
+    JumpToCue {
+        /// The deck.
+        deck: u32,
+    },
+    /// The four beat loop of a deck was switched on or off.
+    ToggleLoop {
+        /// The deck.
+        deck: u32,
+    },
+    /// A hot cue pad was pressed.
+    ///
+    /// An empty pad stores a cue point at the playhead; a pad that holds
+    /// a cue point jumps to it.
+    HotCuePad {
+        /// The deck.
+        deck: u32,
+        /// The pad: 0 … 3.
+        slot: u32,
+    },
+    /// The cue point of a hot cue pad was removed.
+    ClearHotCue {
+        /// The deck.
+        deck: u32,
+        /// The pad: 0 … 3.
+        slot: u32,
+    },
+    /// The size of the auto loop was chosen.
+    ///
+    /// Choosing the size the loop already runs in switches the loop off.
+    SetLoopBeats {
+        /// The deck.
+        deck: u32,
+        /// The new size of the loop in beats: 1, 2, 4 or 8.
+        beats: u32,
+    },
+    /// The gain of a separated stem was set.
+    SetStemGain {
+        /// The deck.
+        deck: u32,
+        /// The stem: 0 = vocals, 1 = drums, 2 = bass, 3 = other.
+        stem: u32,
+        /// The new linear gain, 0.0 … 1.5.
+        gain: f32,
+    },
+    /// A separated stem was muted or released.
+    ToggleStemMute {
+        /// The deck.
+        deck: u32,
+        /// The stem: 0 = vocals, 1 = drums, 2 = bass, 3 = other.
+        stem: u32,
+    },
+    /// The mixer strip of a deck was switched.
+    SetMixerMode {
+        /// The deck.
+        deck: u32,
+        /// What the strip shows from now on.
+        mode: MixerMode,
+    },
+    /// The crossfader was moved.
+    SetCrossfader {
+        /// The new position, 0.0 = deck A, 1.0 = deck B.
+        value: f32,
+    },
+    /// The master gain was set.
+    SetMasterGain {
+        /// The new gain, 0.0 … 1.0.
+        value: f32,
+    },
+    /// The panic mute was engaged or released.
+    TogglePanicMute,
+    /// A deck was synchronised to the other deck.
+    ///
+    /// The deck is named by its place in the studio: 0 = deck A,
+    /// 1 = deck B.
+    SyncDeck(usize),
+    /// The playback speed of a deck was put back to 1.00x.
+    ResetTempo(usize),
+    /// The filter of a deck was put back to the bypass position.
+    ResetFilter(usize),
+    /// The equaliser of a deck was put back to unity.
+    ResetDeckEq(usize),
+    /// The crossfader was put back to the centre.
+    ResetCrossfader,
+    /// The clock of the interface ticked.
+    Tick,
+}
