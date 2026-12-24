@@ -182,6 +182,23 @@ impl DjState {
         self.apply_fx_reverb(deck);
     }
 
+    /// Set the wet/dry mix of the effect rack of a deck.
+    ///
+    /// The mix scales the wet share of both effects: at zero the deck
+    /// is dry, at one the effects are as wet as their own wet mix
+    /// says.  The wet mixes of the effects stay as they are, so the DJ
+    /// gets the same sound back when the mix is opened again.
+    pub(super) fn set_fx_mix(&mut self, deck: u32, value: f32) {
+        let value = value.clamp(0.0, 1.0);
+
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.fx_mix = value;
+        }
+
+        self.apply_fx_echo(deck);
+        self.apply_fx_reverb(deck);
+    }
+
     /// Switch the effect panel of a deck on or off.
     ///
     /// The panel is a view of the studio; opening it changes nothing
@@ -221,7 +238,7 @@ impl DjState {
     /// in time with the track.
     fn apply_fx_echo(&mut self, deck: u32) {
         let (wet, feedback) = match self.deck_at(deck as usize) {
-            Some(slot) => (slot.echo_wet, slot.echo_feedback),
+            Some(slot) => (slot.fx_wet(slot.echo_wet), slot.echo_feedback),
             None => return,
         };
 
@@ -253,7 +270,7 @@ impl DjState {
     /// Send the reverb of a deck to the engine.
     fn apply_fx_reverb(&mut self, deck: u32) {
         let (wet, decay) = match self.deck_at(deck as usize) {
-            Some(slot) => (slot.reverb_wet, slot.reverb_decay),
+            Some(slot) => (slot.fx_wet(slot.reverb_wet), slot.reverb_decay),
             None => return,
         };
 
@@ -282,7 +299,7 @@ impl DjState {
         };
 
         let (wet, feedback) = match self.deck_at(deck as usize) {
-            Some(slot) => (slot.echo_wet, slot.echo_feedback),
+            Some(slot) => (slot.fx_wet(slot.echo_wet), slot.echo_feedback),
             None => return,
         };
 

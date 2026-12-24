@@ -244,6 +244,22 @@ pub fn dj_message_for(target: &MidiTarget, value: f32) -> Option<DjMessage> {
         }),
         MidiTarget::PflCue { deck } => Some(DjMessage::ToggleDeckCue(*deck)),
         MidiTarget::KeyLock { deck } => Some(DjMessage::ToggleKeyLock(*deck)),
+        MidiTarget::HotCue { deck, slot } => Some(DjMessage::HotCuePad {
+            deck: *deck as u32,
+            slot: *slot as u32,
+        }),
+        MidiTarget::BeatJump { deck, beats } => Some(DjMessage::BeatJump {
+            deck: *deck,
+            beats: *beats,
+        }),
+        MidiTarget::LoopToggle4 { deck } => Some(DjMessage::SetLoopBeats {
+            deck: *deck as u32,
+            beats: controls::LOOP_TOGGLE_BEATS,
+        }),
+        MidiTarget::FxMix { deck } => Some(DjMessage::SetFxMix {
+            deck: *deck as u32,
+            value,
+        }),
         MidiTarget::Crossfader => Some(DjMessage::SetCrossfader { value }),
         MidiTarget::MasterGain => Some(DjMessage::SetMasterGain { value }),
         MidiTarget::CueMix => Some(DjMessage::SetCueMix(value)),
@@ -269,6 +285,9 @@ pub fn takeover_targets_for(message: &DjMessage) -> Vec<MidiTarget> {
             band: *band as usize,
         }],
         DjMessage::SetFilter { deck, .. } => vec![MidiTarget::Filter {
+            deck: *deck as usize,
+        }],
+        DjMessage::SetFxMix { deck, .. } => vec![MidiTarget::FxMix {
             deck: *deck as usize,
         }],
         DjMessage::SetCrossfader { .. } => vec![MidiTarget::Crossfader],

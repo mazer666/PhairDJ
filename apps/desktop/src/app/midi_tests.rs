@@ -236,3 +236,162 @@ fn a_damaged_profile_is_reported_as_a_warning_of_the_window() {
         state.warnings
     );
 }
+
+// ---------------------------------------------------------------------------
+// The performance targets
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_learned_hot_cue_drives_the_pad_of_the_deck() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::HotCue { deck: 0, slot: 1 };
+
+    state.midi.arm_learn(target);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(3, 60)));
+
+    assert_eq!(
+        state.midi.binding_for(target),
+        Some(MidiBinding::Note {
+            channel: 3,
+            note: 60
+        })
+    );
+
+    // The pad was empty: the press stores the playhead as its cue
+    // point.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(3, 60)));
+    assert_eq!(
+        state.dj.deck(0).hot_cues[1],
+        Some(state.dj.deck(0).position_frames)
+    );
+
+    // The second press finds the cue point and keeps it.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(3, 60)));
+    assert!(state.dj.deck(0).hot_cues[1].is_some());
+}
+
+#[test]
+fn a_learned_loop_reaches_the_studio() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::LoopToggle4 { deck: 1 };
+
+    state.midi.arm_learn(target);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(2, 46)));
+
+    assert_eq!(
+        state.midi.binding_for(target),
+        Some(MidiBinding::Note {
+            channel: 2,
+            note: 46
+        })
+    );
+
+    // The press asks the studio for the loop of four beats.  A deck
+    // without a track has no loop region, so the engine refuses it and
+    // the studio reports the refusal; a studio without an engine places
+    // the loop right away.  Both prove that the message of the
+    // controller reached the studio.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(2, 46)));
+
+    let placed = state.dj.deck(1).loop_enabled;
+    let refused = state
+        .dj
+        .errors()
+        .iter()
+        .any(|error| error.contains("Deck B"));
+
+    assert!(
+        placed || refused,
+        "the studio received the loop: placed {placed}, refused {refused}, errors {:?}",
+        state.dj.errors()
+    );
+}
+
+#[test]
+fn a_learned_beat_jump_reaches_the_studio() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::BeatJump { deck: 0, beats: -1 };
+
+    state.midi.arm_learn(target);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(4, 70)));
+
+    assert_eq!(
+        state.midi.binding_for(target),
+        Some(MidiBinding::Note {
+            channel: 4,
+            note: 70
+        })
+    );
+
+    // The deck has no tempo yet, so the studio refuses the jump and
+    // says so.  The message reached the studio all the same.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(4, 70)));
+    assert!(
+        state
+            .dj
+            .last_notice()
+            .is_some_and(|notice| notice.contains("tempo of deck A")),
+        "the studio answered: {:?}",
+        state.dj.last_notice()
+    );
+}
+
+#[test]
+fn a_learned_mix_of_the_effect_rack_waits_for_the_hardware() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::FxMix { deck: 0 };
+
+    // The software mix stands in the middle of the range.
+    let _ = crate::dj::update(
+        &mut state.dj,
+        crate::dj::DjMessage::SetFxMix {
+            deck: 0,
+            value: 0.5,
+        },
+    );
+
+    state.midi.arm_learn(target);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(5, 21, 64)));
+
+    assert_eq!(
+        state.midi.binding_for(target),
+        Some(MidiBinding::ControlChange { channel: 5, cc: 21 })
+    );
+
+    // The knob of the controller stands far away from the value of the
+    // software: it is ignored (MIDI-007).
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(5, 21, 0)));
+    assert_eq!(state.dj.deck(0).fx_mix, 0.5);
+
+    // The knob reaches the value of the software: it drives the mix.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(5, 21, 64)));
+    assert!(
+        (state.dj.deck(0).fx_mix - 0.5).abs() < 0.02,
+        "the mix followed the knob: {}",
+        state.dj.deck(0).fx_mix
+    );
+}
+
+#[test]
+fn the_learn_of_a_performance_target_can_be_cleared_again() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::HotCue { deck: 1, slot: 0 };
+
+    state.midi.arm_learn(target);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(3, 60)));
+    assert!(state.midi.binding_for(target).is_some());
+
+    state.midi.unbind_target(target);
+
+    assert_eq!(state.midi.binding_for(target), None);
+    assert_eq!(
+        state.midi.control_map().target_for(&note_on(3, 60)),
+        None,
+        "the key does not drive the pad any more"
+    );
+}

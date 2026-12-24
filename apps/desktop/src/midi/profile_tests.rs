@@ -149,8 +149,8 @@ fn a_profile_never_leaves_a_temporary_file_behind() {
 // ---------------------------------------------------------------------------
 
 #[test]
-fn the_application_ships_at_least_two_presets() {
-    assert!(ControllerPreset::all().len() >= 2);
+fn the_application_ships_at_least_three_presets() {
+    assert!(ControllerPreset::all().len() >= 3);
 }
 
 #[test]
@@ -200,4 +200,110 @@ fn a_preset_binds_every_control_it_names() {
         two_deck.binding_for(MidiTarget::CueMix),
         Some(MidiBinding::ControlChange { channel: 1, cc: 7 })
     );
+}
+
+// ---------------------------------------------------------------------------
+// The preset in the style of a DDJ-FLX4
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_third_preset_sends_the_second_deck_on_the_second_channel() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+
+    assert_eq!(
+        flx4.binding_for(MidiTarget::TogglePlay { deck: 0 }),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 36
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::TogglePlay { deck: 1 }),
+        Some(MidiBinding::Note {
+            channel: 2,
+            note: 36
+        })
+    );
+
+    // The controls of the two decks stand on their own channel.
+    assert_eq!(
+        flx4.binding_for(MidiTarget::Fader { deck: 1 }),
+        Some(MidiBinding::ControlChange { channel: 2, cc: 1 })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::Fader { deck: 0 }),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 1 })
+    );
+}
+
+#[test]
+fn the_third_preset_binds_the_performance_controls() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+
+    assert_eq!(
+        flx4.binding_for(MidiTarget::HotCue { deck: 0, slot: 0 }),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 40
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::HotCue { deck: 1, slot: 3 }),
+        Some(MidiBinding::Note {
+            channel: 2,
+            note: 43
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::BeatJump { deck: 1, beats: -1 }),
+        Some(MidiBinding::Note {
+            channel: 2,
+            note: 45
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::LoopToggle4 { deck: 0 }),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 46
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::FxMix { deck: 0 }),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 7 })
+    );
+}
+
+#[test]
+fn the_third_preset_binds_the_mixer_of_the_studio() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+
+    assert_eq!(
+        flx4.binding_for(MidiTarget::Crossfader),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 8 })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::CueMix),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 9 })
+    );
+}
+
+#[test]
+fn the_third_preset_differs_from_the_other_two() {
+    let default = ControllerPreset::PhairDJDefault.bindings();
+    let two_deck = ControllerPreset::TwoDeckStandard.bindings();
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+
+    // Twelve keys and seven continuous controls per deck, plus the
+    // crossfader and the cue mix of the mixer.
+    assert_eq!(flx4.assignments().len(), 40);
+    assert_ne!(flx4.assignments(), default.assignments());
+    assert_ne!(flx4.assignments(), two_deck.assignments());
+
+    // The shipped bindings do not know the performance controls.
+    assert_eq!(
+        default.binding_for(MidiTarget::HotCue { deck: 0, slot: 0 }),
+        None
+    );
+    assert_eq!(two_deck.binding_for(MidiTarget::FxMix { deck: 0 }), None);
 }

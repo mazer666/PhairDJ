@@ -304,6 +304,13 @@ pub struct DeckState {
     pub reverb_wet: f32,
     /// The decay of the stereo reverb, 0.0 … 0.95.
     pub reverb_decay: f32,
+    /// The wet/dry mix of the effect rack of the deck, 0.0 … 1.0.
+    ///
+    /// The mix scales the wet share of both effects: at zero the deck
+    /// is dry, at one the effects are as wet as their own wet mix says.
+    /// The mix is the knob a controller drives, the wet mixes of the
+    /// effects stay as they are.
+    pub fx_mix: f32,
     /// True while the effect panel of the deck is open.
     pub fx_expanded: bool,
     /// True while the key lock of the deck is engaged (DECK-006).
@@ -399,6 +406,7 @@ impl DeckState {
             echo_delay_ms: ECHO_FALLBACK_DELAY_MS,
             reverb_wet: 0.0,
             reverb_decay: DEFAULT_REVERB_DECAY,
+            fx_mix: 1.0,
             fx_expanded: false,
             key_lock: false,
             tap_timestamps_ms: Vec::new(),
@@ -483,9 +491,18 @@ impl DeckState {
     ///
     /// The chip of the interface wears the accent of the deck while an
     /// effect is playing, so the DJ sees at a glance that the deck is
-    /// not dry.
+    /// not dry.  A rack whose mix stands at zero is dry, whatever the
+    /// wet mixes of the effects say.
     pub fn fx_is_active(&self) -> bool {
-        self.echo_wet > 0.0 || self.reverb_wet > 0.0
+        self.fx_mix > 0.0 && (self.echo_wet > 0.0 || self.reverb_wet > 0.0)
+    }
+
+    /// The wet share an effect of the deck really plays with.
+    ///
+    /// The wet mix of the effect is scaled by the mix of the rack: at
+    /// zero the deck is dry, at one the effect is as wet as it says.
+    pub fn fx_wet(&self, wet: f32) -> f32 {
+        wet * self.fx_mix
     }
 
     /// The position in seconds.

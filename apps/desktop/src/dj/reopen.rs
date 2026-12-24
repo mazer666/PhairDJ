@@ -308,14 +308,18 @@ impl DjState {
                 .push(format!("Deck {}: {error}", deck_label(deck))),
         }
 
-        if state.echo_wet > 0.0 {
+        // The rack scales the wet share of both effects: the engine
+        // hears the wet mix of an effect times the mix of the rack.
+        let echo_wet = state.fx_wet(state.echo_wet);
+
+        if echo_wet > 0.0 {
             let delay_ms =
                 fx::delay_ms_for_division(state.bpm, state.tempo_ratio, state.echo_division);
 
-            match engine.set_fx_echo(deck, state.echo_wet, state.echo_feedback, delay_ms) {
+            match engine.set_fx_echo(deck, echo_wet, state.echo_feedback, delay_ms) {
                 Ok(()) => self.dispatched.push(EngineCommand::SetFxEcho {
                     deck,
-                    wet: state.echo_wet,
+                    wet: echo_wet,
                     feedback: state.echo_feedback,
                     delay_ms,
                 }),
@@ -325,11 +329,13 @@ impl DjState {
             }
         }
 
-        if state.reverb_wet > 0.0 {
-            match engine.set_fx_reverb(deck, state.reverb_wet, state.reverb_decay) {
+        let reverb_wet = state.fx_wet(state.reverb_wet);
+
+        if reverb_wet > 0.0 {
+            match engine.set_fx_reverb(deck, reverb_wet, state.reverb_decay) {
                 Ok(()) => self.dispatched.push(EngineCommand::SetFxReverb {
                     deck,
-                    wet: state.reverb_wet,
+                    wet: reverb_wet,
                     decay: state.reverb_decay,
                 }),
                 Err(error) => self

@@ -60,6 +60,9 @@ pub const DECK_A: u32 = 0;
 /// The index of deck B.
 pub const DECK_B: u32 = 1;
 
+/// The number of decks of the studio.
+pub const DECK_COUNT: usize = 2;
+
 /// The number of waveform bins that are computed for a deck.
 ///
 /// The number is a compromise between the resolution of the drawn
@@ -431,6 +434,8 @@ mod content_id_tests;
 mod controls_tests;
 #[cfg(test)]
 mod cue_tests;
+#[cfg(test)]
+mod fx_mix_tests;
 #[cfg(test)]
 mod fx_tests;
 #[cfg(test)]

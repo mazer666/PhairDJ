@@ -8,10 +8,13 @@
 //! controls to the studio and the soft takeover that keeps a hardware
 //! fader from fighting with a software fader.
 
+use std::time::Instant;
+
 use phairdj_midi::parse_event;
 
 use crate::dj::DjMessage;
 use crate::midi::controls::{MidiControlMap, MidiTarget, SoftTakeover, TAKEOVER_TOLERANCE};
+use crate::midi::map::MidiMap;
 use crate::midi::{dj_message_for, takeover_targets_for, MidiHub};
 
 // ---------------------------------------------------------------------------
@@ -133,6 +136,201 @@ fn a_change_of_the_software_names_the_control_to_arm() {
     // A message that moves no continuous parameter arms nothing.
     let targets = takeover_targets_for(&DjMessage::TogglePlay { deck: 0 });
     assert!(targets.is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// The performance targets
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_labels_of_the_performance_targets_name_the_deck_and_the_pad() {
+    assert_eq!(
+        MidiTarget::HotCue { deck: 0, slot: 0 }.label(),
+        "Hot cue 1 A"
+    );
+    assert_eq!(
+        MidiTarget::HotCue { deck: 1, slot: 3 }.label(),
+        "Hot cue 4 B"
+    );
+    assert_eq!(
+        MidiTarget::BeatJump { deck: 0, beats: -1 }.label(),
+        "Beat jump -1 A"
+    );
+    assert_eq!(
+        MidiTarget::BeatJump { deck: 1, beats: 1 }.label(),
+        "Beat jump +1 B"
+    );
+    assert_eq!(MidiTarget::LoopToggle4 { deck: 0 }.label(), "Loop 4-beat A");
+    assert_eq!(MidiTarget::FxMix { deck: 1 }.label(), "FX mix B");
+}
+
+#[test]
+fn a_hot_cue_pad_is_driven_by_a_key() {
+    let target = MidiTarget::HotCue { deck: 1, slot: 2 };
+
+    assert!(matches!(
+        dj_message_for(&target, 0.0),
+        Some(DjMessage::HotCuePad { deck: 1, slot: 2 })
+    ));
+    // The pad carries no value: the hardware cannot fight with the
+    // software about it.
+    assert!(!target.is_continuous());
+}
+
+#[test]
+fn a_beat_jump_is_driven_by_a_key() {
+    let target = MidiTarget::BeatJump { deck: 0, beats: -1 };
+
+    assert!(matches!(
+        dj_message_for(&target, 0.0),
+        Some(DjMessage::BeatJump { deck: 0, beats: -1 })
+    ));
+    assert!(!target.is_continuous());
+}
+
+#[test]
+fn the_four_beat_loop_of_a_deck_is_driven_by_a_key() {
+    let target = MidiTarget::LoopToggle4 { deck: 1 };
+
+    assert!(matches!(
+        dj_message_for(&target, 0.0),
+        Some(DjMessage::SetLoopBeats { deck: 1, beats: 4 })
+    ));
+    assert!(!target.is_continuous());
+}
+
+#[test]
+fn the_mix_of_the_effect_rack_is_a_continuous_control() {
+    let target = MidiTarget::FxMix { deck: 0 };
+
+    assert!(target.is_continuous());
+    assert_eq!(target.software_range(), (0.0, 1.0));
+    assert!(matches!(
+        dj_message_for(&target, 0.25),
+        Some(DjMessage::SetFxMix { deck: 0, value }) if (value - 0.25).abs() < 0.0001
+    ));
+}
+
+#[test]
+fn a_change_of_the_mix_arms_the_takeover_of_the_mix() {
+    let targets = takeover_targets_for(&DjMessage::SetFxMix {
+        deck: 1,
+        value: 0.4,
+    });
+    assert_eq!(targets, vec![MidiTarget::FxMix { deck: 1 }]);
+}
+
+#[test]
+fn the_hardware_may_not_jump_the_mix_of_the_rack() {
+    let mut takeover = SoftTakeover::new(TAKEOVER_TOLERANCE);
+    let target = MidiTarget::FxMix { deck: 0 };
+
+    // The software stands at 0.8, the hardware at 0.2: the hardware is
+    // ignored until it reaches the value of the software.
+    assert!(!takeover.accepts(target, 0.2, 0.8));
+    assert!(takeover.accepts(target, 0.8, 0.8));
+}
+
+// ---------------------------------------------------------------------------
+// The latency of the dispatch (MIDI-005)
+// ---------------------------------------------------------------------------
+
+/// The number of the events of the measurement.
+///
+/// The requirement MIDI-005 names a stream of ten thousand events.
+const MEASURED_EVENTS: usize = 10_000;
+
+/// The budget of the dispatch latency at the 99th percentile.
+///
+/// The budget is the one of MIDI-005: five milliseconds from the event
+/// to the setter of the engine.
+const DISPATCH_P99_BUDGET_NS: u128 = 5_000_000;
+
+#[test]
+fn the_dispatch_of_ten_thousand_events_stays_inside_the_budget() {
+    // The measurement covers the work the window does with an event:
+    // the lookup of the target in the map, the rule of the soft
+    // takeover and the building of the message for the studio.
+    //
+    // The measurement covers the path inside the desktop shell.  The
+    // part of the latency that the operating system and the audio
+    // device add is not part of it: it needs the reference host and a
+    // real controller, and it is measured on the hardware.
+    let map = MidiMap::shipped_defaults();
+    let mut takeover = SoftTakeover::new(TAKEOVER_TOLERANCE);
+
+    // The stream alternates between a key that drives a trigger and a
+    // control that drives a continuous target, so that both paths of
+    // the dispatch are measured.
+    let trigger = parse_event(&[0x90, 36, 0x7F]).expect("the packet is a note on");
+    let continuous = parse_event(&[0xB0, 0x01, 0x40]).expect("the packet is a control change");
+
+    // The takeover of the continuous control is done before the
+    // measurement starts, so that every event of the stream reaches
+    // the studio.
+    let continuous_target = MidiTarget::Fader { deck: 0 };
+    assert!(takeover.accepts(continuous_target, 64.0 / 127.0, 0.5));
+
+    let mut durations_ns: Vec<u128> = Vec::with_capacity(MEASURED_EVENTS);
+    let mut applied = 0usize;
+
+    let stream_start = Instant::now();
+
+    for index in 0..MEASURED_EVENTS {
+        let event = if index % 2 == 0 {
+            &trigger
+        } else {
+            &continuous
+        };
+
+        let start = Instant::now();
+
+        let mut message = None;
+        if let Some(target) = map.controls().target_for(event) {
+            let hardware = event.normalized_value();
+
+            if target.is_continuous() {
+                let software = target.hardware_value(0.5);
+                if takeover.accepts(target, hardware, software) {
+                    message = dj_message_for(&target, target.software_value(hardware));
+                }
+            } else {
+                message = dj_message_for(&target, 0.0);
+            }
+        }
+
+        let elapsed = start.elapsed().as_nanos();
+        durations_ns.push(elapsed);
+
+        if message.is_some() {
+            applied += 1;
+        }
+    }
+
+    let stream_ns = stream_start.elapsed().as_nanos();
+
+    // No event of the stream was dropped (MIDI-005, criterion 3).
+    assert_eq!(
+        applied, MEASURED_EVENTS,
+        "every event of the stream reached the studio"
+    );
+
+    durations_ns.sort_unstable();
+    let median = durations_ns[MEASURED_EVENTS / 2];
+    let p99 = durations_ns[MEASURED_EVENTS * 99 / 100];
+    let mean = stream_ns / MEASURED_EVENTS as u128;
+
+    println!(
+        "MIDI-005: the dispatch of {MEASURED_EVENTS} events took {stream_ns} ns in total, \
+         {mean} ns per event on the average, {median} ns in the middle and {p99} ns at the \
+         99th percentile (measured inside the desktop shell; the clock itself costs about as \
+         much as the measured work)."
+    );
+
+    assert!(
+        p99 <= DISPATCH_P99_BUDGET_NS,
+        "the 99th percentile of the dispatch is {p99} ns, the budget is {DISPATCH_P99_BUDGET_NS} ns"
+    );
 }
 
 // ---------------------------------------------------------------------------

@@ -3374,6 +3374,7 @@ dependencies = [
  "phairdj-midi",
  "phairdj-plugins",
  "phairdj-stems",
+ "serde",
  "serde_json",
  "tempfile",
  "tokio",

@@ -35,14 +35,18 @@ pub enum ControllerPreset {
     /// The layout of a controller with two decks, one bank of eight
     /// continuous controls and one bank of eight keys.
     TwoDeckStandard,
+    /// The layout of a controller that sends the deck A on the first
+    /// MIDI channel and the deck B on the second one.
+    DdjFlx4Style,
 }
 
 impl ControllerPreset {
     /// The presets the user can choose.
-    pub fn all() -> [ControllerPreset; 2] {
+    pub fn all() -> [ControllerPreset; 3] {
         [
             ControllerPreset::PhairDJDefault,
             ControllerPreset::TwoDeckStandard,
+            ControllerPreset::DdjFlx4Style,
         ]
     }
 
@@ -51,6 +55,7 @@ impl ControllerPreset {
         match self {
             ControllerPreset::PhairDJDefault => "phairdj_default",
             ControllerPreset::TwoDeckStandard => "two_deck_standard",
+            ControllerPreset::DdjFlx4Style => "ddj_flx4_style",
         }
     }
 
@@ -59,6 +64,7 @@ impl ControllerPreset {
         match self {
             ControllerPreset::PhairDJDefault => "PhairDJ Default",
             ControllerPreset::TwoDeckStandard => "2-Deck Controller (CC/Note Standard)",
+            ControllerPreset::DdjFlx4Style => "DDJ-FLX4 Style (Ch 1/2)",
         }
     }
 
@@ -67,6 +73,7 @@ impl ControllerPreset {
         match self {
             ControllerPreset::PhairDJDefault => MidiControlMap::shipped_defaults(),
             ControllerPreset::TwoDeckStandard => two_deck_standard_bindings(),
+            ControllerPreset::DdjFlx4Style => ddj_flx4_style_bindings(),
         }
     }
 
@@ -109,6 +116,66 @@ fn two_deck_standard_bindings() -> MidiControlMap {
     ] {
         map.bind(MidiBinding::ControlChange { channel: 1, cc }, target);
     }
+
+    map
+}
+
+/// The bindings of a controller in the style of a DDJ-FLX4.
+///
+/// The controller sends the deck A on the first MIDI channel and the
+/// deck B on the second one.  The keys of a deck are the transport, the
+/// cue point, the sync, the cue source, the four hot cue pads, the two
+/// beat jumps, the four beat loop and the key lock; the continuous
+/// controls of a deck are its fader, its trim, its filter, the three
+/// bands of its equaliser and the mix of its effect rack.  The
+/// crossfader and the cue mix of the mixer stand on the first channel.
+///
+/// The numbers of the keys follow the usual layout of the pads of a
+/// two deck controller.  A controller that numbers its keys or its
+/// channels differently is bound with the MIDI learn.
+fn ddj_flx4_style_bindings() -> MidiControlMap {
+    let mut map = MidiControlMap::default();
+
+    for (channel, deck) in [(1u8, 0usize), (2u8, 1usize)] {
+        for (note, target) in [
+            (36, MidiTarget::TogglePlay { deck }),
+            (37, MidiTarget::JumpToCue { deck }),
+            (38, MidiTarget::SyncDeck { deck }),
+            (39, MidiTarget::PflCue { deck }),
+            (40, MidiTarget::HotCue { deck, slot: 0 }),
+            (41, MidiTarget::HotCue { deck, slot: 1 }),
+            (42, MidiTarget::HotCue { deck, slot: 2 }),
+            (43, MidiTarget::HotCue { deck, slot: 3 }),
+            (44, MidiTarget::BeatJump { deck, beats: 1 }),
+            (45, MidiTarget::BeatJump { deck, beats: -1 }),
+            (46, MidiTarget::LoopToggle4 { deck }),
+            (47, MidiTarget::KeyLock { deck }),
+        ] {
+            map.bind(MidiBinding::Note { channel, note }, target);
+        }
+
+        for (cc, target) in [
+            (1, MidiTarget::Fader { deck }),
+            (2, MidiTarget::Trim { deck }),
+            (3, MidiTarget::Filter { deck }),
+            (4, MidiTarget::Eq { deck, band: 0 }),
+            (5, MidiTarget::Eq { deck, band: 1 }),
+            (6, MidiTarget::Eq { deck, band: 2 }),
+            (7, MidiTarget::FxMix { deck }),
+        ] {
+            map.bind(MidiBinding::ControlChange { channel, cc }, target);
+        }
+    }
+
+    // The mixer stands on the first channel.
+    map.bind(
+        MidiBinding::ControlChange { channel: 1, cc: 8 },
+        MidiTarget::Crossfader,
+    );
+    map.bind(
+        MidiBinding::ControlChange { channel: 1, cc: 9 },
+        MidiTarget::CueMix,
+    );
 
     map
 }

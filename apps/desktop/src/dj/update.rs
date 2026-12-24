@@ -198,6 +198,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.set_fx_reverb_decay(deck, value);
             Task::none()
         }
+        DjMessage::SetFxMix { deck, value } => {
+            state.set_fx_mix(deck, value);
+            Task::none()
+        }
         DjMessage::ClearDeckFx { deck } => {
             state.clear_fx(deck);
             Task::none()

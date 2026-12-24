@@ -330,6 +330,144 @@ fn a_map_built_from_bindings_holds_them() {
 }
 
 // ---------------------------------------------------------------------------
+// The performance targets
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_hot_cue_pad_is_learned_from_a_key() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::HotCue { deck: 1, slot: 2 };
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&note_on(3, 62));
+
+    assert_eq!(
+        learned,
+        Some((
+            target,
+            MidiBinding::Note {
+                channel: 3,
+                note: 62
+            }
+        ))
+    );
+    assert_eq!(
+        map.controls().binding_for(target),
+        Some(MidiBinding::Note {
+            channel: 3,
+            note: 62
+        })
+    );
+}
+
+#[test]
+fn a_beat_jump_is_learned_from_a_key() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::BeatJump { deck: 0, beats: -1 };
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&note_on(4, 70));
+
+    assert_eq!(
+        learned,
+        Some((
+            target,
+            MidiBinding::Note {
+                channel: 4,
+                note: 70
+            }
+        ))
+    );
+}
+
+#[test]
+fn the_loop_of_a_deck_is_learned_from_a_key() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::LoopToggle4 { deck: 1 };
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&note_on(2, 46));
+
+    assert_eq!(
+        learned,
+        Some((
+            target,
+            MidiBinding::Note {
+                channel: 2,
+                note: 46
+            }
+        ))
+    );
+}
+
+#[test]
+fn the_mix_of_the_effect_rack_is_learned_from_a_continuous_control() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::FxMix { deck: 0 };
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&control_change(5, 21, 64));
+
+    assert_eq!(
+        learned,
+        Some((target, MidiBinding::ControlChange { channel: 5, cc: 21 }))
+    );
+    assert_eq!(
+        map.controls().binding_for(target),
+        Some(MidiBinding::ControlChange { channel: 5, cc: 21 })
+    );
+}
+
+#[test]
+fn the_mix_of_the_effect_rack_ignores_a_key() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::FxMix { deck: 0 };
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&note_on(1, 36));
+
+    assert_eq!(learned, None);
+    // The learn waits still: the user may try again.
+    assert_eq!(map.armed_target(), Some(target));
+    assert!(map
+        .notice()
+        .is_some_and(|notice| notice.contains("FX mix A")));
+}
+
+#[test]
+fn a_performance_target_can_be_cleared_again() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::HotCue { deck: 0, slot: 3 };
+
+    map.arm_learn(target);
+    map.learn_from_message(&note_on(3, 62));
+    assert!(map.controls().binding_for(target).is_some());
+
+    let removed = map.unbind_target(target);
+
+    assert_eq!(
+        removed,
+        Some(MidiBinding::Note {
+            channel: 3,
+            note: 62
+        })
+    );
+    assert_eq!(map.controls().binding_for(target), None);
+}
+
+#[test]
+fn every_performance_target_is_in_the_list() {
+    let all = MidiTarget::all();
+
+    assert!(all.contains(&MidiTarget::HotCue { deck: 0, slot: 0 }));
+    assert!(all.contains(&MidiTarget::HotCue { deck: 1, slot: 3 }));
+    assert!(all.contains(&MidiTarget::BeatJump { deck: 0, beats: -1 }));
+    assert!(all.contains(&MidiTarget::BeatJump { deck: 1, beats: 1 }));
+    assert!(all.contains(&MidiTarget::LoopToggle4 { deck: 1 }));
+    assert!(all.contains(&MidiTarget::FxMix { deck: 0 }));
+}
+
+// ---------------------------------------------------------------------------
 // The groups of the interface
 // ---------------------------------------------------------------------------
 
@@ -364,5 +502,8 @@ fn every_target_of_the_studio_is_in_the_list() {
     assert!(all.contains(&MidiTarget::Fader { deck: 0 }));
     assert!(all.contains(&MidiTarget::Eq { deck: 1, band: 2 }));
     assert!(all.contains(&MidiTarget::CueGain));
-    assert_eq!(all.len(), 26);
+
+    // Two decks with eight controls, four mixer controls and eleven
+    // performance controls each.
+    assert_eq!(all.len(), 46);
 }

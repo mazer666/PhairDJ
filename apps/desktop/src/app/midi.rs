@@ -167,6 +167,7 @@ fn software_value(studio: &DjState, target: &MidiTarget) -> f32 {
         MidiTarget::Trim { deck } => studio.deck(*deck as u32).trim,
         MidiTarget::Eq { deck, band } => studio.deck(*deck as u32).eq_gain(*band as u32),
         MidiTarget::Filter { deck } => studio.deck(*deck as u32).filter,
+        MidiTarget::FxMix { deck } => studio.deck(*deck as u32).fx_mix,
         MidiTarget::Crossfader => studio.mixer().crossfader,
         MidiTarget::MasterGain => studio.mixer().master_gain,
         MidiTarget::CueMix => studio.mixer().cue_mix,

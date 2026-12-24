@@ -347,6 +347,17 @@ pub enum DjMessage {
         /// The new decay, 0.0 … 0.95.
         value: f32,
     },
+    /// The wet/dry mix of the effect rack of a deck was set.
+    ///
+    /// The mix scales the wet share of both effects of the deck: at
+    /// zero the deck is dry, at one the effects are as wet as their
+    /// own wet mix says.
+    SetFxMix {
+        /// The deck.
+        deck: u32,
+        /// The new wet mix of the rack, 0.0 … 1.0.
+        value: f32,
+    },
     /// The effects of a deck were cleared.
     ClearDeckFx {
         /// The deck.

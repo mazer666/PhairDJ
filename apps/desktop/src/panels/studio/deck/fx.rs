@@ -11,6 +11,10 @@
 //!     so it stays in time with the track,
 //!   - the reverb has a wet mix and a decay.
 //!
+//! The rack carries a mix as well: it scales the wet share of both
+//! effects, so the DJ can take the whole rack out of the mix and put it
+//! back without losing the setting of the effects.
+//!
 //! The button "OFF" clears both effects of the deck.  The feedback, the
 //! decay and the division stay as they are, so the DJ gets the same
 //! sound back when the effect is switched on again.
@@ -71,11 +75,40 @@ pub(super) fn fx_rack(state: &AppState, index: u32) -> Element<'_, Message> {
 
     column![
         row![chip, horizontal_space(), delay_label(state, index)].spacing(8),
+        mix_row(state, index),
         echo_row(state, index),
         division_row(state, index),
         reverb_row(state, index),
     ]
     .spacing(6)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The wet/dry mix of the rack of a deck.
+///
+/// The mix scales the wet share of both effects: at zero the deck is
+/// dry, at one the effects are as wet as their own wet mix says.
+fn mix_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+
+    let mix = slider(0.0..=1.0, deck.fx_mix, move |value| {
+        Message::Dj(DjMessage::SetFxMix { deck: index, value })
+    })
+    .step(0.01_f32)
+    .style(theme::slider_style(accent))
+    .width(Length::Fixed(FADER_WIDTH));
+
+    row![
+        text("MIX").size(9).color(TOKENS.text_muted),
+        mix,
+        text(format!("{:.0} %", deck.fx_mix * 100.0))
+            .size(9)
+            .color(TOKENS.text_muted),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
     .width(Length::Fill)
     .into()
 }

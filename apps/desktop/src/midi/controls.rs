@@ -30,6 +30,9 @@ pub use super::takeover::{SoftTakeover, TAKEOVER_TOLERANCE};
 /// The number of the band of the equaliser: 0 = low, 1 = mid, 2 = high.
 pub const EQ_BAND_COUNT: usize = 3;
 
+/// The size of the loop the loop target of a deck places.
+pub const LOOP_TOGGLE_BEATS: u32 = 4;
+
 /// A control of the studio that a MIDI message can drive.
 ///
 /// A target is either a trigger — the message starts an action — or a
@@ -94,6 +97,45 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// A hot cue pad of a deck.
+    ///
+    /// The pad behaves the way the hot cue buttons of the studio
+    /// behave: an empty pad stores the playhead as its cue point, a
+    /// pad that holds a cue point jumps back to it.
+    HotCue {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+        /// The pad: 0 = hot cue 1 … 3 = hot cue 4.
+        slot: usize,
+    },
+    /// A beat jump of a deck.
+    ///
+    /// The jump uses the beatgrid of the deck, so the deck lands on a
+    /// beat of the grid (DECK-002).
+    BeatJump {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+        /// The number of beats, negative for backwards.
+        beats: i32,
+    },
+    /// The four beat loop of a deck.
+    ///
+    /// The target places the four beat loop at the playhead and takes
+    /// it away again when it is pressed a second time.
+    LoopToggle4 {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The wet/dry mix of the effect rack of a deck.
+    ///
+    /// The mix scales the wet share of both effects of the deck: at
+    /// zero the deck is dry, at one the effects are as wet as their own
+    /// wet mix says.  The target is a continuous control, so it needs
+    /// the soft takeover (MIDI-007).
+    FxMix {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
     /// The crossfader of the mixer.
     Crossfader,
     /// The master gain of the mixer.
@@ -119,6 +161,14 @@ impl MidiTarget {
             MidiTarget::Filter { deck } => format!("Filter {}", deck_label(*deck)),
             MidiTarget::PflCue { deck } => format!("PFL cue {}", deck_label(*deck)),
             MidiTarget::KeyLock { deck } => format!("Key lock {}", deck_label(*deck)),
+            MidiTarget::HotCue { deck, slot } => {
+                format!("Hot cue {} {}", slot + 1, deck_label(*deck))
+            }
+            MidiTarget::BeatJump { deck, beats } => {
+                format!("Beat jump {beats:+} {}", deck_label(*deck))
+            }
+            MidiTarget::LoopToggle4 { deck } => format!("Loop 4-beat {}", deck_label(*deck)),
+            MidiTarget::FxMix { deck } => format!("FX mix {}", deck_label(*deck)),
             MidiTarget::Crossfader => "Crossfader".to_string(),
             MidiTarget::MasterGain => "Master gain".to_string(),
             MidiTarget::CueMix => "Cue mix".to_string(),
@@ -138,6 +188,7 @@ impl MidiTarget {
                 | MidiTarget::Trim { .. }
                 | MidiTarget::Eq { .. }
                 | MidiTarget::Filter { .. }
+                | MidiTarget::FxMix { .. }
                 | MidiTarget::Crossfader
                 | MidiTarget::MasterGain
                 | MidiTarget::CueMix
@@ -169,7 +220,11 @@ impl MidiTarget {
             | MidiTarget::Trim { deck }
             | MidiTarget::Filter { deck }
             | MidiTarget::PflCue { deck }
-            | MidiTarget::KeyLock { deck } => Some(*deck),
+            | MidiTarget::KeyLock { deck }
+            | MidiTarget::HotCue { deck, .. }
+            | MidiTarget::BeatJump { deck, .. }
+            | MidiTarget::LoopToggle4 { deck }
+            | MidiTarget::FxMix { deck } => Some(*deck),
             MidiTarget::Crossfader
             | MidiTarget::MasterGain
             | MidiTarget::CueMix
@@ -190,7 +245,11 @@ impl MidiTarget {
             | MidiTarget::CueGain => TargetGroup::Mixer,
             MidiTarget::JumpToCue { .. }
             | MidiTarget::PflCue { .. }
-            | MidiTarget::KeyLock { .. } => TargetGroup::CuesAndFx,
+            | MidiTarget::KeyLock { .. }
+            | MidiTarget::HotCue { .. }
+            | MidiTarget::BeatJump { .. }
+            | MidiTarget::LoopToggle4 { .. }
+            | MidiTarget::FxMix { .. } => TargetGroup::CuesAndFx,
             _ => match self.deck() {
                 Some(0) => TargetGroup::DeckA,
                 Some(1) => TargetGroup::DeckB,
@@ -207,7 +266,7 @@ impl MidiTarget {
     pub fn all() -> Vec<MidiTarget> {
         let mut targets: Vec<MidiTarget> = Vec::new();
 
-        for deck in 0..2 {
+        for deck in 0..crate::dj::DECK_COUNT {
             targets.push(MidiTarget::TogglePlay { deck });
             targets.push(MidiTarget::SyncDeck { deck });
             targets.push(MidiTarget::Fader { deck });
@@ -224,10 +283,21 @@ impl MidiTarget {
         targets.push(MidiTarget::CueMix);
         targets.push(MidiTarget::CueGain);
 
-        for deck in 0..2 {
+        for deck in 0..crate::dj::DECK_COUNT {
             targets.push(MidiTarget::JumpToCue { deck });
             targets.push(MidiTarget::PflCue { deck });
             targets.push(MidiTarget::KeyLock { deck });
+
+            for slot in 0..crate::dj::HOT_CUE_SLOTS {
+                targets.push(MidiTarget::HotCue { deck, slot });
+            }
+
+            for beats in crate::dj::BEAT_JUMP_BEATS {
+                targets.push(MidiTarget::BeatJump { deck, beats });
+            }
+
+            targets.push(MidiTarget::LoopToggle4 { deck });
+            targets.push(MidiTarget::FxMix { deck });
         }
 
         targets
@@ -246,6 +316,7 @@ impl MidiTarget {
             MidiTarget::Eq { .. } => (0.0, 2.0),
             MidiTarget::Trim { .. } => (crate::dj::MIN_TRIM, crate::dj::MAX_TRIM),
             MidiTarget::Filter { .. } => (-1.0, 1.0),
+            MidiTarget::FxMix { .. } => (0.0, 1.0),
             MidiTarget::CueMix => (0.0, 1.0),
             MidiTarget::CueGain => (0.0, crate::dj::MAX_CUE_GAIN),
             _ => (0.0, 1.0),
@@ -283,8 +354,9 @@ pub enum TargetGroup {
     DeckA,
     /// The controls of the second deck.
     DeckB,
-    /// The buttons of the decks: the cue points, the cue source and the
-    /// key lock.
+    /// The buttons of the decks: the cue points, the cue source, the
+    /// key lock, the hot cue pads, the beat jumps, the four beat loop
+    /// and the mix of the effect rack.
     CuesAndFx,
 }
 
