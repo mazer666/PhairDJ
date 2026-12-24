@@ -19,6 +19,11 @@
 //!
 //! The pads are mixed into the master bus of the engine before its peak
 //! limiter, so a sampler hit never clips the output.
+//!
+//! The pads of the user survive a restart: the kit of the sampler is
+//! written into the configuration directory of the platform every time a
+//! pad changes, and it is read again when the application starts (see
+//! [`sampler_kit`](super::sampler_kit)).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -96,6 +101,13 @@ pub struct SampleRequest {
     pub slot: u8,
     /// The file of the sample.
     pub path: PathBuf,
+    /// True when the load restores the kit of the user at the start of
+    /// the application.
+    ///
+    /// A restored sample that cannot be decoded keeps its place in the
+    /// kit: the file of the user may come back, and the kit is not
+    /// rewritten behind his back.
+    pub restored: bool,
 }
 
 impl DjState {
@@ -124,13 +136,24 @@ impl DjState {
             pad.playing = false;
         }
 
+        // The kit of the user follows the pad: the file the user loaded
+        // is written into the kit before the file is decoded.
+        self.persist_sampler_kit();
+
         let Some(engine) = self.engine.clone() else {
             // Without an engine nothing sounds.  The pads are loaded
             // again when the audio streams are opened.
             return Task::none();
         };
 
-        load_task(engine, SampleRequest { slot, path })
+        load_task(
+            engine,
+            SampleRequest {
+                slot,
+                path,
+                restored: false,
+            },
+        )
     }
 
     /// Trigger a pad of the performance sampler.
@@ -221,6 +244,18 @@ impl DjState {
             pad.gain = gain;
         }
 
+        self.send_pad_gain_to_engine(index, gain);
+        self.persist_sampler_kit();
+    }
+
+    /// Send the gain of a pad to the engine.
+    ///
+    /// The engine knows the level of every pad; the studio only tells
+    /// it.  A studio without an engine keeps the gain for the engine
+    /// that is opened later.
+    pub(super) fn send_pad_gain_to_engine(&mut self, index: usize, gain: f32) {
+        let slot = index as u8;
+
         let Some(engine) = self.engine.clone() else {
             return;
         };
@@ -231,6 +266,28 @@ impl DjState {
                 .push(EngineCommand::SetSampleGain { slot, gain }),
             Err(error) => self.errors.push(format!(
                 "Pad {}: the gain could not be changed ({error}).",
+                index + 1
+            )),
+        }
+    }
+
+    /// Send the loop of a pad to the engine.
+    ///
+    /// A studio without an engine keeps the loop for the engine that is
+    /// opened later.
+    pub(super) fn send_pad_loop_to_engine(&mut self, index: usize, enabled: bool) {
+        let slot = index as u8;
+
+        let Some(engine) = self.engine.clone() else {
+            return;
+        };
+
+        match engine.set_sample_loop(slot as u32, enabled) {
+            Ok(()) => self
+                .dispatched
+                .push(EngineCommand::SetSampleLoop { slot, enabled }),
+            Err(error) => self.errors.push(format!(
+                "Pad {}: the loop could not be changed ({error}).",
                 index + 1
             )),
         }
@@ -250,19 +307,8 @@ impl DjState {
             pad.loop_enabled = enabled;
         }
 
-        let Some(engine) = self.engine.clone() else {
-            return;
-        };
-
-        match engine.set_sample_loop(slot as u32, enabled) {
-            Ok(()) => self
-                .dispatched
-                .push(EngineCommand::SetSampleLoop { slot, enabled }),
-            Err(error) => self.errors.push(format!(
-                "Pad {}: the loop could not be changed ({error}).",
-                index + 1
-            )),
-        }
+        self.send_pad_loop_to_engine(index, enabled);
+        self.persist_sampler_kit();
     }
 
     /// Switch the choke of a pad of the performance sampler on or off.
@@ -278,6 +324,39 @@ impl DjState {
         if let Some(pad) = self.sampler.pads.get_mut(index) {
             pad.choke_enabled = !pad.choke_enabled;
         }
+
+        self.persist_sampler_kit();
+    }
+
+    /// Load the samples of the pads that were restored at the start.
+    ///
+    /// The decoding of a file is the slow part of a load, so it runs on
+    /// its own thread and not on the thread that draws the window.  A
+    /// studio without an engine loads nothing: the pads are loaded
+    /// again when the audio streams are opened.
+    pub(super) fn sampler_restore_task(&mut self) -> Task<DjMessage> {
+        let pending = self.take_sampler_restore();
+
+        if pending.is_empty() {
+            return Task::none();
+        }
+
+        let Some(engine) = self.engine.clone() else {
+            return Task::none();
+        };
+
+        let tasks = pending.into_iter().map(|(slot, path)| {
+            load_task(
+                engine.clone(),
+                SampleRequest {
+                    slot,
+                    path,
+                    restored: true,
+                },
+            )
+        });
+
+        Task::batch(tasks)
     }
 
     /// Read the state of the pads from the engine.
@@ -320,6 +399,10 @@ impl DjState {
 ///
 /// A load that failed leaves the pad empty: the pad shows the file it
 /// really holds and the error says why the file was refused.
+///
+/// A load that restores the kit of the user is different: the pad keeps
+/// its file, because the file of the user may come back and the kit is
+/// not rewritten behind his back.
 pub(super) fn apply_sample_loaded(
     state: &mut DjState,
     request: SampleRequest,
@@ -333,12 +416,18 @@ pub(super) fn apply_sample_loaded(
             });
         }
         Err(error) => {
-            if let Some(index) = pad_index(request.slot) {
-                if let Some(pad) = state.sampler.pads.get_mut(index) {
-                    pad.path = None;
-                    pad.name = None;
-                    pad.playing = false;
+            if !request.restored {
+                if let Some(index) = pad_index(request.slot) {
+                    if let Some(pad) = state.sampler.pads.get_mut(index) {
+                        pad.path = None;
+                        pad.name = None;
+                        pad.playing = false;
+                    }
                 }
+
+                // The kit of the user follows the pad: the file that
+                // could not be decoded is not in the kit any more.
+                state.persist_sampler_kit();
             }
 
             state.errors.push(format!(
@@ -399,7 +488,7 @@ fn pad_index(slot: u8) -> Option<usize> {
 /// The name is the name of the file without its folder and without its
 /// extension: it is short enough for the pad and long enough to tell
 /// two samples of the same folder apart.
-fn sample_name(path: &Path) -> String {
+pub(super) fn sample_name(path: &Path) -> String {
     path.file_stem()
         .map(|stem| stem.to_string_lossy().to_string())
         .filter(|name| !name.is_empty())

@@ -93,6 +93,7 @@ fn load_into_studio(state: &mut DjState, slot: u8, path: &Path) {
     let request = SampleRequest {
         slot,
         path: path.to_path_buf(),
+        restored: false,
     };
 
     let engine = state.engine().expect("the studio has an engine").clone();
@@ -161,6 +162,7 @@ fn a_sample_that_cannot_be_loaded_leaves_the_pad_empty() {
     let request = SampleRequest {
         slot: 0,
         path: path.clone(),
+        restored: false,
     };
 
     // The pad shows the file the user asked for…

@@ -312,6 +312,18 @@ accessibility review
 - `apps/desktop/src/dj/pitch.rs` — the range of the pitch fader
 - `apps/desktop/src/dj/fx.rs` — the effect controls of a deck
 - `apps/desktop/src/dj/stems.rs` — the stem mixer of a deck
+- `apps/desktop/src/dj/sampler.rs` — the four pads of the performance
+  sampler and the choke group that lives in the studio
+- `apps/desktop/src/dj/sampler_kit.rs` — the persistence of the kit of the
+  performance sampler (the file `sampler_kit.json`)
+- `apps/desktop/src/panels/studio/sampler.rs` — the pads of the
+  performance sampler in the interface
+- `apps/desktop/src/panels/sampler_pads.rs` — the load of a sample from
+  the library into a pad
+- `engines/phairdj-audio/src/sampler.rs` — the façade of the performance
+  sampler
+- `engines/phairdj-audio/native/src/sampler.cpp` — the slots of the
+  performance sampler in the real-time path
 - `apps/desktop/src/dj/macros.rs` and `apps/desktop/src/dj/macro_controls.rs`
   — the recording and the firing of the transition macros
 - `apps/desktop/src/dj/handles.rs` — what every message of the studio does
@@ -568,6 +580,42 @@ Architect and the Security Engineer
 
 `make ci-rust` · a migration test on a copy of a real library ·
 `make structure`
+
+---
+
+## I want to change the kit of the performance sampler
+
+**Where**
+
+- `apps/desktop/src/dj/sampler_kit.rs` — the file of the kit
+  (`sampler_kit.json`), its format, its revision and the security
+  posture of the write
+- `apps/desktop/src/dj/sampler.rs` — the pads of the studio, the events
+  that write the kit and the restore of the kit at the start
+- `apps/desktop/src/app/boot.rs` — the start of the application: the
+  path of the kit and the restoration of the pads
+- `apps/desktop/src/dj/sampler_kit_tests.rs` — the tests of the file of
+  the user
+
+**Mandatory steps**
+
+1. The kit lives in the configuration directory of the platform, next to
+   the settings of the user; it is written with the permissions of a
+   private file (0600) and it is replaced in one step — a temporary file
+   and a rename — so that a half written kit can never be read.
+2. A symbolic link in the place of the kit is refused, exactly as the
+   controller profile refuses it (`SEC-004`).
+3. A kit that cannot be read is reported and never guessed. The file of
+   the user is not overwritten in that session: the user repairs it or
+   removes it.
+4. The files the kit names belong to the user. They are never copied,
+   moved, renamed or rewritten by the application.
+5. Add the round-trip test: write, reopen, read back — plus the test of
+   the permissions of the file and the test of a damaged kit.
+
+**Gates**
+
+`make ci-rust` · `make structure`
 
 ---
 

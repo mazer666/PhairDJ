@@ -109,6 +109,12 @@ impl DjState {
             waveform_requests: [super::waveform::new_cell(), super::waveform::new_cell()],
             mixer: MixerState::new(),
             sampler: super::sampler::SamplerState::default(),
+            // The kit of the performance sampler is written into the
+            // configuration directory of the platform; the application
+            // hands the path over.
+            sampler_kit_path: None,
+            sampler_kit_writable: true,
+            sampler_restore_pending: Vec::new(),
             library_path: None,
             dispatched: Vec::new(),
             errors: Vec::new(),
@@ -170,6 +176,12 @@ impl DjState {
             waveform_requests: [super::waveform::new_cell(), super::waveform::new_cell()],
             mixer: MixerState::new(),
             sampler: super::sampler::SamplerState::default(),
+            // The kit of the performance sampler is written into the
+            // configuration directory of the platform; the application
+            // hands the path over.
+            sampler_kit_path: None,
+            sampler_kit_writable: true,
+            sampler_restore_pending: Vec::new(),
             library_path: None,
             dispatched: Vec::new(),
             errors: Vec::new(),

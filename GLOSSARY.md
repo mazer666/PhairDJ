@@ -54,6 +54,32 @@ instantly.
 *Distinction:* a cue point is data in the library and in the engine; a hot cue
 is the binding of that data to a control.
 
+**Performance sampler** — the set of short samples that a DJ triggers with
+the hand or with a pad of the controller, to put a sound effect, a loop of a
+phrase or a vocal chop over the mix.
+*Synonyms:* sampler, sample pads, performance pads.
+*Distinction:* the performance sampler is *not* a deck. A deck plays a track
+from its beginning and can be pitched, beat-synced and cued; a pad plays one
+short file, once or in a loop, and belongs to the studio as a whole. PhairDJ
+has four pads, and they are mixed into the master bus before the peak
+limiter.
+
+**Sampler kit** — the four pads of the performance sampler as the user left
+them: the file of every pad, its gain, its loop and its choke.
+*Synonyms:* sampler state, pad set.
+*Distinction:* the kit is the *persistence* of the performance sampler — the
+file `sampler_kit.json` in the configuration directory of the user. It holds
+no audio of its own: the files it names belong to the user and are never
+copied, moved or rewritten by PhairDJ.
+
+**Choke group** — the group of pads of the performance sampler that take
+the sample away from each other: a pad that chokes stops the other choking
+pads before it is triggered.
+*Synonyms:* choke, exclusive group, cut group.
+*Distinction:* the choke group lives in the *studio*, not in the engine: the
+engine knows pads and nothing else. Two pads choke each other only when
+both of them have the choke switched on.
+
 **Phrase** — a musical section of a track: intro, verse, build-up, drop,
 breakdown, outro.
 *Synonyms:* song section, structural segment.

@@ -72,7 +72,47 @@ pub fn bootstrap() -> phairdj_core::Result<AppState> {
         }
     }
 
+    // The kit of the performance sampler lives in the same directory.
+    // The same rule holds: the kit of the directory of the settings is
+    // read again only when the two paths differ.
+    if let Ok(path) = crate::dj::sampler_kit::user_sampler_kit_path() {
+        if state.dj.sampler_kit_path() != Some(path.as_path()) {
+            apply_sampler_kit(&mut state, path);
+        }
+    }
+
     Ok(state)
+}
+
+/// Read the kit of the performance sampler into the studio.
+///
+/// A kit that cannot be read is reported as a warning: the pads start
+/// empty and the file of the user is left alone.
+fn apply_sampler_kit(state: &mut AppState, path: PathBuf) {
+    state.dj.set_sampler_kit_path(path.clone());
+
+    match crate::dj::sampler_kit::load_kit(&path) {
+        Ok(Some(kit)) => {
+            let restore = state.dj.restore_sampler_kit(&kit);
+
+            for (slot, missing) in restore.missing {
+                state.warnings.push(format!(
+                    "The sample of pad {} is not on the disk any more ({}).",
+                    slot as usize + 1,
+                    missing.display()
+                ));
+            }
+        }
+        Ok(None) => {}
+        Err(error) => {
+            // The kit of the user could not be read: it is not written
+            // in this session, so the file stays as the user left it.
+            state.dj.lock_sampler_kit();
+            state.warnings.push(format!(
+                "The sampler kit could not be read ({error}). The pads of the sampler start empty, and the kit is not written in this session."
+            ));
+        }
+    }
 }
 
 /// Read the controller profile of the user into the MIDI hub.
@@ -235,6 +275,41 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // The fallback tempo takes the settings of the user as well: the
     // beat-roll of a deck without an analysed tempo runs with it.
     dj.set_fallback_bpm(settings.audio.fallback_bpm());
+
+    // The kit of the performance sampler lives next to the settings, so
+    // that the tests of the start-up never touch a real user directory.
+    // The pads of the user are restored from it: their gain, their loop
+    // and their choke are set right away, and the samples of the pads
+    // whose file is on the disk are decoded in the background.
+    let kit_path = paths
+        .settings_file
+        .parent()
+        .map(|directory| directory.join(crate::dj::sampler_kit::SAMPLER_KIT_FILE_NAME))
+        .unwrap_or_else(|| PathBuf::from(crate::dj::sampler_kit::SAMPLER_KIT_FILE_NAME));
+    dj.set_sampler_kit_path(kit_path.clone());
+
+    match crate::dj::sampler_kit::load_kit(&kit_path) {
+        Ok(Some(kit)) => {
+            let restore = dj.restore_sampler_kit(&kit);
+
+            for (slot, missing) in restore.missing {
+                warnings.push(format!(
+                    "The sample of pad {} is not on the disk any more ({}).",
+                    slot as usize + 1,
+                    missing.display()
+                ));
+            }
+        }
+        Ok(None) => {}
+        Err(error) => {
+            // The kit of the user could not be read: it is not written
+            // in this session, so the file stays as the user left it.
+            dj.lock_sampler_kit();
+            warnings.push(format!(
+                "The sampler kit could not be read ({error}). The pads of the sampler start empty, and the kit is not written in this session."
+            ));
+        }
+    }
 
     // The output devices of the system are read once at the start; the
     // settings panel reads them again when the user asks for it.

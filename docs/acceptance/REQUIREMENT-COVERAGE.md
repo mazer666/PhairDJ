@@ -162,6 +162,7 @@ Rules:
 | `DOC-004` | Diagnostics and support information | DOC | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `DOC-005` | Changelog and release notes | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
 | `DOC-006` | Contribution guide and third-party notices | DOC | Preset | — | **pending** | Integration test, Manual acceptance |
+| `SAMPLER-001` | Four pads with a persistent kit | SAMPLER | Preset | — | **pending** | Integration test, Manual acceptance |
 
 ---
 
@@ -188,26 +189,27 @@ Rules:
 | QA | 7 |
 | SEC | 7 |
 | DOC | 6 |
-| **Total** | **135** |
+| SAMPLER | 1 |
+| **Total** | **136** |
 
 ### 2.2 Requirements per priority
 
 | Priority | Count |
 |---|---:|
-| Preset | 118 |
+| Preset | 119 |
 | Later | 1 |
 | Optional | 16 |
-| **Total** | **135** |
+| **Total** | **136** |
 
 ### 2.3 Status
 
 | Status | Count |
 |---|---:|
 | accepted | 2 |
-| partially accepted | 29 |
-| pending | 103 |
+| partially accepted | 27 |
+| pending | 106 |
 | later | 1 |
-| **Total** | **135** |
+| **Total** | **136** |
 
 ### 2.4 Evidence kinds
 
@@ -217,8 +219,8 @@ Evidence kinds are not exclusive: a requirement may name more than one verificat
 |---|---:|
 | Benchmark | 20 |
 | Device test | 15 |
-| Integration test | 102 |
-| Manual acceptance | 53 |
+| Integration test | 103 |
+| Manual acceptance | 54 |
 | Unit test | 33 |
 
 ---
@@ -270,6 +272,7 @@ guarantee for other hosts. The full record is
 | `MACRO-004`, `MACRO-005`, `MACRO-006` | The replay on the musical position, the recorder, the store | The **sample-accurate replay**, the **transition modes** and the **macro editor do not exist** — the replay runs on a UI tick. The record names them *not implemented* (§2.7) and lists the remedy with its milestone (§9) |
 | `STEM-003` | The SHA-256 verification of the model weights, the refusal of a tampered download | The **model version is stored nowhere** and the weight file and its licence are **not in the repository**; the job-level behaviour of criterion 2 is not covered |
 | `MIDI-005` | The in-shell dispatch measurement over a 10 000-event synthetic stream | The **event-to-setter** path — the operating-system receive and the engine setter — is outside the measured segment; the measurement was taken off the reference host and no `cargo bench` step runs in CI |
+| `SAMPLER-001` | The four pads of the performance sampler, the choke group, the kit of the user (`sampler_kit.json` in the configuration directory of the user), the atomic write with the permissions of a private file and the restoration of the pads at the start of the application | The criterion that needs a device — the choke group heard by ear and the pads mixed before the peak limiter — is **not measured**: the software criteria are proven by the tests of `apps/desktop/src/dj/sampler_kit_tests.rs`, the hardware criterion is *pending hardware verification*. No acceptance record covers SAMPLER-001 yet |
 
 ## 4. Change log of this table
 
@@ -279,6 +282,7 @@ guarantee for other hosts. The full record is
 | 2026-12-22 | Milestone M1 examined. The 18 requirements of M1 now carry [`docs/acceptance/M1.md`](M1.md): 2 **accepted**, 12 **partially accepted**, 4 still **pending** (LIB-008, UI-002, PERF-004, PERF-006). Every other row is unchanged. | [`docs/acceptance/M1.md`](M1.md) |
 | 2026-12-24 | The milestones M2 to M7 examined. 17 requirements now carry [`docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) — the software criteria are proven by named tests, the hardware-dependent criteria are listed as *pending hardware verification* and are **not** accepted. `PERF-006` criterion 1 is closed by the 1 000-query measurement of §3.1; `MACRO-004`, `MACRO-005` and `MACRO-006` are named *not implemented*. The status counts of §2.3 changed: 29 **partially accepted**, 103 **pending**. The identifier set of `REQUIREMENTS.md` and of this table stays identical (135 identifiers). | [`docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) |
 | 2026-12-24 | Documentation audit. Two requirements added to the draft baseline 0.1 — `MIXER-008` (channel trim and loudness based auto gain) and `MIXER-009` (per-deck DJ effect rack) — for behaviour that is implemented but had no identifier. Both rows are **pending**: no acceptance record covers them yet. No existing criterion was changed. The identifier set of `REQUIREMENTS.md` and of this table stays identical (135 identifiers). | none — the state of M2 … M7 is documented in [`docs/audit/2026-12-24-feature-and-documentation-audit.md`](../../docs/audit/2026-12-24-feature-and-documentation-audit.md) |
+| 2026-12-24 | Documentation sync of the performance sampler. `SAMPLER-001` was added to the baseline for behaviour that is implemented but had no identifier: the four pads of the performance sampler, the choke group and the persistence of the kit of the user in `sampler_kit.json`. The row is **pending**: no acceptance record covers it yet, and the criterion that needs a device is *pending hardware verification*. The status counts of §2.3 follow the table above. The identifier set of `REQUIREMENTS.md` and of this table stays identical (136 identifiers). | none |
 | 2026-12-24 | Documentation sync of the eight hot cues, the crates and the agent transport. The rows of `LIB-006` and `PLUG-007` now name the state of their implementation, `PERF-006` names the measurement of section 3.1. **No status changed and no criterion was weakened**: every requirement without an acceptance record stays *pending*. `REQUIREMENTS.md` gained one criterion for the JSON-RPC transport of `PLUG-007` (a strengthening) and the wording of `LIB-006` now names the manual crates. The identifier set stays identical (135 identifiers). | none |
 
 Each later change adds a row naming the acceptance records that were added, so that the history of the acceptance state stays visible.

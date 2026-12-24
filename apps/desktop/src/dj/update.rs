@@ -299,7 +299,9 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         }
         DjMessage::Tick => {
             state.tick();
-            Task::none()
+            // The samples of the kit of the user are decoded in the
+            // background: the tick of the studio carries the loads.
+            state.sampler_restore_task()
         }
     }
 }

@@ -117,6 +117,22 @@ pub struct DjState {
     mixer: MixerState,
     /// The performance sampler: four pads of short samples.
     sampler: SamplerState,
+    /// The file the kit of the performance sampler is written to.
+    ///
+    /// The application knows the directories of the platform; the studio
+    /// alone does not touch the disk until the path is known.
+    sampler_kit_path: Option<PathBuf>,
+    /// True while the kit of the user may be written.
+    ///
+    /// A kit that could not be read belongs to the user: it is left
+    /// alone until the user repairs or removes it.
+    sampler_kit_writable: bool,
+    /// The pads that wait for the background load of their sample.
+    ///
+    /// The cell holds the pads of the kit of the user whose file is on
+    /// the disk: the samples are decoded on worker threads, so the
+    /// window keeps drawing while the kit is restored.
+    sampler_restore_pending: Vec<(u8, PathBuf)>,
     /// The library database the beatgrids are read from and written to.
     library_path: Option<PathBuf>,
     /// The commands that were dispatched to the engine.
@@ -506,6 +522,7 @@ mod phrases;
 mod pitch;
 mod reopen;
 mod sampler;
+pub(crate) mod sampler_kit;
 mod slip;
 mod stems;
 mod sync;
@@ -554,6 +571,8 @@ mod phrase_store_tests;
 mod phrases_tests;
 #[cfg(test)]
 mod reopen_tests;
+#[cfg(test)]
+mod sampler_kit_tests;
 #[cfg(test)]
 mod sampler_tests;
 #[cfg(test)]

@@ -105,6 +105,7 @@ Terms introduced or redefined by this baseline:
 | Quality assurance | `QA` | QA | 11-testing-qa.md |
 | Security and privacy | `SEC` | Platform / QA | 00-overview.md §4, 09-plugin-system.md §9 |
 | Documentation | `DOC` | All | 12-build-release.md |
+| Performance sampler | `SAMPLER` | Audio / Desktop | none — new in this baseline |
 
 ### 5.1 Crosswalk to the roadmap area keys
 
@@ -1689,7 +1690,26 @@ Downstream traceability rules:
 
 ---
 
-# 18. Requirement lifecycle and change control
+# 18. Performance sampler
+
+### SAMPLER-001 — Four pads with a persistent kit
+- **Statement.** The application shall provide a performance sampler of four pads, each of which holds one short audio file with its gain, its loop and its choke, shall mix the pads into the master bus before the peak limiter, and shall restore the pads of the user when the application starts again.
+- **Priority.** Preset
+- **Acceptance criteria.**
+  1. Four pads are available; a pad holds one audio file, a linear gain between 0 and 2, a loop switch and a choke switch.
+  2. Loading a file into a pad and switching the gain, the loop or the choke write the kit of the user into the file `sampler_kit.json` of the configuration directory of the user.
+  3. The file of the kit is written with the permissions of a private file (0600 on the platforms that have them), is replaced in one step so that a half written kit can never be read, and a symbolic link in its place is refused.
+  4. After a restart the gain, the loop and the choke of every pad are the ones of the kit, and the file of a pad whose file is on the disk is decoded in the background while the window keeps drawing.
+  5. A kit that is damaged is reported and never guessed: the pads start empty and the file of the user is not overwritten.
+  6. A pad whose file is not on the disk any more is reported by name and file; the other pads of the kit are restored unchanged.
+  7. The pads of the choke group take the sample away from each other: a pad that chokes stops the other choking pads before it is triggered.
+  8. A pad that holds no file makes no sound: the studio says so instead of pretending that a pad was played.
+- **Verification.** Integrationstest (kit round trip, file permissions, restore after a restart) plus manuelle Abnahme (choke group on a device).
+- **Depends on.** AUDIO-001, SEC-004, UI-005.
+
+---
+
+# 19. Requirement lifecycle and change control
 
 1. **Identification.** Every requirement has a permanent identifier of the form `AREA-NNN`. Identifiers are never reused; a withdrawn requirement keeps its identifier and is marked as withdrawn in the coverage table.
 2. **Traceability.** The identifier is cited by the architecture documentation, the roadmap, the implementation and the acceptance record that proves it.
@@ -1698,7 +1718,7 @@ Downstream traceability rules:
 5. **Change.** A change of scope, threshold or priority is made by editing this document, incrementing the baseline version, and updating the coverage table in the same commit. A change that removes a requirement scope is recorded as a decision with a reason.
 6. **Deviation.** An implementation that does not meet a threshold is reported as an accepted deviation in the acceptance record, naming the requirement, the measured value, the threshold and the planned remedy. A deviation is never recorded as a fulfilled criterion.
 
-## 18.1 Requirement index
+## 19.1 Requirement index
 
 | Area | Count | Identifiers |
 |---|---:|---|
@@ -1719,7 +1739,8 @@ Downstream traceability rules:
 | QA | 7 | QA-001 … QA-007 |
 | SEC | 7 | SEC-001 … SEC-007 |
 | DOC | 6 | DOC-001 … DOC-006 |
-| **Total** | **135** | |
+| SAMPLER | 1 | SAMPLER-001 … SAMPLER-001 |
+| **Total** | **136** | |
 
 
 

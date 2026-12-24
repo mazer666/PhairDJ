@@ -183,6 +183,61 @@ of a file and the numbers of the cache the application keeps.
     waveform cache. The clear asks twice — the warning names what stays —
     so the data of the user is never wiped by accident.
 
+### Added — the performance sampler and the kit of the user
+
+The four pads of the performance sampler and the persistence of the kit
+the user leaves behind: the pads of the studio survive a restart, and the
+files of the user are never touched.
+
+- **The four pads of the performance sampler (SAMPLER-001)**
+  - `engines/phairdj-audio/native/src/sampler.cpp` and `sampler.hpp` — the
+    four slots of the sampler in the real-time path: the handoff between
+    the thread of the interface and the thread of the engine is
+    lock-free, and the pads are mixed into the master bus before the peak
+    limiter.
+  - `engines/phairdj-audio/src/sampler.rs` — the façade of the sampler:
+    the load of a sample, the trigger, the stop, the gain and the loop.
+  - `apps/desktop/src/dj/sampler.rs` — the studio: the four pads, the
+    choke group that lives in the studio and not in the engine, and the
+    pads that hold no file and therefore make no sound.
+  - `apps/desktop/src/panels/studio/sampler.rs` and
+    `apps/desktop/src/panels/sampler_pads.rs` — the four pads of the
+    interface and the load of a sample from the library.
+
+- **The kit of the user survives a restart (SAMPLER-001)**
+  - `apps/desktop/src/dj/sampler_kit.rs` — the file `sampler_kit.json` in
+    the configuration directory of the platform: the file of every pad,
+    its gain, its loop and its choke. The file is written with the
+    permissions of a private file, it is replaced in one step so that a
+    half written kit can never be read, and a symbolic link in its place
+    is refused. A kit that is damaged is reported and never guessed — and
+    it is not overwritten, so the file of the user stays as it is.
+  - `apps/desktop/src/app/boot.rs` — the start of the application restores
+    the gain, the loop and the choke of every pad right away and decodes
+    the samples of the pads whose file is on the disk in the background.
+    A pad whose file is missing is reported by name and file; the other
+    pads of the kit are restored unchanged.
+
+- **The waveform of a file is bound to its path**
+  - `engines/phairdj-audio/native/src/waveform.hpp` and `engine_dsp.cpp`
+    — `phairdj_engine_compute_waveform_file` measures the waveform of a
+    *file*, not of a deck, so the worker can measure a track that is not
+    on a deck.
+  - `engines/phairdj-audio/src/waveform.rs` — the façade of the
+    path-bound measurement.
+  - `apps/desktop/src/dj/waveform.rs` — the deck paths are read under a
+    mutex: the waveform that arrives belongs to the file it was measured
+    for.
+
+- **The background worker of the waveform and the two-step clear of the stem cache**
+  - `apps/desktop/src/dj/waveform.rs` and `apps/desktop/src/app/io.rs` —
+    the extraction of the waveform runs on its own thread, so the window
+    keeps drawing while a track is measured.
+  - `apps/desktop/src/app/cache.rs` and
+    `apps/desktop/src/panels/settings/cache.rs` — the clear of the stem
+    cache asks twice as well: the warning names what stays, so the data
+    of the user is never wiped by accident.
+
 ### Changed — the hot cues of the agent and of the controller
 
 - **The agent bridge reaches the eight hot cues (PLUG-007)**
