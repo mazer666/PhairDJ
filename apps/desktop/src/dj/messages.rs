@@ -190,6 +190,16 @@ pub enum EngineCommand {
         /// The deck whose effects were cleared.
         deck: u32,
     },
+    /// The key lock of a deck was engaged or released.
+    ///
+    /// With the key lock engaged the deck changes its tempo without
+    /// changing the musical key of the track (DECK-006).
+    SetKeyLock {
+        /// The deck whose key lock changed.
+        deck: u32,
+        /// True when the key lock is engaged.
+        enabled: bool,
+    },
 }
 
 /// Everything the studio can be told.
@@ -387,6 +397,13 @@ pub enum DjMessage {
     /// 1 = deck B.  A cued deck is heard in the headphones before its
     /// channel fader (AUDIO-009).
     ToggleDeckCue(usize),
+    /// The key lock of a deck was switched.
+    ///
+    /// The deck is named by its place in the studio: 0 = deck A,
+    /// 1 = deck B.  With the key lock engaged the tempo fader of the
+    /// deck changes the tempo without changing the musical key of the
+    /// track (DECK-006).
+    ToggleKeyLock(usize),
     /// The blend of the cue bus was set.
     ///
     /// The value mixes what the headphones carry between the cued decks

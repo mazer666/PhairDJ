@@ -45,6 +45,8 @@ pub use types::{
     MAX_CUE_GAIN, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
 };
 
+use waveform::waveform_task;
+
 /// The index of deck A.
 pub const DECK_A: u32 = 0;
 
@@ -477,6 +479,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.toggle_deck_cue(index);
             Task::none()
         }
+        DjMessage::ToggleKeyLock(index) => {
+            state.toggle_key_lock(index);
+            Task::none()
+        }
         DjMessage::SetCueMix(value) => {
             state.set_cue_mix(value);
             Task::none()
@@ -544,24 +550,6 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/// Compute the waveform of a deck in a worker thread.
-///
-/// The analysis decodes the whole file, so it must not run on the
-/// thread that draws the window.
-fn waveform_task(engine: Arc<Engine>, deck: u32) -> Task<DjMessage> {
-    Task::perform(
-        async move {
-            let (sender, receiver) = iced::futures::channel::oneshot::channel();
-            std::thread::spawn(move || {
-                let peaks = engine.compute_waveform(deck, WAVEFORM_BINS).ok();
-                let _ = sender.send(peaks);
-            });
-            receiver.await.ok().flatten()
-        },
-        move |peaks| DjMessage::WaveformReady { deck, peaks },
-    )
-}
-
 /// The name of a deck for the messages.
 fn deck_label(deck: u32) -> &'static str {
     match deck {
@@ -576,11 +564,13 @@ mod beatgrid;
 mod fx;
 mod handles;
 mod hot_cues;
+mod key_lock;
 mod loops;
 mod messages;
 mod pitch;
 mod stems;
 mod types;
+mod waveform;
 
 #[cfg(test)]
 mod beatgrid_tests;
@@ -590,6 +580,8 @@ mod controls_tests;
 mod cue_tests;
 #[cfg(test)]
 mod fx_tests;
+#[cfg(test)]
+mod key_lock_tests;
 #[cfg(test)]
 mod key_tests;
 #[cfg(test)]

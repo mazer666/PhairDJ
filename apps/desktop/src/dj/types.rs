@@ -315,6 +315,15 @@ pub struct DeckState {
     pub reverb_decay: f32,
     /// True while the effect panel of the deck is open.
     pub fx_expanded: bool,
+    /// True while the key lock of the deck is engaged (DECK-006).
+    ///
+    /// A deck with the key lock released plays vinyl-style: the tempo
+    /// fader changes the speed and the pitch together.  A deck with the
+    /// key lock engaged changes the tempo only and keeps the musical key
+    /// of the track as far as the time-stretcher permits.  The lock is
+    /// released when a new track is loaded onto the deck, because the
+    /// key of the new track is not the key of the old one.
+    pub key_lock: bool,
 }
 
 impl DeckState {
@@ -366,6 +375,7 @@ impl DeckState {
             reverb_wet: 0.0,
             reverb_decay: DEFAULT_REVERB_DECAY,
             fx_expanded: false,
+            key_lock: false,
         }
     }
 

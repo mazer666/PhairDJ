@@ -154,9 +154,34 @@ fn the_shipped_bindings_cover_the_transport_and_the_faders() {
     let hub = MidiHub::new();
     let bindings = hub.bindings();
 
-    // Eight keys and fourteen controls of the shipped map (incl. cue bus).
-    assert_eq!(bindings.len(), 22);
+    // Ten keys and fourteen controls of the shipped map (incl. cue bus).
+    assert_eq!(bindings.len(), 24);
     assert!(bindings
         .iter()
         .any(|line| line.contains("Play/Pause A") && line.contains("key 36")));
+}
+
+#[test]
+fn a_key_drives_the_key_lock_of_a_deck() {
+    // The bytes of the key that is bound to the key lock of deck A.
+    let event = parse_event(&[0x90, 44, 0x7F]).expect("the packet is a note on");
+
+    let map = MidiControlMap::shipped_defaults();
+    let target = map.target_for(&event).expect("the key is bound");
+
+    assert_eq!(target, MidiTarget::KeyLock { deck: 0 });
+    assert!(matches!(
+        dj_message_for(&target, 0.0),
+        Some(DjMessage::ToggleKeyLock(0))
+    ));
+}
+
+#[test]
+fn the_key_lock_is_a_trigger_and_needs_no_takeover() {
+    // The key lock carries no value: the hardware cannot fight with the
+    // software about it.
+    assert!(!MidiTarget::KeyLock { deck: 0 }.is_continuous());
+
+    let targets = takeover_targets_for(&DjMessage::ToggleKeyLock(0));
+    assert!(targets.is_empty());
 }

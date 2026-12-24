@@ -40,6 +40,12 @@ impl DjState {
         // about what is cued.
         let cue_released = self.release_deck_cue(deck);
 
+        // A new track has another key: the key lock of the deck is
+        // released, so the deck plays vinyl-style again.  The engine is
+        // told the same, so the interface and the engine do not disagree
+        // about the key of the deck.
+        let key_lock_released = self.release_key_lock(deck);
+
         if let Some(slot) = self.deck_mut(deck) {
             slot.path = Some(track.path.clone());
             slot.track_id = track.track_id;
@@ -66,6 +72,7 @@ impl DjState {
             slot.has_stems = false;
             slot.mixer_mode = MixerMode::Eq;
             slot.levels = StereoLevels::SILENT;
+            slot.key_lock = !key_lock_released;
         }
 
         // The tempo of the new track changes the delay of the echo of

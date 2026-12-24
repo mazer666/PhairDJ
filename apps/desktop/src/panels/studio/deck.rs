@@ -206,6 +206,19 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
         .style(theme::secondary_button_style())
         .width(Length::Fixed(56.0));
 
+    // The key lock (master tempo): with the lock engaged the tempo
+    // fader changes the tempo of the track without changing its musical
+    // key (DECK-006).  The button stays latched in the colour of the
+    // deck while the lock is engaged.
+    let key_lock = button(text("KEY LOCK").size(10).color(if deck.key_lock {
+        TOKENS.background
+    } else {
+        accent
+    }))
+    .on_press(Message::Dj(DjMessage::ToggleKeyLock(index as usize)))
+    .style(theme::toggle_button_style(deck.key_lock, accent))
+    .width(Length::Fixed(70.0));
+
     // The button that switches the range of the tempo fader.
     let range = button(
         text(format!("±{:.0}%", deck.pitch_range_pct))
@@ -257,6 +270,7 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
             double,
             sync,
             range,
+            key_lock,
             horizontal_space(),
             text(percentage).size(11).color(TOKENS.text_muted),
         ]

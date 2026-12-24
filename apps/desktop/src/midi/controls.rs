@@ -77,6 +77,15 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// The key lock of a deck.
+    ///
+    /// The target engages or releases the key lock (master tempo): with
+    /// the lock engaged the tempo fader changes the tempo of the track
+    /// without changing its musical key (DECK-006).
+    KeyLock {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
     /// The crossfader of the mixer.
     Crossfader,
     /// The master gain of the mixer.
@@ -100,6 +109,7 @@ impl MidiTarget {
             }
             MidiTarget::Filter { deck } => format!("Filter {}", deck_label(*deck)),
             MidiTarget::PflCue { deck } => format!("PFL cue {}", deck_label(*deck)),
+            MidiTarget::KeyLock { deck } => format!("Key lock {}", deck_label(*deck)),
             MidiTarget::Crossfader => "Crossfader".to_string(),
             MidiTarget::MasterGain => "Master gain".to_string(),
             MidiTarget::CueMix => "Cue mix".to_string(),
@@ -212,6 +222,8 @@ impl MidiControlMap {
             (41, MidiTarget::SyncDeck { deck: 1 }),
             (42, MidiTarget::PflCue { deck: 0 }),
             (43, MidiTarget::PflCue { deck: 1 }),
+            (44, MidiTarget::KeyLock { deck: 0 }),
+            (45, MidiTarget::KeyLock { deck: 1 }),
         ] {
             map.notes.insert((1, note), target);
         }

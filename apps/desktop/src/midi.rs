@@ -374,6 +374,7 @@ pub fn dj_message_for(target: &MidiTarget, value: f32) -> Option<DjMessage> {
             value,
         }),
         MidiTarget::PflCue { deck } => Some(DjMessage::ToggleDeckCue(*deck)),
+        MidiTarget::KeyLock { deck } => Some(DjMessage::ToggleKeyLock(*deck)),
         MidiTarget::Crossfader => Some(DjMessage::SetCrossfader { value }),
         MidiTarget::MasterGain => Some(DjMessage::SetMasterGain { value }),
         MidiTarget::CueMix => Some(DjMessage::SetCueMix(value)),
