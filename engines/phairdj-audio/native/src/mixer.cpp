@@ -48,12 +48,59 @@ void Mixer::set_smoothing_ms(double smoothing_ms) noexcept {
 }
 
 // ---------------------------------------------------------------------------
+// Cue bus  (AUDIO-009)
+// ---------------------------------------------------------------------------
+
+void Mixer::set_deck_cue(int deck, bool enabled) noexcept {
+    if (deck < 0 || deck >= MAX_DECKS) return;
+    deck_cue_[deck].store(enabled, std::memory_order_relaxed);
+}
+
+bool Mixer::is_deck_cue(int deck) const noexcept {
+    if (deck < 0 || deck >= MAX_DECKS) return false;
+    return deck_cue_[deck].load(std::memory_order_relaxed);
+}
+
+void Mixer::set_cue_mix(float v) noexcept {
+    cue_mix_.store(std::clamp(v, defaults::CUE_MIX_MIN, defaults::CUE_MIX_MAX),
+                   std::memory_order_relaxed);
+}
+
+void Mixer::set_cue_gain(float v) noexcept {
+    cue_gain_.store(std::clamp(v, defaults::CUE_GAIN_MIN, defaults::CUE_GAIN_MAX),
+                    std::memory_order_relaxed);
+}
+
+// ---------------------------------------------------------------------------
 // process_block  (realtime-safe)
 // ---------------------------------------------------------------------------
 
 void Mixer::process_block(float* out, uint32_t frames) noexcept {
+    render_block(out, frames);
+}
+
+void Mixer::process_cue_block(float* out, uint32_t frames) noexcept {
+    // The cue blend needs the master signal, so the master is rendered
+    // first and then replaced by the cue bus.
+    render_block(out, frames);
+    const uint32_t copied = std::min(frames, SCRATCH);
+    std::memcpy(out, cue_out_buf_,
+                static_cast<std::size_t>(copied) * 2 * sizeof(float));
+    // The frames beyond the scratch size carry no cue signal — they stay
+    // silent, exactly like the master output does.
+    if (copied < frames) {
+        std::memset(out + static_cast<std::ptrdiff_t>(copied) * 2, 0,
+                    static_cast<std::size_t>(frames - copied) * 2 * sizeof(float));
+    }
+}
+
+void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
+    // A null output buffer is a programming error; the C ABI refuses it
+    // before the call, the guard keeps the callback from writing to it.
+    if (master_out == nullptr || frames == 0) return;
+
     // Zero the output buffer first.
-    std::memset(out, 0, static_cast<std::size_t>(frames) * 2 * sizeof(float));
+    std::memset(master_out, 0, static_cast<std::size_t>(frames) * 2 * sizeof(float));
 
     const float xf = crossfader_.load(std::memory_order_relaxed);
     const float target_a = xfade_gain(xf, 0);
@@ -64,12 +111,22 @@ void Mixer::process_block(float* out, uint32_t frames) noexcept {
 
     const uint32_t safe_frames = std::min(frames, SCRATCH);
 
-    // Let the decks fill their scratch buffers.
+    // The cue bus starts with silence.
+    std::memset(cue_scratch_, 0, static_cast<std::size_t>(safe_frames) * 2 * sizeof(float));
+
+    // Let the decks fill their scratch buffers.  A cued deck also delivers
+    // its pre-fader signal, which feeds the cue bus.
     for (int d = 0; d < MAX_DECKS; ++d) {
         if (!decks_[d]) continue;
         std::memset(deck_buf_[d], 0,
                     static_cast<std::size_t>(safe_frames) * 2 * sizeof(float));
-        decks_[d]->mix_into(deck_buf_[d], safe_frames);
+        const bool cued = deck_cue_[d].load(std::memory_order_relaxed);
+        decks_[d]->mix_into(deck_buf_[d], safe_frames, cued ? cue_deck_buf_ : nullptr);
+        if (cued) {
+            for (uint32_t i = 0; i < safe_frames * 2; ++i) {
+                cue_scratch_[i] += cue_deck_buf_[i];
+            }
+        }
     }
 
     // Crossfader and master gain are ramped per sample (MIXER-006).
@@ -94,8 +151,8 @@ void Mixer::process_block(float* out, uint32_t frames) noexcept {
             if (!decks_[d]) continue;
             const float deck_gain = (d == 0) ? gain_a : gain_b;
             const uint32_t idx = i * 2;
-            out[idx]     += deck_buf_[d][idx]     * deck_gain * gain_master;
-            out[idx + 1] += deck_buf_[d][idx + 1] * deck_gain * gain_master;
+            master_out[idx]     += deck_buf_[d][idx]     * deck_gain * gain_master;
+            master_out[idx + 1] += deck_buf_[d][idx + 1] * deck_gain * gain_master;
         }
     }
 
@@ -104,15 +161,41 @@ void Mixer::process_block(float* out, uint32_t frames) noexcept {
     smoothed_master_ = gain_master;
 
     // Smooth peak limiter at -0.3 dBFS — the last stage before the mute.
-    limiter_.process(out, frames);
+    limiter_.process(master_out, frames);
 
     // The master meter reads the signal after the panic mute.
     for (uint32_t i = 0; i < frames; ++i) {
-        meter_left_.process(out[i * 2]);
-        meter_right_.process(out[i * 2 + 1]);
+        meter_left_.process(master_out[i * 2]);
+        meter_right_.process(master_out[i * 2 + 1]);
     }
     peak_left_.store(meter_left_.value(), std::memory_order_relaxed);
     peak_right_.store(meter_right_.value(), std::memory_order_relaxed);
+
+    // The cue bus blends the cue signal with the master signal and scales
+    // the result with the cue gain.  Both parameters are ramped per sample,
+    // so a change of the cue source never clicks.
+    const float target_cue_mix = cue_mix_.load(std::memory_order_relaxed);
+    const float target_cue_gain = cue_gain_.load(std::memory_order_relaxed);
+    float cue_mix = smoothed_cue_mix_;
+    float cue_gain = smoothed_cue_gain_;
+
+    for (uint32_t i = 0; i < frames; ++i) {
+        cue_mix  = smooth_step(cue_mix, target_cue_mix, coef);
+        cue_gain = smooth_step(cue_gain, target_cue_gain, coef);
+
+        if (i >= safe_frames) continue;
+
+        const uint32_t idx = i * 2;
+        const float mix_master = cue_mix;
+        const float mix_cue = 1.0f - cue_mix;
+        cue_out_buf_[idx] =
+            (mix_cue * cue_scratch_[idx] + mix_master * master_out[idx]) * cue_gain;
+        cue_out_buf_[idx + 1] =
+            (mix_cue * cue_scratch_[idx + 1] + mix_master * master_out[idx + 1]) * cue_gain;
+    }
+
+    smoothed_cue_mix_ = cue_mix;
+    smoothed_cue_gain_ = cue_gain;
 }
 
 // ---------------------------------------------------------------------------

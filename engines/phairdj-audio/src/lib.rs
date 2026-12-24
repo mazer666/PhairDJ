@@ -15,15 +15,19 @@
 //!
 //! The module layout mirrors the C ABI:
 //!
-//!  - `ffi` — raw `extern "C"` declarations; the only place with `unsafe`.
+//!  - `ffi` — raw `extern "C"` declarations; one of the two places with
+//!    `unsafe` (the other is `cue`).
 //!  - `types` — public value types (`EngineConfig`, `EqBand`, `StereoLevels`,
 //!    `BridgeError`, `TrackAnalysis`, waveform peak containers).
 //!  - `mixer` — the M2 mixer chain: equaliser, filter, smoothing, panic
 //!    mute, level meters, cue points, loop region and offline rendering.
+//!  - `cue` — the cue bus (AUDIO-009): cue source per deck, cue blend, cue
+//!    gain and the cue render; the second place with `unsafe`.
 //!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
 //!    of an audio file, without an engine instance.
 
 mod analysis;
+mod cue;
 mod ffi;
 mod mixer;
 mod types;

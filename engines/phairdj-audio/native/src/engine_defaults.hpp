@@ -93,6 +93,25 @@ constexpr double LIMITER_ATTACK_MS = 0.3;
 constexpr double LIMITER_GAIN_RELEASE_MS = 120.0;
 
 /**
+ * Default blend of the cue bus (AUDIO-009).
+ *
+ * 0.0 = the cue signal only, 1.0 = the master signal only.  Values in
+ * between mix the two.
+ */
+constexpr float CUE_MIX_DEFAULT = 0.0f;
+
+/** Default gain of the cue bus (AUDIO-009). */
+constexpr float CUE_GAIN_DEFAULT = 0.8f;
+
+/** Accepted range of the cue blend. */
+constexpr float CUE_MIX_MIN = 0.0f;
+constexpr float CUE_MIX_MAX = 1.0f;
+
+/** Accepted range of the cue gain. */
+constexpr float CUE_GAIN_MIN = 0.0f;
+constexpr float CUE_GAIN_MAX = 1.5f;
+
+/**
  * Largest block the mixer and the offline renderer process at once.
  *
  * The mixer keeps its per-deck scratch buffers in the object, so the block

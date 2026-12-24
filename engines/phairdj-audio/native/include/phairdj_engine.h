@@ -286,6 +286,49 @@ PhairdjResult phairdj_engine_clear_loop(PhairdjEngine* engine,
                                          uint32_t   deck_index);
 
 /* -------------------------------------------------------------------------
+   Cue bus  (AUDIO-009)
+------------------------------------------------------------------------- */
+
+/**
+ * Select or deselect the cue source of a deck.
+ *
+ * A cued deck feeds the cue bus with its pre-fader signal, so the deck
+ * stays audible in the headphones while its channel fader is closed.
+ * An invalid deck index is ignored.
+ */
+void phairdj_engine_set_deck_cue(PhairdjEngine* engine, uint32_t deck_index, int enabled);
+
+/** Returns 1 if the deck feeds the cue bus, 0 otherwise. */
+int phairdj_engine_is_deck_cue(PhairdjEngine* engine, uint32_t deck_index);
+
+/**
+ * Set the blend of the cue bus.
+ *
+ * 0.0 = the cue signal only, 1.0 = the master signal only; values in
+ * between mix the two.  The value is clamped to 0.0 … 1.0.
+ */
+void phairdj_engine_set_cue_mix(PhairdjEngine* engine, float value);
+
+/**
+ * Set the gain of the cue bus (0.0 = muted, 1.0 = unity).
+ * The value is clamped to 0.0 … 1.5.
+ */
+void phairdj_engine_set_cue_gain(PhairdjEngine* engine, float value);
+
+/**
+ * Render `num_frames` frames of the cue bus into `interleaved_out`
+ * (interleaved stereo float).
+ *
+ * The render consumes the deck buffers exactly like
+ * phairdj_engine_render_block does, and it reflects the real engine state.
+ *
+ * `num_frames` must not exceed PHAIRDJ_MAX_RENDER_FRAMES.
+ */
+PhairdjResult phairdj_engine_render_cue_block(PhairdjEngine* engine,
+                                          float*     interleaved_out,
+                                          uint32_t   num_frames);
+
+/* -------------------------------------------------------------------------
    Diagnostics and offline rendering
 ------------------------------------------------------------------------- */
 

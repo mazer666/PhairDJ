@@ -15,6 +15,8 @@
 //!  - cue points and the loop region
 //!  - underrun counter and offline rendering
 //!
+//! The cue bus (AUDIO-009) lives in its own module, `cue`.
+//!
 //! Every method validates its arguments before the call and converts the
 //! native result code into a `BridgeError`, so no `unsafe` leaks out of this
 //! module.

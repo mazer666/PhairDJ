@@ -91,6 +91,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/ringbuffer_test.cpp
       tests/bpm_test.cpp
       tests/mixer_dsp_test.cpp
+      tests/cue_bus_test.cpp
       tests/limiter_test.cpp
       tests/deck_concurrency_test.cpp
       tests/portaudio_lifecycle_test.cpp

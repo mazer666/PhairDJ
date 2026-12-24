@@ -60,6 +60,14 @@ struct DeckPlayState {
  */
 class Deck {
 public:
+    /**
+     * Largest number of frames the deck mixes in one call.
+     *
+     * The mixer asks a deck for at most this many frames; the deck never
+     * mixes more, whatever the caller asks for.
+     */
+    static constexpr uint32_t SCRATCH_FRAMES = 4096;
+
     Deck();
     ~Deck();
 
@@ -187,9 +195,18 @@ public:
      * Returns the number of frames actually mixed (may be less if the buffer
      * runs dry — caller should zero-fill the rest).
      *
+     * @param out           The frames are added to this buffer.
+     * @param frames        Number of stereo frames to mix.
+     * @param pre_fader_out Optional buffer that receives the post-equaliser,
+     *                      post-filter but PRE-FADER stereo samples of the
+     *                      frames that were mixed.  It must hold at least
+     *                      `frames * 2` values; the frames the deck could not
+     *                      deliver are written as silence.  When it is null
+     *                      the tap is skipped (AUDIO-009).
+     *
      * Realtime-safe: no allocation, no locks, no I/O.
      */
-    uint32_t mix_into(float* out, uint32_t frames) noexcept;
+    uint32_t mix_into(float* out, uint32_t frames, float* pre_fader_out = nullptr) noexcept;
 
     bool is_playing()  const noexcept { return state_.playing.load(); }
     bool is_loaded()   const noexcept { return loaded_.load();        }
@@ -305,7 +322,6 @@ private:
     double    smoothing_ms_{defaults::SMOOTHING_MS};
 
     // Small mix scratch buffer (no alloc in callback).
-    static constexpr uint32_t SCRATCH_FRAMES = 4096;
     float scratch_[SCRATCH_FRAMES * 2]{};
     float stem_scratch_[SCRATCH_FRAMES * 2]{};
 };

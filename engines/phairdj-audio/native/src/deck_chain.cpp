@@ -131,7 +131,7 @@ float DeckChain::fader_gain() const noexcept {
 // Audio callback
 // ---------------------------------------------------------------------------
 
-void DeckChain::process(float* interleaved, uint32_t frames) noexcept {
+void DeckChain::process(float* interleaved, uint32_t frames, float* pre_fader_out) noexcept {
     if (interleaved == nullptr || frames == 0) return;
 
     // Targets are sampled once per block; the ramp itself runs per sample.
@@ -186,6 +186,14 @@ void DeckChain::process(float* interleaved, uint32_t frames) noexcept {
         }
 
         const float gain = smoothed_fader_;
+
+        // The pre-fader tap is taken before the channel fader is applied, so
+        // the cue bus keeps hearing a deck whose fader is closed.
+        if (pre_fader_out != nullptr) {
+            pre_fader_out[i * 2]     = left;
+            pre_fader_out[i * 2 + 1] = right;
+        }
+
         left *= gain;
         right *= gain;
 

@@ -233,7 +233,16 @@ uint64_t Deck::loop_end()     const noexcept { return loop_end_.load(std::memory
 // Audio callback — mix_into  (realtime-safe)
 // ---------------------------------------------------------------------------
 
-uint32_t Deck::mix_into(float* out, uint32_t frames) noexcept {
+uint32_t Deck::mix_into(float* out, uint32_t frames, float* pre_fader_out) noexcept {
+    // The pre-fader tap starts silent.  The deck can deliver at most
+    // SCRATCH_FRAMES frames, so the buffer is cleared up to that limit; the
+    // frames the deck cannot deliver therefore read as silence.
+    if (pre_fader_out != nullptr) {
+        const uint32_t tap_frames = std::min(frames, SCRATCH_FRAMES);
+        std::memset(pre_fader_out, 0,
+                    static_cast<std::size_t>(tap_frames) * 2 * sizeof(float));
+    }
+
     // Enter the shared-state region.  While the control thread replaces the
     // decoders the deck stays silent for this block — the audio callback
     // never waits and never takes a lock.
@@ -293,7 +302,7 @@ uint32_t Deck::mix_into(float* out, uint32_t frames) noexcept {
         }
         advance_position(frames_got);
         // Equaliser, filter and channel fader run on the deck output.
-        chain_.process(out, frames_got);
+        chain_.process(out, frames_got, pre_fader_out);
         return frames_got;
     }
 
@@ -357,7 +366,7 @@ uint32_t Deck::mix_into(float* out, uint32_t frames) noexcept {
 
     // Position advances by the number of content frames we consumed.
     advance_position(got_frames);
-    chain_.process(out, out_frames);
+    chain_.process(out, out_frames, pre_fader_out);
     return out_frames;
 }
 

@@ -6,6 +6,10 @@
 //! These declarations mirror `native/include/phairdj_engine.h` exactly.
 //! They are unsafe by definition and should only be used from the safe
 //! modules of this crate, which wrap them in a Rust facade.
+//!
+//! The FFI layer of this crate consists of this file and `cue.rs`; the
+//! bindings of the cue bus live in `cue.rs` to keep both files readable.
+//! No other module contains `unsafe`.
 
 #![allow(non_camel_case_types)]
 #![allow(non_snake_case)]
@@ -229,11 +233,12 @@ unsafe impl Sync for crate::Engine {}
 // ---------------------------------------------------------------------------
 // Safe wrappers
 //
-// Every `unsafe` block of this crate lives in this file.  The wrappers below
-// encapsulate the raw calls so that the other modules stay free of `unsafe`
-// and cannot misuse the C ABI.  Each wrapper mirrors exactly one function of
-// `phairdj_engine.h`; the header holds the documentation and the argument
-// contracts.  The `// SAFETY:` comments state why the call is sound here.
+// Every `unsafe` block of this crate lives in this file and in `cue.rs`.
+// The wrappers below encapsulate the raw calls so that the other modules stay
+// free of `unsafe` and cannot misuse the C ABI.  Each wrapper mirrors
+// exactly one function of `phairdj_engine.h`; the header holds the
+// documentation and the argument contracts.  The `// SAFETY:` comments state
+// why the call is sound here.
 // ---------------------------------------------------------------------------
 
 pub(crate) fn create(config: &PhairdjEngineConfig) -> Option<*mut PhairdjEngine> {

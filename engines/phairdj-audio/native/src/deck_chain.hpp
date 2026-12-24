@@ -110,9 +110,19 @@ public:
     /**
      * Process `frames` interleaved stereo frames in place.
      *
+     * @param interleaved   The frames to process; they are replaced by the
+     *                      processed signal.
+     * @param frames        Number of stereo frames.
+     * @param pre_fader_out Optional buffer that receives the post-equaliser,
+     *                      post-filter but PRE-FADER stereo samples.  It must
+     *                      hold at least `frames * 2` values.  When it is
+     *                      null the tap is skipped.  The cue bus uses it to
+     *                      monitor a deck whose channel fader is closed
+     *                      (AUDIO-009).
+     *
      * Realtime-safe: no allocation, no locks, no I/O.
      */
-    void process(float* interleaved, uint32_t frames) noexcept;
+    void process(float* interleaved, uint32_t frames, float* pre_fader_out = nullptr) noexcept;
 
     /** Peak level of the left channel since the last reset. */
     float peak_left() const noexcept;

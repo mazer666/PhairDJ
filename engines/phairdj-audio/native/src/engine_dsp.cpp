@@ -222,6 +222,45 @@ PhairdjResult phairdj_engine_clear_loop(PhairdjEngine* engine, uint32_t deck_ind
 }
 
 // ---------------------------------------------------------------------------
+// Cue bus  (AUDIO-009)
+// ---------------------------------------------------------------------------
+
+void phairdj_engine_set_deck_cue(PhairdjEngine* engine, uint32_t deck_index, int enabled) {
+    if (!engine || !engine->mixer) return;
+    if (deck_index >= 2) return;
+    engine->mixer->set_deck_cue(static_cast<int>(deck_index), enabled != 0);
+}
+
+int phairdj_engine_is_deck_cue(PhairdjEngine* engine, uint32_t deck_index) {
+    if (!engine || !engine->mixer) return 0;
+    if (deck_index >= 2) return 0;
+    return engine->mixer->is_deck_cue(static_cast<int>(deck_index)) ? 1 : 0;
+}
+
+void phairdj_engine_set_cue_mix(PhairdjEngine* engine, float value) {
+    if (!engine || !engine->mixer) return;
+    engine->mixer->set_cue_mix(value);
+}
+
+void phairdj_engine_set_cue_gain(PhairdjEngine* engine, float value) {
+    if (!engine || !engine->mixer) return;
+    engine->mixer->set_cue_gain(value);
+}
+
+PhairdjResult phairdj_engine_render_cue_block(PhairdjEngine* engine,
+                                          float*     interleaved_out,
+                                          uint32_t   num_frames) {
+    if (!engine || !engine->mixer) return PhairdjResult_InvalidArg;
+    if (!interleaved_out || num_frames == 0) return PhairdjResult_InvalidArg;
+    if (num_frames > phairdj::defaults::MAX_BLOCK_FRAMES) return PhairdjResult_InvalidArg;
+
+    // The mixer renders the master signal and the cue bus in one pass, so
+    // the cue bus reflects the real engine state.
+    engine->mixer->process_cue_block(interleaved_out, num_frames);
+    return PhairdjResult_Ok;
+}
+
+// ---------------------------------------------------------------------------
 // Diagnostics and offline rendering
 // ---------------------------------------------------------------------------
 

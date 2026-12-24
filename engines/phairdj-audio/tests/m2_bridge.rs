@@ -183,6 +183,97 @@ fn underrun_counter_starts_at_zero() {
     assert_eq!(engine.underrun_count(), 0);
 }
 
+// ---------------------------------------------------------------------------
+// Cue bus (AUDIO-009)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn cue_source_is_selected_and_deselected_per_deck() {
+    let engine = engine();
+    assert!(!engine.is_deck_cue(0));
+    assert!(!engine.is_deck_cue(1));
+
+    assert!(engine.set_deck_cue(0, true).is_ok());
+    assert!(engine.is_deck_cue(0));
+    assert!(!engine.is_deck_cue(1));
+
+    assert!(engine.set_deck_cue(1, true).is_ok());
+    assert!(engine.is_deck_cue(1));
+
+    assert!(engine.set_deck_cue(0, false).is_ok());
+    assert!(!engine.is_deck_cue(0));
+    assert!(engine.is_deck_cue(1));
+
+    // An invalid deck index is refused before the call reaches the engine.
+    assert!(matches!(
+        engine.set_deck_cue(7, true),
+        Err(BridgeError::InvalidArg)
+    ));
+    assert!(!engine.is_deck_cue(7));
+}
+
+#[test]
+fn cue_mix_and_cue_gain_are_accepted() {
+    let engine = engine();
+    engine.set_cue_mix(0.0);
+    engine.set_cue_mix(0.5);
+    engine.set_cue_mix(1.0);
+    // Values outside the accepted range are clamped, not refused.
+    engine.set_cue_mix(-1.0);
+    engine.set_cue_mix(2.0);
+
+    engine.set_cue_gain(0.0);
+    engine.set_cue_gain(0.8);
+    engine.set_cue_gain(1.0);
+    engine.set_cue_gain(-1.0);
+    engine.set_cue_gain(4.0);
+}
+
+#[test]
+fn render_cue_block_produces_the_requested_number_of_frames() {
+    let engine = engine();
+    let frames = 128u32;
+    let block = engine
+        .render_cue_block(frames)
+        .expect("cue render must succeed");
+    assert_eq!(block.len(), frames as usize * 2);
+    assert!(block.iter().all(|sample| sample.is_finite()));
+
+    // A block that is too large is refused.
+    assert!(matches!(
+        engine.render_cue_block(MAX_RENDER_FRAMES + 1),
+        Err(BridgeError::InvalidArg)
+    ));
+    assert!(matches!(
+        engine.render_cue_block(0),
+        Err(BridgeError::InvalidArg)
+    ));
+
+    // The largest accepted block still renders.
+    let largest = engine
+        .render_cue_block(MAX_RENDER_FRAMES)
+        .expect("the largest cue block must render");
+    assert_eq!(largest.len(), MAX_RENDER_FRAMES as usize * 2);
+}
+
+#[test]
+fn render_cue_block_into_uses_the_caller_buffer() {
+    let engine = engine();
+    let mut buffer = [7.0f32; 16];
+    engine
+        .render_cue_block_into(&mut buffer, 4)
+        .expect("cue render into a caller buffer must succeed");
+    assert!(buffer[0..8].iter().all(|sample| sample.is_finite()));
+    assert!(buffer[8..16].iter().all(|sample| *sample == 7.0));
+
+    // A buffer that is too small is refused.
+    let mut too_small = [0.0f32; 4];
+    assert!(matches!(
+        engine.render_cue_block_into(&mut too_small, 4),
+        Err(BridgeError::InvalidArg)
+    ));
+}
+
 #[test]
 fn render_block_produces_the_requested_number_of_frames() {
     let engine = engine();

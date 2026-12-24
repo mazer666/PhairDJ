@@ -77,6 +77,38 @@ public:
     }
 
     // ------------------------------------------------------------------
+    // Cue bus  (AUDIO-009)
+    // ------------------------------------------------------------------
+    //
+    // The cue bus is a second monitor mix.  It carries the audio of the
+    // decks whose cue source is selected, taken BEFORE the channel fader, so
+    // a deck can be cued while its fader is closed.  The cue blend mixes the
+    // cue signal with the master signal and the cue gain scales the result.
+
+    /**
+     * Select or deselect the cue source of a deck.
+     *
+     * @param deck    Deck index (0 = Deck A, 1 = Deck B).
+     * @param enabled True when the deck feeds the cue bus.
+     */
+    void set_deck_cue(int deck, bool enabled) noexcept;
+
+    /** True when the deck feeds the cue bus. */
+    bool is_deck_cue(int deck) const noexcept;
+
+    /**
+     * Blend of the cue bus (0.0 = cue signal only, 1.0 = master only).
+     * The value is clamped to the range the blend accepts.
+     */
+    void set_cue_mix(float v) noexcept;
+
+    /**
+     * Gain of the cue bus (0.0 = muted, 1.0 = unity).
+     * The value is clamped to the range the gain accepts.
+     */
+    void set_cue_gain(float v) noexcept;
+
+    // ------------------------------------------------------------------
     // Audio callback
     // ------------------------------------------------------------------
 
@@ -87,9 +119,26 @@ public:
      * brick-wall limiter at -0.3 dBFS true peak.  The panic mute zeroes the
      * output after the limiter.
      *
+     * The cue bus is rendered along with the master signal; the result is
+     * available through `cue_block()`.
+     *
      * Realtime-safe: no allocation, no locks, no I/O.
      */
     void process_block(float* out, uint32_t frames) noexcept;
+
+    /**
+     * Render `frames` frames and write the cue bus into `out`.
+     *
+     * The master signal is rendered internally as well — the cue blend needs
+     * it — and the cue bus replaces it in `out`.  The render consumes the
+     * deck buffers, exactly like `process_block()` does.
+     *
+     * Realtime-safe: no allocation, no locks, no I/O.
+     */
+    void process_cue_block(float* out, uint32_t frames) noexcept;
+
+    /** The cue bus of the last render (interleaved stereo). */
+    const float* cue_block() const noexcept { return cue_out_buf_; }
 
     // ------------------------------------------------------------------
     // Meters
@@ -103,10 +152,23 @@ private:
     /** Equal-power crossfader gain for one side (0=left, 1=right). */
     static float xfade_gain(float pos, int side) noexcept;
 
+    /**
+     * Render the master signal into `master_out` and the cue bus into the
+     * internal cue buffer.
+     *
+     * Every buffer lives in the object, so the callback never allocates.
+     */
+    void render_block(float* master_out, uint32_t frames) noexcept;
+
     std::array<Deck*, MAX_DECKS> decks_;
     std::atomic<float>           crossfader_{0.5f};
     std::atomic<float>           master_gain_{1.0f};
     std::atomic<bool>            panic_mute_{false};
+
+    // Cue bus (AUDIO-009) — targets are written by the control thread.
+    std::atomic<bool>            deck_cue_[MAX_DECKS]{false, false};
+    std::atomic<float>           cue_mix_{defaults::CUE_MIX_DEFAULT};
+    std::atomic<float>           cue_gain_{defaults::CUE_GAIN_DEFAULT};
 
     // Ramp state — only touched by the audio callback.
     std::atomic<double>          sample_rate_{44100.0};
@@ -114,6 +176,8 @@ private:
     float                        smoothed_cross_a_{0.70710678f};
     float                        smoothed_cross_b_{0.70710678f};
     float                        smoothed_master_{1.0f};
+    float                        smoothed_cue_mix_{defaults::CUE_MIX_DEFAULT};
+    float                        smoothed_cue_gain_{defaults::CUE_GAIN_DEFAULT};
 
     // Master meter — the reading is taken after the panic mute.
     PeakMeter                    meter_left_;
@@ -126,7 +190,22 @@ private:
 
     // Per-deck scratch buffers (no alloc in callback).
     static constexpr uint32_t SCRATCH = defaults::MAX_BLOCK_FRAMES;
+
+    // The mixer asks a deck for at most SCRATCH frames and writes them into
+    // a scratch buffer of that size.  The deck must never mix more frames
+    // than the mixer asks for, otherwise the buffer would overflow.
+    static_assert(Deck::SCRATCH_FRAMES >= SCRATCH,
+                  "the mixer must not ask a deck for more frames than it can mix");
+
     float deck_buf_[MAX_DECKS][SCRATCH * 2]{};
+
+    // Cue bus buffers (no alloc in callback).
+    //   cue_scratch_  — sum of the pre-fader signals of the cued decks.
+    //   cue_deck_buf_ — pre-fader signal of the deck that is mixed in.
+    //   cue_out_buf_  — the rendered cue bus.
+    float cue_scratch_[SCRATCH * 2]{};
+    float cue_deck_buf_[SCRATCH * 2]{};
+    float cue_out_buf_[SCRATCH * 2]{};
 };
 
 } // namespace phairdj
