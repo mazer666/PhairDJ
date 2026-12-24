@@ -7,6 +7,8 @@
 
 #include "mixer.hpp"
 
+#include "recorder.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -77,6 +79,17 @@ void Mixer::set_cue_gain(float v) noexcept {
 
 void Mixer::process_block(float* out, uint32_t frames) noexcept {
     render_block(out, frames);
+
+    // The recorder captures the master output behind the limiter — the
+    // signal that really leaves the mixer.  The capture only copies into a
+    // pre-allocated ring buffer, so the callback stays realtime-safe.
+    //
+    // The capture sits in the master path on purpose: the offline cue
+    // render (process_cue_block) must not add a second copy of the master
+    // signal to the recording.
+    if (recorder_ != nullptr) {
+        recorder_->push(out, frames);
+    }
 }
 
 void Mixer::process_cue_block(float* out, uint32_t frames) noexcept {

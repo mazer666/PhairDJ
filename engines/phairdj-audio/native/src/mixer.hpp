@@ -31,6 +31,9 @@ namespace phairdj {
 
 constexpr int MAX_DECKS = 2;
 
+/** The master mix recorder (may be null — no recorder attached). */
+class Recorder;
+
 /** Frames the cue ring buffer holds between the master and the cue stream. */
 constexpr std::size_t CUE_RING_FRAMES = 8192;
 
@@ -93,6 +96,15 @@ public:
      */
     void set_sampler(Sampler* sampler) noexcept { sampler_ = sampler; }
 
+    /**
+     * Attach the master mix recorder to the mixer.
+     *
+     * The recorder captures the master output behind the peak limiter — the
+     * signal that really leaves the mixer.  The mixer does not own the
+     * recorder; the engine does.
+     */
+    void set_recorder(Recorder* recorder) noexcept { recorder_ = recorder; }
+
     /** Engage or release the panic mute (MIXER-007). */
     void set_panic_mute(bool muted) noexcept {
         panic_mute_.store(muted, std::memory_order_relaxed);
@@ -148,6 +160,11 @@ public:
      *
      * The cue bus is rendered along with the master signal; the result is
      * available through `cue_block()`.
+     *
+     * When a recorder is attached, the master output behind the limiter is
+     * captured.  The capture happens here and not in the render, so that
+     * the offline cue render does not add a second copy of the master
+     * signal to a recording.
      *
      * Realtime-safe: no allocation, no locks, no I/O.
      */
@@ -228,6 +245,8 @@ private:
 
     /** The performance sampler (may be null — no sampler attached). */
     Sampler*                     sampler_{nullptr};
+    /** The master mix recorder (may be null — no recorder attached). */
+    Recorder*                    recorder_{nullptr};
     std::atomic<float>           crossfader_{0.5f};
     std::atomic<float>           master_gain_{1.0f};
     std::atomic<bool>            panic_mute_{false};

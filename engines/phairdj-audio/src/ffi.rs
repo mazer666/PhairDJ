@@ -8,10 +8,12 @@
 //! modules of this crate, which wrap them in a Rust facade.
 //!
 //! The FFI layer of this crate consists of this file, `cue.rs`, `fx.rs`,
-//! `tempo.rs`, `devices.rs` and `slip.rs`; the bindings of the cue bus live
-//! in `cue.rs`, the bindings of the DJ effects in `fx.rs`, the bindings of
-//! the key lock in `tempo.rs`, the bindings of the output devices in
-//! `devices.rs` and the bindings of the slip mode in `slip.rs`,
+//! `tempo.rs`, `devices.rs`, `slip.rs`, `sampler.rs` and `recorder.rs`; the
+//! bindings of the cue bus live in `cue.rs`, the bindings of the DJ effects
+//! in `fx.rs`, the bindings of the key lock in `tempo.rs`, the bindings of
+//! the output devices in `devices.rs`, the bindings of the slip mode in
+//! `slip.rs`, the bindings of the sampler in `sampler.rs` and the bindings
+//! of the master mix recorder in `recorder.rs`,
 //! to keep every file readable.
 //! No other module contains `unsafe`.
 

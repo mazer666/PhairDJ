@@ -223,6 +223,19 @@ pub struct TrackAnalysis {
     pub true_peak_dbfs: Option<f32>,
 }
 
+/// The result of a master mix recording.
+///
+/// Returned by `Engine::stop_recording`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RecordingStats {
+    /// Frames written to the file.
+    pub frames_written: u64,
+    /// Frames the capture had to drop because the writer fell behind.
+    pub dropped_frames: u64,
+    /// Sample rate of the recording (the sample rate of the engine).
+    pub sample_rate: u32,
+}
+
 /// Translate a native result code into a bridge error.
 ///
 /// `PhairdjResult::Ok` carries no error; it is mapped to
@@ -242,6 +255,22 @@ pub(crate) fn check_result(result: PhairdjResult) -> Result<()> {
     match result {
         PhairdjResult::Ok => Ok(()),
         other => Err(error_from_result(other)),
+    }
+}
+
+/// Translate a raw result code of the C ABI into a bridge error.
+///
+/// The recorder functions of the C ABI return the result code as a plain
+/// integer, so that the ABI stays free of the enum type.  A code the
+/// facade does not know means that the native side and the facade
+/// disagree; it is reported as an internal error instead of being guessed.
+pub(crate) fn check_code(code: i32) -> Result<()> {
+    match code {
+        0 => Ok(()),
+        1 => Err(BridgeError::InvalidArg),
+        2 => Err(BridgeError::NotReady),
+        3 => Err(BridgeError::Io),
+        _ => Err(BridgeError::Internal),
     }
 }
 

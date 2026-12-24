@@ -211,5 +211,27 @@ constexpr float FX_WET_EPSILON = 1e-4f;
  */
 constexpr uint32_t MAX_BLOCK_FRAMES = 4096;
 
+// ---------------------------------------------------------------------------
+// Master mix recorder
+//
+// The recorder captures the master output behind the peak limiter and
+// writes it to a WAV file (24 bit PCM, stereo).
+// ---------------------------------------------------------------------------
+
+/**
+ * Seconds of master output the capture ring buffer holds.
+ *
+ * The buffer is allocated when the recording starts, before the capture is
+ * activated.  Eight seconds absorb a writer thread that falls behind for
+ * a moment without losing frames.
+ */
+constexpr uint32_t RECORDER_RING_SECONDS = 8;
+
+/** Frames the writer thread moves from the ring buffer into the file. */
+constexpr uint32_t RECORDER_WRITER_BLOCK_FRAMES = 4096;
+
+/** Channels of a recording: the master output is stereo. */
+constexpr int RECORDER_CHANNELS = 2;
+
 } // namespace defaults
 } // namespace phairdj

@@ -233,6 +233,32 @@ void render_until_ready(PhairdjEngine* engine, std::vector<float>& block, uint32
     }
 }
 
+/**
+ * Render until the level of the master output stops changing.
+ *
+ * The deck ramps its fader up when it starts playing, so the level of the
+ * first audible block depends on how many frames the deck delivered in it.
+ * A measurement therefore waits until the ramps have settled; otherwise the
+ * result would depend on the timing of the prefetch thread.
+ *
+ * Returns the level of the last rendered block.
+ */
+float render_until_stable(PhairdjEngine* engine, std::vector<float>& block, uint32_t frames) {
+    float previous = 0.0f;
+    float current = 0.0f;
+    for (int attempt = 0; attempt < 16; ++attempt) {
+        std::fill(block.begin(), block.end(), 0.0f);
+        EXPECT_EQ(phairdj_engine_render_block(engine, block.data(), frames),
+                  PhairdjResult_Ok);
+        current = std::fabs(block[0]);
+        // Two consecutive blocks with the same level mean that the ramps
+        // have settled.
+        if (current > 0.0f && std::fabs(current - previous) < 0.005f) return current;
+        previous = current;
+    }
+    return current;
+}
+
 } // namespace
 
 // ---------------------------------------------------------------------------
@@ -659,7 +685,14 @@ TEST(Underrun, CounterIncreasesWhenTheBufferRunsDry) {
 // ---------------------------------------------------------------------------
 
 TEST(RenderBlock, RendersTheMasterSignal) {
-    const std::string path = write_dc_wav("render.wav", 1.0f);
+    // Four seconds of a constant signal: the measurement renders a few
+    // blocks until the ramps have settled, and the file must not end in the
+    // middle of the measurement.
+    const std::string path = write_wav("render.wav", 4 * kSampleRate,
+                                        [](uint32_t, float& l, float& r) {
+                                            l = 1.0f;
+                                            r = 1.0f;
+                                        });
 
     PhairdjEngine* engine = make_engine();
     ASSERT_NE(engine, nullptr);
@@ -668,11 +701,10 @@ TEST(RenderBlock, RendersTheMasterSignal) {
 
     std::vector<float> block(kRenderChunk * 2, 0.0f);
     render_until_ready(engine, block, kRenderChunk);
-    ASSERT_EQ(phairdj_engine_render_block(engine, block.data(), kRenderChunk),
-              PhairdjResult_Ok);
     // The deck reaches the master with the equal-power factor of 0.707.
-    EXPECT_NEAR(block[0], 0.7071f, 0.02);
-    EXPECT_NEAR(block[1], 0.7071f, 0.02);
+    const float level = render_until_stable(engine, block, kRenderChunk);
+    EXPECT_NEAR(level, 0.7071f, 0.02);
+    EXPECT_NEAR(std::fabs(block[1]), 0.7071f, 0.02);
 
     phairdj_engine_destroy(engine);
 }

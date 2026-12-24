@@ -22,6 +22,7 @@
 #include "mixer.hpp"
 #include "portaudio_backend.hpp"
 #include "portaudio_runtime.hpp"
+#include "recorder.hpp"
 #include "sampler.hpp"
 #include "waveform.hpp"
 
@@ -77,6 +78,11 @@ PhairdjEngine* phairdj_engine_create_with_devices(const PhairdjEngineConfig* con
     // bus before the peak limiter.
     e->sampler = std::make_unique<phairdj::Sampler>(config->sample_rate);
     e->mixer->set_sampler(e->sampler.get());
+
+    // Master mix recorder: it captures the master output behind the peak
+    // limiter and writes it to a WAV file.
+    e->recorder = std::make_unique<phairdj::Recorder>(config->sample_rate);
+    e->mixer->set_recorder(e->recorder.get());
 
     // Open PortAudio output.
     e->backend = std::make_unique<phairdj::PortAudioBackend>();

@@ -475,6 +475,40 @@ PhairdjResult phairdj_engine_set_sample_loop(PhairdjEngine* engine,
 int phairdj_engine_is_sample_playing(PhairdjEngine* engine, uint32_t slot);
 
 /* -------------------------------------------------------------------------
+   Master mix recording  (the master output behind the peak limiter)
+------------------------------------------------------------------------- */
+
+/**
+ * Start recording the master mix into `path_utf8`.
+ *
+ * The file is written as a WAV (24 bit PCM, stereo) at the sample rate of
+ * the engine.  The capture is lock-free: the audio callback copies into a
+ * pre-allocated ring buffer, a writer thread writes the file.
+ * Returns PhairdjResult_Ok on success, PhairdjResult_NotReady when a
+ * recording already runs and PhairdjResult_Io when the file cannot be
+ * opened.
+ */
+int32_t phairdj_engine_start_recording(PhairdjEngine* engine, const char* path_utf8);
+
+/**
+ * Stop the recording, write the remaining frames and close the file.
+ *
+ * `out_frames_written` receives the number of frames written to the file
+ * and `out_dropped_frames` the number of frames the capture had to drop
+ * because the writer fell behind.  Both pointers may be null.  Stopping
+ * while no recording runs is safe.
+ */
+int32_t phairdj_engine_stop_recording(PhairdjEngine* engine,
+                                       uint64_t* out_frames_written,
+                                       uint64_t* out_dropped_frames);
+
+/** Returns true while a recording runs. */
+bool phairdj_engine_is_recording(PhairdjEngine* engine);
+
+/** Frames of the master output captured since the recording started. */
+uint64_t phairdj_engine_recorded_frames(PhairdjEngine* engine);
+
+/* -------------------------------------------------------------------------
    Diagnostics and offline rendering
 ------------------------------------------------------------------------- */
 
@@ -546,28 +580,22 @@ float phairdj_engine_get_bpm(PhairdjEngine* engine, uint32_t deck_index);
  *   out_bpm              — estimated tempo in beats per minute.
  *   out_first_beat_frame — frame of the first beat, counted in frames of
  *                          `out_sample_rate`.
- *   out_sample_rate      — sample rate of the analysis.  The file is analysed
- *                          at its native sample rate, so the estimate does
- *                          not depend on the sample rate of the engine.
+ *   out_sample_rate      — sample rate of the analysis; the file is analysed
+ *                          at its native rate, so the estimate does not
+ *                          depend on the sample rate of the engine.
  *   out_total_frames     — total number of frames of the file.
  *   out_reliable         — 1 when the tempo estimate is confident, 0 when it
  *                          is a fallback value.
  *   out_integrated_lufs  — K-weighted integrated loudness of the whole file
- *                          in LUFS (ITU-R BS.1770-4).  May be null when the
- *                          caller does not need it.
+ *                          in LUFS (ITU-R BS.1770-4).  May be null.
  *   out_peak_dbfs        — sample peak of the file in dBFS.  May be null.
- *   out_true_peak_dbfs   — true peak of the file in dBFS (four times
- *                          oversampled).  May be null.
+ *   out_true_peak_dbfs   — true peak of the file in dBFS.  May be null.
  *
  * The first five output pointers must be non-null.  Returns
  * PhairdjResult_InvalidArg for a null pointer and PhairdjResult_Io when the
  * file cannot be opened or decoded.  Blocking call — run it from a worker
  * thread, never from the UI thread.
- *
- * The loudness is measured over the whole file, the tempo over the first
- * minute; asking for the loudness therefore decodes the complete file.
- */
-PhairdjResult phairdj_engine_analyse_file(const char* file_path,
+ */PhairdjResult phairdj_engine_analyse_file(const char* file_path,
                                            float*     out_bpm,
                                            uint64_t*  out_first_beat_frame,
                                            uint32_t*  out_sample_rate,

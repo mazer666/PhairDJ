@@ -19,6 +19,7 @@
 #include "decoder.hpp"
 #include "mixer.hpp"
 #include "portaudio_backend.hpp"
+#include "recorder.hpp"
 #include "sampler.hpp"
 
 #include <array>
@@ -42,6 +43,14 @@ struct PhairdjEngine {
 
     // Performance sampler with four sample pads (SAMPLER-001).
     std::unique_ptr<phairdj::Sampler> sampler;
+
+    // Master mix recorder: captures the master output into a WAV file.
+    //
+    // The member is declared before the audio backends on purpose: the
+    // members are destroyed in reverse order, so the backend stops the
+    // audio callback before the recorder goes away.  A callback that
+    // pushed into a destroyed recorder would be a use-after-free.
+    std::unique_ptr<phairdj::Recorder> recorder;
 
     // Audio output backend.
     std::unique_ptr<phairdj::PortAudioBackend> backend;
@@ -81,6 +90,19 @@ struct PhairdjEngine {
     double smoothing_ms{phairdj::defaults::SMOOTHING_MS};
 
     explicit PhairdjEngine(const PhairdjEngineConfig& cfg) : config(cfg), beatgrids{} {}
+
+    /**
+     * Release the engine.
+     *
+     * The audio streams are closed first: the callback must not run while
+     * the mixer is changed.  Then the recorder is detached from the mixer,
+     * so that the mixer can never reach a recorder that is gone.
+     */
+    ~PhairdjEngine() {
+        if (backend) backend->close();
+        if (cue_backend) cue_backend->close();
+        if (mixer) mixer->set_recorder(nullptr);
+    }
 };
 
 /** True when the engine handle and the deck index are valid. */

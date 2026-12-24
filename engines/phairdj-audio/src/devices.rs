@@ -184,7 +184,10 @@ impl Engine {
         let Some(handle) = handle else {
             return Err(BridgeError::CreateFailed);
         };
-        Ok(Self { handle })
+        Ok(Self {
+            handle,
+            sample_rate: config.sample_rate,
+        })
     }
 
     /// True when the engine plays the cue bus through a second output stream.

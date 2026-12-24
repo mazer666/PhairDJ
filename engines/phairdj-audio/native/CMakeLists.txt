@@ -48,6 +48,7 @@ add_library(phairdj_audio SHARED
     src/sampler.cpp
     src/portaudio_backend.cpp
     src/portaudio_runtime.cpp
+    src/recorder.cpp
     src/time_stretch.cpp
     src/bpm.cpp
     src/key_detect.cpp
@@ -111,6 +112,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/slip_test.cpp
       tests/waveform_file_test.cpp
       tests/sampler_test.cpp
+      tests/recorder_test.cpp
   )
 
   target_include_directories(phairdj_audio_tests PRIVATE
@@ -122,6 +124,7 @@ if(PHAIRDJ_FETCH_GTEST)
       PRIVATE GTest::gtest_main
       PRIVATE Threads::Threads
       PRIVATE PkgConfig::PORTAUDIO
+      PRIVATE PkgConfig::SNDFILE
   )
   apply_strict_warnings(phairdj_audio_tests)
 

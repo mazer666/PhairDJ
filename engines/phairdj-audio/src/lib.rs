@@ -36,6 +36,9 @@
 //!    loop, a hot cue and a seek; the sixth place with `unsafe`.
 //!  - `sampler` — the performance sampler: four stereo sample pads that are
 //!    mixed into the master bus; the seventh place with `unsafe`.
+//!  - `recorder` — the master mix recorder: the master output is captured
+//!    lock-free and written to a WAV file by a writer thread; the eighth
+//!    place with `unsafe`.
 //!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
 //!    of an audio file, without an engine instance.
 //!  - `loudness` — the loudness values of the analysis and the auto-gain
@@ -51,6 +54,7 @@ mod ffi;
 mod fx;
 mod loudness;
 mod mixer;
+mod recorder;
 mod sampler;
 mod slip;
 mod tempo;
@@ -70,8 +74,8 @@ pub use loudness::{
     AUTO_GAIN_TARGET_LUFS, AUTO_GAIN_TRIM_MAX, AUTO_GAIN_TRIM_MIN,
 };
 pub use types::{
-    BridgeError, EngineConfig, EqBand, FileWaveform, Result, StemWaveformPeaks, StereoLevels,
-    TrackAnalysis, WaveformPeaks, CUE_SLOT_COUNT, EQ_BAND_COUNT, MAX_RENDER_FRAMES,
+    BridgeError, EngineConfig, EqBand, FileWaveform, RecordingStats, Result, StemWaveformPeaks,
+    StereoLevels, TrackAnalysis, WaveformPeaks, CUE_SLOT_COUNT, EQ_BAND_COUNT, MAX_RENDER_FRAMES,
     SAMPLER_SLOT_COUNT,
 };
 
@@ -108,6 +112,9 @@ fn lifecycle_guard() -> std::sync::MutexGuard<'static, ()> {
 /// Safe wrapper around the C++ audio engine.
 pub struct Engine {
     pub(crate) handle: *mut ffi::PhairdjEngine,
+
+    /// Sample rate of the engine; the recordings use the same rate.
+    pub(crate) sample_rate: u32,
 }
 
 impl Engine {
@@ -131,12 +138,20 @@ impl Engine {
             return Err(BridgeError::CreateFailed);
         };
         debug!(?config, "Audio engine created");
-        Ok(Self { handle })
+        Ok(Self {
+            handle,
+            sample_rate: config.sample_rate,
+        })
     }
 
     /// True if the audio output stream is running.
     pub fn is_running(&self) -> bool {
         ffi::is_running(self.handle)
+    }
+
+    /// Sample rate of the engine in Hz.
+    pub fn sample_rate(&self) -> u32 {
+        self.sample_rate
     }
 
     // ----- Track loading -------------------------------------------------

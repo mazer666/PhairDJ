@@ -64,9 +64,8 @@ constexpr uint32_t KEY_BUFFER_SIZE = 4;
  * `ANALYSIS_WINDOW_SECONDS` seconds are collected in `samples` — that is the
  * window the tempo detector works on.  When the loudness is measured, the
  * whole file is decoded and fed to the meter; otherwise only the analysis
- * window is read.
- *
- * Returns false when the file cannot be opened or holds no audio.
+ * window is read.  Returns false when the file cannot be opened or holds no
+ * audio.
  */
 bool decode_for_analysis(const char*      file_path,
                          std::vector<float>& samples,
@@ -546,4 +545,56 @@ PhairdjResult phairdj_engine_compute_waveform_file(const char* file_path,
         default:
             return PhairdjResult_Io;
     }
+}
+
+// ---------------------------------------------------------------------------
+// Master mix recording
+//
+// The recorder captures the master output behind the peak limiter.  The
+// audio callback only copies into a pre-allocated ring buffer; a writer
+// thread writes the WAV file.  The start and the stop of a recording are
+// control-thread operations.
+// ---------------------------------------------------------------------------
+
+int32_t phairdj_engine_start_recording(PhairdjEngine* engine, const char* path_utf8) {
+    if (!engine || !path_utf8 || !engine->recorder) return PhairdjResult_InvalidArg;
+
+    switch (engine->recorder->start(std::string(path_utf8))) {
+        case phairdj::RecorderError::None:
+            return PhairdjResult_Ok;
+        case phairdj::RecorderError::AlreadyRecording:
+            return PhairdjResult_NotReady;
+        case phairdj::RecorderError::IoError:
+            return PhairdjResult_Io;
+        case phairdj::RecorderError::Internal:
+        default:
+            return PhairdjResult_Internal;
+    }
+}
+
+int32_t phairdj_engine_stop_recording(PhairdjEngine* engine,
+                                       uint64_t* out_frames_written,
+                                       uint64_t* out_dropped_frames) {
+    if (!engine || !engine->recorder) return PhairdjResult_InvalidArg;
+
+    uint64_t frames_written = 0;
+    uint64_t dropped_frames = 0;
+    const phairdj::RecorderError error =
+        engine->recorder->stop(&frames_written, &dropped_frames);
+
+    if (out_frames_written) *out_frames_written = frames_written;
+    if (out_dropped_frames) *out_dropped_frames = dropped_frames;
+
+    return error == phairdj::RecorderError::None ? PhairdjResult_Ok
+                                                 : PhairdjResult_Io;
+}
+
+bool phairdj_engine_is_recording(PhairdjEngine* engine) {
+    if (!engine || !engine->recorder) return false;
+    return engine->recorder->is_recording();
+}
+
+uint64_t phairdj_engine_recorded_frames(PhairdjEngine* engine) {
+    if (!engine || !engine->recorder) return 0;
+    return engine->recorder->recorded_frames();
 }
