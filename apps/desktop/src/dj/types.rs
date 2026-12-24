@@ -16,6 +16,7 @@ use phairdj_lyrics::Lyrics;
 use super::fx::{
     EchoDivision, DEFAULT_ECHO_FEEDBACK, DEFAULT_REVERB_DECAY, ECHO_FALLBACK_DELAY_MS,
 };
+use super::trim::DEFAULT_TRIM;
 use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
 
 // ---------------------------------------------------------------------------
@@ -252,6 +253,13 @@ pub struct DeckState {
     pub peaks: Option<WaveformPeaks>,
     /// The channel fader, 0.0 … 1.0.
     pub fader: f32,
+    /// The channel trim in front of the fader, 0.25 … 2.0.
+    ///
+    /// The trim is a linear gain: 1.0 is 0 dB.  It is the level the
+    /// DJ sets when one track is too loud or too quiet for the room;
+    /// it stays as it is when a new track is loaded, exactly like the
+    /// equaliser and the fader of the channel.
+    pub trim: f32,
     /// The gain of the low band, 0.0 … 2.0.
     pub eq_low: f32,
     /// The gain of the mid band, 0.0 … 2.0.
@@ -393,6 +401,7 @@ impl DeckState {
             tempo_ratio: 1.0,
             peaks: None,
             fader: 1.0,
+            trim: DEFAULT_TRIM,
             eq_low: 1.0,
             eq_mid: 1.0,
             eq_high: 1.0,

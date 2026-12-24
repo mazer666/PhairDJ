@@ -64,6 +64,14 @@ pub enum MidiTarget {
         /// The band: 0 = low, 1 = mid, 2 = high.
         band: usize,
     },
+    /// The channel trim of a deck.
+    ///
+    /// The trim is the gain in front of the fader; the value is a
+    /// linear gain, 1.0 = 0 dB.
+    Trim {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
     /// The filter of a deck.
     Filter {
         /// The deck: 0 = deck A, 1 = deck B.
@@ -107,6 +115,7 @@ impl MidiTarget {
             MidiTarget::Eq { deck, band } => {
                 format!("EQ {} {}", eq_band_label(*band), deck_label(*deck))
             }
+            MidiTarget::Trim { deck } => format!("Trim {}", deck_label(*deck)),
             MidiTarget::Filter { deck } => format!("Filter {}", deck_label(*deck)),
             MidiTarget::PflCue { deck } => format!("PFL cue {}", deck_label(*deck)),
             MidiTarget::KeyLock { deck } => format!("Key lock {}", deck_label(*deck)),
@@ -126,6 +135,7 @@ impl MidiTarget {
         matches!(
             self,
             MidiTarget::Fader { .. }
+                | MidiTarget::Trim { .. }
                 | MidiTarget::Eq { .. }
                 | MidiTarget::Filter { .. }
                 | MidiTarget::Crossfader
@@ -146,6 +156,7 @@ impl MidiTarget {
                 (0.0, 1.0)
             }
             MidiTarget::Eq { .. } => (0.0, 2.0),
+            MidiTarget::Trim { .. } => (crate::dj::MIN_TRIM, crate::dj::MAX_TRIM),
             MidiTarget::Filter { .. } => (-1.0, 1.0),
             MidiTarget::CueMix => (0.0, 1.0),
             MidiTarget::CueGain => (0.0, crate::dj::MAX_CUE_GAIN),
@@ -244,6 +255,8 @@ impl MidiControlMap {
             (12, MidiTarget::Eq { deck: 1, band: 2 }),
             (13, MidiTarget::CueMix),
             (14, MidiTarget::CueGain),
+            (15, MidiTarget::Trim { deck: 0 }),
+            (16, MidiTarget::Trim { deck: 1 }),
         ] {
             map.controls.insert((1, cc), target);
         }

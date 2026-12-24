@@ -79,6 +79,14 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.set_fader(deck, value);
             Task::none()
         }
+        DjMessage::SetTrim { deck, value } => {
+            state.set_trim(deck, value);
+            Task::none()
+        }
+        DjMessage::ResetDeckTrim(index) => {
+            state.reset_trim(index);
+            Task::none()
+        }
         DjMessage::SetEq { deck, band, gain } => {
             state.set_eq(deck, band, gain);
             Task::none()

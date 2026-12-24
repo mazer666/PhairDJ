@@ -35,12 +35,14 @@ pub use audio_config::{
     AudioPreset, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
+pub use commands::EngineCommand;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use lyrics::active_line_index;
 pub use macros::MacroState;
-pub use messages::{DjMessage, EngineCommand};
+pub use messages::DjMessage;
 pub use nudge::BEATGRID_NUDGE_MS;
 pub use reopen::ReopenOutcome;
+pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
     HOT_CUE_SLOTS, LOOP_BEAT_SIZES, MAX_CUE_GAIN, NO_LOCAL_LYRICS_NOTICE, NO_STEMS_NOTICE,
@@ -383,6 +385,7 @@ fn deck_label(deck: u32) -> &'static str {
 
 mod audio_config;
 mod beatgrid;
+mod commands;
 mod constructors;
 mod content_id;
 mod fx;
@@ -401,6 +404,7 @@ mod reopen;
 mod stems;
 mod sync;
 mod tap;
+mod trim;
 mod types;
 mod update;
 mod waveform;
@@ -441,3 +445,5 @@ mod tap_tests;
 mod test_support;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod trim_tests;

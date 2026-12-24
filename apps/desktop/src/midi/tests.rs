@@ -154,8 +154,9 @@ fn the_shipped_bindings_cover_the_transport_and_the_faders() {
     let hub = MidiHub::new();
     let bindings = hub.bindings();
 
-    // Ten keys and fourteen controls of the shipped map (incl. cue bus).
-    assert_eq!(bindings.len(), 24);
+    // Ten keys and sixteen controls of the shipped map (incl. cue bus
+    // and the two trims).
+    assert_eq!(bindings.len(), 26);
     assert!(bindings
         .iter()
         .any(|line| line.contains("Play/Pause A") && line.contains("key 36")));
@@ -184,4 +185,63 @@ fn the_key_lock_is_a_trigger_and_needs_no_takeover() {
 
     let targets = takeover_targets_for(&DjMessage::ToggleKeyLock(0));
     assert!(targets.is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// The channel trim
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_control_drives_the_trim_of_a_deck() {
+    // The bytes of the control that is bound to the trim of deck A.
+    let event = parse_event(&[0xB0, 15, 0x7F]).expect("the packet is a control change");
+
+    let map = MidiControlMap::shipped_defaults();
+    let target = map.target_for(&event).expect("the control is bound");
+
+    assert_eq!(target, MidiTarget::Trim { deck: 0 });
+    assert!(matches!(
+        dj_message_for(&target, 1.0),
+        Some(DjMessage::SetTrim { deck: 0, value })
+            if (value - 1.0).abs() < 0.0001
+    ));
+}
+
+#[test]
+fn the_trim_is_a_continuous_control() {
+    assert!(MidiTarget::Trim { deck: 0 }.is_continuous());
+
+    // The range of the trim is the range of the engine.
+    assert_eq!(
+        MidiTarget::Trim { deck: 0 }.software_range(),
+        (crate::dj::MIN_TRIM, crate::dj::MAX_TRIM)
+    );
+
+    // The middle of the knob is the gain of one.
+    let target = MidiTarget::Trim { deck: 0 };
+    let middle = target.software_value(0.5);
+    assert!((middle - 1.125).abs() < 0.0001);
+}
+
+#[test]
+fn a_change_of_the_trim_arms_the_takeover_of_the_trim() {
+    let targets = takeover_targets_for(&DjMessage::SetTrim {
+        deck: 1,
+        value: 1.2,
+    });
+    assert_eq!(targets, vec![MidiTarget::Trim { deck: 1 }]);
+
+    let targets = takeover_targets_for(&DjMessage::ResetDeckTrim(1));
+    assert_eq!(targets, vec![MidiTarget::Trim { deck: 1 }]);
+}
+
+#[test]
+fn the_hardware_may_not_jump_the_trim_of_the_software() {
+    let mut takeover = SoftTakeover::new(TAKEOVER_TOLERANCE);
+    let target = MidiTarget::Trim { deck: 0 };
+
+    // The software stands at 0.5 of its range, the hardware at 0.2: the
+    // hardware is ignored until it reaches the value of the software.
+    assert!(!takeover.accepts(target, 0.2, 0.5));
+    assert!(takeover.accepts(target, 0.5, 0.5));
 }

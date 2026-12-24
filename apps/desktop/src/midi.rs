@@ -364,6 +364,10 @@ pub fn dj_message_for(target: &MidiTarget, value: f32) -> Option<DjMessage> {
             deck: *deck as u32,
             value,
         }),
+        MidiTarget::Trim { deck } => Some(DjMessage::SetTrim {
+            deck: *deck as u32,
+            value,
+        }),
         MidiTarget::Eq { deck, band } => Some(DjMessage::SetEq {
             deck: *deck as u32,
             band: *band as u32,
@@ -391,6 +395,10 @@ pub fn takeover_targets_for(message: &DjMessage) -> Vec<MidiTarget> {
         DjMessage::SetFader { deck, .. } => vec![MidiTarget::Fader {
             deck: *deck as usize,
         }],
+        DjMessage::SetTrim { deck, .. } => vec![MidiTarget::Trim {
+            deck: *deck as usize,
+        }],
+        DjMessage::ResetDeckTrim(deck) => vec![MidiTarget::Trim { deck: *deck }],
         DjMessage::SetEq { deck, band, .. } => vec![MidiTarget::Eq {
             deck: *deck as usize,
             band: *band as usize,

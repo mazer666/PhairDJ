@@ -7,9 +7,9 @@
 //! macro reaches the studio:
 //!
 //!   * the channel names are the names of the store: `crossfader`,
-//!     `deck.0.fader`, `deck.0.eq.low`, `deck.0.filter` and the same
-//!     for the second deck.  The name of a channel is the one thing the
-//!     recorder and the replay agree on,
+//!     `deck.0.fader`, `deck.0.trim`, `deck.0.eq.low`, `deck.0.filter`
+//!     and the same for the second deck.  The name of a channel is the
+//!     one thing the recorder and the replay agree on,
 //!   * the deck of the anchor is the deck the macro belongs to,
 //!   * an event of a macro is applied through the very handlers the
 //!     messages of the interface use, so that the engine and the
@@ -32,6 +32,14 @@ pub const CHANNEL_CROSSFADER: &str = "crossfader";
 /// B.
 pub fn fader_channel(deck: u32) -> String {
     format!("deck.{deck}.fader")
+}
+
+/// The name of the channel of the channel trim of a deck.
+///
+/// The trim is the gain in front of the fader; a macro that moves the
+/// trim moves the level of the whole channel.
+pub fn trim_channel(deck: u32) -> String {
+    format!("deck.{deck}.trim")
 }
 
 /// The name of the channel of a band of the equaliser of a deck.
@@ -110,6 +118,7 @@ pub(super) fn apply_event(state: &mut DjState, channel: &str, value: f32) {
 
     match control {
         "fader" => state.set_fader(index, value),
+        "trim" => state.set_trim(index, value),
         "filter" => state.set_filter(index, value),
         "eq" => match parts.next() {
             Some("low") => state.set_eq(index, 0, value),

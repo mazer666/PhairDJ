@@ -92,6 +92,7 @@ fn dispatch(state: &mut AppState, event: MidiEvent) -> Task<Message> {
 fn software_value(studio: &DjState, target: &MidiTarget) -> f32 {
     match target {
         MidiTarget::Fader { deck } => studio.deck(*deck as u32).fader,
+        MidiTarget::Trim { deck } => studio.deck(*deck as u32).trim,
         MidiTarget::Eq { deck, band } => studio.deck(*deck as u32).eq_gain(*band as u32),
         MidiTarget::Filter { deck } => studio.deck(*deck as u32).filter,
         MidiTarget::Crossfader => studio.mixer().crossfader,

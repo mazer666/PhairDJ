@@ -15,7 +15,10 @@ use iced::widget::{button, column, container, row, slider, text};
 use iced::{Element, Length};
 
 use crate::app::{AppState, Message};
-use crate::dj::{DeckState, DjMessage, MixerMode, NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES};
+use crate::dj::{
+    trim_label, DeckState, DjMessage, MixerMode, MAX_TRIM, MIN_TRIM, NO_STEMS_NOTICE, STEM_COUNT,
+    STEM_NAMES,
+};
 use crate::theme::{self, TOKENS};
 
 use super::deck_accent;
@@ -39,10 +42,54 @@ pub(super) fn mixer_controls(state: &AppState, index: u32) -> Element<'_, Messag
         MixerMode::Stems => column![stems_row(state, index)].spacing(4),
     };
 
-    column![mode_row(state, index), cue_row(state, index), body]
-        .spacing(6)
-        .width(Length::Fill)
-        .into()
+    column![
+        trim_row(state, index),
+        mode_row(state, index),
+        cue_row(state, index),
+        body
+    ]
+    .spacing(6)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The channel trim of the deck: the gain in front of the fader.
+///
+/// The row shows the trim as a decibel value and offers the way back
+/// to 0 dB with one click, so the DJ can hear the room again after a
+/// loud track.
+fn trim_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let accent = deck_accent(index);
+    let trim = deck.trim;
+
+    let trim_slider = slider(MIN_TRIM..=MAX_TRIM, trim, move |value| {
+        Message::Dj(DjMessage::SetTrim { deck: index, value })
+    })
+    .step(0.01_f32)
+    .style(theme::slider_style(accent))
+    .width(Length::Fill);
+
+    let readout = text(trim_label(trim))
+        .size(10)
+        .color(TOKENS.text)
+        .width(Length::Fixed(58.0));
+
+    let reset = button(text("0dB").size(9).color(TOKENS.text))
+        .on_press(Message::Dj(DjMessage::ResetDeckTrim(index as usize)))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(44.0));
+
+    row![
+        text("TRIM").size(9).color(TOKENS.text_muted),
+        trim_slider,
+        readout,
+        reset,
+    ]
+    .spacing(6)
+    .align_y(iced::Alignment::Center)
+    .width(Length::Fill)
+    .into()
 }
 
 /// The button that puts the deck into the headphones (AUDIO-009).

@@ -229,6 +229,19 @@ impl DjState {
             value: state.fader,
         });
 
+        // The new engine starts every channel at unity gain; the trim
+        // of the user is sent to it again, so the interface and the
+        // engine do not disagree about the level of the channel.
+        match engine.set_trim(deck, state.trim) {
+            Ok(()) => self.dispatched.push(EngineCommand::SetTrim {
+                deck,
+                value: state.trim,
+            }),
+            Err(error) => self
+                .errors
+                .push(format!("Deck {}: {error}", deck_label(deck))),
+        }
+
         let gains = [(0u32, state.eq_low), (1, state.eq_mid), (2, state.eq_high)];
 
         for (band, gain) in gains {
