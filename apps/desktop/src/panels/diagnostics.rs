@@ -120,6 +120,19 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         "Output device (active)",
         &active_output_device(state),
     ));
+    engines.push(info_row(
+        "Cue device (configured)",
+        &configured_cue_device(&state.settings),
+    ));
+    engines.push(info_row("Cue device (active)", &active_cue_device(state)));
+    engines.push(info_row(
+        "Cue output stream",
+        if state.dj.has_cue_output() {
+            "a second stream for the headphone cue"
+        } else {
+            "the headphone cue plays through the main output"
+        },
+    ));
 
     let mut midi: Vec<Element<'static, Message>> =
         vec![text("MIDI").size(15).color(TOKENS.text_bright).into()];
@@ -203,6 +216,29 @@ fn active_output_device(state: &AppState) -> String {
     match state.dj.output_device() {
         Some(name) => name.to_string(),
         None => "the output device of the system".to_string(),
+    }
+}
+
+/// The cue device the settings name.
+///
+/// The empty setting and the name `none` mean the headphone cue plays
+/// through the main output.
+fn configured_cue_device(settings: &phairdj_core::config::Settings) -> String {
+    match crate::dj::configured_cue_device(settings) {
+        Some(name) => name,
+        None => "the main output".to_string(),
+    }
+}
+
+/// The device the headphone cue plays through.
+///
+/// The device of the active engine differs from the configured one when
+/// the configured device was not there any more and the cue bus moved
+/// back into the main output.
+fn active_cue_device(state: &AppState) -> String {
+    match state.dj.active_cue_device() {
+        Some(name) => name.to_string(),
+        None => "the main output".to_string(),
     }
 }
 

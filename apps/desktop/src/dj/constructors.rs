@@ -9,8 +9,10 @@
 //! live in exactly one file:
 //!
 //!   - the engine plays through the output device of the settings;
+//!   - the headphone cue plays through the cue device of the settings;
 //!   - a device that is not there is not fatal: the device of the system
-//!     takes over and the fallback is reported as a warning;
+//!     takes over for the output and the cue bus moves back into the
+//!     main output; the fallback is reported as a warning;
 //!   - an engine that cannot be created at all leaves the studio without
 //!     sound, never a crash.
 
@@ -36,6 +38,7 @@ impl DjState {
         let audio = AudioConfiguration {
             engine: EngineConfig::default(),
             output_device: None,
+            cue_device: None,
             warnings: Vec::new(),
         };
 
@@ -50,11 +53,12 @@ impl DjState {
     pub fn with_audio(audio: &AudioConfiguration, pitch_range_pct: f32) -> Self {
         let start = start_engine(audio);
 
-        Self::with_engine(audio.engine, pitch_range_pct, start)
+        Self::with_engine(audio, pitch_range_pct, start)
     }
 
     /// Build the studio around an engine that is already started.
-    fn with_engine(config: EngineConfig, pitch_range_pct: f32, start: EngineStart) -> Self {
+    fn with_engine(audio: &AudioConfiguration, pitch_range_pct: f32, start: EngineStart) -> Self {
+        let config = audio.engine;
         let sample_rate = config.sample_rate;
         let buffer_size = config.buffer_size;
 
@@ -85,7 +89,13 @@ impl DjState {
             sample_rate,
             buffer_size,
             output_device: start.output_device,
-            warnings: start.warnings,
+            // The cue device of the settings and the device the cue bus
+            // really plays through.  They differ when a device could not
+            // be opened; the warnings say so.
+            cue_device: audio.cue_device.clone(),
+            active_cue_device: start.cue_device,
+            has_cue_output: start.has_cue_output,
+            warnings: start.warnings.clone(),
             decks: [
                 DeckState::with_pitch_range(DECK_A, pitch_range_pct),
                 DeckState::with_pitch_range(DECK_B, pitch_range_pct),
@@ -94,7 +104,9 @@ impl DjState {
             library_path: None,
             dispatched: Vec::new(),
             errors: Vec::new(),
-            notice: None,
+            // A device that was given up is reported in the notice of
+            // the studio: the user sees it without opening a panel.
+            notice: start.warnings.first().cloned(),
             underruns: 0,
         }
     }
@@ -116,6 +128,9 @@ impl DjState {
             sample_rate: config.sample_rate,
             buffer_size: config.buffer_size,
             output_device: None,
+            cue_device: None,
+            active_cue_device: None,
+            has_cue_output: false,
             warnings: Vec::new(),
             decks: [
                 DeckState::with_pitch_range(DECK_A, super::types::DEFAULT_PITCH_RANGE_PCT),

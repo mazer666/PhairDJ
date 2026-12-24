@@ -127,6 +127,13 @@ pub enum Message {
     /// is opened at the start of the application, so a new device needs
     /// a restart of PhairDJ.
     OutputDeviceSelected(String),
+    /// The device of the headphone cue was chosen.
+    ///
+    /// An empty name stands for the device of the system: the cue bus
+    /// then plays through the main output.  The streams are opened at
+    /// the start of the application, so a new device needs a restart of
+    /// PhairDJ.
+    CueDeviceSelected(String),
     /// Write the settings to the user settings file.
     SaveSettings,
     /// The settings were written.
@@ -429,6 +436,10 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         }
         Message::OutputDeviceSelected(device) => {
             audio_devices::select_output_device(state, device);
+            Task::none()
+        }
+        Message::CueDeviceSelected(device) => {
+            audio_devices::select_cue_device(state, device);
             Task::none()
         }
         Message::SaveSettings => {

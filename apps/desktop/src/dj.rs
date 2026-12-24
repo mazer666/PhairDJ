@@ -33,7 +33,8 @@ use iced::Task;
 use phairdj_audio::{Engine, EqBand, StereoLevels};
 
 pub use audio_config::{
-    audio_configuration, configured_output_device, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
+    audio_configuration, configured_cue_device, configured_output_device, SUPPORTED_BUFFER_SIZES,
+    SUPPORTED_SAMPLE_RATES,
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
@@ -112,6 +113,21 @@ pub struct DjState {
     ///
     /// `None` means the device of the system.
     output_device: Option<String>,
+    /// The cue device the settings name.
+    ///
+    /// `None` means the headphone cue plays through the main output.
+    cue_device: Option<String>,
+    /// The device the headphone cue really plays through.
+    ///
+    /// `None` means the main output.  The device differs from
+    /// [`Self::cue_device`] when a device could not be opened and the
+    /// cue bus moved back into the main output.
+    active_cue_device: Option<String>,
+    /// True when the engine plays the cue bus through a second stream.
+    ///
+    /// The second stream exists when the cue device differs from the
+    /// device of the main output.
+    has_cue_output: bool,
     /// The warnings of the start of the engine.
     ///
     /// A device of the settings that is not there any more lands here:
@@ -136,6 +152,9 @@ impl std::fmt::Debug for DjState {
             .field("notice", &self.notice)
             .field("underruns", &self.underruns)
             .field("output_device", &self.output_device)
+            .field("cue_device", &self.cue_device)
+            .field("active_cue_device", &self.active_cue_device)
+            .field("has_cue_output", &self.has_cue_output)
             .finish()
     }
 }
@@ -243,6 +262,30 @@ impl DjState {
     /// `None` means the device of the system.
     pub fn output_device(&self) -> Option<&str> {
         self.output_device.as_deref()
+    }
+
+    /// The cue device the settings name.
+    ///
+    /// `None` means the headphone cue plays through the main output.
+    pub fn cue_device(&self) -> Option<&str> {
+        self.cue_device.as_deref()
+    }
+
+    /// The device the headphone cue really plays through.
+    ///
+    /// `None` means the cue bus plays through the main output; that is
+    /// the case when no cue device was named and when the cue device
+    /// could not be opened.
+    pub fn active_cue_device(&self) -> Option<&str> {
+        self.active_cue_device.as_deref()
+    }
+
+    /// True when the engine plays the cue bus through a second stream.
+    ///
+    /// The second stream exists when the cue device differs from the
+    /// device of the main output.
+    pub fn has_cue_output(&self) -> bool {
+        self.has_cue_output
     }
 
     /// The warnings of the start of the engine.

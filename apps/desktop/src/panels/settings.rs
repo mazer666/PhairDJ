@@ -16,7 +16,9 @@ use iced::{Alignment, Element, Length};
 use phairdj_midi::MidiDeviceInfo;
 
 use crate::app::{AppState, Message};
-use crate::dj::{configured_output_device, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES};
+use crate::dj::{
+    configured_cue_device, configured_output_device, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
+};
 use crate::midi::MidiCommand;
 use crate::theme::{self, StatusBadge, TOKENS};
 
@@ -192,7 +194,7 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
     .align_y(Alignment::Center);
 
     let restart = container(
-        text("The audio stream is opened at the start of the application. A new sample rate, buffer size or output device needs a restart of PhairDJ. Press Save to write the settings.")
+        text("The audio stream is opened at the start of the application. A new sample rate, buffer size, output device or cue device needs a restart of PhairDJ. Press Save to write the settings.")
             .size(11)
             .color(TOKENS.warning),
     )
@@ -206,6 +208,7 @@ fn audio_section(state: &AppState) -> Element<'_, Message> {
         supported,
         running,
         output_device_section(state),
+        cue_device_section(state),
         restart,
     ]
     .spacing(8)
@@ -285,6 +288,76 @@ fn output_device_chips(state: &AppState) -> Element<'static, Message> {
                 .color(TOKENS.text_muted)
         ]
         .into();
+    }
+
+    let rows = choices
+        .chunks(DEVICE_CHIPS_PER_ROW)
+        .map(|chunk| device_chip_row(chunk.to_vec()))
+        .collect::<Vec<Element<'static, Message>>>();
+
+    column(rows).spacing(6).into()
+}
+
+/// The section of the headphone cue device.
+///
+/// The cue bus can play through a second device, so the DJ hears the
+/// cued decks in the headphones while the room hears the main output.
+/// The chips name the device of the system and every device the audio
+/// backend offers; the chosen one carries the accent of the interface.
+fn cue_device_section(state: &AppState) -> Element<'_, Message> {
+    let chips = cue_device_chips(state);
+
+    let label = text("Headphone / Cue device")
+        .size(12)
+        .color(TOKENS.text_muted);
+
+    let configured = row![
+        text("The settings name").size(11).color(TOKENS.text_muted),
+        text(state.dj.cue_device().unwrap_or("no second device"))
+            .size(11)
+            .color(TOKENS.text),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center);
+
+    let running = row![
+        text("The headphone cue plays through")
+            .size(11)
+            .color(TOKENS.text_muted),
+        text(state.dj.active_cue_device().unwrap_or("the main output"))
+            .size(11)
+            .color(TOKENS.text),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center);
+
+    column![label, chips, configured, running]
+        .spacing(8)
+        .width(Length::Fill)
+        .into()
+}
+
+/// The chips of the cue devices.
+///
+/// The first chip is the main output: the cue bus plays through the
+/// output of the room.  The other chips are the devices the audio
+/// backend offers.
+fn cue_device_chips(state: &AppState) -> Element<'static, Message> {
+    let chosen = configured_cue_device(&state.settings);
+
+    let mut choices: Vec<(String, bool, Message)> = vec![(
+        "None".to_string(),
+        chosen.is_none(),
+        Message::CueDeviceSelected(String::new()),
+    )];
+
+    for device in state.output_devices.iter() {
+        let selected = chosen.as_deref() == Some(device.as_str());
+        choices.push((
+            device.clone(),
+            selected,
+            Message::CueDeviceSelected(device.clone()),
+        ));
     }
 
     let rows = choices

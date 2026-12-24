@@ -155,11 +155,12 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     };
 
     // --- audio -----------------------------------------------------------
-    // The engine is opened with the sample rate, the buffer size and the
-    // output device of the settings; a value the engine does not support
-    // is reported.  A device that is not there any more is not fatal:
-    // the engine falls back to the device of the system and the fallback
-    // is reported, so the application always starts.
+    // The engine is opened with the sample rate, the buffer size, the
+    // output device and the cue device of the settings; a value the
+    // engine does not support is reported.  A device that is not there
+    // any more is not fatal: the engine falls back to the device of the
+    // system, the cue bus moves back into the main output and the
+    // fallback is reported, so the application always starts.
     let audio = audio_configuration(&settings);
     warnings.extend(audio.warnings.iter().cloned());
     let pitch_range_pct = settings.audio.pitch_range_pct;
