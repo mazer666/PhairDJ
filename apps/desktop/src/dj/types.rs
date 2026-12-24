@@ -18,9 +18,9 @@ use super::fx::{
 };
 use super::hot_cue_state::HotCueMeta;
 use super::loudness::LoudnessMeasurement;
-use super::time_display::TIME_REMAINING_BY_DEFAULT;
 use super::trim::DEFAULT_TRIM;
 use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
+use phairdj_core::config::TIME_REMAINING_BY_DEFAULT;
 
 // ---------------------------------------------------------------------------
 // The shape of a deck

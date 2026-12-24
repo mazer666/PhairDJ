@@ -147,6 +147,10 @@ impl DjState {
             // The fallback tempo works with the shipped default until
             // the application hands over the settings of the user.
             fallback_bpm: phairdj_core::config::FALLBACK_BPM_DEFAULT,
+            // The warning about the end of a track works with the shipped
+            // threshold until the application hands over the threshold of
+            // the settings of the user.
+            ending_soon_seconds: phairdj_core::config::ENDING_SOON_SECONDS_DEFAULT,
             // The master mix recorder is idle, and the folder of the
             // recordings of the user is set by the application.
             recording: super::recorder::RecordingState::default(),
@@ -209,6 +213,10 @@ impl DjState {
             // The fallback tempo works with the shipped default until
             // the application hands over the settings of the user.
             fallback_bpm: phairdj_core::config::FALLBACK_BPM_DEFAULT,
+            // The warning about the end of a track works with the shipped
+            // threshold until the application hands over the threshold of
+            // the settings of the user.
+            ending_soon_seconds: phairdj_core::config::ENDING_SOON_SECONDS_DEFAULT,
             // The master mix recorder is idle, and the folder of the
             // recordings of the user is set by the application.
             recording: super::recorder::RecordingState::default(),

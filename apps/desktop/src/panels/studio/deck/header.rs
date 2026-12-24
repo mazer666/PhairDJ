@@ -21,7 +21,7 @@ use iced::widget::{button, container, horizontal_space, row, text};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
-use crate::dj::{deck_beat_position, is_ending_soon, time_label, DjMessage, BEATS_PER_BAR};
+use crate::dj::{deck_beat_position, time_label, DjMessage, BEATS_PER_BAR};
 use crate::theme::{self, TOKENS};
 
 use super::deck_accent;
@@ -105,7 +105,7 @@ fn time_button(state: &AppState, index: u32) -> Element<'_, Message> {
     let rate = state.dj.sample_rate();
 
     let label = time_label(deck, rate);
-    let ending_soon = is_ending_soon(deck, rate);
+    let ending_soon = state.dj.deck_is_ending_soon(index);
 
     button(text(label).size(13).color(if ending_soon {
         TOKENS.danger

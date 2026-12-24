@@ -19,6 +19,9 @@ use super::time_display::{
     elapsed_seconds, format_duration, is_ending_soon, remaining_seconds, time_label,
 };
 
+/// The threshold of the warning the shipped settings name.
+const ENDING_SOON_SECONDS: f32 = phairdj_core::config::ENDING_SOON_SECONDS_DEFAULT;
+
 /// The tempo of the tracks of the tests.
 const BPM: f32 = 120.0;
 
@@ -188,15 +191,15 @@ fn the_deck_warns_in_the_last_thirty_seconds_of_a_track() {
 
     // Thirty-one seconds are left: the deck does not warn yet.
     deck.position_frames = RATE as u64 * 169;
-    assert!(!is_ending_soon(&deck, RATE));
+    assert!(!is_ending_soon(&deck, RATE, ENDING_SOON_SECONDS));
 
     // Thirty seconds are left: the deck warns.
     deck.position_frames = RATE as u64 * 170;
-    assert!(is_ending_soon(&deck, RATE));
+    assert!(is_ending_soon(&deck, RATE, ENDING_SOON_SECONDS));
 
     // The last seconds of the track keep the warning.
     deck.position_frames = RATE as u64 * 199;
-    assert!(is_ending_soon(&deck, RATE));
+    assert!(is_ending_soon(&deck, RATE, ENDING_SOON_SECONDS));
 }
 
 #[test]
@@ -205,7 +208,7 @@ fn a_deck_that_does_not_play_does_not_warn() {
     deck.position_frames = RATE as u64 * 199;
     deck.playing = false;
 
-    assert!(!is_ending_soon(&deck, RATE));
+    assert!(!is_ending_soon(&deck, RATE, ENDING_SOON_SECONDS));
 }
 
 #[test]
@@ -214,7 +217,7 @@ fn a_track_shorter_than_the_warning_is_not_marked() {
     deck.position_frames = RATE as u64 * 19;
 
     // The track ends before the DJ could react to the warning.
-    assert!(!is_ending_soon(&deck, RATE));
+    assert!(!is_ending_soon(&deck, RATE, ENDING_SOON_SECONDS));
 }
 
 // ---------------------------------------------------------------------------

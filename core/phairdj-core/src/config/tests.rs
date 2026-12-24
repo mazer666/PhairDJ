@@ -8,6 +8,7 @@ use super::*;
 mod crossfader_curve;
 mod fallback_bpm;
 mod paths;
+mod time_display;
 mod version;
 
 /// The file the shipped defaults live in.

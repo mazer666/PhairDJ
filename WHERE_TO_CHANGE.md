@@ -51,6 +51,9 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   user overrides
 - `core/phairdj-core/src/config/` — the directory lookup and the
   diagnostics of the resolved paths
+- `core/phairdj-core/src/config/time_display.rs` — the settings of the
+  time readout of a deck: the threshold of the warning about the end of a
+  track and the mode the readout starts in
 - `core/phairdj-core/src/config/auto_gain.rs` — the settings of the
   loudness based auto gain: the target loudness, the headroom and the
   presets the user chooses from
@@ -275,7 +278,13 @@ a latency measurement on the reference machine
 - `core/phairdj-core/src/types.rs` — shared value types that the interface
   uses (identifier types, normalised values)
 - `config/keymap.toml` — the keyboard and controller bindings
-- `config/defaults.toml` → `[ui]` — display-related defaults
+- `config/defaults.toml` → `[ui]` — display-related defaults, the
+  threshold of the warning about the end of a track
+  (`ending_soon_seconds`) and the mode the time readout starts in
+  (`time_remaining_mode`)
+- `core/phairdj-core/src/config/time_display.rs` — the settings of the
+  time readout of a deck: the threshold of the warning about the end of
+  a track and the mode the readout starts in
 
 **Mandatory steps**
 
@@ -301,6 +310,16 @@ accessibility review
 
 - `apps/desktop/src/dj/beatgrid.rs` — the beatgrid of a deck and the phase
   alignment
+- `apps/desktop/src/dj/beat_counter.rs` — the bar and beat counter of a
+  deck: the four LEDs of the beat and the number of the bar
+- `apps/desktop/src/dj/time_display.rs` — the time of a deck: the time
+  that is left, the time that ran, the threshold of the warning about the
+  end of a track and the text of the alert of the mixer
+- `apps/desktop/src/panels/studio/deck/header.rs` — the readouts above
+  the platter of a deck: the LEDs of the beat counter, the bar number and
+  the time of the track
+- `apps/desktop/src/panels/studio/ending_alert.rs` — the alert of the
+  mixer about the deck whose track ends soon
 - `apps/desktop/src/dj/hot_cues.rs` — the eight hot cue pads of a deck, in
   two banks of four
 - `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes

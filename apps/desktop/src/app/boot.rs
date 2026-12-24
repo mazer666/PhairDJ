@@ -292,6 +292,16 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // beat-roll of a deck without an analysed tempo runs with it.
     dj.set_fallback_bpm(settings.audio.fallback_bpm());
 
+    // The warning about the end of a track takes the threshold of the
+    // settings of the user: the readout of the deck and the alert of the
+    // mixer share it.
+    dj.set_ending_soon_seconds(settings.ui.ending_soon_seconds());
+
+    // The time readout of the decks starts in the mode the DJ chose
+    // last; the mode was written into the settings when the DJ clicked
+    // on the readout.
+    dj.set_time_remaining_mode(settings.ui.time_remaining_mode());
+
     // The kit of the performance sampler lives next to the settings, so
     // that the tests of the start-up never touch a real user directory.
     // The pads of the user are restored from it: their gain, their loop

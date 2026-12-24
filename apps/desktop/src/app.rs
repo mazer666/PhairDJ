@@ -50,6 +50,7 @@ mod report;
 mod settings_apply;
 mod smart_crates;
 pub mod stems_model;
+mod time_display;
 mod update;
 
 pub use analysis::PendingAnalysis;
@@ -340,3 +341,5 @@ mod midi_tests;
 mod smart_crates_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod time_display_tests;

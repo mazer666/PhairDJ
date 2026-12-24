@@ -268,6 +268,18 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             };
             let curve_before = state.dj.crossfader_curve();
 
+            // The mode of the time readout of a deck is a setting of the
+            // user as well: the deck the DJ switched is remembered, so
+            // the next start of PhairDJ begins in the mode the DJ chose.
+            let toggled_deck = match &message {
+                DjMessage::ToggleTimeDisplay { deck } => Some(*deck),
+                _ => None,
+            };
+            let mode_before = toggled_deck.and_then(|deck| {
+                (deck < crate::dj::DECK_COUNT as u32)
+                    .then(|| state.dj.deck(deck).time_remaining_mode)
+            });
+
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
 
             // The agent bridge: the studio carries out the actions of
@@ -295,6 +307,22 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                 Some(curve) => crossfader::persist_curve(state, curve),
                 None => Task::none(),
             };
+
+            // The mode the DJ chose for the time readout is remembered:
+            // the settings of the user carry it, so the next start of
+            // PhairDJ shows the time the DJ mixed by.
+            let mode = toggled_deck
+                .filter(|deck| *deck < crate::dj::DECK_COUNT as u32)
+                .map(|deck| state.dj.deck(deck).time_remaining_mode)
+                .filter(|mode| Some(*mode) != mode_before);
+
+            let saved = Task::batch([
+                saved,
+                match mode {
+                    Some(remaining) => time_display::persist_time_mode(state, remaining),
+                    None => Task::none(),
+                },
+            ]);
 
             Task::batch([task, agent, saved])
         }

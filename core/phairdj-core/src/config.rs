@@ -26,6 +26,7 @@ pub mod diagnostics;
 pub mod fallback_bpm;
 pub mod paths;
 pub mod schema;
+pub mod time_display;
 
 use std::path::{Path, PathBuf};
 
@@ -54,6 +55,10 @@ pub use paths::{
     user_settings_path,
 };
 pub use schema::{Schema, SchemaViolation, ValidationMode};
+pub use time_display::{
+    clamp_ending_soon_seconds, ENDING_SOON_SECONDS_DEFAULT, ENDING_SOON_SECONDS_MAX,
+    ENDING_SOON_SECONDS_MIN, TIME_REMAINING_BY_DEFAULT,
+};
 
 // ---------------------------------------------------------------------------
 // Settings struct - mirrors config/defaults.toml exactly.
@@ -252,6 +257,17 @@ pub struct UiSettings {
     pub target_fps: u32,
     /// Default mode on startup: "classic", "stem", or "macro".
     pub default_mode: String,
+    /// The number of seconds before the end of a track in which the deck
+    /// warns (5.0 … 120.0 seconds).
+    ///
+    /// The value comes from the settings of the user; the studio shows it
+    /// in the mixer and in the readout of the deck.
+    pub ending_soon_seconds: f32,
+    /// The mode the time readout of a deck starts with.
+    ///
+    /// `true` shows the time that is left, `false` the time that ran.
+    /// The mode the DJ chooses in the session is written back here.
+    pub time_remaining_mode: bool,
 }
 
 impl Default for UiSettings {
@@ -259,6 +275,8 @@ impl Default for UiSettings {
         Self {
             target_fps: 60,
             default_mode: String::from("classic"),
+            ending_soon_seconds: ENDING_SOON_SECONDS_DEFAULT,
+            time_remaining_mode: TIME_REMAINING_BY_DEFAULT,
         }
     }
 }

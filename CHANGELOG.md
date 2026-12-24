@@ -7,6 +7,41 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the readouts of a deck: the beat counter, the time and the track-ending alert
+
+- **The four-beat LED counter**
+  - `apps/desktop/src/dj/beat_counter.rs` — the bar and beat counter of a
+    deck: the place of the playhead in the beatgrid of the track.
+  - `apps/desktop/src/panels/studio/deck/header.rs` — the four LEDs above
+    the platter of a deck.  The LED of the downbeat wears the colour of
+    the deck, the LEDs of the other beats the info colour of the token
+    set; a deck without a beatgrid shows four quiet dots and no bar
+    number, because a guessed bar number is worse than none.
+
+- **The Remaining/Elapsed time toggle**
+  - `apps/desktop/src/dj/time_display.rs` — the time of a deck: the time
+    that is left, the time that ran and the switch between them.  The
+    mode belongs to the deck, so the two decks can show different numbers
+    at the same time.
+  - `config/defaults.toml` → `[ui] time_remaining_mode` — the mode the
+    decks start with.  The mode the DJ chooses in the session is written
+    into the settings file, so the next start of PhairDJ begins in the
+    mode the DJ mixed by.
+  - `apps/desktop/src/app/time_display.rs` — the persistence of that
+    mode, like the curve of the crossfader.
+
+- **The track-ending alert below 30 seconds**
+  - `core/phairdj-core/src/config/time_display.rs` — the threshold of the
+    warning about the end of a track.  It is a setting of the user
+    (`config/defaults.toml` → `[ui] ending_soon_seconds`, 5 … 120
+    seconds), and the studio carries no second copy of it.
+  - `apps/desktop/src/panels/studio/ending_alert.rs` — the alert of the
+    mixer: "DECK A ENDS IN 14s".  It stands in the mixer between the two
+    decks, so the DJ sees the track that ends first whichever deck it is
+    on, and it wears the danger colour of the token set.
+  - `apps/desktop/src/dj/time_display.rs` — the text of the alert and the
+    decision that a deck ends soon.
+
 ### Added — the quantize mode of a deck and the offline DSP acceptance suite
 
 - **The quantize mode per deck (DECK-009)**

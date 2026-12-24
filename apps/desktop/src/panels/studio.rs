@@ -26,11 +26,13 @@ use crate::waveform::MeterProgram;
 
 mod crossfader;
 mod deck;
+mod ending_alert;
 mod macros;
 mod quick_library;
 mod sampler;
 
 use deck::deck_view;
+use ending_alert::ending_alerts;
 use macros::macro_strip;
 use quick_library::quick_library;
 use sampler::sampler_strip;
@@ -240,6 +242,7 @@ fn mixer_view(state: &AppState) -> Element<'_, Message> {
         container(text("MIXER").size(12).color(TOKENS.accent))
             .padding(4)
             .style(theme::deck_chip_style(TOKENS.accent)),
+        ending_alerts(state),
         master_meter(state),
         crossfader_row(state),
         master_gain_row(state),

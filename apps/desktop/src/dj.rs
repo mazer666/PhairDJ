@@ -55,7 +55,7 @@ pub use sampler::{
     SamplerPadState, SamplerState, MAX_SAMPLE_GAIN, MIN_SAMPLE_GAIN, SAMPLER_SLOT_COUNT,
 };
 pub use slip::BEAT_ROLL_BEATS;
-pub use time_display::{is_ending_soon, time_label};
+pub use time_display::time_label;
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
     sanitize_pitch_range, DeckState, MixerMode, MixerState, HOT_CUE_SLOTS, LOOP_BEAT_SIZES,
@@ -222,6 +222,12 @@ pub struct DjState {
     /// It comes from the settings of the user; the beat-roll and the
     /// beat jump need a tempo before the analysis of a track is done.
     fallback_bpm: f32,
+    /// The number of seconds before the end of a track in which the
+    /// studio warns.
+    ///
+    /// The threshold comes from the settings of the user; the readout of
+    /// a deck and the alert of the mixer share it.
+    ending_soon_seconds: f32,
 }
 
 impl std::fmt::Debug for DjState {
@@ -459,14 +465,6 @@ impl DjState {
 }
 
 // ---------------------------------------------------------------------------
-// Messages
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Update
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
@@ -591,6 +589,8 @@ mod tap_tests;
 mod test_support;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod time_display_tests;
 #[cfg(test)]
 mod trim_tests;
 #[cfg(test)]
