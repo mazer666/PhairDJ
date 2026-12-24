@@ -97,6 +97,44 @@ missing (see `docs/acceptance/REQUIREMENT-COVERAGE.md`).
   - `scripts/package-macos.sh` — the standalone `PhairDJ.app` bundle that
     starts from the Finder without `DYLD_LIBRARY_PATH`.
 
+### Security — the separation model and the soft takeover
+
+The findings of the audit of 24 December 2026 that touch the security and
+the quality of the release.
+
+- **The separation model is verified (STEM-003)**
+  - `engines/phairdj-stems/src/model_integrity.rs` — the SHA-256 digest of
+    the weights, the digest that upstream records in the Git LFS pointer of
+    the file, and the check that every model file has to pass before it is
+    used for an inference. A file that does not match is refused.
+  - `engines/phairdj-stems/src/model_download.rs` — the download is written
+    to a temporary file and is only moved into place when its digest
+    matches; a file that fails the check is deleted and the model that was
+    there before stays untouched.
+  - `engines/phairdj-stems/src/worker.rs` and `src/onnx.rs` — the digest is
+    checked before the weights are loaded.
+
+- **The download of the weights needs the consent of the user (SEC-002)**
+  - A separation never fetches the weights any more. Without a model — or
+    with a model whose digest does not match — the separation stops with a
+    message that names the reason and where the model comes from.
+  - `apps/desktop/src/app/stems_model.rs` and
+    `apps/desktop/src/panels/settings/stems.rs` — the button "Download
+    Stems Model" in the settings starts the download of the about 290 MB and
+    reports its progress. It is the only way the weights reach the
+    machine.
+
+- **The soft takeover is visible (MIDI-007, criterion 3)**
+  - `apps/desktop/src/app/midi.rs` — the controls that wait for their
+    takeover are reported with their name and the value the software shows.
+  - `apps/desktop/src/panels/takeover.rs` — the badge that names them in
+    the studio and in the MIDI section of the settings. It disappears as
+    soon as the hardware has crossed the value of the software.
+
+- **The library does not declare an unused dependency**
+  - `core/phairdj-library/Cargo.toml` — `serde_json` was declared and
+    never used; it is removed.
+
 ### Changed — the repository becomes PhairDJ
 
 The repository was renamed from **PhraseDJ** to **PhairDJ** and restructured.

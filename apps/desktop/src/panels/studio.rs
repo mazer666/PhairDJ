@@ -155,7 +155,11 @@ fn engine_notice(state: &AppState) -> Element<'_, Message> {
         None => container(text("").size(11)).width(Length::Fill),
     };
 
-    row![notice, status, error].spacing(8).into()
+    // The badge of the soft takeover: it names the controls of the
+    // controller that wait for the value of the software (MIDI-007).
+    let takeover = crate::panels::takeover::badge(state);
+
+    row![notice, status, error, takeover].spacing(8).into()
 }
 
 // ---------------------------------------------------------------------------

@@ -276,6 +276,12 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         midi: crate::midi::MidiHub::new(),
         // Nothing is dragged over the window when it opens.
         drop_hover_deck: None,
+        // The separation model is not downloaded when the application
+        // starts: the download is an explicit action of the user.
+        stems_model_sender: None,
+        stems_model_downloading: false,
+        stems_model_progress: 0.0,
+        stems_model_notice: None,
     };
 
     // The studio reads and writes the beatgrids of the library.

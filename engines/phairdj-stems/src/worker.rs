@@ -58,13 +58,18 @@ async fn process_job(inner: Arc<ServiceInner>, job: StemJob) {
     inner.active_tracks.lock().unwrap().remove(&track_id);
 }
 
-/// Run one job: model check, download, analysis, status publication.
+/// Run one job: model check, analysis, status publication.
 ///
 /// The inference backend itself is chosen inside `analysis::run_analysis`:
 /// MLX when the optional `mlx` feature is active on Apple Silicon,
 /// ONNX Runtime everywhere else.  The ONNX path is fully functional in
 /// every build, so a build without the `mlx` feature still separates
 /// stems end to end.
+///
+/// The job never downloads the model.  A separation that finds no model
+/// — or a model whose digest does not match — stops with a message that
+/// names the reason and tells the user where the model comes from
+/// (STEM-002 criterion 4, SEC-002).
 async fn process_job_inner(inner: Arc<ServiceInner>, job: StemJob) -> Result<()> {
     let track_id = job.track_id;
     // Check whether the job was cancelled between enqueue and now.
@@ -78,58 +83,27 @@ async fn process_job_inner(inner: Arc<ServiceInner>, job: StemJob) -> Result<()>
 
     info!(?track_id, source = ?job.source_path, "starting stem analysis");
 
-    // --- 1. Ensure AI model is installed ---------------------------------
-    let model_path = match crate::paths::model_path() {
-        Ok(p) => p,
-        Err(e) => {
-            error!(?track_id, error = %e, "cannot determine model path");
-            publish(
-                &inner,
-                track_id,
-                StemStatus::Failed {
-                    reason: e.to_string(),
-                },
-            )
-            .await;
-            return Err(e);
-        }
-    };
+    // --- 1. Ensure the AI model is installed and verified ----------------
+    let model_path = inner.model_path.clone();
 
-    if !crate::model_download::is_model_installed(&model_path) {
-        info!(?track_id, "AI model missing — triggering download");
+    // The digest of the model is checked before it is used: a model
+    // that does not match the recorded digest is not loaded.
+    if let Err(error) = crate::model_integrity::verify_model_file(&model_path) {
+        let reason = format!(
+            "The stem separation model is not usable ({error}). Download it in the settings of PhairDJ; the separation needs about 290 MB and is only fetched when you ask for it."
+        );
+        error!(?track_id, error = %error, "the stem separation model is missing or damaged");
+
         publish(
             &inner,
             track_id,
-            StemStatus::ModelDownloading { progress: 0.0 },
+            StemStatus::Failed {
+                reason: reason.clone(),
+            },
         )
         .await;
 
-        let inner_for_dl = Arc::clone(&inner);
-        let dl_result = crate::model_download::download_model(&model_path, |progress| {
-            let inner_for_dl = Arc::clone(&inner_for_dl);
-            tokio::spawn(async move {
-                publish(
-                    &inner_for_dl,
-                    track_id,
-                    StemStatus::ModelDownloading { progress },
-                )
-                .await;
-            });
-        })
-        .await;
-
-        if let Err(e) = dl_result {
-            error!(?track_id, error = %e, "AI model download failed");
-            publish(
-                &inner,
-                track_id,
-                StemStatus::Failed {
-                    reason: format!("Model download failed: {}", e),
-                },
-            )
-            .await;
-            return Err(e);
-        }
+        return Err(error.into());
     }
 
     // Notify: running at 0 %.

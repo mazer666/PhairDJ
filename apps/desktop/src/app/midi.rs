@@ -176,3 +176,41 @@ fn software_value(studio: &DjState, target: &MidiTarget) -> f32 {
         _ => 0.0,
     }
 }
+
+// ---------------------------------------------------------------------------
+// The state of the takeover
+// ---------------------------------------------------------------------------
+
+/// A control of the controller that waits for its takeover.
+///
+/// The control is ignored by the software until the hardware reaches
+/// the value the software shows (MIDI-007).
+#[derive(Debug, Clone, PartialEq)]
+pub struct PendingTakeover {
+    /// The name of the control in the interface.
+    pub label: String,
+    /// The value of the software in percent.
+    pub percent: f32,
+}
+
+/// The controls that wait for their takeover.
+///
+/// The list is empty when every control of the controller has reached
+/// the value of the software again.  The interface shows the list, so
+/// that the user knows which control has to be moved (MIDI-007
+/// criterion 3).
+pub fn pending_takeovers(state: &AppState) -> Vec<PendingTakeover> {
+    state
+        .midi
+        .takeover_state()
+        .pending_targets()
+        .into_iter()
+        .map(|target| {
+            let software = software_value(&state.dj, &target);
+            PendingTakeover {
+                label: target.label(),
+                percent: target.hardware_value(software) * 100.0,
+            }
+        })
+        .collect()
+}

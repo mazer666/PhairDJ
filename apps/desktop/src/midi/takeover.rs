@@ -112,18 +112,19 @@ impl SoftTakeover {
     }
 
     /// True while the hardware is ignored for the control.
-    #[allow(dead_code)]
     pub fn is_pending(&self, target: &MidiTarget) -> bool {
         !matches!(self.state(target), TakeoverState::Engaged)
     }
 
     /// The controls that wait for their takeover.
-    #[allow(dead_code)]
+    ///
+    /// The list is what the interface shows: a control of the list is
+    /// ignored until the hardware reaches the value of the software.
     pub fn pending_targets(&self) -> Vec<MidiTarget> {
         self.states
-            .iter()
-            .filter(|(_, state)| !matches!(state, TakeoverState::Engaged))
-            .map(|(target, _)| *target)
+            .keys()
+            .filter(|target| self.is_pending(target))
+            .copied()
             .collect()
     }
 

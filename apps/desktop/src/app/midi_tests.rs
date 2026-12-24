@@ -395,3 +395,81 @@ fn the_learn_of_a_performance_target_can_be_cleared_again() {
         "the key does not drive the pad any more"
     );
 }
+
+// ---------------------------------------------------------------------------
+// The visible state of the soft takeover
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_change_of_the_software_reports_the_control_that_waits_for_its_takeover() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+
+    // The user moves the fader of deck A in the software.  The control
+    // of the controller is ignored until it reaches the new value, so
+    // the interface has to show that (MIDI-007 criterion 3).
+    let _ = super::update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::SetFader {
+            deck: 0,
+            value: 0.25,
+        }),
+    );
+
+    let pending = pending_takeovers(&state);
+
+    assert_eq!(pending.len(), 1, "one control waits: {pending:?}");
+    assert_eq!(pending[0].label, "Fader A");
+    assert!(
+        (pending[0].percent - 25.0).abs() < 0.5,
+        "the badge names the value of the software: {}",
+        pending[0].percent
+    );
+}
+
+#[test]
+fn the_takeover_is_cleared_when_the_hardware_crosses_the_value_of_the_software() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+
+    let _ = super::update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::SetFader {
+            deck: 0,
+            value: 0.5,
+        }),
+    );
+    assert_eq!(
+        pending_takeovers(&state).len(),
+        1,
+        "the control waits for the hardware"
+    );
+
+    // The control 1 of the shipped map drives the fader of deck A.  It
+    // stands at zero and is moved to the value of the software: the
+    // takeover is done and the badge disappears.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(1, 1, 0)));
+    assert_eq!(
+        pending_takeovers(&state).len(),
+        1,
+        "the control still waits: the hardware did not reach the value"
+    );
+
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(1, 1, 64)));
+    assert!(
+        pending_takeovers(&state).is_empty(),
+        "the badge disappears: {:?}",
+        pending_takeovers(&state)
+    );
+}
+
+#[test]
+fn a_control_that_is_never_touched_does_not_show_up_in_the_badge() {
+    let directory = tempfile::tempdir().unwrap();
+    let state = temp_state(directory.path());
+
+    assert!(
+        pending_takeovers(&state).is_empty(),
+        "no control waits for its takeover"
+    );
+}

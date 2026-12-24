@@ -55,6 +55,18 @@
 /// | `queue`   | Async job scheduler with concurrency throttling          |
 /// | `stitch`  | Overlap-add segment stitching + FLAC writing             |
 /// | `paths`   | Cache directory layout helpers                           |
+/// | `model_integrity` | SHA-256 check of the model weights                |
+/// | `model_download`   | Download of the model weights, verified            |
+///
+/// # The model weights
+///
+/// The weights are not shipped with the application.  A separation
+/// never downloads them: the download is an explicit action of the
+/// user, it needs about 290 MB, and the file is only used when its
+/// SHA-256 digest matches the digest that upstream records
+/// ([`model_integrity::MODEL_SHA256`]).  A separation that finds no
+/// model — or a model with a wrong digest — stops with a message that
+/// names the reason.
 ///
 /// The queue is split into a public part and internal helpers:
 ///
@@ -79,6 +91,7 @@
 pub mod backend;
 pub mod mlx;
 pub mod model_download;
+pub mod model_integrity;
 pub mod onnx;
 pub mod paths;
 pub mod queue;

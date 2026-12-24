@@ -541,10 +541,12 @@ Architect and the Security Engineer
   request and result types, and the backend selection
 - `engines/phairdj-stems/src/mlx.rs` — the Apple Silicon path
 - `engines/phairdj-stems/src/onnx.rs` — the portable path
-- `engines/phairdj-stems/src/model_download.rs` — the model download.
-  **There is no integrity check yet**: the file is written as it arrives.
-  `STEM-003` demands a SHA-256 verification against a recorded hash, and
-  the downloader has to be changed before that requirement can be proven
+- `engines/phairdj-stems/src/model_download.rs` — the model download. The
+  file is written to a temporary file and is only moved into place when its
+  SHA-256 digest matches the recorded one
+- `engines/phairdj-stems/src/model_integrity.rs` — the SHA-256 digest of the
+  weights, the recorded digest of the upstream project and the check that
+  every model file has to pass before it is used for an inference
 - `engines/phairdj-stems/src/queue.rs` — the job queue
 - `engines/phairdj-stems/src/worker.rs` — the worker that runs a job
 - `engines/phairdj-stems/src/status.rs` — the state of a job and its events
@@ -563,12 +565,16 @@ Architect and the Security Engineer
 3. The analysis runs in the background and must not interrupt playback.
 4. Report the real-time factor only when it was measured on the machine in
    question.
-5. The weights are downloaded when the worker finds no model at the
-   configured path. This download is the second network access of the
-   project (the first is the optional lyrics lookup); it is named in
-   `THIRD_PARTY.md` and in `PRIVACY.md`, and it carries no audio with it.
-   Before `STEM-003` can be accepted, the download needs a SHA-256
-   verification against a recorded hash.
+5. The weights are only downloaded when the user asks for it: the button
+   "Download Stems Model" in the settings of the application starts the
+   download, a separation never fetches the weights on its own. The
+   download is the second network access of the project (the first is the
+   optional lyrics lookup); it is named in `THIRD_PARTY.md` and in
+   `PRIVACY.md`, and it carries no audio with it.
+6. A model file is only used for an inference when its SHA-256 digest
+   matches the digest recorded in
+   `engines/phairdj-stems/src/model_integrity.rs`. A new model therefore
+   needs a new recorded digest.
 
 **Gates**
 

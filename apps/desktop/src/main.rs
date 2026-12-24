@@ -99,6 +99,10 @@ fn main() -> iced::Result {
                 // thread pushes them into it and the window picks them
                 // up as a message.
                 midi::subscription(),
+                // The progress of the download of the separation model.
+                // The download only runs when the user asks for it in
+                // the settings; the channel carries its progress.
+                app::stems_model::subscription(),
                 // The files the user drags over the window and the
                 // files the user drops onto it.  A dropped audio file
                 // goes onto a deck of the studio; a dragged file shows

@@ -62,12 +62,14 @@ impl OnnxBackend {
         if guard.is_none() {
             let model_path = crate::paths::model_path()?;
 
-            if !model_path.exists() {
-                // If model doesn't exist, we fallback to returning an error which
-                // could trigger a stub or gracefully fail.
-                return Err(Error::Settings(format!(
-                    "ONNX model not found at {}",
-                    model_path.display()
+            // The digest of the weights is checked before the session
+            // is built: a file that does not match the recorded digest
+            // is never loaded (STEM-003).
+            if let Err(error) = crate::model_integrity::verify_model_file(&model_path) {
+                return Err(Error::other(format!(
+                    "the stem separation model at {} is not usable: {}",
+                    model_path.display(),
+                    error
                 )));
             }
 

@@ -71,6 +71,12 @@ pub(crate) struct ServiceInner {
     pub(crate) semaphore: Arc<Semaphore>,
     /// Absolute path to the stem cache root directory.
     pub(crate) cache_root: PathBuf,
+    /// Absolute path to the model file of the separation.
+    ///
+    /// The path is read once, when the service is built.  The worker
+    /// checks the model there before every separation and never
+    /// downloads it.
+    pub(crate) model_path: PathBuf,
     /// Sentinel receiver to keep the broadcast channel alive even when no
     /// external subscribers are listening.
     _sentinel_rx: Receiver<(TrackId, StemStatus)>,
@@ -95,6 +101,7 @@ impl StemService {
         let (job_tx, job_rx) = tokio::sync::mpsc::unbounded_channel::<StemJob>();
 
         let cache_root = stem_cache_root()?;
+        let model_path = crate::paths::model_path()?;
 
         let inner = Arc::new(ServiceInner {
             status_tx: status_tx.clone(),
@@ -103,9 +110,45 @@ impl StemService {
             job_tx,
             semaphore: Arc::new(Semaphore::new(concurrency)),
             cache_root,
+            model_path,
         });
 
         // Spawn the long-lived background task that drains the job channel.
+        let inner_clone = Arc::clone(&inner);
+        tokio::spawn(async move {
+            run_worker(inner_clone, job_rx).await;
+        });
+
+        Ok(Self { inner })
+    }
+
+    /// Create a new `StemService` with an explicit model path.
+    ///
+    /// The function exists for the tests: a test needs a model path
+    /// that is not the path of the user, so that it can prove that a
+    /// separation without a model stops instead of downloading one.
+    pub async fn with_model_path(
+        max_parallel_jobs: Option<usize>,
+        model_path: PathBuf,
+    ) -> Result<Self> {
+        let concurrency = compute_concurrency(max_parallel_jobs);
+        info!(concurrency, "StemService starting");
+
+        let (status_tx, _status_rx) = broadcast::<(TrackId, StemStatus)>(64);
+        let (job_tx, job_rx) = tokio::sync::mpsc::unbounded_channel::<StemJob>();
+
+        let cache_root = stem_cache_root()?;
+
+        let inner = Arc::new(ServiceInner {
+            status_tx: status_tx.clone(),
+            _sentinel_rx: _status_rx,
+            active_tracks: Mutex::new(HashSet::new()),
+            job_tx,
+            semaphore: Arc::new(Semaphore::new(concurrency)),
+            cache_root,
+            model_path,
+        });
+
         let inner_clone = Arc::clone(&inner);
         tokio::spawn(async move {
             run_worker(inner_clone, job_rx).await;
@@ -266,6 +309,7 @@ impl StemService {
             job_tx,
             semaphore: Arc::new(Semaphore::new(concurrency)),
             cache_root,
+            model_path: crate::paths::model_path().unwrap_or_else(|_| PathBuf::from("model")),
         });
 
         let inner_clone = Arc::clone(&inner);
@@ -351,43 +395,48 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn enqueue_and_wait_processes_real_audio() {
+    async fn a_separation_without_the_model_stops_instead_of_downloading_it() {
         let tmp = tempfile::tempdir().expect("tmpdir");
         let wav_path = tmp.path().join("test.wav");
         create_test_wav(&wav_path);
 
-        let service = StemService::new(Some(1)).await.expect("StemService::new");
+        // The model of this service is a file that is not there: the
+        // service has to stop with an error and must not fetch
+        // anything (STEM-002 criterion 4, SEC-002).
+        let model_path = tmp.path().join("models").join("htdemucs.onnx");
+        let service = StemService::with_model_path(Some(1), model_path.clone())
+            .await
+            .expect("StemService::with_model_path");
+
         let track = TrackId::new();
         service.enqueue(track, wav_path).await.expect("enqueue");
 
-        // The ONNX model won't be available in tests, so we expect a failure.
-        // This validates the full pipeline up to inference.
         let result = tokio::time::timeout(std::time::Duration::from_secs(30), service.wait(track))
             .await
             .unwrap_or_else(|_| Err(Error::other("Timed out waiting for stem analysis in test")));
-        // Either succeeds (model present) or fails with a model-not-found error.
-        match result {
-            Ok(paths) => {
-                assert!(paths.vocals.exists(), "vocals stem should be on disk");
-                assert!(paths.drums.exists(), "drums stem should be on disk");
-                assert!(paths.bass.exists(), "bass stem should be on disk");
-                assert!(paths.other.exists(), "other stem should be on disk");
-            }
-            Err(e) => {
-                // Expected in CI where the model is not pre-installed.
-                // The pipeline may attempt a download (which may also fail if
-                // the network is unavailable), so accept all model-related errors.
-                let msg = e.to_string();
-                assert!(
-                    msg.contains("Model missing")
-                        || msg.contains("model not found")
-                        || msg.contains("ONNX")
-                        || msg.contains("Model download")
-                        || msg.contains("Timed out waiting for stem analysis"),
-                    "unexpected error: {msg}"
-                );
-            }
-        }
+
+        let message = match result {
+            Ok(_) => panic!("the separation must not run without the model"),
+            Err(error) => error.to_string(),
+        };
+
+        assert!(
+            message.contains("model"),
+            "the error names the model: {message}"
+        );
+        assert!(
+            message.contains("Download"),
+            "the error tells the user where the model comes from: {message}"
+        );
+        assert!(
+            !model_path.exists(),
+            "the separation did not download the model: {:?}",
+            model_path
+        );
+        assert!(
+            !model_path.with_file_name("htdemucs.onnx.part").exists(),
+            "the separation did not leave a temporary file behind"
+        );
     }
 
     #[tokio::test]

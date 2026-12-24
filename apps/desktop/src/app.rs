@@ -44,6 +44,7 @@ mod panel;
 mod paths;
 mod report;
 mod settings_apply;
+pub mod stems_model;
 
 pub use analysis::PendingAnalysis;
 pub use auto_gain::AutoGainChange;
@@ -55,9 +56,11 @@ pub use hotkeys::hotkey_for;
 pub use hotkeys::{hotkey_from_key, hotkey_message, Hotkey};
 pub use io::{load_tracks, save_settings, scan_music_folder};
 pub use midi::MidiMappingAction;
+pub use midi::{pending_takeovers, PendingTakeover};
 pub use panel::Panel;
 pub use paths::locate_config_file;
 pub use report::{diagnostic_report, status_summary, write_diagnostic_dump};
+pub use stems_model::StemsModelUpdate;
 
 /// How many tracks the shell loads into the list.
 ///
@@ -183,6 +186,20 @@ pub enum Message {
     MidiChannelReady(UnboundedSender<MidiUpdate>),
     /// The MIDI worker reports something.
     MidiUpdate(MidiUpdate),
+    /// The download of the separation model was asked for.
+    ///
+    /// The download is an explicit action of the user: it is about
+    /// 290 MB and it never happens on its own (SEC-002).
+    DownloadStemsModel,
+    /// The subscription channel of the model download is ready.
+    StemsModelChannelReady(UnboundedSender<StemsModelUpdate>),
+    /// The download of the separation model reports something.
+    StemsModelUpdate(StemsModelUpdate),
+    /// The download of the separation model finished.
+    ///
+    /// The result carries the path of the model or the reason why the
+    /// download failed.
+    StemsModelDownloadFinished(Result<String, String>),
     /// A file was dropped onto the window.
     ///
     /// The path is the file the user dropped onto the window; the studio
@@ -300,6 +317,17 @@ pub struct AppState {
     /// over the window and cleared as soon as the file leaves the window
     /// or is dropped.
     pub drop_hover_deck: Option<usize>,
+    /// The sender of the progress of the model download.
+    ///
+    /// The sender comes from the subscription of the window; it is
+    /// `None` until the subscription is attached.
+    pub stems_model_sender: Option<UnboundedSender<StemsModelUpdate>>,
+    /// True while the separation model is being downloaded.
+    pub stems_model_downloading: bool,
+    /// The share of the model that has arrived.
+    pub stems_model_progress: f32,
+    /// The message of the last action about the separation model.
+    pub stems_model_notice: Option<String>,
 }
 
 impl AppState {
@@ -575,6 +603,44 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             Task::none()
         }
         Message::MidiUpdate(update) => midi::handle_update(state, update),
+        Message::DownloadStemsModel => {
+            // The download starts only here, on an explicit action of
+            // the user.  A separation never fetches the weights.
+            state.stems_model_downloading = true;
+            state.stems_model_progress = 0.0;
+            state.stems_model_notice =
+                Some("The separation model is being downloaded (about 290 MB).".to_string());
+            stems_model::start_download(state)
+        }
+        Message::StemsModelChannelReady(sender) => {
+            stems_model::attach_sender(state, sender);
+            Task::none()
+        }
+        Message::StemsModelUpdate(update) => {
+            match update {
+                StemsModelUpdate::Progress(progress) => {
+                    state.stems_model_progress = progress;
+                }
+            }
+            Task::none()
+        }
+        Message::StemsModelDownloadFinished(outcome) => {
+            state.stems_model_downloading = false;
+            match outcome {
+                Ok(path) => {
+                    state.stems_model_progress = 1.0;
+                    state.stems_model_notice = Some(format!(
+                        "The separation model is ready and was checked ({path})."
+                    ));
+                }
+                Err(reason) => {
+                    state.stems_model_notice = Some(format!(
+                        "The separation model could not be downloaded ({reason})."
+                    ));
+                }
+            }
+            Task::none()
+        }
         Message::FileDropped(path) => drop::handle_drop(state, path),
         Message::FileHovered(path) => drop::handle_file_hovered(state, path),
         Message::FilesHoveredLeft => drop::handle_files_hovered_left(state),

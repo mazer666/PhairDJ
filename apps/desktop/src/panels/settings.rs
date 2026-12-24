@@ -23,6 +23,7 @@ use crate::theme::{self, StatusBadge, TOKENS};
 mod auto_gain;
 mod mcp;
 mod midi;
+mod stems;
 
 /// The sample rates the user can choose for the audio stream.
 const SAMPLE_RATE_CHOICES: [u32; 3] = [44_100, 48_000, 96_000];
@@ -111,6 +112,11 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         auto_gain::view(state),
         text("MIDI").size(15).color(TOKENS.text_bright).into(),
         midi::view(state),
+        text("Stem separation")
+            .size(15)
+            .color(TOKENS.text_bright)
+            .into(),
+        stems::view(state),
         text("MCP Agent Bridge")
             .size(15)
             .color(TOKENS.text_bright)

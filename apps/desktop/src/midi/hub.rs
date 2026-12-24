@@ -151,6 +151,14 @@ impl MidiHub {
         &mut self.takeover
     }
 
+    /// The takeover of the continuous controls, for reading.
+    ///
+    /// The interface shows which controls wait for their takeover
+    /// (MIDI-007 criterion 3); it only reads the state.
+    pub fn takeover_state(&self) -> &SoftTakeover {
+        &self.takeover
+    }
+
     /// Arm the takeover of a control.
     ///
     /// The software moved the parameter: the hardware is ignored until

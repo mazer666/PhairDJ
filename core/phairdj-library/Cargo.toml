@@ -13,7 +13,6 @@ description = "Local music library: SQLite store, import and search"
 [dependencies]
 phairdj-core = { path = "../../core/phairdj-core" }
 serde = { workspace = true }
-serde_json = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true }

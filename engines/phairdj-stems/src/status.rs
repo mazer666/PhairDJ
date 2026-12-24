@@ -18,12 +18,14 @@ use crate::paths::StemPaths;
 ///
 /// The UI subscribes to a stream of `(TrackId, StemStatus)` events and
 /// updates the progress chip in the library list accordingly.
+///
+/// The vocabulary has no state for a download of the model: a
+/// separation never downloads the weights.  The download is an action
+/// of the user and lives in the application, not in the queue.
 #[derive(Debug, Clone)]
 pub enum StemStatus {
     /// Job is waiting in the queue.
     Pending,
-    /// The AI model is missing and being downloaded; `progress` in [0.0, 1.0].
-    ModelDownloading { progress: f32 },
     /// Analysis is running; `progress` is a value in [0.0, 1.0].
     Running { progress: f32 },
     /// All four stem files are cached on disk.

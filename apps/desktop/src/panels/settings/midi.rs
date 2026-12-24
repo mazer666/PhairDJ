@@ -44,6 +44,9 @@ pub fn view(state: &AppState) -> iced::Element<'_, Message> {
             .color(TOKENS.text_bright)
             .into(),
         mapping_toolbar(state),
+        // The badge of the soft takeover: it names the controls that
+        // wait for the value of the software (MIDI-007).
+        crate::panels::takeover::badge(state),
         mapping_status(state),
         mapping_table(state),
     ];

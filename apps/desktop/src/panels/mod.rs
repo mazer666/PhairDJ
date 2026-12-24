@@ -12,3 +12,4 @@ pub mod library;
 pub mod lyrics;
 pub mod settings;
 pub mod studio;
+pub mod takeover;

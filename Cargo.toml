@@ -44,6 +44,9 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 toml             = "0.8"
 uuid             = { version = "1", features = ["v4", "serde"] }
 rusqlite         = { version = "0.44", features = ["bundled"] }
+# SHA-256 of the separation model: the digest of the weights is
+# checked before a model is used for inference (STEM-003).
+sha2             = "0.10"
 directories      = "5"
 async-broadcast  = "0.7"
 num_cpus         = "1"
