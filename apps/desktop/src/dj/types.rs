@@ -38,7 +38,7 @@ pub const HOT_CUE_SLOTS: usize = 4;
 pub const STEM_COUNT: usize = 4;
 
 /// The names of the separated stems, in the order of the engine.
-pub const STEM_NAMES: [&str; STEM_COUNT] = ["VOC", "DRM", "BAS", "OTH"];
+pub const STEM_NAMES: [&str; STEM_COUNT] = ["VOCALS", "DRUMS", "BASS", "OTHER"];
 
 /// The sizes of the auto loop, in beats.
 ///
@@ -70,10 +70,10 @@ pub const MAX_PITCH_RANGE_PCT: f32 = 100.0;
 
 /// The notice that tells the user that a deck has no separated stems.
 ///
-/// The stems are a feature of a later milestone; until the separation
-/// runs, the interface says so instead of showing a fader that does
+/// The stems are separated in the background; until the separation is
+/// done the interface says so instead of showing a fader that does
 /// nothing.
-pub const NO_STEMS_NOTICE: &str = "No stems loaded (M5 separation required)";
+pub const NO_STEMS_NOTICE: &str = "No separated stems yet";
 
 /// The blend of the cue bus the mixer starts with.
 ///
@@ -285,11 +285,23 @@ pub struct DeckState {
     pub stem_mutes: [bool; STEM_COUNT],
     /// True when the deck really plays separated stems.
     ///
-    /// The flag is only true when the engine holds the stems of the
-    /// track.  A deck without stems must not show a live stem fader:
-    /// the interface would promise a control that cannot change the
-    /// sound (QA-003).
+    /// The flag is only true when the stems of the track were loaded
+    /// into the engine, or when the studio runs without an engine at
+    /// all — a machine without an audio device, which the window
+    /// reports anyway.  A deck without stems must not show a live stem
+    /// fader: the interface would promise a control that cannot change
+    /// the sound (QA-003).
     pub has_stems: bool,
+    /// True while the separation of the track of the deck is running.
+    ///
+    /// The separation runs in the background; the deck stays playable
+    /// while it runs.
+    pub stems_separating: bool,
+    /// The notice about the stems of the deck, when there is one.
+    ///
+    /// The notice names the reason why the separation failed, so the
+    /// user knows what to do about it.
+    pub stems_notice: Option<String>,
     /// The range of the tempo fader in percent, 8.0 = ±8 %.
     ///
     /// The range decides how much the tempo fader moves around the
@@ -388,6 +400,8 @@ impl DeckState {
             stem_gains: [1.0; STEM_COUNT],
             stem_mutes: [false; STEM_COUNT],
             has_stems: false,
+            stems_separating: false,
+            stems_notice: None,
             pitch_range_pct: sanitize_pitch_range(pitch_range_pct),
             mixer_mode: MixerMode::Eq,
             levels: StereoLevels::SILENT,

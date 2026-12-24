@@ -135,20 +135,62 @@ fn mode_row(state: &AppState, index: u32) -> Element<'_, Message> {
     ];
 
     if !stems_are_live(deck) {
-        // The badge names the reason, so the user knows that the stems
-        // are missing and not broken.
-        parts.push(
-            container(text(NO_STEMS_NOTICE).size(9).color(TOKENS.warning))
-                .padding(3)
-                .style(theme::badge_style(theme::StatusBadge::Warning))
-                .into(),
-        );
+        // The deck has no separated stems: the button starts the
+        // separation and the badge names the state.
+        parts.push(separation_button(state, index));
+        parts.push(stems_notice_badge(deck));
     }
 
     row(parts)
         .spacing(8)
         .align_y(iced::Alignment::Center)
         .width(Length::Fill)
+        .into()
+}
+
+/// The button that separates the track of a deck into its stems.
+///
+/// While the separation runs the button says so and stays quiet: a
+/// second separation of the same track would only cost time.  A deck
+/// without a track has nothing to separate, so its button stays quiet
+/// as well.
+fn separation_button(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+
+    if deck.stems_separating {
+        return button(text("SEPARATING…").size(9).color(TOKENS.text_subtle))
+            .style(theme::secondary_button_style())
+            .width(Length::Fixed(112.0))
+            .into();
+    }
+
+    if !deck.is_loaded() {
+        return button(text("SEPARATE STEMS").size(9).color(TOKENS.text_subtle))
+            .style(theme::secondary_button_style())
+            .width(Length::Fixed(112.0))
+            .into();
+    }
+
+    button(text("SEPARATE STEMS").size(9).color(TOKENS.background))
+        .on_press(Message::Dj(DjMessage::SeparateStems(index as usize)))
+        .style(theme::primary_button_style())
+        .width(Length::Fixed(112.0))
+        .into()
+}
+
+/// The badge that names the state of the stems of a deck.
+///
+/// The badge shows the reason of a failed separation when there is one;
+/// otherwise it says that the deck has no stems yet.
+fn stems_notice_badge(deck: &DeckState) -> Element<'_, Message> {
+    let (label, color) = match deck.stems_notice.as_deref() {
+        Some(notice) => (notice, TOKENS.warning),
+        None => (NO_STEMS_NOTICE, TOKENS.text_muted),
+    };
+
+    container(text(label).size(9).color(color))
+        .padding(3)
+        .style(theme::badge_style(theme::StatusBadge::Warning))
         .into()
 }
 

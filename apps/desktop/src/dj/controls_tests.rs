@@ -247,6 +247,5 @@ fn loading_a_track_removes_the_stems_of_the_deck() {
 
 #[test]
 fn the_notice_names_the_missing_separation() {
-    assert!(NO_STEMS_NOTICE.contains("No stems loaded"));
-    assert!(NO_STEMS_NOTICE.contains("M5"));
+    assert!(NO_STEMS_NOTICE.contains("No separated stems"));
 }

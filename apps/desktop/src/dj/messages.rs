@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use phairdj_audio::WaveformPeaks;
 use phairdj_core::TrackId;
+use phairdj_stems::StemPaths;
 
 use crate::analysis::TempoOutcome;
 
@@ -117,6 +118,13 @@ pub enum EngineCommand {
         stem: u32,
         /// The new linear gain.
         gain: f32,
+    },
+    /// The separated stems of a track were loaded onto a deck.
+    LoadStems {
+        /// The deck the stems were loaded onto.
+        deck: u32,
+        /// The file the stems were separated from.
+        path: PathBuf,
     },
     /// The loop region of a deck was changed.
     SetLoop {
@@ -424,6 +432,32 @@ pub enum DjMessage {
         deck: u32,
         /// What the strip shows from now on.
         mode: MixerMode,
+    },
+    /// The user asked for the stems of the track on a deck.
+    ///
+    /// The separation runs in the background; the deck stays playable
+    /// while it runs.  The deck is named by its place in the studio:
+    /// 0 = deck A, 1 = deck B.
+    SeparateStems(usize),
+    /// The separation of a track finished.
+    ///
+    /// The message carries the deck the separation was started for, the
+    /// track the stems belong to and the file they were separated from.
+    /// The deck is only filled when it still holds that track: a
+    /// separation that finishes after another track was loaded changes
+    /// nothing.
+    StemsReady {
+        /// The deck the separation was started for.
+        deck: u32,
+        /// The track the stems belong to.
+        track_id: TrackId,
+        /// The file the stems were separated from.
+        path: PathBuf,
+        /// The stems, when the separation succeeded.
+        ///
+        /// The reason is in the error branch when it failed: the studio
+        /// shows it on the deck instead of pretending the stems exist.
+        result: Result<StemPaths, String>,
     },
     /// The crossfader was moved.
     SetCrossfader {

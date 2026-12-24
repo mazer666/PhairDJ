@@ -37,7 +37,7 @@ pub(super) fn content_track_id(path: &Path) -> Option<TrackId> {
 /// version and the variant bits set as the standard of the identifier
 /// asks.  The value only depends on the digest, never on the place the
 /// file lies in.
-fn track_id_from_digest(digest: &str) -> Option<TrackId> {
+pub(super) fn track_id_from_digest(digest: &str) -> Option<TrackId> {
     let bytes = digest.as_bytes();
     if bytes.len() < DIGEST_BYTES * 2 {
         return None;

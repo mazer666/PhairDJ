@@ -172,6 +172,15 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // and nothing in it is sent anywhere (LYR-001).
     dj.set_lyrics_cache_dir(cache_root.join("lyrics"));
 
+    // The separated stems live in the cache folder of the user, next to
+    // the other data of the application.  The folder belongs to the user
+    // and nothing in it is sent anywhere (M5).
+    dj.set_stems_cache_dir(cache_root.join("stems"));
+
+    // The separation takes the settings of the user: the number of
+    // parallel jobs decides how much CPU the separation may take.
+    dj.set_stems_settings(settings.stems.clone());
+
     // The output devices of the system are read once at the start; the
     // settings panel reads them again when the user asks for it.
     let output_devices = phairdj_audio::list_output_devices();

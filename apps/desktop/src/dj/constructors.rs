@@ -16,6 +16,7 @@
 //!   - an engine that cannot be created at all leaves the studio without
 //!     sound, never a crash.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use phairdj_audio::EngineConfig;
@@ -116,6 +117,12 @@ impl DjState {
             // the studio alone does not know where the folders of the
             // user are.
             lyrics_cache_dir: None,
+            // The folder of the separated stems is set by the
+            // application, for the same reason.
+            stems_cache_dir: PathBuf::new(),
+            // The settings of the separation come from the settings of
+            // the user; the studio alone uses the default.
+            stems_settings: phairdj_core::StemsSettings::default(),
         }
     }
 
@@ -152,6 +159,8 @@ impl DjState {
             underruns: 0,
             macros: super::macros::MacroState::new(),
             lyrics_cache_dir: None,
+            stems_cache_dir: PathBuf::new(),
+            stems_settings: phairdj_core::StemsSettings::default(),
         }
     }
 }

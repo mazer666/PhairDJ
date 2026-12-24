@@ -67,7 +67,7 @@ The machine-enforced part of these rules is `deny.toml` plus the CI jobs
 | `uuid` | `core/phairdj-core`, `core/phairdj-library`, `core/phairdj-macros`, `engines/phairdj-stems` | Stable identifiers for tracks, analysis jobs and recorded macros | Apache-2.0 OR MIT | 1.29.3 |
 | `directories` | `core/phairdj-core`, `engines/phairdj-stems` | Locating the application data directory per platform | MIT OR Apache-2.0 | 5.0.1 |
 | `dirs-sys` | `directories` *(transitive)* | The platform directory lookup used by `directories` | MIT OR Apache-2.0 | 0.4.1 |
-| `tokio` | `engines/phairdj-stems` | The asynchronous runtime for the non-realtime tasks | MIT | 1.55.0 |
+| `tokio` | `engines/phairdj-stems`, `apps/desktop` | The asynchronous runtime for the non-realtime tasks | MIT | 1.55.0 |
 | `async-broadcast` | `engines/phairdj-stems` | Fan-out of the progress events of the analysis jobs | MIT OR Apache-2.0 | 0.7.2 |
 | `num_cpus` | `engines/phairdj-stems` | Sizing the analysis job pool | MIT OR Apache-2.0 | 1.17.0 |
 | `futures-util` | `engines/phairdj-stems` | Stream handling for the model download | MIT OR Apache-2.0 | 0.3.34 |

@@ -21,6 +21,8 @@ phairdj-library = { path = "../../core/phairdj-library" }
 phairdj-macros = { path = "../../core/phairdj-macros" }
 phairdj-lyrics = { path = "../../formats/phairdj-lyrics" }
 phairdj-midi = { path = "../../engines/phairdj-midi" }
+phairdj-stems = { path = "../../engines/phairdj-stems" }
+tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 

@@ -28,6 +28,7 @@ use std::sync::Arc;
 
 use iced::Task;
 use phairdj_audio::{Engine, EqBand, StereoLevels};
+use phairdj_core::StemsSettings;
 
 pub use audio_config::{
     audio_configuration, configured_cue_device, configured_output_device, stream_settings,
@@ -140,6 +141,17 @@ pub struct DjState {
     /// The folder holds the lyrics that were resolved on this machine.
     /// It belongs to the user and nothing in it is sent anywhere.
     lyrics_cache_dir: Option<PathBuf>,
+    /// The folder the separated stems of the studio live in.
+    ///
+    /// The folder holds the stems that were separated on this machine:
+    /// one folder per track with the four stem files in it.  The folder
+    /// belongs to the user and nothing in it is sent anywhere.
+    stems_cache_dir: PathBuf,
+    /// The settings of the stem separation.
+    ///
+    /// They come from the settings of the user: the number of parallel
+    /// jobs decides how much CPU the separation may take.
+    stems_settings: StemsSettings,
 }
 
 impl std::fmt::Debug for DjState {
@@ -415,6 +427,8 @@ mod performance_tests;
 mod phase_tests;
 #[cfg(test)]
 mod reopen_tests;
+#[cfg(test)]
+mod stems_tests;
 #[cfg(test)]
 mod sync_tests;
 #[cfg(test)]

@@ -10,6 +10,7 @@
 
 use super::beatgrid;
 use super::macro_controls;
+use super::stems;
 use super::*;
 
 impl DjState {
@@ -72,6 +73,8 @@ impl DjState {
             // back to the equaliser, so the interface never shows a
             // stem fader that cannot change the sound.
             slot.has_stems = false;
+            slot.stems_separating = false;
+            slot.stems_notice = None;
             slot.mixer_mode = MixerMode::Eq;
             slot.levels = StereoLevels::SILENT;
             slot.key_lock = !key_lock_released;
@@ -89,6 +92,10 @@ impl DjState {
         // The tempo of the new track changes the delay of the echo of
         // the deck.
         self.resync_echo_delay(deck);
+
+        // The stems of the track may already be in the cache: the deck
+        // plays them right away and the stem faders are live.
+        stems::apply_cached_stems(self, deck, &track);
 
         // The beatgrid of the track: the stored one when it still
         // belongs to the file, otherwise an analysis in the background.

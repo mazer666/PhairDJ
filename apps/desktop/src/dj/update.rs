@@ -7,6 +7,7 @@
 //! its own file, so that the state module of the studio stays readable
 //! in one go.
 
+use super::stems;
 use super::*;
 
 /// Answer a message of the studio.
@@ -116,6 +117,16 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         }
         DjMessage::SetMixerMode { deck, mode } => {
             state.set_mixer_mode(deck, mode);
+            Task::none()
+        }
+        DjMessage::SeparateStems(index) => state.separate_stems(index),
+        DjMessage::StemsReady {
+            deck,
+            track_id,
+            path,
+            result,
+        } => {
+            stems::apply_stems_ready(state, deck, track_id, path, result);
             Task::none()
         }
         DjMessage::SetCrossfader { value } => {

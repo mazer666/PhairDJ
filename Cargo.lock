@@ -3372,7 +3372,9 @@ dependencies = [
  "phairdj-lyrics",
  "phairdj-macros",
  "phairdj-midi",
+ "phairdj-stems",
  "tempfile",
+ "tokio",
  "tracing",
  "tracing-subscriber",
 ]
