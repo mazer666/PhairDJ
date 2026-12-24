@@ -72,6 +72,9 @@ bool Deck::load(const std::string& path, uint32_t sample_rate) {
     loop_start_.store(0, std::memory_order_relaxed);
     loop_end_.store(0, std::memory_order_relaxed);
     loop_enabled_.store(false, std::memory_order_relaxed);
+    // A new track starts at the beginning; the hidden playhead of the slip
+    // mode starts with it.
+    slip_frame_.store(0, std::memory_order_relaxed);
     seek_pending_.store(false, std::memory_order_release);
     seek_target_.store(0, std::memory_order_relaxed);
     chain_.configure(sample_rate_, smoothing_ms_);
@@ -133,6 +136,9 @@ bool Deck::load_stems(const std::string& path_main,
     loop_start_.store(0, std::memory_order_relaxed);
     loop_end_.store(0, std::memory_order_relaxed);
     loop_enabled_.store(false, std::memory_order_relaxed);
+    // A new track starts at the beginning; the hidden playhead of the slip
+    // mode starts with it.
+    slip_frame_.store(0, std::memory_order_relaxed);
     seek_pending_.store(false, std::memory_order_release);
     seek_target_.store(0, std::memory_order_relaxed);
     chain_.configure(sample_rate_, smoothing_ms_);
@@ -225,6 +231,15 @@ bool Deck::set_loop(uint64_t start_frame, uint64_t end_frame, bool enabled) {
 
 void Deck::clear_loop() {
     loop_enabled_.store(false, std::memory_order_relaxed);
+
+    // While the slip mode is engaged the playhead snaps back to the hidden
+    // playhead, so the deck continues where the track would have been.  The
+    // snap itself happens in the audio callback.
+    if (slip_enabled()) {
+        request_slip_snap();
+        return;
+    }
+
     // Re-align the producer with the position the consumer has reached.
     if (loaded_.load()) seek(position_.load());
 }
@@ -273,6 +288,11 @@ uint32_t Deck::mix_into(float* out, uint32_t frames, float* pre_fader_out) noexc
     if (key_lock_reset_pending_.exchange(false, std::memory_order_relaxed)) {
         stretcher_.reset();
     }
+
+    // The slip mode is applied here, in the audio callback, so the control
+    // thread never touches the playhead.
+    update_slip();
+    drop_stale_material();
 
     if (!state_.playing.load()) return 0;
 
@@ -473,11 +493,18 @@ void Deck::advance_position(uint64_t frames) noexcept {
         const uint64_t start = loop_start_.load(std::memory_order_relaxed);
         const uint64_t end   = loop_end_.load(std::memory_order_relaxed);
         if (end > start && next >= end) {
-            // The region repeats: wrap back to the in-point.
-            next = start + (next - end);
+            // The region repeats: wrap back to the in-point.  The modulo
+            // keeps the position exact when a block is longer than the
+            // region.
+            const uint64_t region = end - start;
+            next = start + ((next - end) % region);
         }
     }
     position_.store(next, std::memory_order_relaxed);
+
+    // The hidden playhead of the slip mode follows the material; it ignores
+    // the wrap above.
+    advance_slip(frames, next);
 }
 
 // ---------------------------------------------------------------------------
@@ -506,6 +533,9 @@ void Deck::prefetch_loop() {
             eof_.store(false, std::memory_order_relaxed);
             // The time-stretcher holds frames of the old position.
             stretcher_.reset();
+            // The decoder is at the new position, so the material the
+            // consumer drops as stale is no longer stale.
+            drop_stale_frames_.store(false, std::memory_order_release);
             consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
             release_exclusive();
         }

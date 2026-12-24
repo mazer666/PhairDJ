@@ -16,7 +16,7 @@
 //! The module layout mirrors the C ABI:
 //!
 //!  - `ffi` — raw `extern "C"` declarations; one of the places with
-//!    `unsafe` (the others are `cue`, `fx`, `tempo` and `devices`).
+//!    `unsafe` (the others are `cue`, `fx`, `tempo`, `devices` and `slip`).
 //!  - `types` — public value types (`EngineConfig`, `EqBand`, `StereoLevels`,
 //!    `BridgeError`, `TrackAnalysis`, waveform peak containers).
 //!  - `mixer` — the M2 mixer chain: equaliser, filter, channel trim,
@@ -32,6 +32,8 @@
 //!    outputs, the selection of the device an engine plays through and the
 //!    second output stream of the headphone cue bus; the fifth place with
 //!    `unsafe`.
+//!  - `slip` — the slip mode of a deck: the hidden playhead that survives a
+//!    loop, a hot cue and a seek; the sixth place with `unsafe`.
 //!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
 //!    of an audio file, without an engine instance.
 //!  - `loudness` — the loudness values of the analysis and the auto-gain
@@ -44,6 +46,7 @@ mod ffi;
 mod fx;
 mod loudness;
 mod mixer;
+mod slip;
 mod tempo;
 mod types;
 

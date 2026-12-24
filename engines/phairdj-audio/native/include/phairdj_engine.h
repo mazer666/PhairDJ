@@ -17,6 +17,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -82,8 +83,7 @@ void phairdj_engine_destroy(PhairdjEngine* engine);
  * Create an engine that plays through a specific output device.
  *
  * `output_device_name` selects the device; a null or empty name uses the
- * system default device.  The name selects a device whose name contains it —
- * the names to choose from are reported by phairdj_engine_output_device_name().
+ * system default device.  The name selects a device whose name contains it.
  *
  * Returns NULL when the engine cannot be created.  A device that was asked
  * for explicitly and cannot be opened makes the call fail: an engine that
@@ -102,8 +102,6 @@ PhairdjEngine* phairdj_engine_create_with_device(const PhairdjEngineConfig* conf
  * null or empty name opens no second stream, so the cue bus stays part of
  * the main output.  When both names select the same device, no second
  * stream is opened either: it would play the cue bus twice.
- *
- * The rules of phairdj_engine_create_with_device apply to both names.
  */
 PhairdjEngine* phairdj_engine_create_with_devices(const PhairdjEngineConfig* config,
                                                   const char* output_device_name,
@@ -385,6 +383,26 @@ PhairdjResult phairdj_engine_set_loop(PhairdjEngine* engine,
 /** Remove the loop region of a deck. */
 PhairdjResult phairdj_engine_clear_loop(PhairdjEngine* engine,
                                          uint32_t   deck_index);
+
+/* -------------------------------------------------------------------------
+   Slip mode  (slip loop and beat-roll)
+------------------------------------------------------------------------- */
+
+/**
+ * Engage or release the slip mode of a deck.
+ *
+ * The slip mode keeps a hidden playhead that advances with the material and
+ * ignores the jumps of the real playhead (a loop wrap, a hot cue, a seek).
+ * Releasing it — or leaving a loop while it is engaged — snaps the real
+ * playhead to the hidden one.  An invalid deck index is ignored.
+ */
+void phairdj_engine_set_slip(PhairdjEngine* engine, uint32_t deck_index, bool enabled);
+
+/** Returns 1 while the slip mode of the deck is engaged, 0 otherwise. */
+bool phairdj_engine_get_slip(PhairdjEngine* engine, uint32_t deck_index);
+
+/** The hidden playhead of the slip mode in frames (0 for an invalid deck). */
+uint64_t phairdj_engine_get_slip_frame(PhairdjEngine* engine, uint32_t deck_index);
 
 /* -------------------------------------------------------------------------
    Cue bus  (AUDIO-009)

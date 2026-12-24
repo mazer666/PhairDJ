@@ -153,6 +153,31 @@ public:
     uint64_t loop_end()     const noexcept;
 
     // ------------------------------------------------------------------
+    // Slip mode  (slip loop and beat-roll)
+    // ------------------------------------------------------------------
+
+    /**
+     * Engage or release the slip mode of the deck.
+     *
+     * While the slip mode is engaged the deck keeps a hidden playhead: it
+     * advances with the audible material and ignores every jump of the real
+     * playhead (a loop wrap, a hot cue, a seek).  Releasing the slip mode
+     * snaps the real playhead to the hidden one, so the deck continues where
+     * the track would have been.
+     *
+     * The audio callback applies the change, so it takes effect within one
+     * block.  The setter itself is a plain atomic store and therefore
+     * realtime-safe.
+     */
+    void set_slip(bool enabled) noexcept;
+
+    /** True while the slip mode is engaged. */
+    bool slip_enabled() const noexcept;
+
+    /** The hidden playhead of the slip mode (output frames). */
+    uint64_t slip_frame() const noexcept;
+
+    // ------------------------------------------------------------------
     // Realtime-safe setters  (called from the audio callback)
     // ------------------------------------------------------------------
 
@@ -318,6 +343,48 @@ private:
     void advance_position(uint64_t frames) noexcept;
 
     // ------------------------------------------------------------------
+    // Slip mode  (audio callback only)
+    // ------------------------------------------------------------------
+
+    /**
+     * Apply the requested slip state.
+     *
+     * Engaging the slip mode synchronises the hidden playhead with the real
+     * one; releasing it (or leaving a loop) snaps the real playhead back to
+     * the hidden one.  Realtime-safe: no allocation, no lock, no I/O.
+     */
+    void update_slip() noexcept;
+
+    /** Snap the real playhead to the hidden playhead of the slip mode. */
+    void snap_to_slip_frame() noexcept;
+
+    /**
+     * Ask the audio callback to snap the playhead to the hidden playhead.
+     *
+     * Used when a loop is left while the slip mode is engaged.  The snap
+     * itself happens in the audio callback, so the control thread never
+     * touches the playhead.
+     */
+    void request_slip_snap() noexcept;
+
+    /**
+     * Drop the buffered material that belongs to an old position.
+     *
+     * While the producer has not seeked to the new position yet, every
+     * frame it decoded belongs to the old position and must not be played.
+     */
+    void drop_stale_material() noexcept;
+
+    /**
+     * Advance the hidden playhead of the slip mode.
+     *
+     * While the slip mode is engaged the hidden playhead follows the
+     * material and ignores the loop wrap.  While it is off the hidden
+     * playhead simply mirrors the real one.
+     */
+    void advance_slip(uint64_t frames, uint64_t playhead) noexcept;
+
+    // ------------------------------------------------------------------
     // Cross-thread access control  (no locks, no allocation)
     // ------------------------------------------------------------------
     //
@@ -381,6 +448,13 @@ private:
     std::atomic<uint64_t>     loop_start_{0};
     std::atomic<uint64_t>     loop_end_{0};
     std::atomic<bool>         loop_enabled_{false};
+
+    // Slip mode: a hidden playhead that survives the jumps of the deck.
+    std::atomic<bool>         slip_requested_{false};  ///< asked for by the UI
+    std::atomic<bool>         slip_active_{false};     ///< applied by the callback
+    std::atomic<uint64_t>     slip_frame_{0};          ///< the hidden playhead
+    std::atomic<bool>         slip_snap_pending_{false};  ///< snap on the next block
+    std::atomic<bool>         drop_stale_frames_{false};  ///< the producer seeks
 
     // Prefetch thread synchronisation.
     std::thread               prefetch_thread_;

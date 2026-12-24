@@ -39,6 +39,7 @@ add_library(phairdj_audio SHARED
     src/engine_dsp.cpp
     src/decoder.cpp
     src/deck.cpp
+    src/deck_slip.cpp
     src/deck_chain.cpp
     src/dsp.cpp
     src/fx.cpp
@@ -106,6 +107,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/cue_output_test.cpp
       tests/key_lock_test.cpp
       tests/loudness_test.cpp
+      tests/slip_test.cpp
   )
 
   target_include_directories(phairdj_audio_tests PRIVATE

@@ -353,6 +353,25 @@ PhairdjResult phairdj_engine_clear_loop(PhairdjEngine* engine, uint32_t deck_ind
 }
 
 // ---------------------------------------------------------------------------
+// Slip mode  (slip loop and beat-roll)
+// ---------------------------------------------------------------------------
+
+void phairdj_engine_set_slip(PhairdjEngine* engine, uint32_t deck_index, bool enabled) {
+    if (!valid_deck(engine, deck_index)) return;
+    engine->decks[deck_index]->set_slip(enabled);
+}
+
+bool phairdj_engine_get_slip(PhairdjEngine* engine, uint32_t deck_index) {
+    if (!valid_deck(engine, deck_index)) return false;
+    return engine->decks[deck_index]->slip_enabled();
+}
+
+uint64_t phairdj_engine_get_slip_frame(PhairdjEngine* engine, uint32_t deck_index) {
+    if (!valid_deck(engine, deck_index)) return 0;
+    return engine->decks[deck_index]->slip_frame();
+}
+
+// ---------------------------------------------------------------------------
 // Cue bus  (AUDIO-009)
 // ---------------------------------------------------------------------------
 
