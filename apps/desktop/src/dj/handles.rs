@@ -8,6 +8,7 @@
 //! interface and it forwards the change to the engine.  A command the
 //! engine refuses is reported in the errors of the state.
 
+use super::beatgrid;
 use super::*;
 
 impl DjState {
@@ -447,6 +448,10 @@ impl DjState {
     /// by the tempo of this deck.  The result is limited to the range
     /// the engine accepts.
     ///
+    /// After the tempo is set the two beatgrids are put on the same
+    /// beat (AC-M4-09, BPM-007).  A deck without a known beatgrid keeps
+    /// its position: there is no grid to align.
+    ///
     /// A deck without a known tempo cannot be synced; the studio says
     /// so and leaves both decks alone.
     pub(super) fn sync_deck(&mut self, index: usize) {
@@ -481,12 +486,26 @@ impl DjState {
         let deck_number = index as u32;
 
         self.set_tempo(deck_number, ratio);
-        self.notice = Some(format!(
-            "Deck {} is synced to deck {} ({:.2}x).",
-            deck_label(deck_number),
-            deck_label(other_index as u32),
-            ratio
-        ));
+
+        // The tempo alone leaves the two grids apart; the phase of the
+        // grids is what the DJ hears as the beat.
+        let aligned = beatgrid::sync_phase(self, index);
+
+        self.notice = Some(if aligned {
+            format!(
+                "Deck {} is synced to deck {} ({:.2}x) and aligned to the beatgrid.",
+                deck_label(deck_number),
+                deck_label(other_index as u32),
+                ratio
+            )
+        } else {
+            format!(
+                "Deck {} is synced to deck {} ({:.2}x).",
+                deck_label(deck_number),
+                deck_label(other_index as u32),
+                ratio
+            )
+        });
     }
 
     /// Put the playback speed of a deck back to 1.00x.

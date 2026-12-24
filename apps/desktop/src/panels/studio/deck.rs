@@ -21,7 +21,7 @@ use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::camelot;
-use crate::dj::{DjMessage, DECK_A};
+use crate::dj::{DjMessage, BEAT_JUMP_BEATS, DECK_A};
 use crate::platter::platter_view;
 use crate::theme::{self, TOKENS};
 use crate::waveform::{MeterProgram, WaveformProgram};
@@ -62,6 +62,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
         .width(Length::Fill),
         hot_cue_row(state, index),
         loop_size_row(state, index),
+        beat_jump_row(index),
         tempo_row(state, index),
         reset_row(index),
         fx_rack(state, index),
@@ -279,6 +280,39 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
         beyond,
     ]
     .spacing(4)
+    .width(Length::Fill)
+    .into()
+}
+
+/// The row with the beat jumps of a deck.
+///
+/// The four buttons move the deck by four, one, one and four beats of
+/// the beatgrid of the track, so the deck always lands on a beat of the
+/// grid (DECK-002, BPM-007).
+fn beat_jump_row(index: u32) -> Element<'static, Message> {
+    let mut buttons: Vec<Element<'static, Message>> = Vec::with_capacity(BEAT_JUMP_BEATS.len());
+
+    for beats in BEAT_JUMP_BEATS {
+        let label = format!("{beats:+}B");
+
+        let button = button(text(label).size(10))
+            .on_press(Message::Dj(DjMessage::BeatJump {
+                deck: index as usize,
+                beats,
+            }))
+            .style(theme::secondary_button_style())
+            .width(Length::Fixed(46.0));
+
+        buttons.push(button.into());
+    }
+
+    row![
+        text("BEAT JUMP").size(10).color(TOKENS.text_muted),
+        row(buttons).spacing(4),
+        horizontal_space(),
+    ]
+    .spacing(8)
+    .align_y(Alignment::Center)
     .width(Length::Fill)
     .into()
 }

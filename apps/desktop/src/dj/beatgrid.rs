@@ -31,6 +31,12 @@ const HALF: f32 = 0.5;
 /// The factor of the doubled tempo.
 const DOUBLE: f32 = 2.0;
 
+/// The jumps the studio offers, in beats.
+///
+/// A jump moves the playhead of a deck by a whole number of beats of
+/// the beatgrid of the track (DECK-002, BPM-007).
+pub const BEAT_JUMP_BEATS: [i32; 4] = [-4, -1, 1, 4];
+
 /// Prepare the beatgrid of a track that was loaded onto a deck.
 ///
 /// The stored grid is used when it still belongs to the file on the
@@ -274,4 +280,210 @@ pub(super) fn halve_bpm(state: &mut DjState, deck: u32) {
 /// Double the tempo of a deck.
 pub(super) fn double_bpm(state: &mut DjState, deck: u32) {
     scale_bpm(state, deck, DOUBLE);
+}
+
+// ---------------------------------------------------------------------------
+// Phase
+// ---------------------------------------------------------------------------
+
+/// The frame a deck has to play at to stand in the same phase of the
+/// beat as the other deck (AC-M4-09, BPM-007).
+///
+/// The phase of a deck is the place of its playhead inside the beat it
+/// is playing, counted in beats: 0.0 is a beat of the grid, 0.5 is half
+/// a beat later.  The phase of the deck is compared with the phase of
+/// the other deck; the difference is wrapped into the shortest way
+/// round, so the deck never moves more than half a beat.
+///
+/// The positions and the first beats are counted in the frames of the
+/// sample rate that is given with them.  The result is the frame of the
+/// deck, clamped to the track: it never points behind the start and
+/// never behind the end of it.
+///
+/// The function is pure: it reads the two beatgrids and returns a
+/// number.  Everything the studio does with it happens outside.
+// The nine parameters are the two beatgrids and the length of the
+// track; a struct would only hide the same numbers behind a name.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn phase_aligned_frame(
+    deck_pos: u64,
+    deck_first_beat: u64,
+    deck_bpm: f32,
+    deck_sr: u32,
+    other_pos: u64,
+    other_first_beat: u64,
+    other_bpm: f32,
+    other_sr: u32,
+    total_frames: u64,
+) -> u64 {
+    let last_frame = total_frames.saturating_sub(1);
+
+    if deck_bpm <= 0.0 || other_bpm <= 0.0 || deck_sr == 0 || other_sr == 0 || total_frames == 0 {
+        // Without a grid on both sides there is no phase to align.
+        return deck_pos.min(last_frame);
+    }
+
+    let deck_phase = beat_phase(deck_pos, deck_first_beat, deck_bpm, deck_sr);
+    let other_phase = beat_phase(other_pos, other_first_beat, other_bpm, other_sr);
+
+    // The shortest way round the circle of a beat.
+    let mut delta_beats = other_phase - deck_phase;
+    if delta_beats >= 0.5 {
+        delta_beats -= 1.0;
+    } else if delta_beats < -0.5 {
+        delta_beats += 1.0;
+    }
+
+    // The length of one beat of the grid of the deck, in its frames.
+    let beat_frames = 60.0 / deck_bpm as f64 * deck_sr as f64;
+    let delta_frames = (delta_beats * beat_frames).round() as i64;
+
+    let target = deck_pos as i64 + delta_frames;
+    target.clamp(0, last_frame as i64) as u64
+}
+
+/// The place of a playhead inside the beat it plays, counted in beats.
+///
+/// The value lies in [0.0, 1.0): 0.0 is a beat of the grid, 0.25 is a
+/// quarter of a beat later.  A playhead before the first beat of the
+/// grid counts as a phase behind it.
+fn beat_phase(pos: u64, first_beat: u64, bpm: f32, sample_rate: u32) -> f64 {
+    if bpm <= 0.0 || sample_rate == 0 {
+        return 0.0;
+    }
+
+    let seconds = pos as f64 / sample_rate as f64;
+    let first_seconds = first_beat as f64 / sample_rate as f64;
+    let beats = (seconds - first_seconds) * bpm as f64 / 60.0;
+
+    beats - beats.floor()
+}
+
+/// Put the beatgrids of the two decks on top of each other.
+///
+/// The sync sets the tempo of a deck; this function puts the two grids
+/// on the same beat.  A deck without a known beatgrid is left alone:
+/// there is nothing to align it to.
+///
+/// The answer tells whether the deck was moved.
+pub(super) fn sync_phase(state: &mut DjState, index: usize) -> bool {
+    let other_index = match index {
+        0 => 1,
+        1 => 0,
+        _ => return false,
+    };
+
+    let Some(deck) = state.deck_at(index) else {
+        return false;
+    };
+
+    let Some(other) = state.deck_at(other_index) else {
+        return false;
+    };
+
+    let (Some(deck_first_beat), Some(other_first_beat)) =
+        (deck.first_beat_frame, other.first_beat_frame)
+    else {
+        return false;
+    };
+
+    let engine_rate = state.sample_rate();
+
+    // The beatgrid of a file can live in another sample rate than the
+    // engine; the phase of a deck is only comparable when both sides
+    // count in the same rate, so the playheads are counted in the rate
+    // of their own grid before they are compared.
+    let deck_rate = if deck.sample_rate > 0 {
+        deck.sample_rate
+    } else {
+        engine_rate
+    };
+
+    let other_rate = if other.sample_rate > 0 {
+        other.sample_rate
+    } else {
+        engine_rate
+    };
+
+    let deck_pos = to_rate(deck.position_frames, engine_rate, deck_rate);
+    let other_pos = to_rate(other.position_frames, engine_rate, other_rate);
+    let total_frames = to_rate(deck.total_frames, engine_rate, deck_rate);
+
+    let target = phase_aligned_frame(
+        deck_pos,
+        deck_first_beat,
+        deck.bpm,
+        deck_rate,
+        other_pos,
+        other_first_beat,
+        other.bpm,
+        other_rate,
+        total_frames,
+    );
+
+    if target == deck_pos {
+        return false;
+    }
+
+    let target = to_rate(target, deck_rate, engine_rate);
+    state.seek(index as u32, target);
+
+    true
+}
+
+/// The same number of frames, counted in another sample rate.
+fn to_rate(frames: u64, from_rate: u32, to_rate: u32) -> u64 {
+    if from_rate == 0 || to_rate == 0 || from_rate == to_rate {
+        return frames;
+    }
+
+    (frames as u128 * to_rate as u128 / from_rate as u128) as u64
+}
+
+// ---------------------------------------------------------------------------
+// Beat jump
+// ---------------------------------------------------------------------------
+
+/// Move a deck by a whole number of beats (DECK-002, BPM-007).
+///
+/// The jump uses the beatgrid of the deck: one step is the duration of
+/// one beat of the grid, so the deck lands exactly on a beat of the
+/// grid.  Without a known tempo the deck cannot be moved by beats; the
+/// studio says so and leaves the playhead alone.
+pub(super) fn beat_jump(state: &mut DjState, deck: usize, beats: i32) {
+    let deck_number = deck as u32;
+
+    let Some(slot) = state.deck_at(deck) else {
+        return;
+    };
+
+    if !BEAT_JUMP_BEATS.contains(&beats) {
+        state.errors.push(format!(
+            "Deck {}: a jump of {beats} beats is not one of the jumps of the studio.",
+            deck_label(deck_number)
+        ));
+        return;
+    }
+
+    if slot.bpm <= 0.0 {
+        state.notice = Some(format!(
+            "The tempo of deck {} is unknown.",
+            deck_label(deck_number)
+        ));
+        return;
+    }
+
+    // The length of one beat of the grid, in the frames of the engine.
+    let beat_frames = 60.0 / slot.bpm as f64 * state.sample_rate() as f64;
+    let step_frames = (beats as f64 * beat_frames).round() as i64;
+
+    let last_frame = slot.total_frames.saturating_sub(1);
+    let target = (slot.position_frames as i64 + step_frames).clamp(0, last_frame as i64) as u64;
+
+    state.seek(deck_number, target);
+
+    state.notice = Some(format!(
+        "Deck {} jumped {beats:+} beats.",
+        deck_label(deck_number)
+    ));
 }

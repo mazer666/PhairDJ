@@ -38,6 +38,8 @@ pub use audio_config::{
 
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
 
+pub use beatgrid::BEAT_JUMP_BEATS;
+
 pub use messages::{DjMessage, EngineCommand};
 pub use types::{
     sanitize_pitch_range, DeckState, EngineStatus, LoadedTrack, MixerMode, MixerState,
@@ -523,6 +525,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.sync_deck(index);
             Task::none()
         }
+        DjMessage::BeatJump { deck, beats } => {
+            beatgrid::beat_jump(state, deck, beats);
+            Task::none()
+        }
         DjMessage::ResetTempo(index) => {
             state.reset_tempo(index);
             Task::none()
@@ -586,5 +592,7 @@ mod key_lock_tests;
 mod key_tests;
 #[cfg(test)]
 mod performance_tests;
+#[cfg(test)]
+mod phase_tests;
 #[cfg(test)]
 mod tests;

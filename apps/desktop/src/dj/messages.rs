@@ -463,6 +463,18 @@ pub enum DjMessage {
     /// The deck is named by its place in the studio: 0 = deck A,
     /// 1 = deck B.
     SyncDeck(usize),
+    /// A deck was moved by a whole number of beats.
+    ///
+    /// The jump uses the beatgrid of the deck, so the deck lands on a
+    /// beat of the grid (DECK-002, BPM-007).  The deck is named by its
+    /// place in the studio: 0 = deck A, 1 = deck B.  The number of
+    /// beats is one of −4, −1, 1 and 4.
+    BeatJump {
+        /// The deck.
+        deck: usize,
+        /// The number of beats, negative for backwards.
+        beats: i32,
+    },
     /// The playback speed of a deck was put back to 1.00x.
     ResetTempo(usize),
     /// The filter of a deck was put back to the bypass position.
