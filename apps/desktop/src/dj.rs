@@ -45,6 +45,7 @@ pub use macro_studio::macro_root_in;
 pub use macros::MacroState;
 pub use messages::DjMessage;
 pub use nudge::BEATGRID_NUDGE_MS;
+pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
 pub use reopen::ReopenOutcome;
 pub use slip::BEAT_ROLL_BEATS;
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
@@ -96,6 +97,12 @@ pub struct DjState {
     buffer_size: u32,
     /// The two decks.
     decks: [DeckState; 2],
+    /// The musical phrases of the track on each deck (BPM-004).
+    ///
+    /// The phrases are read again whenever the beatgrid or the
+    /// waveform of a deck arrives; a deck without one of them has no
+    /// phrases.
+    phrases: [Vec<PhraseMarker>; 2],
     /// The mixer.
     mixer: MixerState,
     /// The library database the beatgrids are read from and written to.
@@ -229,6 +236,22 @@ impl DjState {
     /// The mixer.
     pub fn mixer(&self) -> &MixerState {
         &self.mixer
+    }
+
+    /// The phrases of the track on a deck.
+    ///
+    /// The list is empty when the deck has no track, no beatgrid or no
+    /// waveform: the studio does not guess the form of a track it
+    /// cannot measure.
+    pub fn phrases(&self, deck: u32) -> &[PhraseMarker] {
+        let index = deck as usize % self.phrases.len();
+        &self.phrases[index]
+    }
+
+    /// The phrases of a deck, mutably.
+    pub(super) fn phrase_slot_mut(&mut self, deck: u32) -> Option<&mut Vec<PhraseMarker>> {
+        let index = deck as usize % self.phrases.len();
+        self.phrases.get_mut(index)
     }
 
     /// The state of the engine.
@@ -417,6 +440,7 @@ mod macro_studio;
 mod macros;
 mod messages;
 mod nudge;
+mod phrases;
 mod pitch;
 mod reopen;
 mod slip;
@@ -458,6 +482,8 @@ mod macros_tests;
 mod performance_tests;
 #[cfg(test)]
 mod phase_tests;
+#[cfg(test)]
+mod phrases_tests;
 #[cfg(test)]
 mod reopen_tests;
 #[cfg(test)]

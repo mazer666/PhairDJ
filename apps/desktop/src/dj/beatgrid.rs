@@ -125,6 +125,10 @@ fn apply_beatgrid(state: &mut DjState, deck: u32, record: &BeatgridRecord) {
     // A new tempo changes the delay of the echo of the deck.
     state.resync_echo_delay(deck);
 
+    // The phrases of the track stand on the grid; a new grid moves
+    // them (BPM-004).
+    super::phrases::refresh_phrases(state, deck);
+
     // A deck that is locked onto this one follows the new tempo.
     state.refresh_sync_locks();
 }
@@ -240,6 +244,10 @@ fn fill_deck(
     if filled {
         // A new tempo changes the delay of the echo of the deck.
         state.resync_echo_delay(deck);
+
+        // The phrases of the track stand on the grid; a new grid moves
+        // them (BPM-004).
+        super::phrases::refresh_phrases(state, deck);
 
         // The track was measured just now: the auto gain can match it
         // to the target loudness of the user.

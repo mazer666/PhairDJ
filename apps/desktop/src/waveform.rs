@@ -18,7 +18,7 @@ use iced::{Color, Point, Rectangle, Renderer, Size, Theme};
 use phairdj_audio::{StereoLevels, WaveformPeaks};
 
 use crate::app::Message;
-use crate::dj::{DjMessage, DECK_A, HOT_CUE_SLOTS};
+use crate::dj::{DjMessage, PhraseMarker, DECK_A, HOT_CUE_SLOTS};
 use crate::theme::TOKENS;
 
 /// The waveform of one deck.
@@ -52,6 +52,11 @@ pub struct WaveformProgram {
     /// The ghost playhead shows where the deck resumes when the slip
     /// mode is released; it is only drawn while the slip mode runs.
     pub slip_frame: Option<u64>,
+    /// The phrases of the track, when they were detected (BPM-004).
+    ///
+    /// The markers stand on the downbeats of the phrases; the waveform
+    /// draws a tick for every phrase and a flag for every section.
+    pub phrases: Vec<PhraseMarker>,
 }
 
 impl WaveformProgram {
@@ -126,6 +131,11 @@ impl canvas::Program<Message> for WaveformProgram {
         // The ticks of the beatgrid: a hairline for every beat and a
         // brighter line for every bar.
         self.draw_beat_ticks(&mut frame, bounds);
+
+        // The flags of the sections along the top edge of the
+        // waveform: the DJ sees the form of the track at a glance
+        // (BPM-004).
+        self.draw_phrase_flags(&mut frame, bounds);
 
         // The cue marker.
         if let Some(cue) = self.cue_frame {
@@ -240,6 +250,35 @@ impl WaveformProgram {
                 &Path::line(Point::new(x, 0.0), Point::new(x, bounds.height)),
                 Stroke::default().with_color(color).with_width(1.0),
             );
+        }
+    }
+}
+
+impl WaveformProgram {
+    /// Draw the ticks and the flags of the phrases.
+    ///
+    /// Every phrase gets a hairline at its downbeat; every section
+    /// gets a short flag at the top edge of the waveform, in the
+    /// colour of the section.
+    fn draw_phrase_flags(&self, frame: &mut canvas::Frame, bounds: Rectangle) {
+        if self.phrases.is_empty() {
+            return;
+        }
+
+        let flag_height = 6.0_f32;
+
+        for marker in &self.phrases {
+            let x = x_at_frame(marker.start_frame, self.total_frames, bounds.width);
+            let color = crate::theme::section_color(marker.kind);
+
+            // The hairline of the boundary of the phrase.
+            frame.stroke(
+                &Path::line(Point::new(x, 0.0), Point::new(x, bounds.height)),
+                Stroke::default().with_color(color).with_width(1.0),
+            );
+
+            // The flag of the section at the top edge.
+            frame.fill_rectangle(Point::new(x, 0.0), Size::new(3.0, flag_height), color);
         }
     }
 }

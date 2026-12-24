@@ -31,6 +31,7 @@ mod fx;
 mod hot_cues;
 mod loops;
 mod mixer;
+mod phrases;
 
 #[cfg(test)]
 mod mixer_tests;
@@ -40,6 +41,7 @@ use fx::fx_rack;
 use hot_cues::hot_cue_row;
 use loops::loop_size_row;
 use mixer::mixer_controls;
+use phrases::phrase_row;
 
 /// The height of the waveform of a deck.
 const WAVEFORM_HEIGHT: f32 = 116.0;
@@ -75,6 +77,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
         reset_row(index),
         fx_rack(state, index),
         waveform_view(state, index),
+        phrase_row(state, index),
         mixer_controls(state, index),
         filter_row(state, index),
         fader_row(state, index),
@@ -458,6 +461,9 @@ fn waveform_view(state: &AppState, index: u32) -> Element<'_, Message> {
         } else {
             None
         },
+        // The sections of the track, drawn as flags along the top
+        // edge of the waveform (BPM-004).
+        phrases: state.dj.phrases(index).to_vec(),
     };
 
     container(

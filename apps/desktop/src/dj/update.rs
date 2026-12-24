@@ -19,6 +19,9 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             if let Some(slot) = state.deck_mut(deck) {
                 slot.peaks = peaks;
             }
+            // The waveform is half of the measurement of the phrases;
+            // with it the sections of the track can be named (BPM-004).
+            phrases::refresh_phrases(state, deck);
             Task::none()
         }
         DjMessage::AnalysisReady {
@@ -220,6 +223,14 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         }
         DjMessage::SyncDeck(index) => {
             state.sync_deck(index);
+            Task::none()
+        }
+        DjMessage::JumpToPhrase { deck, phrase } => {
+            phrases::jump_to_phrase(state, deck, phrase);
+            Task::none()
+        }
+        DjMessage::PhraseJump { deck, bars } => {
+            phrases::phrase_jump(state, deck, bars);
             Task::none()
         }
         DjMessage::BeatJump { deck, beats } => {

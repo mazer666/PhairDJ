@@ -31,7 +31,7 @@ pub use studio::{
     drop_target_banner_style, hot_cue_clear_style, hot_cue_pad_style, meter_style,
     panic_button_style, slider_style, toggle_button_style,
 };
-pub use tokens::{hot_cue_color, stem_color, TOKENS};
+pub use tokens::{hot_cue_color, section_color, stem_color, TOKENS};
 
 // ---------------------------------------------------------------------------
 // Badges

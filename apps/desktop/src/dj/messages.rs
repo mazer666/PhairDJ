@@ -392,6 +392,27 @@ pub enum DjMessage {
     /// The deck is named by its place in the studio: 0 = deck A,
     /// 1 = deck B.
     SyncDeck(usize),
+    /// A deck jumped to a musical phrase of its track (BPM-004).
+    ///
+    /// The phrase is named by its number, counted from the first
+    /// phrase of the track.  The jump lands on the downbeat of the
+    /// phrase, so it is sample accurate.
+    JumpToPhrase {
+        /// The deck.
+        deck: u32,
+        /// The number of the phrase, counted from the first one.
+        phrase: u32,
+    },
+    /// A deck jumped by a number of bars of the beatgrid.
+    ///
+    /// The jump lands on a downbeat: it counts the bars from the
+    /// phrase the deck is playing.
+    PhraseJump {
+        /// The deck.
+        deck: u32,
+        /// The number of bars, negative for backwards.
+        bars: i32,
+    },
     /// A deck was moved by a whole number of beats.
     ///
     /// The jump uses the beatgrid of the deck, so the deck lands on a

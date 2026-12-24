@@ -101,6 +101,9 @@ impl DjState {
                 DeckState::with_pitch_range(DECK_A, pitch_range_pct),
                 DeckState::with_pitch_range(DECK_B, pitch_range_pct),
             ],
+            // The phrases of a track are read once its beatgrid and
+            // its waveform are known (BPM-004).
+            phrases: [Vec::new(), Vec::new()],
             mixer: MixerState::new(),
             library_path: None,
             dispatched: Vec::new(),
@@ -157,6 +160,7 @@ impl DjState {
                 DeckState::with_pitch_range(DECK_A, super::types::DEFAULT_PITCH_RANGE_PCT),
                 DeckState::with_pitch_range(DECK_B, super::types::DEFAULT_PITCH_RANGE_PCT),
             ],
+            phrases: [Vec::new(), Vec::new()],
             mixer: MixerState::new(),
             library_path: None,
             dispatched: Vec::new(),

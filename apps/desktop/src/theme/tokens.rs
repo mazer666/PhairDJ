@@ -9,6 +9,8 @@
 
 use iced::Color;
 
+use crate::dj::SectionKind;
+
 /// The colour tokens of the PhairDJ interface.
 ///
 /// Every field is a decision about the surface the application draws on.
@@ -82,6 +84,18 @@ pub struct Tokens {
     pub stem_bass: Color,
     /// The colour of the other stem.
     pub stem_other: Color,
+    /// The colour of the intro of a track.
+    pub section_intro: Color,
+    /// The colour of the verse of a track.
+    pub section_verse: Color,
+    /// The colour of the build of a track.
+    pub section_build: Color,
+    /// The colour of the drop of a track.
+    pub section_drop: Color,
+    /// The colour of the break of a track.
+    pub section_break: Color,
+    /// The colour of the outro of a track.
+    pub section_outro: Color,
 }
 
 /// The token set of the interface.
@@ -126,6 +140,16 @@ pub const TOKENS: Tokens = Tokens {
     stem_drums: rgb(0xFF8A5B),
     stem_bass: rgb(0x2ED3C6),
     stem_other: rgb(0xC4B5FD),
+    // The six sections of a track carry six different colours, so the
+    // pills of the phrase strip can be told apart in a fraction of a
+    // second.  A section is a third set of colours: a section is
+    // neither a cue point nor a stem.
+    section_intro: rgb(0x7FD1B9),
+    section_verse: rgb(0x9BB8D3),
+    section_build: rgb(0xF5A524),
+    section_drop: rgb(0xFF5C5C),
+    section_break: rgb(0x6AA6F8),
+    section_outro: rgb(0xC084FC),
 };
 
 /// A colour from a hexadecimal value.
@@ -174,5 +198,20 @@ pub fn stem_color(index: usize) -> Color {
         2 => TOKENS.stem_bass,
         3 => TOKENS.stem_other,
         _ => TOKENS.text_muted,
+    }
+}
+
+/// The colour of a section of a track.
+///
+/// The six sections carry six different colours, so the pills of the
+/// phrase strip can be told apart at a glance.
+pub fn section_color(kind: SectionKind) -> Color {
+    match kind {
+        SectionKind::Intro => TOKENS.section_intro,
+        SectionKind::Verse => TOKENS.section_verse,
+        SectionKind::Build => TOKENS.section_build,
+        SectionKind::Drop => TOKENS.section_drop,
+        SectionKind::Break => TOKENS.section_break,
+        SectionKind::Outro => TOKENS.section_outro,
     }
 }

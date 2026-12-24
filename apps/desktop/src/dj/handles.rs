@@ -95,6 +95,13 @@ impl DjState {
             slot.loudness = track.loudness;
         }
 
+        // The phrases of the old track belong to the old track: the
+        // new ones are read once the grid and the waveform of the new
+        // track are known (BPM-004).
+        if let Some(slot) = self.phrase_slot_mut(deck) {
+            slot.clear();
+        }
+
         // The tempo of the new track changes the delay of the echo of
         // the deck.
         self.resync_echo_delay(deck);
