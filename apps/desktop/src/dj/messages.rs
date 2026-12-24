@@ -498,6 +498,25 @@ pub enum DjMessage {
     ResetDeckEq(usize),
     /// The crossfader was put back to the centre.
     ResetCrossfader,
+    /// The recording of a transition macro was started.
+    ///
+    /// From now on every control change of the user is written into
+    /// the event list of the macro (MACRO-001).
+    StartMacroRecord,
+    /// The recording of a transition macro was stopped.
+    ///
+    /// The macro is written into the store of the macros (MACRO-002).
+    StopMacroRecord,
+    /// The replay of a macro of the store was started.
+    ///
+    /// The message carries the identifier of the macro.
+    StartMacroReplay(String),
+    /// The replay of the running macro was stopped.
+    StopMacroReplay,
+    /// A macro of the store was removed.
+    ///
+    /// The message carries the identifier of the macro.
+    DeleteMacro(String),
     /// The clock of the interface ticked.
     Tick,
 }

@@ -108,6 +108,10 @@ impl DjState {
             // the studio: the user sees it without opening a panel.
             notice: start.warnings.first().cloned(),
             underruns: 0,
+            // The macros of the user live in the application-support
+            // area; the studio does not touch the disk until the user
+            // records or replays a macro.
+            macros: super::macros::MacroState::new(),
         }
     }
 
@@ -142,6 +146,7 @@ impl DjState {
             errors: Vec::new(),
             notice: None,
             underruns: 0,
+            macros: super::macros::MacroState::new(),
         }
     }
 }

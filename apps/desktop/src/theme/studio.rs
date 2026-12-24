@@ -145,12 +145,12 @@ pub fn toggle_button_style(
     }
 }
 
-/// The style of the panic mute button.
+/// The style of a button that is red while it is engaged.
 ///
-/// The button is red when it is engaged, because the panic mute is the
-/// one control of the mixer that must be read in a fraction of a
-/// second.
-pub fn panic_button_style(
+/// The panic mute and the recorder of the macros share the style: a
+/// button that changes the behaviour of the studio must be read in a
+/// fraction of a second.
+pub fn danger_button_style(
     active: bool,
 ) -> impl Fn(&Theme, button::Status) -> button::Style + 'static {
     move |_theme, status| {
@@ -183,6 +183,17 @@ pub fn panic_button_style(
             shadow: Shadow::default(),
         }
     }
+}
+
+/// The style of the panic mute button.
+///
+/// The button is red when it is engaged, because the panic mute is the
+/// one control of the mixer that must be read in a fraction of a
+/// second.
+pub fn panic_button_style(
+    active: bool,
+) -> impl Fn(&Theme, button::Status) -> button::Style + 'static {
+    danger_button_style(active)
 }
 
 /// The style of the small button that loads a track onto a deck.

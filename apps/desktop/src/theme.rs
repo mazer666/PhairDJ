@@ -27,9 +27,9 @@ mod studio;
 mod tokens;
 
 pub use studio::{
-    deck_card_style, deck_drop_target_style, deck_load_button_style, drop_target_banner_style,
-    hot_cue_clear_style, hot_cue_pad_style, meter_style, panic_button_style, slider_style,
-    toggle_button_style,
+    danger_button_style, deck_card_style, deck_drop_target_style, deck_load_button_style,
+    drop_target_banner_style, hot_cue_clear_style, hot_cue_pad_style, meter_style,
+    panic_button_style, slider_style, toggle_button_style,
 };
 pub use tokens::{hot_cue_color, stem_color, TOKENS};
 

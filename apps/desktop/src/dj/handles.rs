@@ -9,6 +9,7 @@
 //! engine refuses is reported in the errors of the state.
 
 use super::beatgrid;
+use super::macro_controls;
 use super::*;
 
 impl DjState {
@@ -209,6 +210,10 @@ impl DjState {
         if let Some(slot) = self.deck_mut(deck) {
             slot.fader = value;
         }
+
+        // The macro engine sees every move of the user: a recording
+        // takes the change, a running macro loses the channel.
+        self.note_macro_control(&macro_controls::fader_channel(deck), value);
     }
 
     /// Set a band of the equaliser of a deck.
@@ -238,6 +243,10 @@ impl DjState {
                 _ => slot.eq_high = gain,
             }
         }
+
+        // The macro engine sees every move of the user: a recording
+        // takes the change, a running macro loses the channel.
+        self.note_macro_control(&macro_controls::eq_channel(deck, band), gain);
     }
 
     /// Kill or release a band of the equaliser of a deck.
@@ -286,6 +295,10 @@ impl DjState {
         if let Some(slot) = self.deck_mut(deck) {
             slot.filter = value;
         }
+
+        // The macro engine sees every move of the user: a recording
+        // takes the change, a running macro loses the channel.
+        self.note_macro_control(&macro_controls::filter_channel(deck), value);
     }
 
     /// Store the playhead of a deck as its cue point.
@@ -350,6 +363,10 @@ impl DjState {
         }
 
         self.mixer.crossfader = value;
+
+        // The macro engine sees every move of the user: a recording
+        // takes the change, a running macro loses the channel.
+        self.note_macro_control(macro_controls::CHANNEL_CROSSFADER, value);
     }
 
     /// Set the master gain.

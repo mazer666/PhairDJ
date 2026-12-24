@@ -9,12 +9,10 @@
 //!
 //! Two rules hold throughout:
 //!
-//!   * the application starts without an engine.  A machine without an
-//!     audio device still gets a window, the interface stays usable and
-//!     the reason is shown (`EngineStatus::Unavailable`);
-//!   * the state of the interface is always the truth about what the
-//!     interface asked the engine to do.  A command that the engine
-//!     refused is reported in `errors` instead of being hidden.
+//!   * the application starts without an engine: a machine without an
+//!     audio device still gets a window and the reason is shown;
+//!   * the state of the interface is the truth about what the interface
+//!     asked the engine to do; a refused command is reported in `errors`.
 //!
 //! The beatgrid of a track is part of that state: a deck knows the frame
 //! of its first beat, the sample rate the grid refers to and whether the
@@ -22,9 +20,8 @@
 //! known grid is analysed in the background; the result arrives later as
 //! `DjMessage::AnalysisReady` and fills the deck.
 //!
-//! The engine calls themselves are listed in `dispatched`.  The list is
-//! what the tests read: it proves which command left the interface for
-//! which deck.
+//! The engine calls themselves are listed in `dispatched`: the list
+//! proves which command left the interface for which deck.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -38,6 +35,7 @@ pub use audio_config::{
 };
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
+pub use macros::MacroState;
 pub use messages::{DjMessage, EngineCommand};
 pub use reopen::ReopenOutcome;
 pub use types::{
@@ -73,10 +71,6 @@ pub const TEMPO_MAX: f32 = 2.0;
 
 /// The step of one nudge of the tempo.
 pub const TEMPO_NUDGE: f32 = 0.01;
-
-// ---------------------------------------------------------------------------
-// Deck and mixer
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // State
@@ -135,6 +129,9 @@ pub struct DjState {
     /// the engine fell back to the device of the system and the user
     /// has to know why the sound comes out of another speaker.
     warnings: Vec<String>,
+    /// The macro engine: the recorder, the running replay and the
+    /// store of the macros (MACRO-001, MACRO-002, MACRO-007).
+    macros: MacroState,
 }
 
 impl std::fmt::Debug for DjState {
@@ -156,6 +153,7 @@ impl std::fmt::Debug for DjState {
             .field("cue_device", &self.cue_device)
             .field("active_cue_device", &self.active_cue_device)
             .field("has_cue_output", &self.has_cue_output)
+            .field("macros", &self.macros)
             .finish()
     }
 }
@@ -528,8 +526,13 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.reset_crossfader();
             Task::none()
         }
+        DjMessage::StartMacroRecord
+        | DjMessage::StopMacroRecord
+        | DjMessage::StartMacroReplay(_)
+        | DjMessage::StopMacroReplay
+        | DjMessage::DeleteMacro(_) => macros::handle(state, message),
         DjMessage::Tick => {
-            state.refresh();
+            state.tick();
             Task::none()
         }
     }
@@ -556,6 +559,8 @@ mod handles;
 mod hot_cues;
 mod key_lock;
 mod loops;
+mod macro_controls;
+mod macros;
 mod messages;
 mod pitch;
 mod reopen;
@@ -578,6 +583,8 @@ mod fx_tests;
 mod key_lock_tests;
 #[cfg(test)]
 mod key_tests;
+#[cfg(test)]
+mod macros_tests;
 #[cfg(test)]
 mod performance_tests;
 #[cfg(test)]
