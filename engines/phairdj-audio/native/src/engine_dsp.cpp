@@ -204,6 +204,28 @@ PhairdjResult phairdj_engine_set_fx_reverb(PhairdjEngine* engine,
     return PhairdjResult_Ok;
 }
 
+PhairdjResult phairdj_engine_set_fx_flanger(PhairdjEngine* engine,
+                                             uint32_t   deck_index,
+                                             float      wet,
+                                             float      rate_hz,
+                                             float      depth,
+                                             float      feedback) {
+    if (!valid_deck(engine, deck_index)) return PhairdjResult_InvalidArg;
+    engine->decks[deck_index]->set_fx_flanger(wet, rate_hz, depth, feedback);
+    return PhairdjResult_Ok;
+}
+
+PhairdjResult phairdj_engine_set_fx_phaser(PhairdjEngine* engine,
+                                            uint32_t   deck_index,
+                                            float      wet,
+                                            float      rate_hz,
+                                            float      depth,
+                                            float      feedback) {
+    if (!valid_deck(engine, deck_index)) return PhairdjResult_InvalidArg;
+    engine->decks[deck_index]->set_fx_phaser(wet, rate_hz, depth, feedback);
+    return PhairdjResult_Ok;
+}
+
 // ---------------------------------------------------------------------------
 // Panic mute
 // ---------------------------------------------------------------------------

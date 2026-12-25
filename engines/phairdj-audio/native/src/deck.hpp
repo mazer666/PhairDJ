@@ -286,6 +286,16 @@ public:
         chain_.set_fx_reverb(wet, decay);
     }
 
+    /** Set the stereo flanger of the deck. */
+    void set_fx_flanger(float wet, float rate_hz, float depth, float feedback) noexcept {
+        chain_.set_fx_flanger(wet, rate_hz, depth, feedback);
+    }
+
+    /** Set the stereo phaser of the deck. */
+    void set_fx_phaser(float wet, float rate_hz, float depth, float feedback) noexcept {
+        chain_.set_fx_phaser(wet, rate_hz, depth, feedback);
+    }
+
     // ------------------------------------------------------------------
     // Audio callback API  (called from the RT thread only)
     // ------------------------------------------------------------------

@@ -233,6 +233,91 @@ constexpr uint32_t FX_ECHO_MAX_FRAMES = 144000;
  */
 constexpr float FX_WET_EPSILON = 1e-4f;
 
+// ---------------------------------------------------------------------------
+// Modulated effects (flanger and phaser)
+//
+// The flanger and the phaser are modulation effects: a low frequency
+// oscillator moves a parameter of the effect.  The ranges below are the
+// accepted ranges of the control API; a value outside them is clamped.
+// ---------------------------------------------------------------------------
+
+/** Accepted range of the rate of the modulation LFO, in Hz. */
+constexpr float FX_MODULATION_RATE_MIN_HZ = 0.05f;
+constexpr float FX_MODULATION_RATE_MAX_HZ = 8.0f;
+
+/** Rate of the modulation LFO the engine starts with, in Hz. */
+constexpr float FX_MODULATION_RATE_DEFAULT_HZ = 0.5f;
+
+/** Accepted range of the depth of the modulation (0.0 = static, 1.0 = full). */
+constexpr float FX_MODULATION_DEPTH_MIN = 0.0f;
+constexpr float FX_MODULATION_DEPTH_MAX = 1.0f;
+
+/** Depth of the modulation the engine starts with. */
+constexpr float FX_MODULATION_DEPTH_DEFAULT = 0.5f;
+
+/**
+ * Offset of the right channel of the modulation, in cycles.
+ *
+ * A quarter of a cycle puts the two channels of an effect apart, so the
+ * stereo image moves instead of standing still.
+ */
+constexpr double FX_STEREO_LFO_OFFSET_CYCLES = 0.25;
+
+/** Wet mix of the flanger the engine starts with (the effect is off). */
+constexpr float FX_FLANGER_WET_DEFAULT = 0.0f;
+
+/** Accepted range of the feedback of the flanger. */
+constexpr float FX_FLANGER_FEEDBACK_MIN = 0.0f;
+constexpr float FX_FLANGER_FEEDBACK_MAX = 0.9f;
+
+/** Feedback of the flanger the engine starts with. */
+constexpr float FX_FLANGER_FEEDBACK_DEFAULT = 0.5f;
+
+/** Delay time of the flanger without modulation, in milliseconds. */
+constexpr double FX_FLANGER_BASE_DELAY_MS = 2.0;
+
+/** Largest delay the modulation of the flanger adds, in milliseconds. */
+constexpr double FX_FLANGER_MAX_SWEEP_MS = 6.0;
+
+/** Shortest delay the flanger uses, in milliseconds. */
+constexpr double FX_FLANGER_MIN_DELAY_MS = 0.1;
+
+/**
+ * Frames of the delay line of the flanger.
+ *
+ * The line holds the base delay and the full sweep at the highest supported
+ * sample rate (96 kHz), so a rate change never reallocates it.
+ */
+constexpr uint32_t FX_FLANGER_MAX_FRAMES = 4096;
+
+/** Wet mix of the phaser the engine starts with (the effect is off). */
+constexpr float FX_PHASER_WET_DEFAULT = 0.0f;
+
+/** Accepted range of the feedback of the phaser. */
+constexpr float FX_PHASER_FEEDBACK_MIN = 0.0f;
+constexpr float FX_PHASER_FEEDBACK_MAX = 0.9f;
+
+/** Feedback of the phaser the engine starts with. */
+constexpr float FX_PHASER_FEEDBACK_DEFAULT = 0.5f;
+
+/** Corner frequency of the all-pass filters of the phaser, in Hz. */
+constexpr double FX_PHASER_CENTER_HZ = 800.0;
+
+/** Octaves the corner frequency of the phaser sweeps over. */
+constexpr double FX_PHASER_SWEEP_OCTAVES = 2.0;
+
+/** Accepted range of the corner frequency of the phaser, in Hz. */
+constexpr double FX_PHASER_MIN_HZ = 100.0;
+constexpr double FX_PHASER_MAX_HZ = 8000.0;
+
+/**
+ * Frequency offsets of the stages of the cascade of the phaser.
+ *
+ * The stages are spread around the corner frequency, so the notches of the
+ * cascade do not fall on top of each other.
+ */
+constexpr double FX_PHASER_STAGE_OFFSETS[4] = {0.75, 0.875, 1.0, 1.25};
+
 /**
  * Largest block the mixer and the offline renderer process at once.
  *

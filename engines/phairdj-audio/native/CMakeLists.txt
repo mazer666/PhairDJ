@@ -46,6 +46,7 @@ add_library(phairdj_audio SHARED
     src/deck_transport.cpp
     src/dsp.cpp
     src/fx.cpp
+    src/fx_modulation.cpp
     src/limiter.cpp
     src/mixer.cpp
     src/preview.cpp
@@ -110,6 +111,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/trim_test.cpp
       tests/limiter_test.cpp
       tests/fx_test.cpp
+      tests/fx_modulation_test.cpp
       tests/deck_concurrency_test.cpp
       tests/portaudio_lifecycle_test.cpp
       tests/output_device_test.cpp

@@ -66,6 +66,8 @@ rt_functions=(
   "deck_chain.cpp|DeckChain::process|^void DeckChain::process\("
   "limiter.cpp|PeakLimiter::process|^void PeakLimiter::process\("
   "fx.cpp|DeckFx::process|^void DeckFx::process\("
+  "fx_modulation.cpp|Flanger::process|^void Flanger::process\("
+  "fx_modulation.cpp|Phaser::process|^void Phaser::process\("
   "sampler.cpp|Sampler::mix_into|^void Sampler::mix_into\("
   "preview.cpp|PreviewPlayer::mix_into|^void PreviewPlayer::mix_into\("
   "recorder.cpp|Recorder::push|^void Recorder::push\("

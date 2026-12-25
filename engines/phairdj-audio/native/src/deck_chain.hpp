@@ -125,8 +125,34 @@ public:
     /** Wet mix of the echo. */
     float fx_echo_wet() const noexcept;
 
+    /**
+     * Set the stereo flanger of the deck.
+     *
+     * @param wet       Amount of the flanger added to the dry signal (0 … 1).
+     * @param rate_hz   Rate of the LFO in Hz (0.05 … 8.0).
+     * @param depth     Depth of the modulation (0 … 1).
+     * @param feedback  Feedback of the delay line (0 … 0.9).
+     */
+    void set_fx_flanger(float wet, float rate_hz, float depth, float feedback) noexcept;
+
+    /**
+     * Set the stereo phaser of the deck.
+     *
+     * @param wet       Amount of the phaser added to the dry signal (0 … 1).
+     * @param rate_hz   Rate of the LFO in Hz (0.05 … 8.0).
+     * @param depth     Depth of the modulation (0 … 1).
+     * @param feedback  Feedback of the cascade (0 … 0.9).
+     */
+    void set_fx_phaser(float wet, float rate_hz, float depth, float feedback) noexcept;
+
     /** Wet mix of the reverb. */
     float fx_reverb_wet() const noexcept;
+
+    /** Wet mix of the flanger. */
+    float fx_flanger_wet() const noexcept;
+
+    /** Wet mix of the phaser. */
+    float fx_phaser_wet() const noexcept;
 
     // ------------------------------------------------------------------
     // Queries  (control thread)

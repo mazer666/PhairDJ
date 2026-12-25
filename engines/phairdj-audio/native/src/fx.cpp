@@ -60,6 +60,10 @@ void DeckFx::configure(double sample_rate, double smoothing_ms) noexcept {
         static_cast<float>(smoothing_coefficient(clamped_ms / 1000.0, rate)),
         std::memory_order_relaxed);
 
+    // The modulated effects follow the sample rate as well.
+    flanger_.configure(rate, clamped_ms);
+    phaser_.configure(rate, clamped_ms);
+
     // The reverb lines follow the sample rate, so they are sized here.  The
     // method allocates and therefore belongs to the control thread.
     try {
@@ -115,6 +119,38 @@ void DeckFx::set_reverb_decay(float decay) noexcept {
         std::memory_order_relaxed);
 }
 
+void DeckFx::set_flanger_wet(float wet) noexcept {
+    flanger_.set_wet(wet);
+}
+
+void DeckFx::set_flanger_rate_hz(float rate_hz) noexcept {
+    flanger_.set_rate_hz(rate_hz);
+}
+
+void DeckFx::set_flanger_depth(float depth) noexcept {
+    flanger_.set_depth(depth);
+}
+
+void DeckFx::set_flanger_feedback(float feedback) noexcept {
+    flanger_.set_feedback(feedback);
+}
+
+void DeckFx::set_phaser_wet(float wet) noexcept {
+    phaser_.set_wet(wet);
+}
+
+void DeckFx::set_phaser_rate_hz(float rate_hz) noexcept {
+    phaser_.set_rate_hz(rate_hz);
+}
+
+void DeckFx::set_phaser_depth(float depth) noexcept {
+    phaser_.set_depth(depth);
+}
+
+void DeckFx::set_phaser_feedback(float feedback) noexcept {
+    phaser_.set_feedback(feedback);
+}
+
 // ---------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------
@@ -139,11 +175,45 @@ float DeckFx::reverb_decay() const noexcept {
     return reverb_decay_target_.load(std::memory_order_relaxed);
 }
 
+float DeckFx::flanger_wet() const noexcept {
+    return flanger_.wet();
+}
+
+float DeckFx::flanger_rate_hz() const noexcept {
+    return flanger_.rate_hz();
+}
+
+float DeckFx::flanger_depth() const noexcept {
+    return flanger_.depth();
+}
+
+float DeckFx::flanger_feedback() const noexcept {
+    return flanger_.feedback();
+}
+
+float DeckFx::phaser_wet() const noexcept {
+    return phaser_.wet();
+}
+
+float DeckFx::phaser_rate_hz() const noexcept {
+    return phaser_.rate_hz();
+}
+
+float DeckFx::phaser_depth() const noexcept {
+    return phaser_.depth();
+}
+
+float DeckFx::phaser_feedback() const noexcept {
+    return phaser_.feedback();
+}
+
 bool DeckFx::is_bypassed() const noexcept {
     return smoothed_echo_wet_ < defaults::FX_WET_EPSILON &&
            smoothed_reverb_wet_ < defaults::FX_WET_EPSILON &&
            echo_wet_target_.load(std::memory_order_relaxed) < defaults::FX_WET_EPSILON &&
-           reverb_wet_target_.load(std::memory_order_relaxed) < defaults::FX_WET_EPSILON;
+           reverb_wet_target_.load(std::memory_order_relaxed) < defaults::FX_WET_EPSILON &&
+           flanger_.wet() < defaults::FX_WET_EPSILON &&
+           phaser_.wet() < defaults::FX_WET_EPSILON;
 }
 
 // ---------------------------------------------------------------------------
@@ -162,6 +232,11 @@ bool DeckFx::reverb_active() const noexcept {
 
 void DeckFx::process(float* interleaved, uint32_t frames) noexcept {
     if (interleaved == nullptr || frames == 0) return;
+
+    // The modulated effects run before the echo and the reverb, so the tail
+    // of the reverb carries the modulated signal as well.
+    flanger_.process(interleaved, frames);
+    phaser_.process(interleaved, frames);
 
     const float target_echo_wet = echo_wet_target_.load(std::memory_order_relaxed);
     const float target_echo_feedback = echo_feedback_target_.load(std::memory_order_relaxed);

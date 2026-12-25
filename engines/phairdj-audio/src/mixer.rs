@@ -198,6 +198,8 @@ impl Engine {
             filter_cutoff_hz: state.filter_cutoff_hz,
             fx_echo_wet: state.fx_echo_wet,
             fx_reverb_wet: state.fx_reverb_wet,
+            fx_flanger_wet: state.fx_flanger_wet,
+            fx_phaser_wet: state.fx_phaser_wet,
             fx_mix: state.fx_mix,
         })
     }
@@ -380,6 +382,10 @@ pub struct DeckMixerState {
     pub fx_echo_wet: f32,
     /// Wet mix of the stereo reverb (0.0 … 1.0).
     pub fx_reverb_wet: f32,
+    /// Wet mix of the stereo flanger (0.0 … 1.0).
+    pub fx_flanger_wet: f32,
+    /// Wet mix of the stereo phaser (0.0 … 1.0).
+    pub fx_phaser_wet: f32,
     /// Combined wet mix of the DJ effects (0.0 … 1.0).
     pub fx_mix: f32,
 }

@@ -39,6 +39,24 @@ extern "C" {
         wet: c_float,
         decay: c_float,
     ) -> types::PhairdjResult;
+
+    pub fn phairdj_engine_set_fx_flanger(
+        engine: *mut PhairdjEngine,
+        deck_index: u32,
+        wet: c_float,
+        rate_hz: c_float,
+        depth: c_float,
+        feedback: c_float,
+    ) -> types::PhairdjResult;
+
+    pub fn phairdj_engine_set_fx_phaser(
+        engine: *mut PhairdjEngine,
+        deck_index: u32,
+        wet: c_float,
+        rate_hz: c_float,
+        depth: c_float,
+        feedback: c_float,
+    ) -> types::PhairdjResult;
 }
 
 // ---------------------------------------------------------------------------
@@ -64,6 +82,30 @@ fn set_fx_reverb(
 ) -> types::PhairdjResult {
     // SAFETY: handle non-null.
     unsafe { phairdj_engine_set_fx_reverb(engine, deck, wet, decay) }
+}
+
+fn set_fx_flanger(
+    engine: *mut PhairdjEngine,
+    deck: u32,
+    wet: c_float,
+    rate_hz: c_float,
+    depth: c_float,
+    feedback: c_float,
+) -> types::PhairdjResult {
+    // SAFETY: handle non-null.
+    unsafe { phairdj_engine_set_fx_flanger(engine, deck, wet, rate_hz, depth, feedback) }
+}
+
+fn set_fx_phaser(
+    engine: *mut PhairdjEngine,
+    deck: u32,
+    wet: c_float,
+    rate_hz: c_float,
+    depth: c_float,
+    feedback: c_float,
+) -> types::PhairdjResult {
+    // SAFETY: handle non-null.
+    unsafe { phairdj_engine_set_fx_phaser(engine, deck, wet, rate_hz, depth, feedback) }
 }
 
 /// Clamp a float into a range; a value that is not finite becomes the low end.
@@ -118,13 +160,85 @@ impl Engine {
         types::check_result(res)
     }
 
-    /// Set both effects of a deck back to their delivered state.
+    // ----- Stereo flanger -----------------------------------------------
+
+    /// Set the stereo flanger of a deck.
     ///
-    /// Both wet mixes go to `0.0`, so the deck is dry again.
+    /// * `wet` — amount of the flanger added to the dry signal (0.0 … 1.0).
+    /// * `rate_hz` — rate of the LFO in Hz (0.05 … 8.0).
+    /// * `depth` — depth of the modulation (0.0 … 1.0).
+    /// * `feedback` — feedback of the delay line (0.0 … 0.9).
+    ///
+    /// Values outside the accepted range are clamped, not refused.  Every
+    /// parameter is ramped inside the engine, so no change clicks.
+    pub fn set_fx_flanger(
+        &self,
+        deck: u32,
+        wet: f32,
+        rate_hz: f32,
+        depth: f32,
+        feedback: f32,
+    ) -> Result<()> {
+        check_deck(deck)?;
+        let res = set_fx_flanger(
+            self.handle,
+            deck,
+            clamp_finite(wet, 0.0, 1.0),
+            clamp_finite(
+                rate_hz,
+                FX_MODULATION_RATE_MIN_HZ,
+                FX_MODULATION_RATE_MAX_HZ,
+            ),
+            clamp_finite(depth, 0.0, 1.0),
+            clamp_finite(feedback, 0.0, FX_MODULATION_FEEDBACK_MAX),
+        );
+        types::check_result(res)
+    }
+
+    // ----- Stereo phaser ------------------------------------------------
+
+    /// Set the stereo phaser of a deck.
+    ///
+    /// * `wet` — amount of the phaser added to the dry signal (0.0 … 1.0).
+    /// * `rate_hz` — rate of the LFO in Hz (0.05 … 8.0).
+    /// * `depth` — depth of the modulation (0.0 … 1.0).
+    /// * `feedback` — feedback of the cascade (0.0 … 0.9).
+    ///
+    /// Values outside the accepted range are clamped, not refused.  Every
+    /// parameter is ramped inside the engine, so no change clicks.
+    pub fn set_fx_phaser(
+        &self,
+        deck: u32,
+        wet: f32,
+        rate_hz: f32,
+        depth: f32,
+        feedback: f32,
+    ) -> Result<()> {
+        check_deck(deck)?;
+        let res = set_fx_phaser(
+            self.handle,
+            deck,
+            clamp_finite(wet, 0.0, 1.0),
+            clamp_finite(
+                rate_hz,
+                FX_MODULATION_RATE_MIN_HZ,
+                FX_MODULATION_RATE_MAX_HZ,
+            ),
+            clamp_finite(depth, 0.0, 1.0),
+            clamp_finite(feedback, 0.0, FX_MODULATION_FEEDBACK_MAX),
+        );
+        types::check_result(res)
+    }
+
+    /// Set all four effects of a deck back to their delivered state.
+    ///
+    /// Every wet mix goes to `0.0`, so the deck is dry again.
     pub fn clear_fx(&self, deck: u32) -> Result<()> {
         check_deck(deck)?;
         self.set_fx_echo(deck, 0.0, 0.0, 250.0)?;
         self.set_fx_reverb(deck, 0.0, 0.0)?;
+        self.set_fx_flanger(deck, 0.0, FX_MODULATION_RATE_DEFAULT_HZ, 0.0, 0.0)?;
+        self.set_fx_phaser(deck, 0.0, FX_MODULATION_RATE_DEFAULT_HZ, 0.0, 0.0)?;
         Ok(())
     }
 }
@@ -140,3 +254,15 @@ pub const FX_ECHO_FEEDBACK_MAX: f32 = 0.9;
 
 /// Highest accepted decay of the reverb.
 pub const FX_REVERB_DECAY_MAX: f32 = 0.95;
+
+/// Lowest accepted rate of the modulation LFO, in hertz.
+pub const FX_MODULATION_RATE_MIN_HZ: f32 = 0.05;
+
+/// Highest accepted rate of the modulation LFO, in hertz.
+pub const FX_MODULATION_RATE_MAX_HZ: f32 = 8.0;
+
+/// Rate of the modulation LFO the engine starts with, in hertz.
+pub const FX_MODULATION_RATE_DEFAULT_HZ: f32 = 0.5;
+
+/// Highest accepted feedback of the modulated effects.
+pub const FX_MODULATION_FEEDBACK_MAX: f32 = 0.9;

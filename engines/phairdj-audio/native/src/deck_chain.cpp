@@ -120,8 +120,30 @@ float DeckChain::fx_echo_wet() const noexcept {
     return fx_.echo_wet();
 }
 
+void DeckChain::set_fx_flanger(float wet, float rate_hz, float depth, float feedback) noexcept {
+    fx_.set_flanger_wet(wet);
+    fx_.set_flanger_rate_hz(rate_hz);
+    fx_.set_flanger_depth(depth);
+    fx_.set_flanger_feedback(feedback);
+}
+
+void DeckChain::set_fx_phaser(float wet, float rate_hz, float depth, float feedback) noexcept {
+    fx_.set_phaser_wet(wet);
+    fx_.set_phaser_rate_hz(rate_hz);
+    fx_.set_phaser_depth(depth);
+    fx_.set_phaser_feedback(feedback);
+}
+
 float DeckChain::fx_reverb_wet() const noexcept {
     return fx_.reverb_wet();
+}
+
+float DeckChain::fx_flanger_wet() const noexcept {
+    return fx_.flanger_wet();
+}
+
+float DeckChain::fx_phaser_wet() const noexcept {
+    return fx_.phaser_wet();
 }
 
 // ---------------------------------------------------------------------------

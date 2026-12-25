@@ -2,17 +2,22 @@
 // Copyright (C) 2026 mazer666
 //
 /**
- * fx.hpp — Per-deck DJ effects: stereo echo/delay and Schroeder reverb.
+ * fx.hpp — Per-deck DJ effects: stereo echo, reverb, flanger and phaser.
  *
- * Two effects sit behind the equaliser and the channel filter of a deck:
+ * Four effects sit behind the equaliser and the channel filter of a deck:
  *
- *   - a stereo echo: a delay line per channel with a feedback path, and
+ *   - a stereo echo: a delay line per channel with a feedback path,
  *   - a Schroeder reverb: eight comb filters and four all-pass filters per
- *     channel, in the spirit of Freeverb.
+ *     channel, in the spirit of Freeverb,
+ *   - a stereo flanger: a short delay line whose delay time is swept by an
+ *     LFO, and
+ *   - a stereo phaser: a cascade of four all-pass filters whose corner
+ *     frequency is swept by an LFO.
  *
  * Realtime rules (AGENTS.md):
  *   - every buffer is allocated outside `process()`: the echo lines in the
- *     constructor, the reverb lines in `configure()`;
+ *     constructor, the reverb lines and the flanger lines in `configure()`
+ *     and the constructor;
  *   - `process()` never allocates, never locks and never calls the system;
  *   - every continuous parameter is smoothed, so no change clicks.
  *
@@ -24,11 +29,11 @@
 
 #include "dsp.hpp"
 #include "engine_defaults.hpp"
+#include "fx_delay_line.hpp"
+#include "fx_modulation.hpp"
 
-#include <algorithm>
 #include <atomic>
 #include <cstdint>
-#include <vector>
 
 namespace phairdj {
 
@@ -52,65 +57,6 @@ inline constexpr int REVERB_ALLPASS_LENGTHS[REVERB_ALLPASS_COUNT] = {556, 441, 3
  * The offset widens the stereo image of the reverb.
  */
 inline constexpr int REVERB_STEREO_SPREAD = 23;
-
-/**
- * Circular delay line with a fixed capacity.
- *
- * The capacity is fixed when the line is created; the line never grows and
- * never shrinks while audio is running.  The write position is a free-running
- * counter, so the line does not need a position of its own.
- */
-class DelayLine {
-public:
-    DelayLine() = default;
-
-    /** Create a line that holds `frames` samples per channel. */
-    explicit DelayLine(std::size_t frames) { allocate(frames); }
-
-    DelayLine(const DelayLine&) = delete;
-    DelayLine& operator=(const DelayLine&) = delete;
-
-    /** Size the line.  Only allowed outside the audio callback. */
-    void allocate(std::size_t frames) {
-        samples_.assign(frames, 0.0f);
-    }
-
-    /** Number of samples the line holds. */
-    std::size_t capacity() const noexcept { return samples_.size(); }
-
-    /** True while the line holds no samples. */
-    bool empty() const noexcept { return samples_.empty(); }
-
-    /** Write one sample at the given position. */
-    void write(uint64_t position, float value) noexcept {
-        samples_[static_cast<std::size_t>(position % samples_.size())] = value;
-    }
-
-    /**
-     * Read the signal that lies `delay_frames` behind the write position.
-     *
-     * The read position is interpolated between two samples, so a delay time
-     * that changes in small steps does not click.
-     */
-    float read(uint64_t position, float delay_frames) const noexcept {
-        const double index = static_cast<double>(position) -
-                             static_cast<double>(delay_frames);
-        const double base = std::floor(index);
-        const double fraction = index - base;
-        const int64_t first = static_cast<int64_t>(base);
-
-        const std::size_t capacity = samples_.size();
-        const std::size_t lower =
-            static_cast<std::size_t>(static_cast<uint64_t>(first) % capacity);
-        const std::size_t upper = (lower + 1) % capacity;
-
-        return static_cast<float>(samples_[lower] * (1.0 - fraction) +
-                                  samples_[upper] * fraction);
-    }
-
-private:
-    std::vector<float> samples_;
-};
 
 /**
  * Comb filter with a damping in its feedback path.
@@ -322,6 +268,30 @@ public:
     /** Set the decay of the reverb (0.0 … 0.95). */
     void set_reverb_decay(float decay) noexcept;
 
+    /** Set the wet mix of the flanger (0.0 … 1.0). */
+    void set_flanger_wet(float wet) noexcept;
+
+    /** Set the rate of the LFO of the flanger in Hz (0.05 … 8.0). */
+    void set_flanger_rate_hz(float rate_hz) noexcept;
+
+    /** Set the depth of the modulation of the flanger (0.0 … 1.0). */
+    void set_flanger_depth(float depth) noexcept;
+
+    /** Set the feedback of the flanger (0.0 … 0.9). */
+    void set_flanger_feedback(float feedback) noexcept;
+
+    /** Set the wet mix of the phaser (0.0 … 1.0). */
+    void set_phaser_wet(float wet) noexcept;
+
+    /** Set the rate of the LFO of the phaser in Hz (0.05 … 8.0). */
+    void set_phaser_rate_hz(float rate_hz) noexcept;
+
+    /** Set the depth of the modulation of the phaser (0.0 … 1.0). */
+    void set_phaser_depth(float depth) noexcept;
+
+    /** Set the feedback of the phaser (0.0 … 0.9). */
+    void set_phaser_feedback(float feedback) noexcept;
+
     // ------------------------------------------------------------------
     // Queries  (control thread)
     // ------------------------------------------------------------------
@@ -341,7 +311,31 @@ public:
     /** Decay of the reverb. */
     float reverb_decay() const noexcept;
 
-    /** True while both effects are silent and the fast path is active. */
+    /** Wet mix of the flanger. */
+    float flanger_wet() const noexcept;
+
+    /** Rate of the LFO of the flanger in Hz. */
+    float flanger_rate_hz() const noexcept;
+
+    /** Depth of the modulation of the flanger. */
+    float flanger_depth() const noexcept;
+
+    /** Feedback of the flanger. */
+    float flanger_feedback() const noexcept;
+
+    /** Wet mix of the phaser. */
+    float phaser_wet() const noexcept;
+
+    /** Rate of the LFO of the phaser in Hz. */
+    float phaser_rate_hz() const noexcept;
+
+    /** Depth of the modulation of the phaser. */
+    float phaser_depth() const noexcept;
+
+    /** Feedback of the phaser. */
+    float phaser_feedback() const noexcept;
+
+    /** True while every effect is silent and the fast path is active. */
     bool is_bypassed() const noexcept;
 
     // ------------------------------------------------------------------
@@ -390,6 +384,12 @@ private:
     ReverbNetwork reverb_left_;
     ReverbNetwork reverb_right_;
     bool reverb_armed_{false};
+
+    // The modulated effects: a flanger and a phaser.  They own their
+    // buffers and their ramps, so they can be added to the rack without
+    // touching the echo and the reverb.
+    Flanger flanger_;
+    Phaser phaser_;
 };
 
 } // namespace phairdj

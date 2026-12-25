@@ -452,11 +452,13 @@ PhairdjResult phairdj_engine_get_deck_mixer_state(PhairdjEngine*         engine,
     out_state->filter_resonance  = static_cast<float>(chain.filter_resonance());
     out_state->filter_cutoff_hz  = chain.filter_cutoff();
 
-    out_state->fx_echo_wet   = chain.fx_echo_wet();
-    out_state->fx_reverb_wet = chain.fx_reverb_wet();
-    // A single number for the effect section: the larger of the two wet
-    // mixes.
-    out_state->fx_mix = std::max(chain.fx_echo_wet(), chain.fx_reverb_wet());
+    out_state->fx_echo_wet    = chain.fx_echo_wet();
+    out_state->fx_reverb_wet  = chain.fx_reverb_wet();
+    out_state->fx_flanger_wet = chain.fx_flanger_wet();
+    out_state->fx_phaser_wet  = chain.fx_phaser_wet();
+    // A single number for the effect section: the larger of the wet mixes.
+    out_state->fx_mix = std::max(std::max(chain.fx_echo_wet(), chain.fx_reverb_wet()),
+                                 std::max(chain.fx_flanger_wet(), chain.fx_phaser_wet()));
 
     return PhairdjResult_Ok;
 }

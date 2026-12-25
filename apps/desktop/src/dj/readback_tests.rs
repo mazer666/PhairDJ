@@ -75,6 +75,8 @@ fn neutral_mixer() -> DeckMixerState {
         filter_cutoff_hz: 0.0,
         fx_echo_wet: 0.0,
         fx_reverb_wet: 0.0,
+        fx_flanger_wet: 0.0,
+        fx_phaser_wet: 0.0,
         fx_mix: 0.0,
     }
 }

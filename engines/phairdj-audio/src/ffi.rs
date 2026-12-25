@@ -56,6 +56,8 @@ pub struct PhairdjDeckMixerState {
     pub filter_cutoff_hz: c_float,
     pub fx_echo_wet: c_float,
     pub fx_reverb_wet: c_float,
+    pub fx_flanger_wet: c_float,
+    pub fx_phaser_wet: c_float,
     pub fx_mix: c_float,
 }
 

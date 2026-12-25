@@ -918,16 +918,20 @@ Downstream traceability rules:
 - **Depends on.** MIXER-006, AUDIO-008, LIB-009, CORE-006.
 
 ### MIXER-009 — Per-deck DJ effect rack
-- **Statement.** Each deck shall carry a DJ effect rack behind its equaliser and its filter and in front of its channel fader, holding a stereo echo and a stereo reverb whose wet share is scaled by a common mix control; the delay of the echo shall be lockable to the beat of the deck.
+- **Statement.** Each deck shall carry a DJ effect rack behind its equaliser and its filter and in front of its channel fader, holding a stereo echo, a stereo reverb, a stereo flanger and a stereo phaser whose wet shares are scaled by a common mix control; the delay of the echo shall be lockable to the beat of the deck; the flanger and the phaser shall carry a selectable low frequency modulation with a selectable rate, depth and feedback.
 - **Priority.** Optional
 - **Acceptance criteria.**
-  1. The rack holds a stereo echo and a stereo reverb; both are reachable per deck, and the state of one deck does not change the other deck.
+  1. The rack holds a stereo echo, a stereo reverb, a stereo flanger and a stereo phaser; all four are reachable per deck, and the state of one deck does not change the other deck.
   2. The rack sits behind the equaliser and the filter and in front of the channel fader: the pre-fader listen and the master output both carry the effects, which is verified by the order of the chain.
-  3. The mix control scales the wet share of both effects between 0 (the deck is dry) and 1 (the wet mix of the effect itself); the change is ramped and produces a discontinuity of ≤ 1 sample period.
+  3. The mix control scales the wet share of every effect between 0 (the deck is dry) and 1 (the wet mix of the effect itself); the change is ramped and produces a discontinuity of ≤ 1 sample period.
   4. The delay of the echo can be locked to a beat division of the deck (quarter, half, dotted quarter, whole beat); with the lock active the delay follows the effective tempo of the deck, and the lock holds itself when the tempo of the deck changes.
   5. The parameters of the rack are automatable by MIDI and by a macro in the same way as a fader.
-  6. Both effects are covered by unit tests of their processing behaviour: the length of the delay line, the bound of the feedback and the bound of the decay.
-- **Verification.** Unit-Test (effect behaviour) plus Integrationstest (chain order and tempo lock).
+  6. All four effects are covered by unit tests of their processing behaviour: the length of the delay line, the bound of the feedback and the bound of the decay.
+  7. The flanger and the phaser modulate their signal: with a modulation depth above zero and a rate above the lower bound, the wet signal differs measurably from the dry signal and from the same effect with a depth of zero; a wet share of 0.0 leaves the signal bit-for-bit unchanged.
+  8. The flanger and the phaser are realtime-safe: their buffers are allocated before the audio callback runs, their processing allocates nothing, takes no lock and calls no system function; they are listed in the audited realtime functions of `scripts/check-rt-safety.sh`.
+  9. The rate, the depth and the feedback of the flanger and of the phaser are clamped into their accepted ranges instead of being refused, and a value that is not finite becomes the lower end of its range.
+  10. The read-back of the mixer state reports the wet share of the flanger and of the phaser next to the wet share of the echo and of the reverb, so the interface holds no second copy of the rack.
+- **Verification.** Unit-Test (effect behaviour) plus Integrationstest (chain order and tempo lock) plus Integrationstest (read-back of the four wet shares).
 - **Depends on.** MIXER-006, BPM-002, BPM-007.
 
 ---

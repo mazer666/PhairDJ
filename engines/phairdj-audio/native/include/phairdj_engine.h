@@ -197,6 +197,8 @@ typedef struct PhairdjDeckMixerState {
     float filter_cutoff_hz;  /**< Cutoff of the active filter in Hz (0 = bypass). */
     float fx_echo_wet;       /**< Wet mix of the stereo echo (0.0 … 1.0). */
     float fx_reverb_wet;     /**< Wet mix of the stereo reverb (0.0 … 1.0). */
+    float fx_flanger_wet;    /**< Wet mix of the stereo flanger (0.0 … 1.0). */
+    float fx_phaser_wet;     /**< Wet mix of the stereo phaser (0.0 … 1.0). */
     float fx_mix;            /**< Combined wet mix of the DJ effects (0.0 … 1.0). */
 } PhairdjDeckMixerState;
 
@@ -207,7 +209,7 @@ typedef struct PhairdjDeckMixerState {
  * killed equaliser band reports a gain of 0.0, because that is the gain the
  * band contributes; a bypassed filter reports a cutoff of 0.0.
  *
- * `fx_mix` is the larger of the two wet mixes — a single number for the
+ * `fx_mix` is the larger of the wet mixes — a single number for the
  * effect section of the deck.
  *
  * Returns PhairdjResult_InvalidArg for a null handle, a null output pointer
@@ -341,6 +343,48 @@ PhairdjResult phairdj_engine_set_fx_reverb(PhairdjEngine* engine,
                                             uint32_t   deck_index,
                                             float      wet,
                                             float      decay);
+
+/**
+ * Set the stereo flanger of a deck.
+ *
+ * The flanger sits behind the equaliser and the channel filter and in front
+ * of the channel fader, so the cue bus and the master output both carry it.
+ *
+ *   wet       — amount of the flanger added to the dry signal (0.0 … 1.0).
+ *   rate_hz   — rate of the LFO in Hz (0.05 … 8.0).
+ *   depth     — depth of the modulation (0.0 … 1.0).
+ *   feedback  — feedback of the delay line (0.0 … 0.9).
+ *
+ * Values outside the accepted range are clamped to the nearest end
+ * position.  Returns PhairdjResult_InvalidArg for an invalid deck index.
+ */
+PhairdjResult phairdj_engine_set_fx_flanger(PhairdjEngine* engine,
+                                             uint32_t   deck_index,
+                                             float      wet,
+                                             float      rate_hz,
+                                             float      depth,
+                                             float      feedback);
+
+/**
+ * Set the stereo phaser of a deck.
+ *
+ * The phaser sits behind the equaliser and the channel filter and in front
+ * of the channel fader, so the cue bus and the master output both carry it.
+ *
+ *   wet       — amount of the phaser added to the dry signal (0.0 … 1.0).
+ *   rate_hz   — rate of the LFO in Hz (0.05 … 8.0).
+ *   depth     — depth of the modulation (0.0 … 1.0).
+ *   feedback  — feedback of the cascade (0.0 … 0.9).
+ *
+ * Values outside the accepted range are clamped to the nearest end
+ * position.  Returns PhairdjResult_InvalidArg for an invalid deck index.
+ */
+PhairdjResult phairdj_engine_set_fx_phaser(PhairdjEngine* engine,
+                                            uint32_t   deck_index,
+                                            float      wet,
+                                            float      rate_hz,
+                                            float      depth,
+                                            float      feedback);
 
 /* -------------------------------------------------------------------------
    Panic mute
