@@ -122,6 +122,24 @@ fn the_zoom_of_the_phase_strip_is_bound_to_the_plus_and_the_minus_key() {
 }
 
 #[test]
+fn the_split_cue_is_bound_to_a_key_of_the_mixer() {
+    let keymap = shipped_map();
+    let control_and_shift = Modifiers::CTRL.union(Modifiers::SHIFT);
+
+    assert_eq!(
+        keymap.resolve(Key::Character("m".into()), control_and_shift),
+        Some(Intent::ToggleCueSplit)
+    );
+    assert!(
+        matches!(
+            intent_message(Intent::ToggleCueSplit),
+            DjMessage::ToggleCueSplit
+        ),
+        "the split cue must reach the studio"
+    );
+}
+
+#[test]
 fn a_character_key_without_a_modifier_is_not_bound() {
     let keymap = shipped_map();
 

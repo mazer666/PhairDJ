@@ -33,7 +33,7 @@ fn the_embedded_schema_names_the_shipped_sections() {
     let schema = Schema::embedded().expect("the embedded schema must parse");
     assert_eq!(
         schema.section_names(),
-        vec!["audio", "library", "lyrics", "network", "platter", "stems", "ui"]
+        vec!["audio", "library", "lyrics", "mixer", "network", "platter", "stems", "ui"]
     );
 }
 

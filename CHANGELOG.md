@@ -7,6 +7,44 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the Split Cue shortcut and the mixer session that survives the restart
+
+- `core/phairdj-core/src/config/keymap.rs` — the intent `Intent::ToggleCueSplit`
+  (intent string `mixer.toggle_cue_split`), the reading and the writing of it and
+  its place in the vocabulary of the keymap; `config/keymap.toml` binds it to
+  `Ctrl+Shift+M`, a key no other binding of the shipped map uses;
+  `apps/desktop/src/app/keymap.rs` dispatches it to `DjMessage::ToggleCueSplit`,
+  the message the studio already carried for the **SPLIT** button.
+- `config/defaults.toml` → `[mixer]`, `config/schema.json` →
+  `"mixer"` and `core/phairdj-core/src/config/sections.rs` →
+  `MixerSettings` — the four controls of the mixer the studio remembers:
+  `cue_split_enabled` (default `false`), `cue_mix` (default `0.0`, range
+  `0.0 … 1.0`), `cue_gain` (default `0.8`, range `0.0 … 1.5`) and
+  `master_gain` (default `1.0`, range `0.0 … 1.0`).  The gain of the cue bus
+  starts below unity because the headphones must not be louder than the room,
+  and its upper bound is the one of the engine, so that a value the mixer can
+  reach is never refused by the schema.
+- `core/phairdj-core/src/config/mixer.rs` — the defaults and the bounds of the
+  four controls, plus `setting_value()`; the studio
+  (`apps/desktop/src/dj/mixer_state.rs`) reads its defaults from there, so that
+  a value exists in exactly one place.  The settings file carries the values
+  as decimals with three places, so that a file the user reads shows `0.4`.
+- `apps/desktop/src/dj/mixer_session.rs` — `MixerSession` and
+  `DjState::apply_mixer_session()`; the start-up
+  (`apps/desktop/src/app/boot.rs`) puts the mixer into the state the settings
+  of the user describe, and `DjState::set_cue_split_enabled()` restores the
+  split of the cue bus.
+- `apps/desktop/src/app/mixer_session.rs` — the persistence of the four
+  controls, written into the settings file like the curve of the crossfader
+  and the zoom of the phase strip; `apps/desktop/src/app/update.rs` writes them
+  when they change, both for a message of the studio and for a shortcut.
+- Tests: `core/phairdj-core/src/config/mixer/tests.rs` (the bounds),
+  `core/phairdj-core/src/config/tests/mixer.rs` (the defaults, the shipped
+  file, the user override, the round trip through TOML),
+  `apps/desktop/src/app/mixer_session_tests.rs` (the restore at the start and
+  the write into the settings file) and `apps/desktop/src/app/keymap_tests.rs`
+  (the shortcut of the split cue).
+
 ### Added — RT-safe headphone Split Cue in `phairdj-audio` (`Mixer::process_cue_block`)
 
 - `engines/phairdj-audio/native/src/mixer.{hpp,cpp}`, `engine_dsp.cpp`, `phairdj_engine.h`, and `src/cue.rs` add `phairdj_engine_set_cue_split` / `phairdj_engine_is_cue_split` (`Engine::set_cue_split` / `Engine::is_cue_split`), routing mono Cue Bus (incl. preview) to the left headphone channel and mono Master Bus to the right channel without allocations or locks (`218/218` C++ tests + `tests/cue_split.rs` passing).

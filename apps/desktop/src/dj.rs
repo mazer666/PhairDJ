@@ -64,6 +64,7 @@ pub use meters::{
     clip_badge_label, is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, scale_label,
     MeterZone, METER_AMBER_DBFS, METER_RED_DBFS, METER_SCALE_LABELS,
 };
+pub use mixer_session::MixerSession;
 pub use mixer_state::{MixerMode, MixerState, MAX_CUE_GAIN};
 #[allow(unused_imports)]
 pub use phairdj_core::config::{
@@ -550,6 +551,7 @@ mod macro_transition;
 mod macros;
 mod messages;
 mod meters;
+mod mixer_session;
 mod mixer_state;
 mod phase_zoom;
 mod phrase_store;

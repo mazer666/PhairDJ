@@ -93,6 +93,40 @@ peak_hold_seconds = 1.0
 clip_latch_seconds = 10.0
 
 # ---------------------------------------------------------------------------
+# Mixer session
+# ---------------------------------------------------------------------------
+[mixer]
+
+# Whether the cue bus is split at the start.
+# false = the headphones carry the normal blend of the cue signal and
+#         the master signal on both channels
+# true  = the left channel carries the cue bus, the right channel the
+#         master bus, so that the DJ hears the cued deck and the room
+# The studio writes the switch into this file when the DJ splits the cue.
+cue_split_enabled = false
+
+# The blend of the cue bus.
+# 0.0 = the headphones carry the cue signal only
+# 1.0 = the headphones carry the master output only
+# The studio writes the fader into this file when the DJ moves it.
+# Accepted range: 0.0 .. 1.0.
+cue_mix = 0.0
+
+# The gain of the cue bus.
+# The headphones can be turned down without touching the master output
+# of the room.  The bus starts a little below unity: the headphones
+# must not be louder than the room.
+# The studio writes the fader into this file when the DJ moves it.
+# Accepted range: 0.0 .. 1.5.
+cue_gain = 0.8
+
+# The gain of the master output.
+# 1.0 = the level of the room is untouched.
+# The studio writes the fader into this file when the DJ moves it.
+# Accepted range: 0.0 .. 1.0.
+master_gain = 1.0
+
+# ---------------------------------------------------------------------------
 # Platter and vinyl brake
 # ---------------------------------------------------------------------------
 [platter]

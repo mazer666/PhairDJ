@@ -333,6 +333,10 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // well: the strip starts in the level the DJ chose last.
             let zoom_before = state.dj.phase_zoom_factor();
 
+            // The controls of the mixer are settings of the user as
+            // well: the studio starts with the mixer the DJ left.
+            let mixer_before = state.dj.mixer_session();
+
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
 
             // The agent bridge: the studio carries out the actions of
@@ -376,6 +380,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                     None => Task::none(),
                 },
                 phase_zoom::persist_changed_zoom(state, zoom_before),
+                mixer_session::persist_changed_mixer(state, mixer_before),
             ]);
 
             // The match of the studio follows the focus: a change of the
@@ -396,8 +401,15 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // shortcut that zooms the strip is remembered as well.
             let zoom_before = state.dj.phase_zoom_factor();
 
+            // The controls of the mixer are settings of the user as
+            // well: a shortcut that splits the cue is remembered.
+            let mixer_before = state.dj.mixer_session();
+
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
-            let saved = phase_zoom::persist_changed_zoom(state, zoom_before);
+            let saved = Task::batch([
+                phase_zoom::persist_changed_zoom(state, zoom_before),
+                mixer_session::persist_changed_mixer(state, mixer_before),
+            ]);
 
             Task::batch([task, saved])
         }

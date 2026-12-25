@@ -39,6 +39,16 @@
         "stem_cache_gb":   { "type": "number", "minimum": 1 }
       }
     },
+    "mixer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cue_split_enabled": { "type": "boolean" },
+        "cue_mix":   { "type": "number", "minimum": 0, "maximum": 1 },
+        "cue_gain":  { "type": "number", "minimum": 0, "maximum": 1.5 },
+        "master_gain": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
     "platter": {
       "type": "object",
       "additionalProperties": false,

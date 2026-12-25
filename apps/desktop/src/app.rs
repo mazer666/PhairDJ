@@ -46,6 +46,7 @@ mod manual_crates;
 mod mcp;
 mod message;
 mod midi;
+mod mixer_session;
 mod panel;
 mod paths;
 mod phase_zoom;
@@ -364,6 +365,8 @@ mod manual_crates_tests;
 mod meter_tests;
 #[cfg(test)]
 mod midi_tests;
+#[cfg(test)]
+mod mixer_session_tests;
 #[cfg(test)]
 mod phase_zoom_tests;
 #[cfg(test)]

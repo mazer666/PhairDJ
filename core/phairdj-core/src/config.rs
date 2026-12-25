@@ -26,6 +26,7 @@ pub mod diagnostics;
 pub mod fallback_bpm;
 pub mod keymap;
 pub mod meters;
+pub mod mixer;
 pub mod paths;
 pub mod phase_zoom;
 pub mod pitch_range;
@@ -63,6 +64,12 @@ pub use meters::{
     LIMITER_THRESHOLD_DBFS_MAX, LIMITER_THRESHOLD_DBFS_MIN, METER_AMBER_DBFS,
     METER_FLOOR_DBFS_DEFAULT, METER_FLOOR_DBFS_MAX, METER_FLOOR_DBFS_MIN, METER_RED_DBFS,
     METER_SCALE_LABELS, PEAK_HOLD_SECONDS_DEFAULT, PEAK_HOLD_SECONDS_MAX, PEAK_HOLD_SECONDS_MIN,
+};
+pub use mixer::{
+    clamp_cue_gain, clamp_cue_mix, clamp_master_gain, setting_value, MIXER_CUE_GAIN_DEFAULT,
+    MIXER_CUE_GAIN_MAX, MIXER_CUE_GAIN_MIN, MIXER_CUE_MIX_DEFAULT, MIXER_CUE_MIX_MAX,
+    MIXER_CUE_MIX_MIN, MIXER_CUE_SPLIT_DEFAULT, MIXER_MASTER_GAIN_DEFAULT, MIXER_MASTER_GAIN_MAX,
+    MIXER_MASTER_GAIN_MIN,
 };
 pub use paths::{
     expand_home, library_database_path, user_config_file_path, user_recordings_dir,

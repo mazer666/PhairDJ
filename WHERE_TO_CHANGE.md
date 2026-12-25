@@ -48,10 +48,10 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
 - `core/phairdj-core/src/config.rs` — the loader of the settings: the
   merge of the user overrides, the version check and the atomic write
 - `core/phairdj-core/src/config/sections.rs` — the typed settings model
-  (`Settings`, `AudioSettings`, `LibrarySettings`, `PlatterSettings`,
-  `StemsSettings`, `LyricsSettings`, `UiSettings`, `NetworkSettings`) and
-  the default of every section; the module is re-exported by
-  `config.rs`, so the public API is the same from both places
+  (`Settings`, `AudioSettings`, `LibrarySettings`, `MixerSettings`,
+  `PlatterSettings`, `StemsSettings`, `LyricsSettings`, `UiSettings`,
+  `NetworkSettings`) and the default of every section; the module is
+  re-exported by `config.rs`, so the public API is the same from both places
 - `core/phairdj-core/src/config/` — the directory lookup and the
   diagnostics of the resolved paths
 - `core/phairdj-core/src/config/time_display.rs` — the settings of the
@@ -64,6 +64,11 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   meter of the master: the floor of the scale, the threshold of the
   limiter, the time of the peak hold and the time of the clip latch
   (`MeterSettings`), plus the points of the scale the meter names
+- `core/phairdj-core/src/config/mixer.rs` — the settings of the mixer
+  session: the split cue, the blend of the cue bus, the gain of the cue
+  bus and the gain of the master output (`MixerSettings`), their defaults
+  and their bounds; the studio reads the defaults from here, so that a
+  value exists in exactly one place
 - `core/phairdj-core/src/config/platter.rs` — the settings of the
   platter and the vinyl brake: the length of the ramp of the brake and
   the range of the jog bend (`PlatterSettings`), the ranges the user
@@ -1268,7 +1273,10 @@ in the same change
 - `core/phairdj-core/src/config/keymap.rs` — the intent vocabulary, the
   reading of the file and the refusal of a binding that names an unknown
   intent (the loader of the file; the file itself is the source of truth
-  of the bindings)
+  of the bindings).  The intent `mixer.toggle_cue_split` is the shortcut
+  that splits the cue bus; the shipped binding is `Ctrl+Shift+M`
+- `apps/desktop/src/app/keymap.rs` — the dispatch of an intent to a
+  message of the studio (`intent_message`)
 - `core/phairdj-core/src/config/pitch_range.rs` — the ranges of the tempo
   fader of a deck (±8 %, ±16 %, ±100 %) and the helpers of the cycle
 - `apps/desktop/src/app/keymap.rs` — the keyboard map of the window: the

@@ -9,22 +9,33 @@
 //! of the master has a home of its own.
 
 use phairdj_audio::{CrossfaderCurve, StereoLevels};
-use phairdj_core::config::MeterSettings;
+use phairdj_core::config::{
+    MeterSettings, MIXER_CUE_GAIN_DEFAULT, MIXER_CUE_GAIN_MAX, MIXER_CUE_MIX_DEFAULT,
+};
 
 /// The blend of the cue bus the mixer starts with.
 ///
 /// Zero means that the headphones carry the cue signal only: the DJ
 /// hears the deck that is cued and nothing else.
-pub const DEFAULT_CUE_MIX: f32 = 0.0;
+///
+/// The value comes from the settings of the configuration, so that it
+/// exists in exactly one place.
+pub const DEFAULT_CUE_MIX: f32 = MIXER_CUE_MIX_DEFAULT as f32;
 
 /// The gain of the cue bus the mixer starts with.
 ///
 /// The cue bus is a monitor path, so it starts a little below unity:
 /// the headphones must not be louder than the room.
-pub const DEFAULT_CUE_GAIN: f32 = 0.8;
+///
+/// The value comes from the settings of the configuration, so that it
+/// exists in exactly one place.
+pub const DEFAULT_CUE_GAIN: f32 = MIXER_CUE_GAIN_DEFAULT as f32;
 
 /// The largest gain the cue bus can have.
-pub const MAX_CUE_GAIN: f32 = 1.5;
+///
+/// The bound comes from the settings of the configuration: the engine
+/// knows the same limit.
+pub const MAX_CUE_GAIN: f32 = MIXER_CUE_GAIN_MAX as f32;
 
 /// What the mixer strip of a deck shows.
 ///

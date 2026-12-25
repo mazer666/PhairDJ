@@ -152,6 +152,13 @@ pub enum Intent {
     },
     /// The panic mute was engaged or released.
     TogglePanicMute,
+    /// The cue bus was split or released.
+    ///
+    /// Split: the left channel of the headphones carries the cue bus and
+    /// the right channel carries the master bus, so that the DJ hears the
+    /// cued deck and the room at the same time.  Released: both channels
+    /// carry the normal blend of the cue signal and the master signal.
+    ToggleCueSplit,
     /// The crossfader was put back to the centre.
     ResetCrossfader,
     /// The focus of the studio moved to the other deck.
@@ -209,6 +216,7 @@ impl Intent {
                 Some(Intent::BeatJump { deck, beats })
             }
             ["master", "panic_toggle"] => Some(Intent::TogglePanicMute),
+            ["mixer", "toggle_cue_split"] => Some(Intent::ToggleCueSplit),
             ["mixer", "crossfader", "center"] => Some(Intent::ResetCrossfader),
             ["view", "focus_deck_toggle"] => Some(Intent::ToggleFocusedDeck),
             ["view", "zoom_phase_in"] => Some(Intent::ZoomPhaseIn),
@@ -238,6 +246,7 @@ impl Intent {
             }
             Intent::VinylBrake { deck } => format!("deck.{}.vinyl_brake", deck.letter()),
             Intent::TogglePanicMute => String::from("master.panic_toggle"),
+            Intent::ToggleCueSplit => String::from("mixer.toggle_cue_split"),
             Intent::ResetCrossfader => String::from("mixer.crossfader.center"),
             Intent::ToggleFocusedDeck => String::from("view.focus_deck_toggle"),
             Intent::ZoomPhaseIn => String::from("view.zoom_phase_in"),
@@ -269,6 +278,7 @@ impl Intent {
             }
         }
         intents.push(Intent::TogglePanicMute);
+        intents.push(Intent::ToggleCueSplit);
         intents.push(Intent::ResetCrossfader);
         intents.push(Intent::ToggleFocusedDeck);
         intents.push(Intent::ZoomPhaseIn);

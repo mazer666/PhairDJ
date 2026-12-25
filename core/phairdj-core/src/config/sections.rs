@@ -21,6 +21,10 @@ use super::meters::{
     CLIP_LATCH_SECONDS_DEFAULT, LIMITER_THRESHOLD_DBFS_DEFAULT, METER_FLOOR_DBFS_DEFAULT,
     PEAK_HOLD_SECONDS_DEFAULT,
 };
+use super::mixer::{
+    MIXER_CUE_GAIN_DEFAULT, MIXER_CUE_MIX_DEFAULT, MIXER_CUE_SPLIT_DEFAULT,
+    MIXER_MASTER_GAIN_DEFAULT,
+};
 use super::phase_zoom::PHASE_ZOOM_DEFAULT;
 use super::pitch_range::DEFAULT_PITCH_RANGE_PCT;
 use super::platter::PlatterSettings;
@@ -42,6 +46,7 @@ pub struct Settings {
     pub schema_version: u32,
     pub audio: AudioSettings,
     pub library: LibrarySettings,
+    pub mixer: MixerSettings,
     pub platter: PlatterSettings,
     pub stems: StemsSettings,
     pub lyrics: LyricsSettings,
@@ -61,6 +66,7 @@ impl Default for Settings {
             schema_version: CURRENT_SCHEMA_VERSION,
             audio: AudioSettings::default(),
             library: LibrarySettings::default(),
+            mixer: MixerSettings::default(),
             platter: PlatterSettings::default(),
             stems: StemsSettings::default(),
             lyrics: LyricsSettings::default(),
@@ -174,6 +180,59 @@ impl Default for LibrarySettings {
             ignore_files: vec!["*.tmp".into(), "*.part".into()],
             backup_count: 7,
             stem_cache_gb: 50.0,
+        }
+    }
+}
+
+/// The controls of the mixer the studio remembers.
+///
+/// The four controls are written into the settings file when the DJ
+/// changes them, and they are read back at the start: the studio begins
+/// with the mixer the DJ left (MIXER-002).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MixerSettings {
+    /// True while the cue bus is split.
+    ///
+    /// Split: the left channel of the headphones carries the cue bus and
+    /// the right channel carries the master bus.  Released: both channels
+    /// carry the normal blend of the cue signal and the master signal.
+    pub cue_split_enabled: bool,
+    /// The blend of the cue bus, 0.0 = cue only, 1.0 = master only.
+    ///
+    /// The value is a decimal with three places, so that the file of
+    /// the user shows `0.4` and not the digits of a binary fraction.
+    pub cue_mix: f64,
+    /// The gain of the cue bus, 0.0 … 1.5.
+    pub cue_gain: f64,
+    /// The gain of the master output, 0.0 … 1.0.
+    pub master_gain: f64,
+}
+
+impl Default for MixerSettings {
+    fn default() -> Self {
+        Self {
+            cue_split_enabled: MIXER_CUE_SPLIT_DEFAULT,
+            cue_mix: MIXER_CUE_MIX_DEFAULT,
+            cue_gain: MIXER_CUE_GAIN_DEFAULT,
+            master_gain: MIXER_MASTER_GAIN_DEFAULT,
+        }
+    }
+}
+
+impl MixerSettings {
+    /// The controls with every value inside the range of the mixer.
+    ///
+    /// A file of an older build, or a file a user edited by hand, can
+    /// carry a value the mixer cannot use; the value is pulled back into
+    /// the range here, so that the studio never mixes with a value it
+    /// cannot compare.
+    pub fn sanitized(self) -> Self {
+        Self {
+            cue_split_enabled: self.cue_split_enabled,
+            cue_mix: super::mixer::clamp_cue_mix(self.cue_mix),
+            cue_gain: super::mixer::clamp_cue_gain(self.cue_gain),
+            master_gain: super::mixer::clamp_master_gain(self.master_gain),
         }
     }
 }

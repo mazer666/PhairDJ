@@ -163,6 +163,7 @@ pub fn intent_message(intent: Intent) -> DjMessage {
         },
         Intent::VinylBrake { deck } => DjMessage::VinylBrake(deck.index()),
         Intent::TogglePanicMute => DjMessage::TogglePanicMute,
+        Intent::ToggleCueSplit => DjMessage::ToggleCueSplit,
         Intent::ResetCrossfader => DjMessage::ResetCrossfader,
         Intent::ToggleFocusedDeck => DjMessage::ToggleFocusedDeck,
         Intent::ZoomPhaseIn => DjMessage::ZoomPhaseWaveformIn,

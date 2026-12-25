@@ -18,7 +18,7 @@ use phairdj_library::{Library, ManualCrate, Query, SmartCrate, Track};
 
 use super::{locate_config_file, AppState, Panel, TRACK_LIST_LIMIT};
 use crate::app::keymap::Keymap;
-use crate::dj::{audio_configuration, engine_curve, DjState};
+use crate::dj::{audio_configuration, engine_curve, DjState, MixerSession};
 use crate::model::SortKey;
 
 /// The paths the start-up needs.
@@ -277,6 +277,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // (MIXER-003): the engine gets it right away, so the session starts
     // with the curve the DJ mixes with.
     dj.set_crossfader_curve(engine_curve(settings.audio.crossfader_curve));
+
+    // The controls of the mixer are settings of the user: the studio
+    // starts with the mixer the DJ left (the split cue, the blend of the
+    // cue bus, the gain of the cue bus and the gain of the master).
+    dj.apply_mixer_session(&MixerSession::from(&settings.mixer));
 
     // The lyrics cache lives in the cache folder of the user, next to
     // the other data of the application.  The folder belongs to the user
