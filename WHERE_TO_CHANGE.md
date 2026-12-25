@@ -165,6 +165,13 @@ changed as well)
   level and Deck B a tone of another frequency, so the two contributions are
   told apart in the render.  The measured values are written down in
   `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §12.7
+- `engines/phairdj-audio/tests/dsp_acceptance/priming.rs` — the deterministic
+  priming of the offline render: a block is rendered only when every deck has
+  delivered all of it, and the wait ends after a deadline, so that a
+  measurement never depends on the scheduling of the producer thread and
+  never hangs the suite.  The helpers of this module carry no test of their
+  own — they are the reason why the measurement of the blend and of the
+  slip mode is reproducible
 - `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
   studio
 - `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
@@ -312,6 +319,14 @@ a latency measurement on the reference machine
   macros
 - `apps/desktop/src/panels/studio/quick_library.rs` — the compact library of
   the studio; its load button loads onto the deck that has the focus
+- `apps/desktop/src/panels/studio/harmonic_badge.rs` — the harmonic badge in
+  the centre of the studio: the relation of the two keys (`MATCH`,
+  `HARMONIC`, `CLASH`), the switch of the harmonic filter of the library and
+  the button that matches the library with the key of the focused deck
+- `apps/desktop/src/dj/harmonic.rs` — the harmonic relation between the two
+  decks, taken from the Camelot wheel of the library
+  (`phairdj_library::camelot`), so that the badge of the studio and the
+  smart crates cannot disagree
 - `apps/desktop/src/dj.rs` — the studio: two decks and the mixer, driven by
   the real engine
 - `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the

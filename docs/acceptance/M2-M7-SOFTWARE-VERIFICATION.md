@@ -407,11 +407,16 @@ a guarantee for other hosts (`README.md` §4 rule 3).
 $ make test-native
 $ cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native -DCMAKE_BUILD_TYPE=Release
 $ cmake --build engines/phairdj-audio/native/build --parallel
-$ cd engines/phairdj-audio/native/build && ctest --output-on-failure
+$ ctest --test-dir engines/phairdj-audio/native/build --output-on-failure
 …
-100% tests passed out of 170
-Total Test time (real) =  17.54 sec
+100% tests passed out of 213
+Total Test time (real) =  21.16 sec
 ```
+
+The count of the run of **25 December 2026** (the wave of §11.2.4) is the
+observed one: **213 of 213** tests passed, **0** failed.  The 26 files of
+`engines/phairdj-audio/native/tests/` carry it — from `bpm_test.cpp` (10)
+through `xfader_curve_test.cpp` (7).
 
 ### 11.2 The Rust workspace suite
 
@@ -545,6 +550,89 @@ wave: the change touches the desktop crate alone, so only the suite of that
 crate was executed.  The numbers of the native suite (§13.1) and of the
 workspace (§11.2.1) stay the numbers of their day.
 
+### 11.2.4 The wave of the full workspace verification (25 December 2026)
+
+This wave ran **every** gate of the software repository **one after another**
+on the tree of the harmonic badge, the harmonic filter and the `dsp-verify`
+target.  No cargo command ran while another one was in flight.  Every number
+below is the number the tool printed; nothing was estimated.
+
+| Gate | Command | Observed result |
+|---|---|---|
+| The native engine | `ctest --test-dir engines/phairdj-audio/native/build --output-on-failure` | **PASS** — `100% tests passed out of 213`, 21.16 s, 0 failed |
+| The Rust workspace | `PHAIRDJ_AUDIO_LIB_DIR=$PWD/engines/phairdj-audio/native/build DYLD_LIBRARY_PATH=$PWD/engines/phairdj-audio/native/build cargo test --workspace -- --test-threads=1` | **PASS** — **2 064 passed, 0 failed, 0 ignored** over **52** test targets (exit code 0) |
+| The offline DSP suite | `make dsp-verify` | **PASS** — `dsp_acceptance` **9/9**, `m5_xfader_curve` **5/5**, 0 failed |
+| The lint | `PHAIRDJ_AUDIO_LIB_DIR=$PWD/engines/phairdj-audio/native/build cargo clippy --workspace --all-targets -- -D warnings` | **PASS** — no warning on any of the nine crates (exit code 0) |
+| The format | `cargo fmt --all -- --check` | **PASS** — no diff (exit code 0) |
+| The licences | `cargo deny check licenses` | **PASS** — `licenses ok`, no warning |
+| The realtime paths | `bash scripts/check-rt-safety.sh` | **PASS** — `27 realtime function(s) audited — no forbidden primitive found` |
+| The length of the files | `bash scripts/check-file-size.sh` | **PASS** — `File-length check passed.` |
+| The structure | `bash scripts/validate-repo.sh` | **PASS** — `All structural checks passed.` |
+
+The counts of the workspace run, per crate and per test target:
+
+| Crate | Test target | Passed | Failed | Ignored |
+|---|---|---:|---:|---:|
+| `phairdj-audio` | `unittests src/lib.rs` | 16 | 0 | 0 |
+| `phairdj-audio` | `tests/dsp_acceptance/main.rs` | 9 | 0 | 0 |
+| `phairdj-audio` | `tests/loop_region.rs` | 6 | 0 | 0 |
+| `phairdj-audio` | `tests/m2_bridge.rs` | 37 | 0 | 0 |
+| `phairdj-audio` | `tests/m4_analysis.rs` | 10 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_loudness.rs` | 5 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_recorder.rs` | 5 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_sampler.rs` | 8 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_slip.rs` | 5 | 0 | 0 |
+| `phairdj-audio` | `tests/m5_xfader_curve.rs` | 5 | 0 | 0 |
+| `phairdj-audio` | `tests/mixer_state.rs` | 9 | 0 | 0 |
+| `phairdj-audio` | `tests/platter.rs` | 7 | 0 | 0 |
+| `phairdj-audio` | `tests/preview.rs` | 4 | 0 | 0 |
+| `phairdj-audio` | `tests/waveform_file.rs` | 4 | 0 | 0 |
+| `phairdj-core` | `unittests src/lib.rs` | 188 | 0 | 0 |
+| `phairdj-core` | `tests/api_contract.rs` | 3 | 0 | 0 |
+| `phairdj-core` | `tests/schema_contract.rs` | 11 | 0 | 0 |
+| `phairdj-desktop` | `unittests src/main.rs` | 1 104 | 0 | 0 |
+| `phairdj-library` | `unittests src/lib.rs` | 125 | 0 | 0 |
+| `phairdj-library` | `tests/library_beatgrid.rs` | 21 | 0 | 0 |
+| `phairdj-library` | `tests/library_contract.rs` | 7 | 0 | 0 |
+| `phairdj-library` | `tests/library_crud.rs` | 16 | 0 | 0 |
+| `phairdj-library` | `tests/library_hot_cues.rs` | 12 | 0 | 0 |
+| `phairdj-library` | `tests/library_loudness.rs` | 7 | 0 | 0 |
+| `phairdj-library` | `tests/library_maintenance.rs` | 7 | 0 | 0 |
+| `phairdj-library` | `tests/library_manual_crates.rs` | 14 | 0 | 0 |
+| `phairdj-library` | `tests/library_migration.rs` | 13 | 0 | 0 |
+| `phairdj-library` | `tests/library_permissions.rs` | 3 | 0 | 0 |
+| `phairdj-library` | `tests/library_phrases.rs` | 12 | 0 | 0 |
+| `phairdj-library` | `tests/library_scan.rs` | 18 | 0 | 0 |
+| `phairdj-library` | `tests/library_search.rs` | 11 | 0 | 0 |
+| `phairdj-library` | `tests/library_waveforms.rs` | 9 | 0 | 0 |
+| `phairdj-library` | `tests/search_perf_10k.rs` | 1 | 0 | 0 |
+| `phairdj-lyrics` | `unittests src/lib.rs` | 50 | 0 | 0 |
+| `phairdj-macros` | `unittests src/lib.rs` | 107 | 0 | 0 |
+| `phairdj-macros` | `tests/macro_flow.rs` | 7 | 0 | 0 |
+| `phairdj-midi` | `unittests src/lib.rs` | 17 | 0 | 0 |
+| `phairdj-plugins` | `unittests src/lib.rs` | 77 | 0 | 0 |
+| `phairdj-plugins` | `unittests src/bin/phairdj-mcp.rs` | 0 | 0 | 0 |
+| `phairdj-plugins` | `tests/mcp_bridge.rs` | 23 | 0 | 0 |
+| `phairdj-plugins` | `tests/mcp_macro_tools.rs` | 5 | 0 | 0 |
+| `phairdj-plugins` | `tests/mcp_stdio.rs` | 22 | 0 | 0 |
+| `phairdj-plugins` | `tests/mcp_stdio_binary.rs` | 4 | 0 | 0 |
+| `phairdj-stems` | `unittests src/lib.rs` | 39 | 0 | 0 |
+| doc-tests | `phairdj_audio`, `phairdj_core`, `phairdj_library`, `phairdj_lyrics`, `phairdj_macros`, `phairdj_midi`, `phairdj_plugins` | 0 | 0 | 0 |
+| doc-tests | `phairdj_stems` | 1 | 0 | 0 |
+| **Total** | **52 test targets** | **2 064** | **0** | **0** |
+
+**What this wave does *not* prove.**  The runs above are software runs: the
+native suite renders offline, the Rust suite drives the engine through its
+façade, and the DSP suite measures the render of the DSP chain.  The
+**audio hardware, the MIDI controller and the latency of the output path stay
+NOT MEASURED** and **pending hardware verification**: the click that a
+parameter change makes on the speakers, the level of the output of a real
+device, the true peak of the limiter, the behaviour of a device that
+disappears and the takeover of a continuous control of a real controller were
+not exercised by any of the commands above.  The offline renders of §12 are
+not a measurement of an audio device, and the numbers of §11.2.4 must not be
+read as one.
+
 ### 11.3 The structural gate
 
 ```
@@ -662,6 +750,12 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 | The licences | `cargo deny check licenses` | **PASS** — `licenses ok`; three *unmatched licence allowance* warnings (`AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016` — allowances that no dependency carries) — **the three allowances are gone on the tree of this change** (§13.4) |
 | The structure | `bash scripts/validate-repo.sh` | **PASS** — `All structural checks passed.`; six warnings on the length of a file (§13, finding 3) — **all six are gone on the tree of this change** (§13.2) |
 
+The table above is the result of the run of §11.2.1, the first run of that
+day.  The later wave of **§11.2.4** re-ran every gate of this table one
+after another on the same day: every gate was green there — 213 of 213
+native tests, 2 064 of 2 064 workspace tests, 0 failed and 0 ignored
+everywhere, no lint warning, no format diff, no licence warning.
+
 ### 11.6 The software evidence per requirement
 
 | Requirement | The evidence |
@@ -674,13 +768,18 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 | PLUG-007, PLUG-008 | `platform/phairdj-plugins/src/mcp/tools.rs` (6), `arguments.rs` (11), `macro_arguments.rs` (11), `macro_channels.rs` (4), `macro_documents.rs` (7), `hot_cues.rs` (2), `audit.rs` (4), `mcp/tests.rs` (6), `mcp/stdio_tests.rs` (10); `platform/phairdj-plugins/tests/mcp_bridge.rs` (10), `mcp_stdio.rs` (17), `mcp_stdio_binary.rs` (4), `mcp_macro_tools.rs` (3); `apps/desktop/src/mcp/tests.rs` (13) |
 | MIDI-005, MIDI-007 | `apps/desktop/src/midi/tests.rs` (13), `apps/desktop/src/midi/takeover_tests.rs` (6, every continuous control of the reference profile), `apps/desktop/src/app/midi_tests.rs` (5), `apps/desktop/src/panels/takeover.rs` (1) |
 | DECK-003 | `core/phairdj-library/src/hot_cues.rs` (8), `apps/desktop/src/dj/hot_cue_store_tests.rs` (16), `apps/desktop/src/dj/hot_cue_tests.rs` (8), `apps/desktop/src/theme.rs` (the colours of the pads) |
-| MIXER-003 | `core/phairdj-core/src/config/tests/crossfader_curve.rs` (9), `apps/desktop/src/dj/crossfader_tests.rs` (4), `apps/desktop/src/panels/studio/deck/mixer_tests.rs` (2) |
+| MIXER-003 | `core/phairdj-core/src/config/tests/crossfader_curve.rs` (9), `apps/desktop/src/dj/crossfader_tests.rs` (4), `apps/desktop/src/panels/studio/deck/mixer_tests.rs` (2); the **blend** of two decks under the three curves: `engines/phairdj-audio/tests/dsp_acceptance/crossfader_blend.rs` (1, §12.7), `engines/phairdj-audio/tests/m5_xfader_curve.rs` (5), `engines/phairdj-audio/native/tests/xfader_curve_test.cpp` (7) |
 | MACRO-004, MACRO-005 | `core/phairdj-macros/src/clock.rs` (8), `core/phairdj-macros/src/transition.rs` (13), `apps/desktop/src/dj/macro_transition_tests.rs` (10) |
 | RECORD-001 | `apps/desktop/src/dj/recorder_tests.rs` (10) |
 | SAMPLER-001 | `apps/desktop/src/dj/sampler_kit_tests.rs` (17), `apps/desktop/src/dj/sampler_tests.rs` (12) |
 | PLUG-007, MIXER-003 (the curve of the agent and of the controller) | `platform/phairdj-plugins/src/mcp/tests.rs` (`the_transport_scope_reaches_the_curve_of_the_crossfader`, `a_read_only_grant_refuses_the_curve_of_the_crossfader`, `the_safe_mode_of_the_bridge_refuses_the_curve_of_the_crossfader`, `an_unknown_curve_is_refused_before_the_backend`), `platform/phairdj-plugins/src/mcp/macro_channels.rs` (`the_channel_of_the_echo_is_the_one_the_transition_macro_uses`), `apps/desktop/src/mcp/tests.rs` (`the_agent_changes_the_curve_of_the_crossfader`, `the_safe_mode_refuses_the_curve_of_the_crossfader`), `apps/desktop/src/midi/tests.rs` (`the_curve_cycle_is_a_trigger_of_the_mixer`, `the_cycle_of_the_curve_walks_through_the_curves_of_the_mixer`) |
 | The rescue blend and the focused deck (new in `45408bd`, no requirement ID of its own yet) | `apps/desktop/src/dj/focus_tests.rs` (8), `apps/desktop/src/app/hotkeys_tests.rs` (2 of 3), `apps/desktop/src/midi/focus_tests.rs` (2) |
 | The stereo meters of the engine and the left/right clip latches (no requirement ID of their own yet) | `engines/phairdj-audio/tests/dsp_acceptance/stereo_metering.rs` (1, §12.5); `apps/desktop/src/dj/meters_tests.rs` (the clip latch of the master and the wording of the badge); `apps/desktop/src/dj/channel_meter_tests.rs` (the clip latch of the decks, §12.6) |
+| The deterministic priming of the offline render (no requirement ID of its own yet) | `engines/phairdj-audio/tests/dsp_acceptance/priming.rs` — the helper module of the suite: it renders a block only when every deck has delivered all of it, and it waits for the material through the playhead of the deck, with a deadline instead of a guessed sleep.  It carries no test of its own (it is a helper, not a criterion); it is the reason why the measurement of `crossfader_blend.rs` and of `slip_and_roll.rs` is reproducible |
+| The jog bend and the vinyl brake of a deck (DECK-004, no requirement ID of their own yet) | `engines/phairdj-audio/tests/platter.rs` (7), `engines/phairdj-audio/native/tests/platter_test.cpp` (10), `apps/desktop/src/dj/platter_control_tests.rs` (10), `apps/desktop/src/platter_tests.rs` (16) |
+| The preview of a track on the cue bus (LIB-010) | `engines/phairdj-audio/tests/preview.rs` (4), `engines/phairdj-audio/native/tests/preview_test.cpp` (8), `apps/desktop/src/dj/preview_tests.rs` (5) |
+| The modulated effects of a deck (the flanger and the phaser) | `engines/phairdj-audio/native/tests/fx_modulation_test.cpp` (8), `apps/desktop/src/dj/fx_modulation_tests.rs` (12), `apps/desktop/src/dj/fx_tests.rs` (15), `engines/phairdj-audio/native/tests/fx_test.cpp` (11) |
+| The harmonic relation between the two decks and the badge of the studio (no requirement ID of its own yet) | `apps/desktop/src/dj/harmonic.rs` (`apps/desktop/src/dj/harmonic_tests.rs`, 9), `apps/desktop/src/panels/studio/harmonic_badge.rs` (the badge in the centre of the studio, `apps/desktop/src/panels/studio/layout_tests.rs` — 1 of its 6), the harmonic filter of the library (`apps/desktop/src/app/library_filter_tests.rs`, 11) |
 
 ## 12. The offline DSP acceptance suite (MIXER-003, MIXER-005, MIXER-006, DECK-004, the stereo metering)
 

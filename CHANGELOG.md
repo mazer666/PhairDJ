@@ -7,6 +7,33 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — the acceptance record carries the counts of the full workspace run
+
+- `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §11.2.4 (new) — the run of
+  every gate of the software repository on **25 December 2026**, one after
+  another: the native suite **213 of 213** tests, the Rust workspace
+  **2 064 passed, 0 failed, 0 ignored** over **52** test targets,
+  `make dsp-verify` **9/9** and **5/5**, and the lint
+  (`cargo clippy --workspace --all-targets -- -D warnings`), the format
+  (`cargo fmt --all -- --check`), the licences
+  (`cargo deny check licenses`), `scripts/check-rt-safety.sh` (27 realtime
+  functions audited), `scripts/check-file-size.sh` and
+  `scripts/validate-repo.sh` without a warning and without a diff.  The
+  **audio hardware, the MIDI controller and the latency of the output path
+  stay NOT MEASURED** and pending hardware verification: the runs above are
+  offline renders and software runs, not a measurement of a device.
+- `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §11.6 — the evidence rows
+  of the blend of two decks (`dsp_acceptance/crossfader_blend.rs`), of the
+  deterministic priming (`dsp_acceptance/priming.rs`), of the jog bend and
+  the vinyl brake, of the preview on the cue bus, of the modulated effects
+  and of the harmonic badge between the two decks.
+- `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §11.1 and §11.5.1 — the
+  native count of the run and the pointer from the first run of that day to
+  the run of §11.2.4.
+- `WHERE_TO_CHANGE.md` — the entries of `apps/desktop/src/dj/harmonic.rs`,
+  `apps/desktop/src/panels/studio/harmonic_badge.rs` and
+  `engines/phairdj-audio/tests/dsp_acceptance/priming.rs`.
+
 ### Added — interactive Studio harmonic match filter & `dsp-verify` in `make ci`
 
 - Clicking the Studio harmonic badge (`apps/desktop/src/panels/studio/harmonic_badge.rs`) toggles harmonic key filtering to the focused deck's Camelot code across both the Studio quick-library (`quick_library.rs`) and Library panel (`library_filter.rs`), verified by `1104` desktop tests.
