@@ -327,6 +327,38 @@ constexpr double FX_PHASER_STAGE_OFFSETS[4] = {0.75, 0.875, 1.0, 1.25};
 constexpr uint32_t MAX_BLOCK_FRAMES = 4096;
 
 // ---------------------------------------------------------------------------
+// Platter controls (jog bend and vinyl brake)
+//
+// The jog bend multiplies the effective playback speed of a deck; it sits
+// next to the tempo ratio and does not touch it.  The vinyl brake is a
+// deceleration ramp that brings the deck to a stop.
+// ---------------------------------------------------------------------------
+
+/** Accepted range of the jog bend (1.0 = the speed of the tempo ratio). */
+constexpr float JOG_BEND_MIN = 0.5f;
+constexpr float JOG_BEND_MAX = 1.5f;
+
+/** Jog bend the engine starts with (the platter is not touched). */
+constexpr float JOG_BEND_DEFAULT = 1.0f;
+
+/** Accepted range of the length of the vinyl brake, in milliseconds. */
+constexpr uint32_t BRAKE_MIN_MS = 50;
+constexpr uint32_t BRAKE_MAX_MS = 4000;
+
+/**
+ * Longest fade-out at the end of the vinyl brake, in milliseconds.
+ *
+ * The deck fades the signal out at the end of the ramp, so the pause at the
+ * end of the brake does not click.  The fade never covers more than a
+ * quarter of the ramp.
+ */
+constexpr uint32_t BRAKE_FADE_MAX_MS = 20;
+
+/** Share of the ramp that the fade-out may cover at most (1 of 4). */
+constexpr uint32_t BRAKE_FADE_MAX_SHARE_NUMERATOR = 1;
+constexpr uint32_t BRAKE_FADE_MAX_SHARE_DENOMINATOR = 4;
+
+// ---------------------------------------------------------------------------
 // Master mix recorder
 //
 // The recorder captures the master output behind the peak limiter and

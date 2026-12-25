@@ -42,6 +42,10 @@
 //!    place with `unsafe`.
 //!  - `preview` — the library preview: a track of the library is auditioned
 //!    on the cue bus and on nothing else; the ninth place with `unsafe`.
+//!  - `platter` — the jog bend and the vinyl brake of a deck: the bend
+//!    multiplies the effective speed of the deck without touching its tempo
+//!    ratio, the brake decelerates the deck to a stop; the tenth place with
+//!    `unsafe`.
 //!  - `analysis` — the M4 offline file analysis: tempo and beatgrid start
 //!    of an audio file, without an engine instance.
 //!  - `loudness` — the loudness values of the analysis and the auto-gain
@@ -58,6 +62,7 @@ mod ffi_analysis;
 mod fx;
 mod loudness;
 mod mixer;
+mod platter;
 mod preview;
 mod recorder;
 mod sampler;

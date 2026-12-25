@@ -22,6 +22,7 @@
 #pragma once
 
 #include "deck_chain.hpp"
+#include "deck_platter.hpp"
 #include "decoder.hpp"
 #include "engine_defaults.hpp"
 #include "ringbuffer.hpp"
@@ -190,6 +191,43 @@ public:
 
     /** The hidden playhead of the slip mode (output frames). */
     uint64_t slip_frame() const noexcept;
+
+    // --- jog bend and vinyl brake ----------------------------------------
+    //
+    // The two controls of the platter.  The jog bend multiplies the
+    // effective playback speed of the deck without touching the tempo
+    // ratio of the user; the vinyl brake is a deceleration ramp that
+    // pauses the deck at its end.
+
+    /**
+     * Set the jog bend of the deck.
+     *
+     * The value is clamped to the accepted range (0.5 … 1.5); 1.0 means
+     * that the platter is not touched and the deck plays at the speed of
+     * its tempo ratio.  Realtime-safe: the value is written to an atomic
+     * and read by the audio callback.
+     */
+    void set_jog_bend(float ratio) noexcept { platter_.set_bend(ratio); }
+
+    /** The current jog bend of the deck (1.0 = neutral). */
+    float jog_bend() const noexcept { return platter_.bend(); }
+
+    /**
+     * Start the vinyl brake of the deck.
+     *
+     * The deck decelerates from its current speed to a stop over
+     * `duration_ms` (clamped to 50 … 4000 ms) and pauses itself when the
+     * ramp ends.  The signal fades out at the end of the ramp, so the
+     * pause does not click.  The ramp is reset afterwards, so the next
+     * play starts at the normal speed again.
+     *
+     * Returns false when the deck holds no material — there is nothing to
+     * brake.
+     */
+    bool start_vinyl_brake(uint32_t duration_ms) noexcept;
+
+    /** True while the vinyl brake of the deck runs. */
+    bool vinyl_braking() const noexcept { return platter_.braking(); }
 
     // ------------------------------------------------------------------
     // Realtime-safe setters  (called from the audio callback)
@@ -384,6 +422,33 @@ private:
     void advance_position(uint64_t frames) noexcept;
 
     // ------------------------------------------------------------------
+    // Jog bend and vinyl brake  (audio callback only)
+    // ------------------------------------------------------------------
+
+    /**
+     * Mix the frames of a deck that plays at a constant speed.
+     *
+     * The deck consumed `got_frames` source frames; they are interpolated
+     * to `frames` output frames.  Realtime-safe: no allocation, no lock,
+     * no I/O.
+     */
+    uint32_t mix_constant_rate(float* out, uint32_t frames, uint32_t got_frames,
+                               float base_rate) noexcept;
+
+    /**
+     * Mix the frames of a braking deck.
+     *
+     * The brake changes the speed from frame to frame, so the position in
+     * the source material is advanced frame by frame.  The gain of every
+     * frame comes from the ramp, so the signal fades out at the end of
+     * the ramp and the pause that follows cannot click.
+     *
+     * Realtime-safe: no allocation, no lock, no I/O.
+     */
+    uint32_t mix_braking_frames(float* out, uint32_t frames, uint32_t got_frames,
+                                 float base_rate) noexcept;
+
+    // ------------------------------------------------------------------
     // Slip mode  (audio callback only)
     // ------------------------------------------------------------------
 
@@ -505,8 +570,14 @@ private:
     std::atomic<bool>         seek_pending_{false};
     std::atomic<uint64_t>     seek_target_{0};
 
-    uint32_t  sample_rate_{44100};
     double    smoothing_ms_{defaults::SMOOTHING_MS};
+
+    // The sample rate of the deck.  It is written when a track is loaded
+    // and read by the control thread (the brake) and by the render thread.
+    std::atomic<uint32_t> sample_rate_{44100};
+
+    // The jog bend and the vinyl brake of the platter.
+    PlatterControl platter_;
 
     // Small mix scratch buffer (no alloc in callback).
     float scratch_[SCRATCH_FRAMES * 2]{};

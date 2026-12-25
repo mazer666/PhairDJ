@@ -7,6 +7,49 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the jog bend and the vinyl brake of a deck
+
+The hand that turns the platter of a deck has two controls in the engine
+now.  The **jog bend** multiplies the effective speed of a deck without
+touching its tempo ratio: the tempo slider of the user keeps its value
+while the platter is bent, and the deck plays at the exact speed of the
+slider again when the hand leaves the platter.  The **vinyl brake** is a
+deceleration ramp: the deck slows down from its current speed to a stop
+over a given time (50 … 4000 ms) and pauses itself when the ramp ends.
+The signal fades out at the end of the ramp, so the pause does not click;
+the ramp is reset afterwards, so the next play starts at the normal speed
+again.
+
+Both controls live in the realtime path: the bend is an atomic that the
+audio callback reads, and the ramp is advanced by the audio callback frame
+by frame.  Neither of them allocates, takes a lock or calls the system.
+
+The controls reach the engine through the usual façade:
+`Engine::set_jog_bend()` and `Engine::vinyl_brake()`; `Engine::jog_bend()`
+and `Engine::is_vinyl_braking()` read their state back.
+
+- `engines/phairdj-audio/native/src/deck_platter.hpp` and
+  `engines/phairdj-audio/native/src/deck_platter.cpp` — the jog bend and
+  the ramp of the vinyl brake.
+- `engines/phairdj-audio/native/src/deck.cpp` — the place where the two
+  controls change the effective speed of a deck.
+- `engines/phairdj-audio/native/src/engine_platter.cpp` and
+  `engines/phairdj-audio/native/include/phairdj_engine_platter.h` — the C
+  ABI of the two controls.
+- `engines/phairdj-audio/src/platter.rs` — the Rust façade.
+- `engines/phairdj-audio/native/tests/platter_test.cpp` and
+  `engines/phairdj-audio/tests/platter.rs` — the tests of the engine and
+  of the façade.
+
+### Changed — the C interface of the engine is split over more headers
+
+`phairdj_engine.h` was longer than the 600 lines that the repository
+allows for a source file.  The DJ effects of a deck now live in
+`phairdj_engine_fx.h` and the platter controls in
+`phairdj_engine_platter.h`; `phairdj_engine.h` includes both, so including
+it exports exactly the same declarations as before.  The C interface of the
+engine is therefore unchanged for every caller.
+
 ### Added — the effect rack of a deck: the flanger and the phaser
 
 The effect rack of a deck now carries four effects instead of two: the

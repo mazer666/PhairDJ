@@ -30,7 +30,7 @@ Deck::Deck() {
         cue_frames_[slot].store(0);
         cue_set_[slot].store(false);
     }
-    chain_.configure(sample_rate_, smoothing_ms_);
+    chain_.configure(sample_rate_.load(std::memory_order_relaxed), smoothing_ms_);
 }
 
 Deck::~Deck() {
@@ -57,7 +57,7 @@ bool Deck::load(const std::string& path, uint32_t sample_rate) {
     // Replace the shared state while the audio callback is quiesced.
     acquire_exclusive();
     state_.playing.store(false);
-    sample_rate_ = sample_rate;
+    sample_rate_.store(sample_rate, std::memory_order_relaxed);
     audio_info_  = dec->info();
 
     for (int i = 0; i < 4; ++i) {
@@ -80,12 +80,15 @@ bool Deck::load(const std::string& path, uint32_t sample_rate) {
     slip_frame_.store(0, std::memory_order_relaxed);
     seek_pending_.store(false, std::memory_order_release);
     seek_target_.store(0, std::memory_order_relaxed);
-    chain_.configure(sample_rate_, smoothing_ms_);
+    chain_.configure(sample_rate_.load(std::memory_order_relaxed), smoothing_ms_);
     // The time-stretcher holds frames of the previous track.
     stretcher_.reset();
     // Rings were reset while the callback was quiesced, so keep consumer in sync.
     consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
     release_exclusive();
+    // A brake of the old track must not slow the new one down.
+    platter_.request_reset();
+    platter_.clear_request();
 
     // Launch new prefetch thread.
     prefetch_run_.store(true);
@@ -119,7 +122,7 @@ bool Deck::load_stems(const std::string& path_main,
     // Replace the shared state while the audio callback is quiesced.
     acquire_exclusive();
     state_.playing.store(false);
-    sample_rate_ = sample_rate;
+    sample_rate_.store(sample_rate, std::memory_order_relaxed);
     audio_info_  = dec_v->info(); // Use vocals info as reference
     for (int i = 0; i < 4; ++i) {
         decoders_[i].reset();
@@ -144,11 +147,14 @@ bool Deck::load_stems(const std::string& path_main,
     slip_frame_.store(0, std::memory_order_relaxed);
     seek_pending_.store(false, std::memory_order_release);
     seek_target_.store(0, std::memory_order_relaxed);
-    chain_.configure(sample_rate_, smoothing_ms_);
+    chain_.configure(sample_rate_.load(std::memory_order_relaxed), smoothing_ms_);
     // The time-stretcher holds frames of the previous track.
     stretcher_.reset();
     consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
     release_exclusive();
+    // A brake of the old track must not slow the new one down.
+    platter_.request_reset();
+    platter_.clear_request();
 
     prefetch_run_.store(true);
     prefetch_thread_ = std::thread(&Deck::prefetch_loop, this);
@@ -202,12 +208,23 @@ uint32_t Deck::mix_into(float* out, uint32_t frames, float* pre_fader_out) noexc
     update_slip();
     drop_stale_material();
 
+    // A pending brake request and a pending reset of the ramp are picked up
+    // here, in the audio callback.  The call happens even while the deck is
+    // paused, so a reset never waits for the next playback.
+    platter_.begin_ramp();
+
     if (!state_.playing.load()) return 0;
 
     const float pitch = state_.pitch.load();
 
-    // Fast path: no resampling when pitch is within 0.1 % of unity.
-    if (pitch >= 0.999f && pitch <= 1.001f) {
+    // The jog bend multiplies the effective playback speed of the deck; the
+    // tempo ratio of the user keeps its value.
+    const float base_rate = pitch * platter_.bend();
+    const bool braking = platter_.braking();
+
+    // Fast path: no resampling when the effective speed is within 0.1 % of
+    // unity.
+    if (!braking && base_rate >= 0.999f && base_rate <= 1.001f) {
         const uint32_t to_read = std::min(frames, SCRATCH_FRAMES);
 
         std::size_t available = to_read * 2;
@@ -247,18 +264,20 @@ uint32_t Deck::mix_into(float* out, uint32_t frames, float* pre_fader_out) noexc
     }
 
     // Key-lock path: the tempo changes, the pitch does not (DECK-006).
-    if (state_.key_lock.load(std::memory_order_relaxed)) {
+    // While the vinyl brake runs the deck plays vinyl-style: the brake is a
+    // platter effect, so the speed and the pitch change together.
+    if (state_.key_lock.load(std::memory_order_relaxed) && !braking) {
         return mix_into_key_locked(out, frames, pre_fader_out);
     }
 
-    // Resampling path: consume `pitch * frames` input frames from the ring
-    // buffer, then linearly interpolate them to produce exactly `frames`
-    // output frames.  This changes playback speed (and pitch, vinyl-style).
+    // Resampling path: consume `base_rate` input frames per output frame
+    // and interpolate them.  This changes the playback speed (and pitch,
+    // vinyl-style).
     //
-    // pitch > 1.0 → faster (consumes more content per output frame)
-    // pitch < 1.0 → slower (consumes fewer content frames per output frame)
+    // base_rate > 1.0 → faster (consumes more content per output frame)
+    // base_rate < 1.0 → slower (consumes fewer content frames per output frame)
     const uint32_t input_frames = std::min(
-        static_cast<uint32_t>(static_cast<float>(frames) * pitch + 0.5f),
+        static_cast<uint32_t>(static_cast<float>(frames) * base_rate + 0.5f),
         SCRATCH_FRAMES);
 
     std::size_t available = input_frames * 2;
@@ -287,9 +306,35 @@ uint32_t Deck::mix_into(float* out, uint32_t frames, float* pre_fader_out) noexc
         }
     }
 
-    // Derive the actual output count from what we really got.
+    // Derive the actual output count from what we really got.  While the
+    // brake runs the speed falls from frame to frame, so the frames are
+    // mixed one by one.
+    const uint32_t out_frames = braking
+        ? mix_braking_frames(out, frames, got_frames, base_rate)
+        : mix_constant_rate(out, frames, got_frames, base_rate);
+    if (out_frames == 0) return 0;
+
+    // Position advances by the number of content frames we consumed.
+    advance_position(got_frames);
+    chain_.process(out, out_frames, pre_fader_out);
+
+    // The brake reached its end: the deck pauses.  The ramp is reset, so
+    // the next play starts at the normal speed again.
+    if (platter_.finished()) state_.playing.store(false, std::memory_order_relaxed);
+
+    return out_frames;
+}
+
+// ---------------------------------------------------------------------------
+// The interpolation of the resampling path
+// ---------------------------------------------------------------------------
+
+uint32_t Deck::mix_constant_rate(float* out, uint32_t frames, uint32_t got_frames,
+                                  float base_rate) noexcept {
+    // The deck produces exactly as many output frames as it has material
+    // for; the rest of the block stays silent.
     const uint32_t out_frames = std::min(
-        static_cast<uint32_t>(static_cast<float>(got_frames) / pitch + 0.5f),
+        static_cast<uint32_t>(static_cast<float>(got_frames) / base_rate + 0.5f),
         frames);
     if (out_frames == 0) return 0;
 
@@ -308,11 +353,37 @@ uint32_t Deck::mix_into(float* out, uint32_t frames, float* pre_fader_out) noexc
         out[i * 2 + 1] += (scratch_[lo * 2 + 1] * (1.0f - frac)
                          + scratch_[hi * 2 + 1] * frac);
     }
-
-    // Position advances by the number of content frames we consumed.
-    advance_position(got_frames);
-    chain_.process(out, out_frames, pre_fader_out);
     return out_frames;
+}
+
+uint32_t Deck::mix_braking_frames(float* out, uint32_t frames, uint32_t got_frames,
+                                   float base_rate) noexcept {
+    // The brake changes the speed from frame to frame, so the position in
+    // the source material is advanced frame by frame instead of block by
+    // block.
+    double src = 0.0;
+    uint32_t produced = 0;
+    for (uint32_t i = 0; i < frames; ++i) {
+        const PlatterControl::RampStep step = platter_.next_step();
+        const float rate = base_rate * step.speed;
+        if (rate <= 0.0f) break;   // the brake reached the end of its ramp
+
+        const uint32_t lo = static_cast<uint32_t>(src);
+        if (lo + 1u >= got_frames) break;   // no more material to interpolate
+        const float  frac = static_cast<float>(src - static_cast<double>(lo));
+        const uint32_t hi  = lo + 1u;
+
+        // The gain of the frame comes from the ramp: the signal fades out
+        // at the end of the ramp, so the pause that follows cannot click.
+        out[produced * 2]     += ((scratch_[lo * 2]     * (1.0f - frac)
+                                 + scratch_[hi * 2]     * frac) * step.gain);
+        out[produced * 2 + 1] += ((scratch_[lo * 2 + 1] * (1.0f - frac)
+                                 + scratch_[hi * 2 + 1] * frac) * step.gain);
+
+        src += static_cast<double>(rate);
+        produced++;
+    }
+    return produced;
 }
 
 // ---------------------------------------------------------------------------
@@ -323,8 +394,10 @@ uint32_t Deck::mix_into_key_locked(float* out, uint32_t frames,
                                     float* pre_fader_out) noexcept {
     // The stretcher works with the current tempo ratio; it reads that many
     // source frames per output frame and rebuilds them overlap-add, so the
-    // tempo changes while the pitch stays where it was.
-    stretcher_.set_ratio(state_.pitch.load());
+    // tempo changes while the pitch stays where it was.  The jog bend
+    // multiplies that ratio: the platter bends the tempo while it is
+    // touched, and the key of the track survives it.
+    stretcher_.set_ratio(state_.pitch.load() * platter_.bend());
 
     const uint32_t want = std::min(frames, SCRATCH_FRAMES);
     uint32_t produced = 0;

@@ -37,9 +37,11 @@ find_package(Threads REQUIRED)
 add_library(phairdj_audio SHARED
     src/engine.cpp
     src/engine_dsp.cpp
+    src/engine_platter.cpp
     src/engine_analysis.cpp
     src/decoder.cpp
     src/deck.cpp
+    src/deck_platter.cpp
     src/deck_slip.cpp
     src/deck_chain.cpp
     src/deck_prefetch.cpp
@@ -117,6 +119,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/output_device_test.cpp
       tests/cue_output_test.cpp
       tests/key_lock_test.cpp
+      tests/platter_test.cpp
       tests/loudness_test.cpp
       tests/slip_test.cpp
       tests/waveform_file_test.cpp

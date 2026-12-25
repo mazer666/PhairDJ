@@ -112,6 +112,10 @@ changed as well)
   behind the pitch fader
 - `engines/phairdj-audio/native/src/fx.cpp` — the tempo-synced effects
 - `engines/phairdj-audio/native/include/phairdj_engine.h` — the C interface
+  (it includes `phairdj_engine_types.h`, `phairdj_engine_analysis.h`,
+  `phairdj_engine_sampler.h`, `phairdj_engine_preview.h`,
+  `phairdj_engine_fx.h` and `phairdj_engine_platter.h`, so including it
+  exports the whole ABI)
 - `engines/phairdj-audio/src/ffi.rs` — the raw bindings that mirror the
   header
 - `engines/phairdj-audio/src/lib.rs` — `EngineConfig`, `Engine` façade
@@ -590,6 +594,51 @@ accessibility review
 
 `make ci-rust` · `make test-native` for a change in the native engine · a
 walkthrough with a real audio device and a second pair of ears
+
+---
+
+## I want to change the jog bend or the vinyl brake of a deck
+
+**Where**
+
+- `engines/phairdj-audio/native/include/phairdj_engine_platter.h` — the C
+  ABI of the two platter controls (`phairdj_engine_set_jog_bend()`,
+  `phairdj_engine_vinyl_brake()`)
+- `engines/phairdj-audio/native/src/deck_platter.hpp` and
+  `engines/phairdj-audio/native/src/deck_platter.cpp` — the jog bend and
+  the ramp of the vinyl brake
+- `engines/phairdj-audio/native/src/deck.cpp` — the place where the jog
+  bend and the brake change the effective speed of a deck
+  (`mix_constant_rate()`, `mix_braking_frames()`)
+- `engines/phairdj-audio/native/src/deck_transport.cpp` —
+  `Deck::start_vinyl_brake()`: the length of the ramp and its fade-out
+- `engines/phairdj-audio/native/src/engine_platter.cpp` — the
+  implementation of the C ABI
+- `engines/phairdj-audio/native/src/engine_defaults.hpp` — the accepted
+  ranges of the jog bend and of the brake
+- `engines/phairdj-audio/src/platter.rs` — the façade of the façade:
+  `Engine::set_jog_bend()`, `Engine::vinyl_brake()`
+- `engines/phairdj-audio/native/tests/platter_test.cpp` — the tests of the
+  native engine
+- `engines/phairdj-audio/tests/platter.rs` — the tests of the Rust façade
+
+**Mandatory steps**
+
+1. The jog bend multiplies the effective speed of a deck; the tempo ratio
+   of the user is not touched by it. A bend that changes the tempo slider
+   is a defect.
+2. The ramp of the vinyl brake is advanced by the audio callback, frame by
+   frame. It may not allocate, may not take a lock and may not call the
+   system; a new function of the callback belongs in
+   `scripts/check-rt-safety.sh`.
+3. The brake fades the signal out at the end of its ramp, so that the
+   pause that follows it cannot click.
+4. The deck plays at the exact speed of its tempo slider again when the
+   bend goes back to 1.0.
+
+**Gates**
+
+`make test-native` · `bash scripts/check-rt-safety.sh` · `make ci-rust`
 
 ---
 
