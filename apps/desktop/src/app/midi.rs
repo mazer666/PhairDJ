@@ -170,6 +170,8 @@ fn software_value(studio: &DjState, target: &MidiTarget) -> f32 {
         MidiTarget::Filter { deck } => studio.deck(*deck as u32).filter,
         MidiTarget::FilterResonance { deck } => studio.deck(*deck as u32).filter_resonance,
         MidiTarget::FxMix { deck } => studio.deck(*deck as u32).fx_mix,
+        MidiTarget::FxFlangerWet { deck } => studio.deck(*deck as u32).flanger_wet,
+        MidiTarget::FxPhaserWet { deck } => studio.deck(*deck as u32).phaser_wet,
         MidiTarget::Crossfader => studio.mixer().crossfader,
         MidiTarget::MasterGain => studio.mixer().master_gain,
         MidiTarget::CueMix => studio.mixer().cue_mix,

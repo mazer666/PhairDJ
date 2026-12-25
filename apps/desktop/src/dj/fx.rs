@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Copyright (C) 2026 mazer666
 //
-//! dj/fx.rs — the effects of a deck: the tempo-synced echo and the reverb.
+//! dj/fx.rs — the effects of a deck: the echo, the reverb, the flanger
+//! and the phaser.
 //!
-//! Every deck carries two effects behind its equaliser: a stereo echo
-//! and a stereo reverb.  The echo can be locked to the beat of the
-//! track: its delay is then a quarter, a half, a dotted quarter or a
-//! whole beat of the effective tempo of the deck — the tempo of the
-//! track multiplied by the speed it is played at.
+//! Every deck carries four effects behind its equaliser: a stereo echo,
+//! a stereo reverb, a stereo flanger and a stereo phaser.  The echo can
+//! be locked to the beat of the track: its delay is then a quarter, a
+//! half, a dotted quarter or a whole beat of the effective tempo of the
+//! deck — the tempo of the track multiplied by the speed it is played
+//! at.
 //!
 //! The lock holds itself.  When the tempo of the deck changes, the delay
 //! of the echo is computed again and sent to the engine, so the echo
@@ -66,6 +68,49 @@ pub const ECHO_DIVISIONS: [EchoDivision; 4] = [
     EchoDivision::DottedQuarter,
     EchoDivision::OneBeat,
 ];
+
+// ---------------------------------------------------------------------------
+// The slots of the rack
+// ---------------------------------------------------------------------------
+
+/// The effect of the rack whose controls the interface shows.
+///
+/// The rack of a deck carries four effects: the echo, the reverb, the
+/// flanger and the phaser.  The slot says which of them the DJ works
+/// with; the other effects keep their settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FxSlot {
+    /// The stereo echo, locked to a beat of the track.
+    Echo,
+    /// The stereo reverb.
+    Reverb,
+    /// The stereo flanger, modulated by a low frequency oscillator.
+    Flanger,
+    /// The stereo phaser, modulated by a low frequency oscillator.
+    Phaser,
+}
+
+impl FxSlot {
+    /// The label of the slot on the pill of the interface.
+    pub fn label(self) -> &'static str {
+        match self {
+            FxSlot::Echo => "ECHO",
+            FxSlot::Reverb => "REV",
+            FxSlot::Flanger => "FLG",
+            FxSlot::Phaser => "PHS",
+        }
+    }
+
+    /// The slots of the rack, in the order of the pills of the interface.
+    pub const fn all() -> [FxSlot; 4] {
+        [
+            FxSlot::Echo,
+            FxSlot::Reverb,
+            FxSlot::Flanger,
+            FxSlot::Phaser,
+        ]
+    }
+}
 
 // ---------------------------------------------------------------------------
 // The limits of the effects
@@ -133,7 +178,7 @@ pub fn delay_ms_for_division(bpm: f32, tempo_ratio: f32, division: EchoDivision)
 impl DjState {
     /// Set the wet mix of the echo of a deck.
     pub(super) fn set_fx_echo_wet(&mut self, deck: u32, value: f32) {
-        let value = value.clamp(macro_channels::ECHO_WET_MIN, macro_channels::ECHO_WET_MAX);
+        let value = value.clamp(macro_channels::FX_WET_MIN, macro_channels::FX_WET_MAX);
 
         if let Some(slot) = self.deck_mut(deck) {
             slot.echo_wet = value;
@@ -168,7 +213,7 @@ impl DjState {
 
     /// Set the wet mix of the reverb of a deck.
     pub(super) fn set_fx_reverb_wet(&mut self, deck: u32, value: f32) {
-        let value = value.clamp(0.0, 1.0);
+        let value = value.clamp(macro_channels::FX_WET_MIN, macro_channels::FX_WET_MAX);
 
         if let Some(slot) = self.deck_mut(deck) {
             slot.reverb_wet = value;
@@ -188,12 +233,22 @@ impl DjState {
         self.apply_fx_reverb(deck);
     }
 
+    /// Show another effect of the rack of a deck.
+    ///
+    /// The switch changes nothing in the sound: it only says which
+    /// effect the controls of the rack belong to.
+    pub(super) fn select_fx_slot(&mut self, deck: u32, slot: FxSlot) {
+        if let Some(deck_state) = self.deck_mut(deck) {
+            deck_state.selected_fx_slot = slot;
+        }
+    }
+
     /// Set the wet/dry mix of the effect rack of a deck.
     ///
-    /// The mix scales the wet share of both effects: at zero the deck
-    /// is dry, at one the effects are as wet as their own wet mix
-    /// says.  The wet mixes of the effects stay as they are, so the DJ
-    /// gets the same sound back when the mix is opened again.
+    /// The mix scales the wet share of every effect of the rack: at
+    /// zero the deck is dry, at one the effects are as wet as their own
+    /// wet mix says.  The wet mixes of the effects stay as they are, so
+    /// the DJ gets the same sound back when the mix is opened again.
     pub(super) fn set_fx_mix(&mut self, deck: u32, value: f32) {
         let value = value.clamp(0.0, 1.0);
 
@@ -203,6 +258,8 @@ impl DjState {
 
         self.apply_fx_echo(deck);
         self.apply_fx_reverb(deck);
+        self.apply_fx_flanger(deck);
+        self.apply_fx_phaser(deck);
     }
 
     /// Switch the effect panel of a deck on or off.
@@ -217,9 +274,10 @@ impl DjState {
 
     /// Clear the effects of a deck.
     ///
-    /// Both wet mixes go back to zero, so the deck is dry again.  The
-    /// feedback, the decay and the division stay as they are: the DJ
-    /// gets the same sound back when the effect is switched on again.
+    /// Every wet mix goes back to zero, so the deck is dry again.  The
+    /// feedback, the decay, the division and the modulation stay as they
+    /// are: the DJ gets the same sound back when the effect is switched
+    /// on again.
     pub(super) fn clear_fx(&mut self, deck: u32) {
         if let Some(engine) = self.engine.clone() {
             match engine.clear_fx(deck) {
@@ -235,6 +293,8 @@ impl DjState {
         if let Some(slot) = self.deck_mut(deck) {
             slot.echo_wet = 0.0;
             slot.reverb_wet = 0.0;
+            slot.flanger_wet = 0.0;
+            slot.phaser_wet = 0.0;
         }
     }
 

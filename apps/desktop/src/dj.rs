@@ -45,7 +45,8 @@ pub use filter::{
     filter_resonance_label, DEFAULT_FILTER_RESONANCE, MAX_FILTER_RESONANCE, MIN_FILTER_RESONANCE,
 };
 pub use filter_readout::{filter_is_flat, filter_readout};
-pub use fx::{EchoDivision, ECHO_DIVISIONS};
+pub use fx::{EchoDivision, FxSlot, ECHO_DIVISIONS};
+pub use fx_modulation::FxParameter;
 pub use loaded_track::LoadedTrack;
 pub use loudness::LoudnessMeasurement;
 pub use lyrics::active_line_index;
@@ -516,6 +517,7 @@ mod filter;
 mod filter_readout;
 mod focus;
 mod fx;
+mod fx_modulation;
 mod handles;
 mod hot_cue_state;
 mod hot_cue_store;

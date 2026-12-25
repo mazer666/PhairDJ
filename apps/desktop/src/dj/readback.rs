@@ -436,4 +436,6 @@ fn apply_fx_wet(slot: &mut DeckState, mixer: &DeckMixerState) {
 
     slot.echo_wet = (mixer.fx_echo_wet / mix).clamp(0.0, 1.0);
     slot.reverb_wet = (mixer.fx_reverb_wet / mix).clamp(0.0, 1.0);
+    slot.flanger_wet = (mixer.fx_flanger_wet / mix).clamp(0.0, 1.0);
+    slot.phaser_wet = (mixer.fx_phaser_wet / mix).clamp(0.0, 1.0);
 }

@@ -7,6 +7,44 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the effect rack of a deck: the flanger and the phaser
+
+The effect rack of a deck now carries four effects instead of two: the
+stereo echo, the stereo reverb, the stereo flanger and the stereo phaser.
+The rack is compact, like the rack of djay Pro: a row of four pills names
+the effects, the pill of the effect in front is latched, and the controls
+below belong to that effect.  The echo keeps its feedback and its beat
+division, the reverb its decay, the flanger and the phaser their rate,
+their depth and their feedback.  The mix of the rack scales the wet share
+of every effect, and the button "RST" clears the rack without losing the
+settings of the effects.
+
+The flanger and the phaser reach the engine through the existing façade:
+`Engine::set_fx_flanger()` and `Engine::set_fx_phaser()` carry the wet
+mix, the rate of the modulation, the depth of the modulation and the
+feedback.  The engine reports the wet share of the two effects as well, so
+the sliders of the studio follow the engine like the sliders of the echo
+and of the reverb do.
+
+The flanger and the phaser are sent to the engine again when the streams
+are opened again — after a change of the sample rate, for example — so that
+the deck does not lose them.
+
+The wet mix of the flanger and of the phaser are MIDI targets as well:
+they are continuous controls with the soft takeover, like every other knob
+of the controller.  The same two channels belong to the curated set of the
+macros — `deck.0.fx.flanger.wet` and `deck.0.fx.phaser.wet` — so that a
+macro an agent writes can drive them (PLUG-007, MACRO-008).
+
+- `apps/desktop/src/dj/fx.rs` — the slots of the rack and the switch
+  between them.
+- `apps/desktop/src/dj/fx_modulation.rs` — the parameters of the flanger
+  and of the phaser and their path to the engine.
+- `apps/desktop/src/panels/studio/deck/fx.rs` — the pills and the controls
+  of the effect in front.
+- `core/phairdj-core/src/macro_channels.rs` — the two new channels of the
+  curated set.
+
 ### Added — the library preview and the drag into a crate (LIB-010)
 
 The track list of the library carries a new button: it auditions the track

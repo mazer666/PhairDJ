@@ -84,6 +84,8 @@ pub(super) fn apply_event(state: &mut DjState, channel: &str, value: f32) {
         }
         Some(MacroControl::EqBand { deck, band }) => state.set_eq(deck, band, value),
         Some(MacroControl::EchoWet { deck }) => state.set_fx_echo_wet(deck, value),
+        Some(MacroControl::FxFlangerWet { deck }) => state.set_fx_flanger_wet(deck, value),
+        Some(MacroControl::FxPhaserWet { deck }) => state.set_fx_phaser_wet(deck, value),
         None => {}
     }
 }

@@ -75,6 +75,14 @@ fn fill_deck(state: &mut DjState, deck: u32) {
     slot.echo_feedback = 0.5;
     slot.reverb_wet = 0.3;
     slot.reverb_decay = 0.7;
+    slot.flanger_wet = 0.2;
+    slot.flanger_rate_hz = 1.5;
+    slot.flanger_depth = 0.6;
+    slot.flanger_feedback = 0.4;
+    slot.phaser_wet = 0.15;
+    slot.phaser_rate_hz = 0.8;
+    slot.phaser_depth = 0.7;
+    slot.phaser_feedback = 0.5;
     slot.cue_frame = Some(44_100 * 10);
     slot.hot_cues = [
         Some(44_100 * 5),
@@ -262,6 +270,26 @@ fn the_reopening_sends_the_state_of_the_session_to_the_new_engine() {
         &EngineCommand::SetDeckCue {
             deck: DECK_A,
             enabled: true
+        }
+    ));
+    assert!(holds(
+        &trace,
+        &EngineCommand::SetFxFlanger {
+            deck: DECK_A,
+            wet: 0.2,
+            rate_hz: 1.5,
+            depth: 0.6,
+            feedback: 0.4,
+        }
+    ));
+    assert!(holds(
+        &trace,
+        &EngineCommand::SetFxPhaser {
+            deck: DECK_A,
+            wet: 0.15,
+            rate_hz: 0.8,
+            depth: 0.7,
+            feedback: 0.5,
         }
     ));
     assert!(holds(&trace, &EngineCommand::Play { deck: DECK_A }));

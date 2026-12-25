@@ -212,6 +212,32 @@ pub enum EngineCommand {
         /// The decay of the room.
         decay: f32,
     },
+    /// The stereo flanger of a deck was changed.
+    SetFxFlanger {
+        /// The deck whose flanger changed.
+        deck: u32,
+        /// The share of the flanger that is added to the dry signal.
+        wet: f32,
+        /// The rate of the modulation LFO in hertz.
+        rate_hz: f32,
+        /// The depth of the modulation.
+        depth: f32,
+        /// The feedback of the delay line.
+        feedback: f32,
+    },
+    /// The stereo phaser of a deck was changed.
+    SetFxPhaser {
+        /// The deck whose phaser changed.
+        deck: u32,
+        /// The share of the phaser that is added to the dry signal.
+        wet: f32,
+        /// The rate of the modulation LFO in hertz.
+        rate_hz: f32,
+        /// The depth of the modulation.
+        depth: f32,
+        /// The feedback of the cascade.
+        feedback: f32,
+    },
     /// The effects of a deck were cleared.
     ClearFx {
         /// The deck whose effects were cleared.

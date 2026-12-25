@@ -112,11 +112,14 @@ pub const EQ_GAIN_MIN: f32 = 0.0;
 /// The largest gain of a band of the equaliser of a deck (about +10 dB).
 pub const EQ_GAIN_MAX: f32 = 2.0;
 
-/// The smallest value of the wet mix of the echo of a deck.
-pub const ECHO_WET_MIN: f32 = 0.0;
+/// The smallest value of the wet mix of an effect of a deck.
+///
+/// Every effect of the rack of a deck shares the range: the wet mix is
+/// the share of the effect that is added to the dry signal.
+pub const FX_WET_MIN: f32 = 0.0;
 
-/// The largest value of the wet mix of the echo of a deck.
-pub const ECHO_WET_MAX: f32 = 1.0;
+/// The largest value of the wet mix of an effect of a deck.
+pub const FX_WET_MAX: f32 = 1.0;
 
 // ---------------------------------------------------------------------------
 // The scope of a channel
@@ -222,6 +225,16 @@ pub enum MacroControl {
         /// The place of the deck in the studio.
         deck: u32,
     },
+    /// The wet mix of the flanger of a deck.
+    FxFlangerWet {
+        /// The place of the deck in the studio.
+        deck: u32,
+    },
+    /// The wet mix of the phaser of a deck.
+    FxPhaserWet {
+        /// The place of the deck in the studio.
+        deck: u32,
+    },
 }
 
 impl MacroControl {
@@ -235,6 +248,8 @@ impl MacroControl {
             Self::FilterResonance { deck } => format!("deck.{deck}.filter_resonance"),
             Self::EqBand { deck, band } => format!("deck.{deck}.eq.{}", band_name(*band)),
             Self::EchoWet { deck } => format!("deck.{deck}.fx.echo.wet"),
+            Self::FxFlangerWet { deck } => format!("deck.{deck}.fx.flanger.wet"),
+            Self::FxPhaserWet { deck } => format!("deck.{deck}.fx.phaser.wet"),
         }
     }
 
@@ -247,7 +262,9 @@ impl MacroControl {
             | Self::Filter { deck }
             | Self::FilterResonance { deck }
             | Self::EqBand { deck, .. }
-            | Self::EchoWet { deck } => MacroChannelScope::Deck { deck: *deck },
+            | Self::EchoWet { deck }
+            | Self::FxFlangerWet { deck }
+            | Self::FxPhaserWet { deck } => MacroChannelScope::Deck { deck: *deck },
         }
     }
 
@@ -262,7 +279,9 @@ impl MacroControl {
                 MacroChannelRange::new(FILTER_RESONANCE_MIN, FILTER_RESONANCE_MAX)
             }
             Self::EqBand { .. } => MacroChannelRange::new(EQ_GAIN_MIN, EQ_GAIN_MAX),
-            Self::EchoWet { .. } => MacroChannelRange::new(ECHO_WET_MIN, ECHO_WET_MAX),
+            Self::EchoWet { .. } => MacroChannelRange::new(FX_WET_MIN, FX_WET_MAX),
+            Self::FxFlangerWet { .. } => MacroChannelRange::new(FX_WET_MIN, FX_WET_MAX),
+            Self::FxPhaserWet { .. } => MacroChannelRange::new(FX_WET_MIN, FX_WET_MAX),
         }
     }
 
@@ -289,6 +308,8 @@ impl MacroControl {
             "filter" => Some(Self::Filter { deck }),
             "filter_resonance" => Some(Self::FilterResonance { deck }),
             "fx.echo.wet" => Some(Self::EchoWet { deck }),
+            "fx.flanger.wet" => Some(Self::FxFlangerWet { deck }),
+            "fx.phaser.wet" => Some(Self::FxPhaserWet { deck }),
             "eq.low" => Some(Self::EqBand {
                 deck,
                 band: EQ_BAND_LOW,
@@ -483,6 +504,22 @@ pub fn echo_wet(deck: u32) -> String {
     MacroControl::EchoWet { deck }.name()
 }
 
+/// The name of the channel of the wet mix of the flanger of a deck.
+///
+/// The flanger is one of the four effects of the rack of a deck; the wet
+/// mix is the share of the effect that is heard.
+pub fn flanger_wet(deck: u32) -> String {
+    MacroControl::FxFlangerWet { deck }.name()
+}
+
+/// The name of the channel of the wet mix of the phaser of a deck.
+///
+/// The phaser is one of the four effects of the rack of a deck; the wet
+/// mix is the share of the effect that is heard.
+pub fn phaser_wet(deck: u32) -> String {
+    MacroControl::FxPhaserWet { deck }.name()
+}
+
 /// The name of the channel of the low band of the equaliser of a deck.
 ///
 /// The low band is the one the built-in transition *EQ Bass Swap* trades
@@ -512,6 +549,8 @@ fn build_channels() -> Vec<MacroChannel> {
         channels.push(channel(MacroControl::Filter { deck }));
         channels.push(channel(MacroControl::FilterResonance { deck }));
         channels.push(channel(MacroControl::EchoWet { deck }));
+        channels.push(channel(MacroControl::FxFlangerWet { deck }));
+        channels.push(channel(MacroControl::FxPhaserWet { deck }));
         for band in 0..EQ_BANDS {
             channels.push(channel(MacroControl::EqBand { deck, band }));
         }

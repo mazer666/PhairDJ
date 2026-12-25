@@ -26,7 +26,7 @@ use std::time::Duration;
 use iced::futures::channel::mpsc::UnboundedSender;
 use phairdj_midi::{MidiDeviceInfo, MidiEvent, MidiParser, MidiSession};
 
-use crate::dj::{DjMessage, DjState};
+use crate::dj::{DjMessage, DjState, FxParameter};
 
 pub mod beat_roll;
 pub mod binding;
@@ -47,6 +47,8 @@ mod beat_roll_tests;
 mod filter_tests;
 #[cfg(test)]
 mod focus_tests;
+#[cfg(test)]
+mod fx_tests;
 #[cfg(test)]
 mod learn_tests;
 #[cfg(test)]
@@ -291,6 +293,16 @@ pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Opti
             deck: *deck as u32,
             value,
         }),
+        MidiTarget::FxFlangerWet { deck } => Some(DjMessage::SetFxParameter {
+            deck: *deck as u32,
+            parameter: FxParameter::FlangerWet,
+            value,
+        }),
+        MidiTarget::FxPhaserWet { deck } => Some(DjMessage::SetFxParameter {
+            deck: *deck as u32,
+            parameter: FxParameter::PhaserWet,
+            value,
+        }),
         MidiTarget::Crossfader => Some(DjMessage::SetCrossfader { value }),
         // The cycle walks through the curves of the mixer: the
         // equal-power curve, the linear blend, the scratch cut and back
@@ -334,6 +346,19 @@ pub fn takeover_targets_for(message: &DjMessage) -> Vec<MidiTarget> {
         DjMessage::SetFxMix { deck, .. } => vec![MidiTarget::FxMix {
             deck: *deck as usize,
         }],
+        // Only the wet mixes of the modulated effects have a knob on a
+        // controller; their other values do not need a takeover.
+        DjMessage::SetFxParameter {
+            deck, parameter, ..
+        } => match parameter {
+            FxParameter::FlangerWet => vec![MidiTarget::FxFlangerWet {
+                deck: *deck as usize,
+            }],
+            FxParameter::PhaserWet => vec![MidiTarget::FxPhaserWet {
+                deck: *deck as usize,
+            }],
+            _ => Vec::new(),
+        },
         DjMessage::SetCrossfader { .. } => vec![MidiTarget::Crossfader],
         DjMessage::SetMasterGain { .. } => vec![MidiTarget::MasterGain],
         DjMessage::SetCueMix(_) => vec![MidiTarget::CueMix],

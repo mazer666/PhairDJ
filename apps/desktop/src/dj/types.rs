@@ -15,7 +15,10 @@ use phairdj_lyrics::Lyrics;
 
 use super::filter::DEFAULT_FILTER_RESONANCE;
 use super::fx::{
-    EchoDivision, DEFAULT_ECHO_FEEDBACK, DEFAULT_REVERB_DECAY, ECHO_FALLBACK_DELAY_MS,
+    EchoDivision, FxSlot, DEFAULT_ECHO_FEEDBACK, DEFAULT_REVERB_DECAY, ECHO_FALLBACK_DELAY_MS,
+};
+use super::fx_modulation::{
+    DEFAULT_MODULATION_DEPTH, DEFAULT_MODULATION_FEEDBACK, DEFAULT_MODULATION_RATE_HZ,
 };
 use super::hot_cue_state::HotCueMeta;
 use super::loudness::LoudnessMeasurement;
@@ -258,6 +261,29 @@ pub struct DeckState {
     /// The mix scales the wet share of both effects: at zero the deck
     /// is dry, at one the effects are as wet as their own wet mix says.
     pub fx_mix: f32,
+    /// The share of the stereo flanger that is added to the dry signal,
+    /// 0.0 … 1.0.
+    pub flanger_wet: f32,
+    /// The rate of the modulation LFO of the flanger, in hertz.
+    pub flanger_rate_hz: f32,
+    /// The depth of the modulation of the flanger, 0.0 … 1.0.
+    pub flanger_depth: f32,
+    /// The feedback of the delay line of the flanger, 0.0 … 0.9.
+    pub flanger_feedback: f32,
+    /// The share of the stereo phaser that is added to the dry signal,
+    /// 0.0 … 1.0.
+    pub phaser_wet: f32,
+    /// The rate of the modulation LFO of the phaser, in hertz.
+    pub phaser_rate_hz: f32,
+    /// The depth of the modulation of the phaser, 0.0 … 1.0.
+    pub phaser_depth: f32,
+    /// The feedback of the cascade of the phaser, 0.0 … 0.9.
+    pub phaser_feedback: f32,
+    /// The effect of the rack the interface shows.
+    ///
+    /// The rack carries four effects; the slot says which of them the
+    /// controls below the pills belong to.
+    pub selected_fx_slot: FxSlot,
     /// True while the effect panel of the deck is open.
     pub fx_expanded: bool,
     /// True while the key lock of the deck is engaged (DECK-006).
@@ -366,6 +392,15 @@ impl DeckState {
             reverb_wet: 0.0,
             reverb_decay: DEFAULT_REVERB_DECAY,
             fx_mix: 1.0,
+            flanger_wet: 0.0,
+            flanger_rate_hz: DEFAULT_MODULATION_RATE_HZ,
+            flanger_depth: DEFAULT_MODULATION_DEPTH,
+            flanger_feedback: DEFAULT_MODULATION_FEEDBACK,
+            phaser_wet: 0.0,
+            phaser_rate_hz: DEFAULT_MODULATION_RATE_HZ,
+            phaser_depth: DEFAULT_MODULATION_DEPTH,
+            phaser_feedback: DEFAULT_MODULATION_FEEDBACK,
+            selected_fx_slot: FxSlot::Echo,
             fx_expanded: false,
             key_lock: false,
             quantize_enabled: super::quantize::QUANTIZE_ENABLED_BY_DEFAULT,
@@ -454,7 +489,11 @@ impl DeckState {
     /// not dry.  A rack whose mix stands at zero is dry, whatever the
     /// wet mixes of the effects say.
     pub fn fx_is_active(&self) -> bool {
-        self.fx_mix > 0.0 && (self.echo_wet > 0.0 || self.reverb_wet > 0.0)
+        self.fx_mix > 0.0
+            && (self.echo_wet > 0.0
+                || self.reverb_wet > 0.0
+                || self.flanger_wet > 0.0
+                || self.phaser_wet > 0.0)
     }
 
     /// The wet share an effect of the deck really plays with.

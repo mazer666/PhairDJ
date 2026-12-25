@@ -552,5 +552,7 @@ fn every_target_of_the_studio_is_in_the_list() {
     // performance sampler and the button that moves the focus from one
     // deck to the other.  The quantize mode of both decks is part of
     // the list, and so is the resonance of the filter of both decks.
-    assert_eq!(all.len(), 74);
+    // The wet mix of the flanger and of the phaser of both decks
+    // belong to the list as well.
+    assert_eq!(all.len(), 78);
 }

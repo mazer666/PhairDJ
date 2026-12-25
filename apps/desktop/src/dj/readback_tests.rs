@@ -505,6 +505,8 @@ fn the_wet_share_of_the_effects_follows_the_engine() {
     let mut mixer = neutral_mixer();
     mixer.fx_echo_wet = 0.2;
     mixer.fx_reverb_wet = 0.1;
+    mixer.fx_flanger_wet = 0.15;
+    mixer.fx_phaser_wet = 0.05;
     mixer.fx_mix = 0.2;
 
     snapshot.decks[0] = DeckTelemetry {
@@ -525,6 +527,33 @@ fn the_wet_share_of_the_effects_follows_the_engine() {
         "the slider shows the value that produces the sound of the engine"
     );
     assert!((state.deck(DECK_A).reverb_wet - 0.2).abs() < 1.0e-5);
+}
+
+#[test]
+fn the_wet_share_of_the_modulated_effects_follows_the_engine() {
+    let mut state = headless();
+    let mut snapshot = running();
+
+    let mut mixer = neutral_mixer();
+    mixer.fx_flanger_wet = 0.15;
+    mixer.fx_phaser_wet = 0.05;
+
+    snapshot.decks[0] = DeckTelemetry {
+        mixer: Some(mixer),
+        ..deck(0, false, StereoLevels::SILENT, None, false, 0)
+    };
+
+    state.deck_mut(DECK_A).unwrap().fx_mix = 0.5;
+    state.deck_mut(DECK_A).unwrap().flanger_wet = 0.3;
+    state.deck_mut(DECK_A).unwrap().phaser_wet = 0.1;
+
+    state.sync_from_engine_snapshot(&snapshot);
+
+    assert!(
+        (state.deck(DECK_A).flanger_wet - 0.3).abs() < 1.0e-5,
+        "the slider shows the value that produces the sound of the engine"
+    );
+    assert!((state.deck(DECK_A).phaser_wet - 0.1).abs() < 1.0e-5);
 }
 
 #[test]

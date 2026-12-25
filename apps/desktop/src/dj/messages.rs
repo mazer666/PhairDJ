@@ -21,7 +21,7 @@ use crate::analysis::TempoOutcome;
 use super::lyrics::LyricsOutcome;
 use super::sampler::SampleRequest;
 use super::waveform::WaveformRequest;
-use super::{EchoDivision, LoadedTrack, MixerMode};
+use super::{EchoDivision, FxParameter, FxSlot, LoadedTrack, MixerMode};
 
 /// Everything the studio can be told.
 #[derive(Debug, Clone)]
@@ -398,6 +398,28 @@ pub enum DjMessage {
         deck: u32,
         /// The new decay, 0.0 … 0.95.
         value: f32,
+    },
+    /// A parameter of the modulated effects of the rack of a deck was set.
+    ///
+    /// The flanger and the phaser share their shape: the parameter says
+    /// which of their values moved.
+    SetFxParameter {
+        /// The deck.
+        deck: u32,
+        /// The parameter that moved.
+        parameter: FxParameter,
+        /// The new value of the parameter.
+        value: f32,
+    },
+    /// Another effect of the rack of a deck was put in front.
+    ///
+    /// The switch changes nothing in the sound: it says which effect the
+    /// controls of the rack belong to.
+    SelectFxSlot {
+        /// The deck.
+        deck: u32,
+        /// The effect the rack shows from now on.
+        slot: FxSlot,
     },
     /// The wet/dry mix of the effect rack of a deck was set; the mix
     /// scales the wet share of both effects of the deck.

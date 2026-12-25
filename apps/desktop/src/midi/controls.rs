@@ -179,6 +179,24 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// The wet mix of the flanger of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the wet mix of the flanger of the deck, so it needs the
+    /// soft takeover (MIDI-007).
+    FxFlangerWet {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The wet mix of the phaser of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the wet mix of the phaser of the deck, so it needs the
+    /// soft takeover (MIDI-007).
+    FxPhaserWet {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
     /// The crossfader of the mixer.
     Crossfader,
     /// The cycle of the curve of the crossfader.
@@ -247,6 +265,10 @@ impl MidiTarget {
                 deck_label(*deck)
             ),
             MidiTarget::FxMix { deck } => format!("FX mix {}", deck_label(*deck)),
+            MidiTarget::FxFlangerWet { deck } => {
+                format!("FX flanger wet {}", deck_label(*deck))
+            }
+            MidiTarget::FxPhaserWet { deck } => format!("FX phaser wet {}", deck_label(*deck)),
             MidiTarget::Crossfader => "Crossfader".to_string(),
             MidiTarget::CrossfaderCurveCycle => "Crossfader curve".to_string(),
             MidiTarget::MasterGain => "Master gain".to_string(),
@@ -271,6 +293,8 @@ impl MidiTarget {
                 | MidiTarget::Filter { .. }
                 | MidiTarget::FilterResonance { .. }
                 | MidiTarget::FxMix { .. }
+                | MidiTarget::FxFlangerWet { .. }
+                | MidiTarget::FxPhaserWet { .. }
                 | MidiTarget::Crossfader
                 | MidiTarget::MasterGain
                 | MidiTarget::CueMix
@@ -310,7 +334,9 @@ impl MidiTarget {
             | MidiTarget::SlipToggle { deck }
             | MidiTarget::QuantizeToggle { deck }
             | MidiTarget::BeatRoll { deck, .. }
-            | MidiTarget::FxMix { deck } => Some(*deck),
+            | MidiTarget::FxMix { deck }
+            | MidiTarget::FxFlangerWet { deck }
+            | MidiTarget::FxPhaserWet { deck } => Some(*deck),
             MidiTarget::Crossfader
             | MidiTarget::CrossfaderCurveCycle
             | MidiTarget::MasterGain
@@ -343,7 +369,9 @@ impl MidiTarget {
             | MidiTarget::SlipToggle { .. }
             | MidiTarget::QuantizeToggle { .. }
             | MidiTarget::BeatRoll { .. }
-            | MidiTarget::FxMix { .. } => TargetGroup::CuesAndFx,
+            | MidiTarget::FxMix { .. }
+            | MidiTarget::FxFlangerWet { .. }
+            | MidiTarget::FxPhaserWet { .. } => TargetGroup::CuesAndFx,
             MidiTarget::SamplerPad { .. } => TargetGroup::Sampler,
             _ => match self.deck() {
                 Some(0) => TargetGroup::DeckA,
@@ -405,6 +433,8 @@ impl MidiTarget {
             }
 
             targets.push(MidiTarget::FxMix { deck });
+            targets.push(MidiTarget::FxFlangerWet { deck });
+            targets.push(MidiTarget::FxPhaserWet { deck });
         }
 
         for slot in 0..crate::dj::SAMPLER_SLOT_COUNT {
@@ -435,7 +465,9 @@ impl MidiTarget {
                 crate::dj::MIN_FILTER_RESONANCE,
                 crate::dj::MAX_FILTER_RESONANCE,
             ),
-            MidiTarget::FxMix { .. } => (0.0, 1.0),
+            MidiTarget::FxMix { .. }
+            | MidiTarget::FxFlangerWet { .. }
+            | MidiTarget::FxPhaserWet { .. } => (0.0, 1.0),
             MidiTarget::CueMix => (0.0, 1.0),
             MidiTarget::CueGain => (0.0, crate::dj::MAX_CUE_GAIN),
             _ => (0.0, 1.0),

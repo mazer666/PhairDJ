@@ -258,6 +258,18 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.set_fx_reverb_decay(deck, value);
             Task::none()
         }
+        DjMessage::SetFxParameter {
+            deck,
+            parameter,
+            value,
+        } => {
+            state.set_fx_parameter(deck, parameter, value);
+            Task::none()
+        }
+        DjMessage::SelectFxSlot { deck, slot } => {
+            state.select_fx_slot(deck, slot);
+            Task::none()
+        }
         DjMessage::SetFxMix { deck, value } => {
             state.set_fx_mix(deck, value);
             Task::none()

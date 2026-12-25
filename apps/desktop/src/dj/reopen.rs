@@ -401,7 +401,7 @@ impl DjState {
                 .push(format!("Deck {}: {error}", deck_label(deck))),
         }
 
-        // The rack scales the wet share of both effects: the engine
+        // The rack scales the wet share of every effect: the engine
         // hears the wet mix of an effect times the mix of the rack.
         let echo_wet = state.fx_wet(state.echo_wet);
 
@@ -436,6 +436,10 @@ impl DjState {
                     .push(format!("Deck {}: {error}", deck_label(deck))),
             }
         }
+
+        // The flanger and the phaser are sent again as well: a new
+        // engine knows nothing of the effects the deck was playing.
+        self.reopen_fx_modulation(deck, engine);
 
         // The cue point of the transport lives in the state of the
         // deck; a new sample rate means new frames for the same moment

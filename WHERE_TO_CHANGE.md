@@ -253,11 +253,13 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/mod.rs` — the list of the panels
 - `apps/desktop/src/panels/studio.rs` — the DJ studio panel
 - `apps/desktop/src/panels/studio/deck.rs` — one deck of the studio
-- `apps/desktop/src/panels/studio/deck/fx.rs`,
-  `apps/desktop/src/panels/studio/deck/hot_cues.rs`,
+- `apps/desktop/src/panels/studio/deck/fx.rs` — the effect rack of a deck:
+  the pills of the four effects, the controls of the effect in front and
+  the mix of the rack
+- `apps/desktop/src/panels/studio/deck/hot_cues.rs`,
   `apps/desktop/src/panels/studio/deck/beat_roll.rs`,
   `apps/desktop/src/panels/studio/deck/loops.rs` and
-  `apps/desktop/src/panels/studio/deck/mixer.rs` — the effect rack, the cue
+  `apps/desktop/src/panels/studio/deck/mixer.rs` — the cue
   pads, the beat-roll pads, the auto loop and the mixer strip of a deck
 - `apps/desktop/src/panels/studio/deck/header.rs` — the readouts above the
   platter of a deck: the beat counter, the time of the track and the pill
@@ -299,7 +301,11 @@ a latency measurement on the reference machine
   beatgrid of a deck: the downbeat under the playhead and the fine
   shift of the grid
 - `apps/desktop/src/dj/constructors.rs` — the ways a studio comes into being
-- `apps/desktop/src/dj/fx.rs` — the effects of a deck
+- `apps/desktop/src/dj/fx.rs` — the effects of a deck: the echo, the
+  reverb, the slots of the rack and the switch between them
+- `apps/desktop/src/dj/fx_modulation.rs` — the modulated effects of a
+  deck: the flanger and the phaser, their parameters and the values
+  they send to the engine
 - `apps/desktop/src/dj/handles.rs` — what every message of the studio does
 - `apps/desktop/src/dj/hot_cues.rs` — the four hot cue pads of a deck
 - `apps/desktop/src/dj/key_lock.rs` — the key lock (master tempo) of a deck
@@ -520,6 +526,8 @@ accessibility review
   decks
 - `apps/desktop/src/dj/pitch.rs` — the range of the pitch fader
 - `apps/desktop/src/dj/fx.rs` — the effect controls of a deck
+- `apps/desktop/src/dj/fx_modulation.rs` — the effect controls of the
+  flanger and of the phaser
 - `apps/desktop/src/dj/crossfader.rs` — the curve the crossfader follows:
   the curve of the session, the curve of the engine and `next_curve()`,
   the curve that follows a curve in the cycle of the mixer

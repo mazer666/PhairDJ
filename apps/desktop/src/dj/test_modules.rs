@@ -43,6 +43,8 @@ mod focus_tests;
 #[cfg(test)]
 mod fx_mix_tests;
 #[cfg(test)]
+mod fx_modulation_tests;
+#[cfg(test)]
 mod fx_tests;
 #[cfg(test)]
 mod hot_cue_store_tests;

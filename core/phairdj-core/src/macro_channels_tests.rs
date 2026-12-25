@@ -23,6 +23,8 @@ fn every_control_of_every_deck_is_a_channel() {
         assert!(is_curated(&filter(deck)));
         assert!(is_curated(&filter_resonance(deck)));
         assert!(is_curated(&echo_wet(deck)));
+        assert!(is_curated(&flanger_wet(deck)));
+        assert!(is_curated(&phaser_wet(deck)));
         for band in 0..EQ_BANDS {
             assert!(is_curated(&eq_band(deck, band)));
         }
@@ -40,6 +42,8 @@ fn the_names_of_the_channels_are_stable() {
     assert_eq!(eq_band(0, 1), "deck.0.eq.mid");
     assert_eq!(eq_band(0, 2), "deck.0.eq.high");
     assert_eq!(echo_wet(1), "deck.1.fx.echo.wet");
+    assert_eq!(flanger_wet(0), "deck.0.fx.flanger.wet");
+    assert_eq!(phaser_wet(1), "deck.1.fx.phaser.wet");
 }
 
 #[test]
@@ -93,6 +97,8 @@ fn the_ranges_of_the_channels_are_the_ones_of_the_studio() {
     assert_eq!(range_of(&filter(0)).expect("range").max, 1.0);
     assert_eq!(range_of(&eq_band(0, 0)).expect("range").max, 2.0);
     assert_eq!(range_of(&echo_wet(0)).expect("range").max, 1.0);
+    assert_eq!(range_of(&flanger_wet(0)).expect("range").min, 0.0);
+    assert_eq!(range_of(&phaser_wet(0)).expect("range").max, 1.0);
 }
 
 #[test]
@@ -151,7 +157,39 @@ fn the_table_holds_every_channel_once() {
     sorted.sort();
     sorted.dedup();
     assert_eq!(all.len(), sorted.len());
-    assert_eq!(all.len(), 1 + (DECKS * (4 + 1 + EQ_BANDS)) as usize);
+    assert_eq!(all.len(), 1 + (DECKS * (4 + 1 + 2 + EQ_BANDS)) as usize);
+}
+
+#[test]
+fn the_modulated_effects_of_the_rack_are_channels() {
+    // The flanger and the phaser are effects of the rack of a deck, so
+    // a macro an agent writes has to be able to drive them (PLUG-007).
+    for deck in 0..DECKS {
+        assert_eq!(
+            scope_of(&flanger_wet(deck)),
+            Some(MacroChannelScope::Deck { deck })
+        );
+        assert_eq!(
+            scope_of(&phaser_wet(deck)),
+            Some(MacroChannelScope::Deck { deck })
+        );
+        assert!(accepts(&flanger_wet(deck), 0.0));
+        assert!(accepts(&phaser_wet(deck), 1.0));
+        assert!(!accepts(&flanger_wet(deck), 1.01));
+        assert!(!accepts(&phaser_wet(deck), -0.01));
+    }
+}
+
+#[test]
+fn the_names_of_the_modulated_effects_lead_back_to_their_control() {
+    assert_eq!(
+        parse_control(&flanger_wet(0)),
+        Some(MacroControl::FxFlangerWet { deck: 0 })
+    );
+    assert_eq!(
+        parse_control(&phaser_wet(1)),
+        Some(MacroControl::FxPhaserWet { deck: 1 })
+    );
 }
 
 #[test]
