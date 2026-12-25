@@ -14,7 +14,9 @@
 use iced::Task;
 use phairdj_core::config::keymap::Intent;
 
-use crate::app::{hotkeys, keymap, mixer_session, phase_zoom, shortcuts, AppState, Message};
+use crate::app::{
+    hotkeys, keymap, library_selection, mixer_session, phase_zoom, shortcuts, AppState, Message,
+};
 
 /// The reference of the shortcuts was opened or closed.
 pub fn toggle(state: &mut AppState) -> Task<Message> {
@@ -87,11 +89,23 @@ pub fn reset(state: &mut AppState) -> Task<Message> {
 /// The key is answered by the rules of the keyboard: a binding that
 /// waits for a new key takes the key first, a text field that has the
 /// keyboard keeps it, and the map of the window answers the rest.
+///
+/// The list of the library stands between the keyboard of the DJ and
+/// the map: the arrow keys move the selection of the list and the
+/// enter key loads the selected track onto the deck that has the
+/// focus.  The keys belong to the list only while no text field has
+/// the keyboard of the DJ.
 pub fn key_pressed(
     state: &mut AppState,
     key: iced::keyboard::Key,
     modifiers: iced::keyboard::Modifiers,
 ) -> Task<Message> {
+    if !hotkeys::keyboard_belongs_to_the_dj(state) {
+        if let Some(task) = library_selection::handle_key(state, &key, modifiers) {
+            return task;
+        }
+    }
+
     match hotkeys::handle_key_press(state, key, modifiers) {
         Some(intent) => crate::app::update(state, Message::Hotkey(intent)),
         None => Task::none(),

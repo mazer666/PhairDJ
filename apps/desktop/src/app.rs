@@ -44,6 +44,7 @@ mod io;
 mod keymap;
 pub(crate) mod library_drag;
 mod library_filter;
+mod library_selection;
 mod manual_crates;
 mod mcp;
 mod message;
@@ -270,6 +271,12 @@ pub struct AppState {
     pub mcp_audit_export: Option<PathBuf>,
     /// The track whose row is under the mouse.
     pub hovered_track: Option<TrackId>,
+    /// The track the DJ has selected in the list of the library.
+    ///
+    /// The selection is the row that stands out; the arrow keys move it
+    /// through the list and the enter key loads the track onto the deck
+    /// that has the focus (see `app/library_selection.rs`).
+    pub selected_track: Option<TrackId>,
     /// The DJ studio: two decks, the mixer and the audio engine.
     pub dj: DjState,
     /// The drawer that stands open on a deck.
@@ -468,6 +475,8 @@ mod keymap_tests;
 mod library_drag_tests;
 #[cfg(test)]
 mod library_filter_tests;
+#[cfg(test)]
+mod library_selection_tests;
 #[cfg(test)]
 mod manual_crates_tests;
 #[cfg(test)]

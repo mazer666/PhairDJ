@@ -14,6 +14,7 @@ mod mixer;
 mod paths;
 mod platter;
 mod time_display;
+mod timing;
 mod version;
 
 /// The file the shipped defaults live in.

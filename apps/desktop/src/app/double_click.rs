@@ -11,21 +11,17 @@
 //!
 //! A double click on the row of a track loads the track onto the deck
 //! that has the focus — the way djay Pro does it.  A single click
-//! changes nothing: the buttons of the row (preview, deck A, deck B,
+//! selects the track: the buttons of the row (preview, deck A, deck B,
 //! crate) stay the way they are.
 //!
 //! The time the two clicks of a double click may lie apart is the
-//! length of the window [`DOUBLE_CLICK_WINDOW`].
+//! window of the user (`ui.double_click_ms` in the settings file, see
+//! `phairdj_core::config::timing`).  The window is handed over with
+//! every click, so that the shell names no window of its own.
 
 use std::time::{Duration, Instant};
 
 use phairdj_core::TrackId;
-
-/// The time the two clicks of a double click may lie apart.
-///
-/// The value is the one of a desktop of the system: two clicks that
-/// lie further apart are two single clicks.
-pub const DOUBLE_CLICK_WINDOW: Duration = Duration::from_millis(400);
 
 /// The last click of the DJ on the row of a track.
 ///
@@ -48,15 +44,19 @@ impl DoubleClick {
     /// The click of the DJ on the row of a track.
     ///
     /// The answer is `true` when the click is the second one of a
-    /// double click: the same track, not longer ago than
-    /// [`DOUBLE_CLICK_WINDOW`].
+    /// double click: the same track, not longer ago than the `window`.
+    ///
+    /// The window is the one of the user (see
+    /// [`phairdj_core::config::timing`]); the shell hands it over with
+    /// the click, so that the length of the window exists in exactly
+    /// one place.
     ///
     /// The click is remembered either way: the next click on the same
     /// track is judged against this one.
-    pub fn register(&mut self, track: TrackId, at: Instant) -> bool {
+    pub fn register(&mut self, track: TrackId, at: Instant, window: Duration) -> bool {
         let double = match (self.track, self.at) {
             (Some(previous), Some(moment)) => {
-                previous == track && at.saturating_duration_since(moment) <= DOUBLE_CLICK_WINDOW
+                previous == track && at.saturating_duration_since(moment) <= window
             }
             _ => false,
         };

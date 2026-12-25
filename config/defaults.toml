@@ -126,6 +126,14 @@ cue_gain = 0.8
 # Accepted range: 0.0 .. 1.0.
 master_gain = 1.0
 
+# The wait of the faders before the file of the user is written, in
+# milliseconds.
+# A fader that rests for this long is written once: a DJ that turns a
+# fader sends dozens of messages per second, and every one of them
+# would touch the file of the user.
+# Accepted range: 100 .. 5000 milliseconds.
+save_debounce_ms = 500
+
 # ---------------------------------------------------------------------------
 # Platter and vinyl brake
 # ---------------------------------------------------------------------------
@@ -244,6 +252,12 @@ time_remaining_mode = true
 # The level the DJ chooses in the session is written back here.
 # Accepted range: 0.5 .. 4.0.
 phase_zoom_factor = 1.0
+
+# The window of the double click, in milliseconds.
+# The window is the time the two clicks of a double click may lie apart;
+# a click that lies outside the window is a single click.
+# Accepted range: 150 .. 1000 milliseconds.
+double_click_ms = 400
 
 # ---------------------------------------------------------------------------
 # Network and privacy

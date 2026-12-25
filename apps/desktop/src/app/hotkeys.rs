@@ -48,6 +48,23 @@ pub fn key_press_message(key: Key, modifiers: Modifiers) -> Option<Message> {
     Some(Message::KeyPressed(key, modifiers))
 }
 
+/// Whether the keyboard belongs to the DJ and not to the studio.
+///
+/// Three things take the keyboard away from the studio:
+///
+///   * a binding that waits for a new key;
+///   * a question that waits for the decision of the DJ;
+///   * a text field that has the keyboard.
+///
+/// The window asks the question before it hands a key to the list of
+/// the library: the arrow keys of the list are the keys of the DJ
+/// while he types.
+pub fn keyboard_belongs_to_the_dj(state: &AppState) -> bool {
+    state.shortcuts_rebind.is_some()
+        || state.pending_shortcut_conflict.is_some()
+        || typing::active(state)
+}
+
 /// Answer a key press.
 ///
 /// The answer is the intent of the studio that the key stands for, or

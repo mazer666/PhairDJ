@@ -86,6 +86,9 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
 
     for (index, track) in state.visible_tracks.iter().enumerate() {
         let hovered = state.hovered_track == Some(track.id);
+        // The row the keyboard moves over stands out: it wears the
+        // accent of the interface as its border.
+        let selected = state.selected_track == Some(track.id);
         let compatible = fits_to_a_deck(state, track);
         let row = row![
             grip_cell(track),
@@ -115,7 +118,7 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
             mouse_area(
                 container(row)
                     .padding(6)
-                    .style(theme::table_row_style(index % 2 == 1, hovered))
+                    .style(theme::table_row_style(index % 2 == 1, hovered, selected))
                     .width(Length::Fill),
             )
             .on_enter(Message::HoverTrackEntered(track.id))
@@ -141,10 +144,10 @@ pub(super) fn empty_notice(state: &AppState) -> Element<'_, Message> {
 
 /// The head of the row: the title and the artist of the track.
 ///
-/// The two cells are the area the DJ clicks twice: a double click
-/// loads the track onto the deck that has the focus (the way djay Pro
-/// does it).  A single click changes nothing — the buttons of the row
-/// stay the way they are.
+/// The two cells are the area the DJ clicks: a single click selects
+/// the track, and a double click loads the track onto the deck that has
+/// the focus (the way djay Pro does it).  The buttons of the row stay
+/// the way they are.
 fn head_cell(track: &Track, played: bool) -> Element<'static, Message> {
     mouse_area(
         row![

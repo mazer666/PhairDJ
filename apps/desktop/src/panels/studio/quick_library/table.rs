@@ -262,9 +262,9 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
         title.into()
     };
 
-    // The title of the track is the area the DJ clicks twice: a double
-    // click loads the track onto the deck that has the focus (the way
-    // djay Pro does it).  A single click changes nothing — the buttons
+    // The title of the track is the area the DJ clicks: a single click
+    // selects the track, and a double click loads the track onto the
+    // deck that has the focus (the way djay Pro does it).  The buttons
     // of the row stay the way they are.
     let title: Element<'a, Message> = mouse_area(title)
         .on_press(Message::TrackRowClicked(track.id))
@@ -274,7 +274,7 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
     // performance sampler.
     let pads = crate::panels::sampler_pads::pad_buttons(&track.path);
 
-    row![
+    let content = row![
         title,
         text(model::track_artist(track))
             .size(11)
@@ -298,8 +298,18 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
     ]
     .spacing(8)
     .align_y(Alignment::Center)
-    .width(Length::Fill)
-    .into()
+    .width(Length::Fill);
+
+    // The row the keyboard moves over stands out: it wears the accent
+    // of the interface as its border.
+    if state.selected_track == Some(track.id) {
+        return container(content)
+            .style(theme::table_row_style(false, false, true))
+            .width(Length::Fill)
+            .into();
+    }
+
+    content.into()
 }
 
 /// The badge of the key of a track.

@@ -18,7 +18,7 @@
 //! them per second; writing the file of the user for every step would
 //! fill the disk with writes that all carry the same value.  The studio
 //! waits for the fader to rest and writes once (see
-//! [`MIXER_SAVE_DEBOUNCE`]).
+//! [`save_debounce`]).
 //!
 //! A switch is a decision and not a movement: the split of the cue bus
 //! is written right away, even while a fader waits.
@@ -32,7 +32,7 @@ use std::time::{Duration, Instant};
 
 use iced::Task;
 
-use phairdj_core::config::{MixerSettings, Settings};
+use phairdj_core::config::{save_debounce, MixerSettings, Settings};
 
 use crate::dj::{DjMessage, MixerSession};
 
@@ -40,11 +40,23 @@ use super::{save_settings, AppState, Message};
 
 /// How long the studio waits before the controls of the mixer are written.
 ///
-/// A fader that rests for this long is written once.  The window is a
-/// timing of the interface and not a setting of the user: it is not part
-/// of `config/defaults.toml` and does not change the behaviour of the
-/// mixer itself — only how often the file of the user is touched.
-pub const MIXER_SAVE_DEBOUNCE: Duration = Duration::from_millis(500);
+/// A fader that rests for this long is written once.  The wait is a
+/// setting of the user (`mixer.save_debounce_ms` in the settings file),
+/// so that a DJ who works on a slow machine can give the file of the
+/// user more room.
+fn debounce_of(state: &AppState) -> Duration {
+    save_debounce(state.settings.mixer.save_debounce_ms())
+}
+
+/// The controls of the mixer as the settings file carries them.
+///
+/// The wait of the faders is not a control of the mixer: it is a
+/// setting of the user, and it stays the way the user set it.
+fn mixer_settings_of(state: &AppState, session: &MixerSession) -> MixerSettings {
+    let mut settings = MixerSettings::from(session);
+    settings.save_debounce_ms = state.settings.mixer.save_debounce_ms;
+    settings
+}
 
 /// How a change of the controls of the mixer reaches the file of the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,7 +98,7 @@ pub fn classify_edit(message: &DjMessage) -> Option<MixerEdit> {
 /// that is written is the file the user expects.
 pub fn settings_with_mixer(state: &AppState) -> Settings {
     let mut settings = state.settings.clone();
-    settings.mixer = MixerSettings::from(&state.dj.mixer_session());
+    settings.mixer = mixer_settings_of(state, &state.dj.mixer_session());
     settings.library.music_root = state.music_root_input.trim().to_string();
     settings
 }
@@ -136,7 +148,7 @@ pub fn persist_mixer_edit(
             // panel shows the mixer that is active and the "Save" button
             // carries the value the fader stands on; the file of the
             // user waits for the fader to rest.
-            state.settings.mixer = MixerSettings::from(&after);
+            state.settings.mixer = mixer_settings_of(state, &after);
             state.mixer_session_dirty_at = Some(Instant::now());
             Task::none()
         }
@@ -154,11 +166,11 @@ pub fn persist_mixer_edit(
 ///
 /// The window of the studio (33 ms) calls this on every tick: the file
 /// of the user is written when the last change of a fader is at least
-/// [`MIXER_SAVE_DEBOUNCE`] old.  `None` means that nothing was due.
+/// the wait of the user old.  `None` means that nothing was due.
 pub fn flush_due(state: &mut AppState, now: Instant) -> Option<Task<Message>> {
     let dirty_at = state.mixer_session_dirty_at?;
 
-    if now.duration_since(dirty_at) < MIXER_SAVE_DEBOUNCE {
+    if now.duration_since(dirty_at) < debounce_of(state) {
         return None;
     }
 
@@ -169,7 +181,7 @@ pub fn flush_due(state: &mut AppState, now: Instant) -> Option<Task<Message>> {
 
 /// Write the controls of the mixer that still wait, without waiting.
 ///
-/// The faders wait [`MIXER_SAVE_DEBOUNCE`] before the file of the user is
+/// The faders wait the wait of the user before the file of the user is
 /// written.  When the application ends inside that window, the wait would
 /// take the change of the DJ with it: the file is written right away
 /// instead, so the mixer of the next start is the mixer the DJ left

@@ -29,6 +29,7 @@ use super::phase_zoom::PHASE_ZOOM_DEFAULT;
 use super::pitch_range::DEFAULT_PITCH_RANGE_PCT;
 use super::platter::PlatterSettings;
 use super::time_display::{ENDING_SOON_SECONDS_DEFAULT, TIME_REMAINING_BY_DEFAULT};
+use super::timing::{DOUBLE_CLICK_MS_DEFAULT, SAVE_DEBOUNCE_MS_DEFAULT};
 
 /// Top-level settings for PhairDJ.
 ///
@@ -207,6 +208,12 @@ pub struct MixerSettings {
     pub cue_gain: f64,
     /// The gain of the master output, 0.0 … 1.0.
     pub master_gain: f64,
+    /// The wait of the faders before the file of the user is written, in
+    /// milliseconds.
+    ///
+    /// The wait is not a control of the mixer: it decides how often the
+    /// file of the user is touched, and not what the mixer sounds like.
+    pub save_debounce_ms: u32,
 }
 
 impl Default for MixerSettings {
@@ -216,6 +223,7 @@ impl Default for MixerSettings {
             cue_mix: MIXER_CUE_MIX_DEFAULT,
             cue_gain: MIXER_CUE_GAIN_DEFAULT,
             master_gain: MIXER_MASTER_GAIN_DEFAULT,
+            save_debounce_ms: SAVE_DEBOUNCE_MS_DEFAULT,
         }
     }
 }
@@ -233,6 +241,7 @@ impl MixerSettings {
             cue_mix: super::mixer::clamp_cue_mix(self.cue_mix),
             cue_gain: super::mixer::clamp_cue_gain(self.cue_gain),
             master_gain: super::mixer::clamp_master_gain(self.master_gain),
+            save_debounce_ms: super::timing::clamp_save_debounce_ms(self.save_debounce_ms),
         }
     }
 }
@@ -318,6 +327,11 @@ pub struct UiSettings {
     ///
     /// The level the DJ chooses in the session is written back here.
     pub phase_zoom_factor: f32,
+    /// The window of the double click, in milliseconds.
+    ///
+    /// The window is the time the two clicks of a double click may lie
+    /// apart.  A click that lies outside the window is a single click.
+    pub double_click_ms: u32,
 }
 
 impl Default for UiSettings {
@@ -328,6 +342,20 @@ impl Default for UiSettings {
             ending_soon_seconds: ENDING_SOON_SECONDS_DEFAULT,
             time_remaining_mode: TIME_REMAINING_BY_DEFAULT,
             phase_zoom_factor: PHASE_ZOOM_DEFAULT,
+            double_click_ms: DOUBLE_CLICK_MS_DEFAULT,
+        }
+    }
+}
+
+impl UiSettings {
+    /// The settings with every value inside the range of the interface.
+    ///
+    /// A file a user edited by hand can carry a window the interface
+    /// cannot use; the value is pulled back into the range here.
+    pub fn sanitized(self) -> Self {
+        Self {
+            double_click_ms: super::timing::clamp_double_click_ms(self.double_click_ms),
+            ..self
         }
     }
 }

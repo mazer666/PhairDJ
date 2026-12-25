@@ -87,15 +87,34 @@ fn every_accent_and_status_colour_is_readable() {
 fn the_rows_of_the_table_stay_readable() {
     for striped in [false, true] {
         for hovered in [false, true] {
-            let style = table_row_style(striped, hovered)(&theme());
-            let background = match style.background {
-                Some(Background::Color(color)) => color,
-                _ => panic!("a row always has a background"),
-            };
-            let ratio = contrast_ratio(TOKENS.text, background);
-            assert!(ratio >= TEXT_CONTRAST, "row {striped}/{hovered}: {ratio}");
+            for selected in [false, true] {
+                let style = table_row_style(striped, hovered, selected)(&theme());
+                let background = match style.background {
+                    Some(Background::Color(color)) => color,
+                    _ => panic!("a row always has a background"),
+                };
+                let ratio = contrast_ratio(TOKENS.text, background);
+                assert!(
+                    ratio >= TEXT_CONTRAST,
+                    "row {striped}/{hovered}/{selected}: {ratio}"
+                );
+            }
         }
     }
+}
+
+#[test]
+fn the_selected_row_wears_the_accent_of_the_interface() {
+    // The row the keyboard moves over must be found at a glance: it
+    // wears the accent of the interface as its border.
+    let style = table_row_style(false, false, true)(&theme());
+
+    assert_eq!(style.border.color, TOKENS.accent);
+    assert_eq!(style.border.width, 1.0);
+
+    // A row that is not selected keeps the quiet border of the table.
+    let resting = table_row_style(false, false, false)(&theme());
+    assert_eq!(resting.border.width, 0.0);
 }
 
 #[test]

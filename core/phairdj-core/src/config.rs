@@ -35,6 +35,7 @@ pub mod platter;
 pub mod schema;
 pub mod sections;
 pub mod time_display;
+pub mod timing;
 
 use std::path::{Path, PathBuf};
 
@@ -96,6 +97,11 @@ pub use sections::*;
 pub use time_display::{
     clamp_ending_soon_seconds, ENDING_SOON_SECONDS_DEFAULT, ENDING_SOON_SECONDS_MAX,
     ENDING_SOON_SECONDS_MIN, TIME_REMAINING_BY_DEFAULT,
+};
+pub use timing::{
+    clamp_double_click_ms, clamp_save_debounce_ms, double_click_window, save_debounce,
+    DOUBLE_CLICK_MS_DEFAULT, DOUBLE_CLICK_MS_MAX, DOUBLE_CLICK_MS_MIN, SAVE_DEBOUNCE_MS_DEFAULT,
+    SAVE_DEBOUNCE_MS_MAX, SAVE_DEBOUNCE_MS_MIN,
 };
 
 // ---------------------------------------------------------------------------

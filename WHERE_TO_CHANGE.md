@@ -69,6 +69,13 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   bus and the gain of the master output (`MixerSettings`), their defaults
   and their bounds; the studio reads the defaults from here, so that a
   value exists in exactly one place
+- `core/phairdj-core/src/config/timing.rs` — the timing thresholds of
+  the shell: the window of the double click (`ui.double_click_ms`) and
+  the wait of the faders before the file of the user is written
+  (`mixer.save_debounce_ms`), their defaults, their bounds and the
+  helpers that turn a millisecond value into a duration.  A threshold of
+  the shell belongs here and not in a module of the shell, so that the
+  shell reads it from `phairdj_core::config` (AGENTS.md, rule 1.5)
 - `core/phairdj-core/src/config/platter.rs` — the settings of the
   platter and the vinyl brake: the length of the ramp of the brake and
   the range of the jog bend (`PlatterSettings`), the ranges the user
@@ -269,7 +276,12 @@ a latency measurement on the reference machine
   gesture of the mouse that arms it),
   `apps/desktop/src/app/double_click.rs` (the double click of the DJ on
   the row of a track: it loads the track onto the deck that has the
-  focus),
+  focus; the window of the double click is the setting
+  `ui.double_click_ms` of the core),
+  `apps/desktop/src/app/library_selection.rs` (the track the DJ has
+  selected: a click on a row selects it, the arrow keys move the
+  selection through the tracks the panel shows, and the enter key loads
+  the selected track onto the deck that has the focus),
   `apps/desktop/src/app/drop.rs` (a dropped file),
   `apps/desktop/src/app/midi.rs` (the events of the controller),
   `apps/desktop/src/app/library_filter.rs` (the filters of the list: the
@@ -318,8 +330,10 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/library/rows.rs` — the table of the tracks of
   the library: the row of every track with its grip, its title, its key,
   its audition, its load buttons, its pads and its crate.  The title and
-  the artist are the area the DJ clicks twice: the double click loads
-  the track onto the deck that has the focus
+  the artist are the area the DJ clicks: a single click selects the
+  track, and the double click loads the track onto the deck that has the
+  focus.  The row of the selected track wears the accent of the
+  interface as its border
 - `apps/desktop/src/panels/library/actions.rs` — the tools above the table:
   the search field, the actions of the library, the filter of the keys and
   the report of the last scan
@@ -438,8 +452,9 @@ a latency measurement on the reference machine
   crate column lives in
   `apps/desktop/src/panels/studio/quick_library/crates.rs` and the track
   table in `apps/desktop/src/panels/studio/quick_library/table.rs`.  The
-  title of a track is the area the DJ clicks twice: the double click
-  loads the track onto the deck that has the focus
+  title of a track is the area the DJ clicks: a single click selects the
+  track, and the double click loads the track onto the deck that has the
+  focus
 - `apps/desktop/src/panels/studio/harmonic_badge.rs` — the harmonic badge in
   the centre of the studio: the relation of the two keys (`MATCH`,
   `HARMONIC`, `CLASH`), the switch of the harmonic filter of the library and

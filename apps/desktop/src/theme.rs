@@ -320,12 +320,19 @@ pub fn toolbar_style() -> impl Fn(&Theme) -> container::Style + 'static {
 /// stripe, so the eye can follow a row across the table.  A hovered row
 /// is lifted onto the raised surface; the text keeps its own colour in
 /// every state, so a hovered row stays as readable as a resting one.
+///
+/// The selected row — the row the keyboard moves over — is lifted onto
+/// the hovered surface and wears the accent of the interface as its
+/// border, so that the DJ finds the row he is on at a glance.
 pub fn table_row_style(
     striped: bool,
     hovered: bool,
+    selected: bool,
 ) -> impl Fn(&Theme) -> container::Style + 'static {
     move |_theme| {
-        let background = if hovered {
+        let background = if selected {
+            TOKENS.surface_hover
+        } else if hovered {
             TOKENS.surface_raised
         } else if striped {
             TOKENS.surface_striped
@@ -337,8 +344,12 @@ pub fn table_row_style(
             text_color: Some(TOKENS.text),
             background: Some(Background::Color(background)),
             border: Border {
-                color: TOKENS.border,
-                width: 0.0,
+                color: if selected {
+                    TOKENS.accent
+                } else {
+                    TOKENS.border
+                },
+                width: if selected { 1.0 } else { 0.0 },
                 radius: iced::border::radius(0.0),
             },
             shadow: Shadow::default(),

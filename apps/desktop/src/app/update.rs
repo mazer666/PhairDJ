@@ -15,7 +15,7 @@
 use super::*;
 use crate::app::{library_drag, typing};
 
-mod library;
+pub(crate) mod library;
 mod settings;
 mod shortcuts;
 mod studio;

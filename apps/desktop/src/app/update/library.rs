@@ -16,7 +16,8 @@ use std::time::Instant;
 use iced::Task;
 
 use crate::app::{
-    library_drag, library_filter, manual_crates, smart_crates, typing, AppState, Message,
+    library_drag, library_filter, library_selection, manual_crates, smart_crates, typing, AppState,
+    Message,
 };
 use crate::dj::{DjMessage, DECK_A, DECK_B};
 use crate::model::SortKey;
@@ -237,12 +238,20 @@ pub fn preview_track(
 
 /// The DJ clicked on the row of a track.
 ///
-/// A single click changes nothing: the buttons of the row (preview,
-/// deck A, deck B, crate) are the way to the actions of a track.  A
-/// double click loads the track onto the deck that has the focus — the
-/// way djay Pro does it.
+/// A single click selects the track: the row stands out, and the arrow
+/// keys and the enter key work from there.  The buttons of the row
+/// (preview, deck A, deck B, crate) stay the way they are.  A double
+/// click loads the track onto the deck that has the focus — the way
+/// djay Pro does it.
 pub fn track_row_clicked(state: &mut AppState, track_id: phairdj_core::TrackId) -> Task<Message> {
-    if !state.double_click.register(track_id, Instant::now()) {
+    let window = phairdj_core::config::double_click_window(state.settings.ui.double_click_ms());
+    let is_double_click = state
+        .double_click
+        .register(track_id, Instant::now(), window);
+
+    library_selection::select(state, track_id);
+
+    if !is_double_click {
         return Task::none();
     }
 
@@ -253,7 +262,7 @@ pub fn track_row_clicked(state: &mut AppState, track_id: phairdj_core::TrackId) 
 ///
 /// The deck that has the focus is the deck the DJ works with: the
 /// track lands where he expects it.
-fn load_onto_the_focused_deck(
+pub(crate) fn load_onto_the_focused_deck(
     state: &mut AppState,
     track_id: phairdj_core::TrackId,
 ) -> Task<Message> {

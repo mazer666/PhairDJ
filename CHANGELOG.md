@@ -7,6 +7,60 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 39: the timing thresholds of the shell in the settings, and a list the keyboard can walk
+
+- `core/phairdj-core/src/config/timing.rs` — the new module that owns
+  the two timing thresholds of the shell: the window of the double click
+  (`DOUBLE_CLICK_MS_DEFAULT` 400 ms, 150 … 1000 ms) and the wait of the
+  faders before the file of the user is written
+  (`SAVE_DEBOUNCE_MS_DEFAULT` 500 ms, 100 … 5000 ms), with the clamps
+  and the two helpers that turn a millisecond value into a duration.
+  The values live in the core, so that the shell reads them from
+  `phairdj_core::config` like every other value (AGENTS.md, rule 1.5).
+- `core/phairdj-core/src/config/sections.rs` — the two new fields:
+  `UiSettings::double_click_ms` and `MixerSettings::save_debounce_ms`,
+  with their defaults and their ranges.
+- `config/defaults.toml` and `config/schema.json` — the two new keys
+  (`ui.double_click_ms`, `mixer.save_debounce_ms`) with their bounds.
+  The schema refuses a value outside the range, the struct pulls a value
+  that came from somewhere else back into it.
+- `core/phairdj-core/src/config/tests/timing.rs` — the tests of the two
+  thresholds: the default of the shipped file, the range the loader
+  accepts, the round trip through the writer, the backward
+  compatibility with the files of the older builds and the agreement
+  between the ranges of the schema and of the core.
+- `apps/desktop/src/app/double_click.rs` — the window of the double
+  click is handed over with the click instead of being a constant of
+  the shell: `DoubleClick::register` takes the window of the user.
+- `apps/desktop/src/app/mixer_session.rs` — the wait of the faders
+  comes from `mixer.save_debounce_ms`.  The wait is not a control of
+  the mixer, so the write of the controls keeps the value the user set.
+- `apps/desktop/src/app/library_selection.rs` — the new module that
+  owns the track the DJ has selected: a click on a row selects it, the
+  arrow keys move the selection through the tracks the panel shows (the
+  selection stays inside the list), and the enter key loads the
+  selected track onto the deck that has the focus.  The keyboard of the
+  DJ comes first: while a text field has the keyboard, the keys belong
+  to the field.
+- `apps/desktop/src/app/update/shortcuts.rs` and
+  `apps/desktop/src/app/hotkeys.rs` — the list of the library answers
+  the arrow keys and the enter key before the map of the window, and
+  only while no text field has the keyboard and no binding waits for a
+  new key.
+- `apps/desktop/src/theme.rs` — the row that carries the selection
+  stands out: it is lifted onto the hovered surface and wears the
+  accent of the interface as its border.  The colours come from the
+  token set, like every other colour of the interface.
+- `apps/desktop/src/panels/library/rows.rs` and
+  `apps/desktop/src/panels/studio/quick_library/table.rs` — the row of
+  the selected track wears that style in the library panel and in the
+  quick library of the studio.
+- `apps/desktop/src/app/library_selection_tests.rs` — the tests of the
+  selection: the click selects, the arrow keys walk the list and stay
+  inside it, the enter key loads the track onto the deck that has the
+  focus, and the keys wait while the DJ types or while a binding waits
+  for a new key.
+
 ### Changed — Wave 38: a mouse gesture the window can trust and a double click that loads a track
 
 - `apps/desktop/src/app/typing.rs` — the window keeps the state of the

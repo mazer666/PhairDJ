@@ -54,6 +54,7 @@ fn the_controls_of_the_mixer_survive_a_toml_round_trip() {
             cue_mix: 0.4,
             cue_gain: 1.2,
             master_gain: 0.9,
+            save_debounce_ms: 500,
         },
         ..Settings::default()
     };
@@ -71,6 +72,7 @@ fn a_value_outside_the_range_is_pulled_back() {
         cue_mix: 4.0,
         cue_gain: -1.0,
         master_gain: 2.0,
+        save_debounce_ms: 9000,
     }
     .sanitized();
 
@@ -78,4 +80,5 @@ fn a_value_outside_the_range_is_pulled_back() {
     assert_eq!(settings.cue_mix, 1.0);
     assert_eq!(settings.cue_gain, 0.0);
     assert_eq!(settings.master_gain, 1.0);
+    assert_eq!(settings.save_debounce_ms(), 5000);
 }

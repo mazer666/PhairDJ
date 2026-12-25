@@ -13,7 +13,7 @@
 //! four values from the one into the other, so that the studio carries
 //! no second copy of them.
 
-use phairdj_core::config::{setting_value, MixerSettings};
+use phairdj_core::config::{setting_value, MixerSettings, SAVE_DEBOUNCE_MS_DEFAULT};
 
 use super::{DjState, EngineCommand};
 
@@ -67,6 +67,12 @@ impl From<&MixerSession> for MixerSettings {
             cue_mix: setting_value(session.cue_mix),
             cue_gain: setting_value(session.cue_gain),
             master_gain: setting_value(session.master_gain),
+            // The wait of the faders is not a control of the mixer: it
+            // decides how often the file of the user is touched.  The
+            // studio keeps the value the user set (see
+            // `app::mixer_session`), so the default is only the value
+            // of a session that never carried a wait.
+            save_debounce_ms: SAVE_DEBOUNCE_MS_DEFAULT,
         }
     }
 }

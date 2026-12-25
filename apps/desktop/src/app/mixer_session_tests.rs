@@ -109,6 +109,7 @@ fn the_chosen_controls_are_written_into_the_settings_file() {
             cue_mix: 0.4,
             cue_gain: 0.6,
             master_gain: 0.9,
+            save_debounce_ms: 500,
         }
     );
 
@@ -132,6 +133,7 @@ fn the_chosen_controls_are_written_into_the_settings_file() {
             cue_mix: 0.4,
             cue_gain: 0.6,
             master_gain: 0.9,
+            save_debounce_ms: 500,
         }
     );
 
@@ -244,10 +246,13 @@ fn the_steps_of_a_fader_are_written_once_after_the_window() {
     assert_eq!(state.settings.mixer.cue_mix, 0.5);
     assert_eq!(state.mixer_session_writes, 0);
 
+    // The wait of the faders is the one of the settings of the user.
+    let wait = Duration::from_millis(u64::from(state.settings.mixer.save_debounce_ms()));
+
     // A tick before the window has passed writes nothing.
     let rested = rested_at(&state);
     assert!(
-        mixer_session::flush_due(&mut state, rested + Duration::from_millis(100)).is_none(),
+        mixer_session::flush_due(&mut state, rested + wait / 2).is_none(),
         "the window of the studio has not passed yet"
     );
     assert_eq!(state.mixer_session_writes, 0);
@@ -256,7 +261,7 @@ fn the_steps_of_a_fader_are_written_once_after_the_window() {
     // A tick after the window writes the file of the user once — the
     // whole burst of the fader becomes a single write.
     assert!(
-        mixer_session::flush_due(&mut state, rested + Duration::from_millis(500)).is_some(),
+        mixer_session::flush_due(&mut state, rested + wait).is_some(),
         "the fader rested, so the file of the user is written"
     );
     assert_eq!(state.mixer_session_writes, 1);
@@ -264,10 +269,59 @@ fn the_steps_of_a_fader_are_written_once_after_the_window() {
 
     // The next tick writes nothing: the file of the user is current.
     assert!(
-        mixer_session::flush_due(&mut state, rested + Duration::from_millis(600)).is_none(),
+        mixer_session::flush_due(&mut state, rested + wait + Duration::from_millis(100)).is_none(),
         "there is nothing left to write"
     );
     assert_eq!(state.mixer_session_writes, 1);
+}
+
+#[test]
+fn the_wait_of_the_faders_is_the_one_of_the_settings_of_the_user() {
+    // The wait is a setting of the user: a DJ who works on a slow
+    // machine gives the file of the user more room.
+    let directory = tempfile::tempdir().expect("tmpdir");
+    write_settings(directory.path(), "[mixer]\nsave_debounce_ms = 2000\n");
+    let mut state = temp_state(directory.path());
+
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::SetCueMix(0.4)),
+    );
+
+    let rested = rested_at(&state);
+    assert!(
+        mixer_session::flush_due(&mut state, rested + Duration::from_millis(1000)).is_none(),
+        "the wait of the user has not passed yet"
+    );
+    assert!(
+        mixer_session::flush_due(&mut state, rested + Duration::from_millis(2000)).is_some(),
+        "the wait of the user has passed, so the file of the user is written"
+    );
+    assert_eq!(state.mixer_session_writes, 1);
+}
+
+#[test]
+fn the_wait_of_the_faders_survives_the_write_of_the_controls() {
+    // The wait of the faders is not a control of the mixer: the write
+    // of the controls must not carry a wait the user did not choose.
+    let directory = tempfile::tempdir().expect("tmpdir");
+    write_settings(directory.path(), "[mixer]\nsave_debounce_ms = 1500\n");
+    let mut state = temp_state(directory.path());
+
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::SetCueMix(0.4)),
+    );
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::ToggleCueSplit),
+    );
+
+    assert_eq!(state.settings.mixer.save_debounce_ms, 1500);
+
+    let written = std::fs::read_to_string(state.settings_path.clone())
+        .expect("the settings of the user are written");
+    assert!(written.contains("save_debounce_ms = 1500"), "{written}");
 }
 
 #[test]

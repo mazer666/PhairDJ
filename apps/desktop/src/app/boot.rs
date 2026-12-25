@@ -451,6 +451,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         mcp,
         mcp_audit_export: None,
         hovered_track: None,
+        // No track is selected when the window opens: the DJ selects
+        // the first track himself.
+        selected_track: None,
         // The studio starts its own engine; a machine without an audio
         // device gets a studio without sound, never a crash.  The
         // engine uses the audio configuration of the settings.
