@@ -23,6 +23,7 @@ use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::dj::{DjMessage, SamplerPadState, MAX_SAMPLE_GAIN, MIN_SAMPLE_GAIN, SAMPLER_SLOT_COUNT};
+use crate::panels::labels::{label_padding, one_line};
 use crate::theme::{self, TOKENS};
 
 /// The width of one pad of the sampler.
@@ -69,33 +70,41 @@ fn title_chip() -> Element<'static, Message> {
 fn pad_view(index: usize, pad: &SamplerPadState) -> Element<'static, Message> {
     let slot = index as u8;
 
-    let trigger = button(text(pad_label(pad)).size(11).color(if pad.playing {
+    let trigger = button(one_line(pad_label(pad)).size(11).color(if pad.playing {
         TOKENS.background
     } else {
         TOKENS.text_bright
     }))
     .on_press(Message::Dj(trigger_message(slot, pad)))
     .style(theme::sampler_pad_style(TOKENS.accent, pad.playing))
+    .padding(label_padding())
     .width(Length::Fill)
     .height(Length::Fixed(PAD_HEIGHT));
 
-    let loop_button = button(text("LOOP").size(10).color(toggle_color(pad.loop_enabled)))
-        .on_press(Message::Dj(DjMessage::ToggleSampleLoop { slot }))
-        .style(theme::toggle_button_style(pad.loop_enabled, TOKENS.accent))
-        .width(Length::Fixed(SMALL_BUTTON_WIDTH));
+    let loop_button = button(
+        one_line("LOOP")
+            .size(10)
+            .color(toggle_color(pad.loop_enabled)),
+    )
+    .on_press(Message::Dj(DjMessage::ToggleSampleLoop { slot }))
+    .style(theme::toggle_button_style(pad.loop_enabled, TOKENS.accent))
+    .padding(label_padding())
+    .width(Length::Fixed(SMALL_BUTTON_WIDTH));
 
     let choke_button = button(
-        text("CHOKE")
+        one_line("CHOKE")
             .size(10)
             .color(toggle_color(pad.choke_enabled)),
     )
     .on_press(Message::Dj(DjMessage::ToggleSampleChoke { slot }))
     .style(theme::toggle_button_style(pad.choke_enabled, TOKENS.accent))
+    .padding(label_padding())
     .width(Length::Fixed(SMALL_BUTTON_WIDTH));
 
-    let stop_button = button(text("STOP").size(10).color(TOKENS.text_muted))
+    let stop_button = button(one_line("STOP").size(10).color(TOKENS.text_muted))
         .on_press(Message::Dj(DjMessage::StopSample { slot }))
         .style(theme::secondary_button_style())
+        .padding(label_padding())
         .width(Length::Fill);
 
     let gain = slider(MIN_SAMPLE_GAIN..=MAX_SAMPLE_GAIN, pad.gain, move |value| {

@@ -7,6 +7,57 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — the hot cue pads of a deck stand in two banks of four
+
+- `apps/desktop/src/panels/studio/deck/hot_cues.rs` — the eight pads of a
+  deck stand in two banks of four, and every pad carries the number of the
+  pad and the name the user gave it.  A pad without a name shows a dash, so
+  the DJ sees that the pad is free.  Three small buttons stand under a pad:
+  **Name** opens the edit of the name, **●** switches the colour of the pad
+  and **x** removes the cue point.  The field that takes the name appears
+  only while a name is edited, so the panel never carries two fields at
+  once; the messages of the pads (`HotCuePad`, `ClearHotCue`,
+  `EditHotCueLabel`, `HotCueLabelChanged`, `SetHotCueLabel`,
+  `CycleHotCueColor`) keep their meaning.
+- `apps/desktop/src/panels/labels.rs` — the new helper of the labels: a
+  label of a button stays on one line (`one_line`) and a small button gets
+  the padding it needs (`tool_padding`, `label_padding`).  The word of a
+  button is never broken in the middle any more.
+- `apps/desktop/src/panels/studio/deck/beat_roll.rs`,
+  `apps/desktop/src/panels/studio/deck/grid_edit.rs`,
+  `apps/desktop/src/panels/studio/sampler.rs` — the buttons of the beat
+  rolls, of the beatgrid editor and of the sampler carry their label on
+  one line: *1/4B*, *DOWNBEAT* and *CHOKE* stand whole in their button.
+
+### Changed — the lower half of the studio is split in a crate column and a track table
+
+- `apps/desktop/src/panels/studio/quick_library.rs` — the quick library of
+  the studio is split in two, the way a DJ table is: the left side is the
+  crate column (**All Tracks**, the smart crates, the manual crates, the
+  field that writes a new crate and the switch of the harmonic filter), the
+  right side is the track table (the search field, the count of the tracks
+  and the row of every track with its key, its preview on the cue bus, its
+  load buttons for deck A, deck B and the focused deck, and the buttons of
+  the sampler pads).  The messages of the library are unchanged:
+  `SelectSmartCrate`, `SelectManualCrate`, `SaveSmartCrate`,
+  `DeleteSmartCrate`, `CreateManualCrate`, `ManualCrateNameChanged`,
+  `DeleteManualCrate`, `ToggleHarmonicFilter`, `FilterChanged`,
+  `ClearSearch` and `PreviewTrack`.
+
+### Added — the drawers of the studio and of a deck, and the reference of the shortcuts
+
+- `apps/desktop/src/drawers.rs` — the drawers of the studio and of a deck:
+  the hot cue pads, the effect rack, the loops, the beatgrid editor and the
+  stems of a deck, and the performance sampler and the transition macros of
+  the studio.  A drawer is closed when the application starts.
+- `apps/desktop/src/panels/studio/deck/drawer.rs` — the tabs of the drawer
+  of a deck and the body of the drawer that stands open.
+- `apps/desktop/src/panels/shortcuts/summary.rs` — the summary bar of the
+  reference of the shortcuts: the pills *All*, *Custom* and *Unbound* count
+  the actions of the vocabulary and filter the reference, and the prompt
+  that asks whether the two actions of a key shall exchange their keys,
+  whether one of them loses its key, or whether the rebinding is called off.
+
 ### Added — the complete reference of the shortcuts: unbound actions and the way back per line
 
 - `apps/desktop/src/panels/shortcuts.rs` — the reference lists every action

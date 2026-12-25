@@ -354,6 +354,24 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/studio/deck/fx.rs` — the effect rack of a deck:
   the pills of the four effects, the controls of the effect in front and
   the mix of the rack
+- `apps/desktop/src/panels/labels.rs` — the labels of the buttons: a label
+  stays on one line (`one_line`) and a button that carries a short sign
+  gets the padding of a small button (`tool_padding`), so a word is never
+  broken in the middle
+- `apps/desktop/src/drawers.rs` — the drawers of the studio and of a deck:
+  the hot cue pads, the effect rack, the loops, the beatgrid editor and the
+  stems of a deck, and the performance sampler and the transition macros of
+  the studio.  A drawer is closed when the application starts; the state of
+  the open drawer lives in the window (`apps/desktop/src/app.rs`)
+- `apps/desktop/src/panels/studio/deck/drawer.rs` — the tabs of the drawer
+  of a deck and the body of the open drawer
+- `apps/desktop/src/panels/studio/deck/tempo.rs` — the tempo strip of a deck:
+  the pitch fader, the range of the pitch and the readouts of the tempo
+- `apps/desktop/src/panels/studio/deck/channel.rs` — the channel strip of a
+  deck: the equaliser, the filter and the fader of the channel
+- `apps/desktop/src/panels/shortcuts/summary.rs` — the summary bar of the
+  reference of the shortcuts (the pills *All*, *Custom* and *Unbound*) and
+  the prompt that asks what shall happen to a key that another action holds
 - `apps/desktop/src/panels/studio/deck/hot_cues.rs`,
   `apps/desktop/src/panels/studio/deck/beat_roll.rs`,
   `apps/desktop/src/panels/studio/deck/loops.rs` and

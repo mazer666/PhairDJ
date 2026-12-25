@@ -15,9 +15,17 @@ use iced::{Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::dj::{DjMessage, BEAT_ROLL_BEATS};
+use crate::panels::labels::{label_padding, one_line};
 use crate::theme::{self, TOKENS};
 
 use super::deck_accent;
+
+/// The width of one pad of the beat-roll.
+///
+/// The pads carry a fraction ("1/4B"), so the button needs the room for
+/// the whole fraction: a label that breaks in two lines would make the
+/// row of the pads taller than the rest of the deck.
+const PAD_WIDTH: f32 = 44.0;
 
 /// The row with the pads of the beat-roll of a deck.
 pub(super) fn beat_roll_row(state: &AppState, index: u32) -> Element<'_, Message> {
@@ -29,7 +37,7 @@ pub(super) fn beat_roll_row(state: &AppState, index: u32) -> Element<'_, Message
     for beats in BEAT_ROLL_BEATS {
         let active = deck.beat_roll_is_active_at(beats);
 
-        let button = button(text(beat_roll_label(beats)).size(10).color(if active {
+        let button = button(one_line(beat_roll_label(beats)).size(10).color(if active {
             TOKENS.background
         } else {
             TOKENS.text_muted
@@ -39,7 +47,8 @@ pub(super) fn beat_roll_row(state: &AppState, index: u32) -> Element<'_, Message
             beats,
         }))
         .style(theme::toggle_button_style(active, accent))
-        .width(Length::Fixed(38.0));
+        .padding(label_padding())
+        .width(Length::Fixed(PAD_WIDTH));
 
         buttons.push(button.into());
     }
