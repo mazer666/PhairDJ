@@ -35,10 +35,12 @@ const FALLBACK_CRATE_NAME: &str = "Smart Crate";
 /// are an additional filter, not a replacement of the search and of the
 /// tempo bounds the user has typed.  The panel shows the rules of the
 /// chosen crate next to the chips.
+///
+/// The answer carries the task that scrolls the list: a crate that
+/// moved the selection of the DJ brings its row onto the screen.
 pub fn select(state: &mut AppState, id: Option<i64>) -> Task<Message> {
     state.selected_smart_crate = id;
-    state.recompute_visible();
-    Task::none()
+    state.recompute_visible().unwrap_or_else(Task::none)
 }
 
 /// Save the filters of the panel as a new smart crate.
@@ -74,7 +76,10 @@ pub fn delete(state: &mut AppState, id: i64) -> Task<Message> {
 ///
 /// A crate that was deleted is forgotten: the selection falls back to
 /// every track.
-pub fn take_crates(state: &mut AppState, crates: Vec<SmartCrate>) {
+///
+/// The answer carries the task that scrolls the list: the list of the
+/// DJ can change while the crates are read.
+pub fn take_crates(state: &mut AppState, crates: Vec<SmartCrate>) -> Task<Message> {
     state.smart_crates = crates;
 
     if let Some(selected) = state.selected_smart_crate {
@@ -83,19 +88,25 @@ pub fn take_crates(state: &mut AppState, crates: Vec<SmartCrate>) {
         }
     }
 
-    state.recompute_visible();
+    state.recompute_visible().unwrap_or_else(Task::none)
 }
 
 /// Change the lower bound of the tempo.
-pub fn set_bpm_min(state: &mut AppState, text: String) {
+///
+/// The list is filtered again, so that the DJ sees the tracks that fit
+/// to the bound he typed.
+pub fn set_bpm_min(state: &mut AppState, text: String) -> Task<Message> {
     state.bpm_min_input = text;
-    state.recompute_visible();
+    state.recompute_visible().unwrap_or_else(Task::none)
 }
 
 /// Change the upper bound of the tempo.
-pub fn set_bpm_max(state: &mut AppState, text: String) {
+///
+/// The list is filtered again, so that the DJ sees the tracks that fit
+/// to the bound he typed.
+pub fn set_bpm_max(state: &mut AppState, text: String) -> Task<Message> {
     state.bpm_max_input = text;
-    state.recompute_visible();
+    state.recompute_visible().unwrap_or_else(Task::none)
 }
 
 /// The rules of the panel, as a crate would store them.

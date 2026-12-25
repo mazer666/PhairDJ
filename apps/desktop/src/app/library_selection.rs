@@ -21,9 +21,17 @@
 //!   * the enter key loads the selected track onto the deck that has
 //!     the focus.
 //!
+//! The page keys move the selection a page at a time, the home key
+//! takes it to the first row of the list and the end key to the last
+//! one: they walk through the list the same way the arrow keys do.
+//!
 //! The keyboard of the DJ comes first: while a text field has the
 //! keyboard, the arrow keys belong to the field and the selection does
 //! not move (see `app/typing.rs`).
+//!
+//! The list follows the selection: a selection that moves brings its
+//! row onto the screen, and a filter that moves the selection brings it
+//! along (see [`resync`]).
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use iced::Task;
@@ -49,6 +57,36 @@ pub enum SelectionStep {
     Up,
     /// One row down.
     Down,
+    /// The first row of the list.
+    First,
+    /// The last row of the list.
+    Last,
+    /// A page up: a number of rows towards the first row.
+    PageUp,
+    /// A page down: a number of rows towards the last row.
+    PageDown,
+}
+
+/// The keys that belong to the list of the library.
+///
+/// The list walks through the rows with the arrow keys, jumps to the
+/// first and to the last row with the home and the end key, walks a
+/// page at a time with the page keys and loads the selected track with
+/// the enter key.
+///
+/// The keys of the list are the keys of the DJ while he types: a text
+/// field that has the keyboard takes them first (see `app/typing.rs`).
+pub fn answers_the_list_key(key: &Key) -> bool {
+    matches!(
+        key,
+        Key::Named(Named::ArrowUp)
+            | Key::Named(Named::ArrowDown)
+            | Key::Named(Named::Home)
+            | Key::Named(Named::End)
+            | Key::Named(Named::PageUp)
+            | Key::Named(Named::PageDown)
+            | Key::Named(Named::Enter)
+    )
 }
 
 /// The tracks the panel of the window shows.
@@ -77,10 +115,18 @@ pub fn listed_tracks(state: &AppState) -> &[Track] {
 /// list of the panel that has the focus: the selection therefore
 /// survives the change of the panel, even when the quick library of the
 /// studio shows fewer tracks than the library panel.
-pub fn resync(state: &mut AppState) {
+///
+/// The answer is the task that scrolls the list: a filter that moved
+/// the selection brings its row onto the screen, so that the DJ sees
+/// the track he has selected.  The answer is `None` when the selection
+/// did not move: the list stays where the DJ left it.
+pub fn resync(state: &mut AppState) -> Option<Task<Message>> {
+    let previous_track = state.selected_track;
+    let previous_index = state.selected_index;
+
     let Some(selected) = state.selected_track else {
         state.selected_index = None;
-        return;
+        return None;
     };
 
     let tracks = &state.visible_tracks;
@@ -103,6 +149,17 @@ pub fn resync(state: &mut AppState) {
 
     state.selected_track = next_track;
     state.selected_index = next_index;
+
+    // The list has not moved the selection: the row of the DJ stands
+    // where it stood, and the list stays where the DJ left it.
+    if previous_track == state.selected_track && previous_index == state.selected_index {
+        return None;
+    }
+
+    // The selection has moved: its row may lie outside of the screen
+    // now, so the list follows the selection.
+    let index = next_index?;
+    scroll_to_selection(state, index)
 }
 
 /// Scroll the list of the panel so that the selected row stays visible.
@@ -110,11 +167,22 @@ pub fn resync(state: &mut AppState) {
 /// The list follows the selection: a row that would leave the screen
 /// moves the list, and a row that is already in view leaves the list
 /// where it is.
+///
+/// The answer is `None` when the list does not have to move: the row is
+/// already in view, or the row is not on the screen of this list at
+/// all — the quick library of the studio shows the first rows of the
+/// library only.
 fn scroll_to_selection(state: &mut AppState, index: usize) -> Option<Task<Message>> {
     let rows = match state.panel {
         Panel::Studio => crate::panels::studio::quick_library::table::shown_tracks(state).len(),
         _ => state.visible_tracks.len(),
     };
+
+    // The row is not on the screen of this list: there is nothing to
+    // scroll to.
+    if index >= rows {
+        return None;
+    }
 
     let (list, scroll) = match state.panel {
         Panel::Studio => (
@@ -141,6 +209,11 @@ fn scroll_to_selection(state: &mut AppState, index: usize) -> Option<Task<Messag
 /// keeps the first row, a step beyond the last row keeps the last one.
 /// A list without a track has no selection at all.
 ///
+/// The page keys walk a page at a time ([`library_scroll::PAGE_ROWS`]):
+/// the page goes up to the first row and the page goes down to the last
+/// one.  A list without a selection starts at its first row, so that a
+/// page goes down from there.
+///
 /// The task that comes with the answer scrolls the list, so that the
 /// selected row stays on the screen.
 pub fn move_selection(state: &mut AppState, step: SelectionStep) -> Option<Task<Message>> {
@@ -156,11 +229,21 @@ pub fn move_selection(state: &mut AppState, step: SelectionStep) -> Option<Task<
         .selected_track
         .and_then(|selected| tracks.iter().position(|track| track.id == selected));
 
+    let last = tracks.len() - 1;
+
     let next = match (current, step) {
-        (Some(index), SelectionStep::Down) => (index + 1).min(tracks.len() - 1),
+        (Some(index), SelectionStep::Down) => (index + 1).min(last),
         (Some(index), SelectionStep::Up) => index.saturating_sub(1),
+        (Some(_), SelectionStep::First) => 0,
+        (Some(_), SelectionStep::Last) => last,
+        (Some(index), SelectionStep::PageUp) => index.saturating_sub(library_scroll::PAGE_ROWS),
+        (Some(index), SelectionStep::PageDown) => (index + library_scroll::PAGE_ROWS).min(last),
         (None, SelectionStep::Down) => 0,
-        (None, SelectionStep::Up) => tracks.len() - 1,
+        (None, SelectionStep::Up) => last,
+        (None, SelectionStep::First) => 0,
+        (None, SelectionStep::Last) => last,
+        (None, SelectionStep::PageUp) => 0,
+        (None, SelectionStep::PageDown) => library_scroll::PAGE_ROWS.min(last),
     };
 
     state.selected_track = Some(tracks[next].id);
@@ -203,21 +286,26 @@ pub fn load_selected(state: &mut AppState) -> Task<Message> {
 /// key then belongs to the map of the studio.  A key with a modifier
 /// belongs to the map as well: `Ctrl+ArrowDown` is a binding of the
 /// studio, and not a step of the selection.
+///
+/// The arrow keys walk through the rows, the home key takes the
+/// selection to the first row, the end key to the last one and the
+/// page keys walk a page at a time.
 pub fn handle_key(state: &mut AppState, key: &Key, modifiers: Modifiers) -> Option<Task<Message>> {
     if !answers_keys(state) || !modifiers.is_empty() {
         return None;
     }
 
-    match key {
-        Key::Named(Named::ArrowDown) => {
-            let scroll = move_selection(state, SelectionStep::Down);
-            Some(scroll.unwrap_or_else(Task::none))
-        }
-        Key::Named(Named::ArrowUp) => {
-            let scroll = move_selection(state, SelectionStep::Up);
-            Some(scroll.unwrap_or_else(Task::none))
-        }
-        Key::Named(Named::Enter) => Some(load_selected(state)),
-        _ => None,
-    }
+    let step = match key {
+        Key::Named(Named::ArrowDown) => SelectionStep::Down,
+        Key::Named(Named::ArrowUp) => SelectionStep::Up,
+        Key::Named(Named::Home) => SelectionStep::First,
+        Key::Named(Named::End) => SelectionStep::Last,
+        Key::Named(Named::PageUp) => SelectionStep::PageUp,
+        Key::Named(Named::PageDown) => SelectionStep::PageDown,
+        Key::Named(Named::Enter) => return Some(load_selected(state)),
+        _ => return None,
+    };
+
+    let scroll = move_selection(state, step);
+    Some(scroll.unwrap_or_else(Task::none))
 }

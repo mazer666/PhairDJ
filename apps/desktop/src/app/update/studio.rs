@@ -149,12 +149,15 @@ pub fn handle_dj(state: &mut AppState, message: DjMessage) -> Task<Message> {
 
     // The match of the studio follows the focus: a change of the focus
     // moves the key the filter measures against, so the list has to be
-    // filtered again.
-    if state.focused_key_filter {
-        state.recompute_visible();
-    }
+    // filtered again.  The list follows the selection: a filter that
+    // moved the selection of the DJ brings its row onto the screen.
+    let scrolled = if state.focused_key_filter {
+        state.recompute_visible().unwrap_or_else(Task::none)
+    } else {
+        Task::none()
+    };
 
-    Task::batch([task, agent, saved])
+    Task::batch([task, agent, saved, scrolled])
 }
 
 /// The MIDI hub reports a command of the controller.

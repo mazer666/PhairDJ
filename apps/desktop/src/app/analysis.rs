@@ -188,7 +188,10 @@ fn set_track_key(state: &mut AppState, track_id: TrackId, key: &str) {
         }
     }
 
-    state.recompute_visible();
+    // The analysis runs in the background: the list is not pulled away
+    // from the DJ while the machine works.  The list follows the
+    // selection when the DJ moves it.
+    let _ = state.recompute_visible();
 }
 
 /// Write the loudness of a track into the list.
@@ -204,7 +207,10 @@ fn set_track_loudness(state: &mut AppState, track_id: TrackId, analysis: &TrackA
         }
     }
 
-    state.recompute_visible();
+    // The analysis runs in the background: the list is not pulled away
+    // from the DJ while the machine works.  The list follows the
+    // selection when the DJ moves it.
+    let _ = state.recompute_visible();
 }
 
 /// Write the result of an analysis into the track list.
@@ -224,5 +230,8 @@ fn set_track_analysis(
         }
     }
 
-    state.recompute_visible();
+    // The analysis runs in the background: the list is not pulled away
+    // from the DJ while the machine works.  The list follows the
+    // selection when the DJ moves it.
+    let _ = state.recompute_visible();
 }

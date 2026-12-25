@@ -529,7 +529,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
 
     state.resolve_music_root();
     state.tracks = tracks;
-    state.recompute_visible();
+    // The window starts at the top of the list: there is no scroll to
+    // follow yet.
+    let _ = state.recompute_visible();
 
     if !state.music_root_present {
         state.warnings.push(format!(

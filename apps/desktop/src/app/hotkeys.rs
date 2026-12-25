@@ -30,6 +30,10 @@
 //!     way of the studio;
 //!   * a text field that has the keyboard keeps it: the keys are the
 //!     DJ's and not the studio's, until he leaves the field.
+//!
+//! The keys of the list of the library stand the other way round: the
+//! list of the library asks for them before the map of the window does
+//! (see [`the_key_belongs_to_the_list`]).
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use phairdj_core::config::keymap::Intent;
@@ -37,7 +41,7 @@ use phairdj_core::config::keymap::Intent;
 use crate::app::Message;
 
 use super::typing;
-use super::{shortcuts, AppState};
+use super::{library_selection, shortcuts, AppState};
 
 /// The message of a key press.
 ///
@@ -63,6 +67,22 @@ pub fn keyboard_belongs_to_the_dj(state: &AppState) -> bool {
     state.shortcuts_rebind.is_some()
         || state.pending_shortcut_conflict.is_some()
         || typing::active(state)
+}
+
+/// Whether the key belongs to the list of the library.
+///
+/// The keys of the list move the selection of the DJ: the arrow keys
+/// walk through the rows, the home key takes the selection to the first
+/// row, the end key to the last one and the page keys walk a page at a
+/// time.  The enter key loads the selected track onto the deck that
+/// has the focus.
+///
+/// The keys belong to the list only while the keyboard is not the DJ's:
+/// a text field that has the keyboard, a binding that waits for a new
+/// key or a question that waits for the decision of the DJ takes the
+/// key first.
+pub fn the_key_belongs_to_the_list(state: &AppState, key: &Key) -> bool {
+    !keyboard_belongs_to_the_dj(state) && library_selection::answers_the_list_key(key)
 }
 
 /// Answer a key press.

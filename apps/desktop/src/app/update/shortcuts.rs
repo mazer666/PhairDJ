@@ -94,13 +94,14 @@ pub fn reset(state: &mut AppState) -> Task<Message> {
 /// the map: the arrow keys move the selection of the list and the
 /// enter key loads the selected track onto the deck that has the
 /// focus.  The keys belong to the list only while no text field has
-/// the keyboard of the DJ.
+/// the keyboard of the DJ — the list asks for its keys before the map
+/// of the window does (see [`hotkeys::the_key_belongs_to_the_list`]).
 pub fn key_pressed(
     state: &mut AppState,
     key: iced::keyboard::Key,
     modifiers: iced::keyboard::Modifiers,
 ) -> Task<Message> {
-    if !hotkeys::keyboard_belongs_to_the_dj(state) {
+    if hotkeys::the_key_belongs_to_the_list(state, &key) {
         if let Some(task) = library_selection::handle_key(state, &key, modifiers) {
             return task;
         }

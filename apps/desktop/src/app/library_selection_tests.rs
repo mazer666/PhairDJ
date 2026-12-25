@@ -19,7 +19,10 @@ use phairdj_library::{AnalysisState, StemsState, Track};
 use super::*;
 
 /// A track of the library.
-fn track(title: &str) -> Track {
+///
+/// The helper is shared with the tests of the navigation of the list
+/// (`app/library_navigation_tests.rs`).
+pub(super) fn track(title: &str) -> Track {
     Track {
         id: TrackId::new(),
         path: format!("/music/{title}.flac"),
@@ -48,7 +51,10 @@ fn track(title: &str) -> Track {
 ///
 /// The state is built in a temporary directory, so no test ever touches
 /// a real user path.
-fn state_with(tracks: Vec<Track>) -> AppState {
+///
+/// The helper is shared with the tests of the navigation of the list
+/// (`app/library_navigation_tests.rs`).
+pub(super) fn state_with(tracks: Vec<Track>) -> AppState {
     let directory = tempfile::tempdir().expect("the temporary directory exists");
 
     let mut state = bootstrap_with(&BootstrapPaths {
@@ -85,7 +91,10 @@ fn five_tracks() -> Vec<Track> {
 }
 
 /// Press a key in the window.
-fn press(state: &mut AppState, key: Key) {
+///
+/// The helper is shared with the tests of the navigation of the list
+/// (`app/library_navigation_tests.rs`).
+pub(super) fn press(state: &mut AppState, key: Key) {
     let _ = update(state, Message::KeyPressed(key, Modifiers::default()));
 }
 

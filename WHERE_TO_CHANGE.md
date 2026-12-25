@@ -272,7 +272,9 @@ a latency measurement on the reference machine
 - `apps/desktop/src/app.rs` and `apps/desktop/src/app/` — the state of the
   shell and its behaviour: `apps/desktop/src/app/boot.rs` (start-up),
   `apps/desktop/src/app/io.rs` (reads and writes),
-  `apps/desktop/src/app/hotkeys.rs` (the shortcuts),
+  `apps/desktop/src/app/hotkeys.rs` (the shortcuts; it also decides whether a
+  key belongs to the list of the library before the map of the window gets
+  it — `the_key_belongs_to_the_list`),
   `apps/desktop/src/app/typing.rs` (the guard that keeps the keyboard
   with the DJ while he types in a text field, and the state of the
   gesture of the mouse that arms it),
@@ -282,18 +284,29 @@ a latency measurement on the reference machine
   `ui.double_click_ms` of the core),
   `apps/desktop/src/app/library_selection.rs` (the track the DJ has
   selected: a click on a row selects it, the arrow keys move the
-  selection through the tracks the panel shows, and the enter key loads
-  the selected track onto the deck that has the focus; the place of the
-  selection in the list is kept as well, so that a filter that hides the
-  selected track moves the selection to the row that took its place
-  instead of throwing it back to the first row),
+  selection through the tracks the panel shows, the home key takes it to
+  the first row, the end key to the last one, the page keys walk a page
+  at a time, and the enter key loads the selected track onto the deck
+  that has the focus; the place of the selection in the list is kept as
+  well, so that a filter that hides the selected track moves the
+  selection to the row that took its place instead of throwing it back
+  to the first row; the list follows the selection, so that a filter
+  that moves the selection brings its row onto the screen),
   `apps/desktop/src/app/library_scroll.rs` (the scroll of the two lists
   of tracks: the stable names of the scrollables, the shared height of
-  a row of a track (`LIBRARY_ROW_HEIGHT`), the measurements the lists
-  report, and the offset that brings the selected row into view),
+  a row of a track (`LIBRARY_ROW_HEIGHT`), the number of rows of a page
+  (`PAGE_ROWS`), the measurements the lists report, and the offset that
+  brings the selected row into view),
   `apps/desktop/src/app/library_scroll_tests.rs` (the tests of that
   arithmetic: the exact offsets for an empty list, a list at the top,
   in the middle and at the bottom),
+  `apps/desktop/src/app/library_selection_tests.rs` (the tests of the
+  selection: the click, the arrow keys, the enter key and the filter
+  that moves the selection),
+  `apps/desktop/src/app/library_navigation_tests.rs` (the tests of the
+  navigation of the list: the home key, the end key, the page keys, the
+  clamping on a short list, the guard of the typing and the scroll task
+  that a filter answers when it moves the selection),
   `apps/desktop/src/app/drop.rs` (a dropped file),
   `apps/desktop/src/app/midi.rs` (the events of the controller),
   `apps/desktop/src/app/library_filter.rs` (the filters of the list: the
@@ -1551,7 +1564,12 @@ in the same change
   waveform strip).  The key press comes into the window as a message
   (`Message::KeyPressed`): the window reads the map that is in force at
   the moment of the key press, and the keys of a search field or of a
-  binding that waits for a new key never reach the studio
+  binding that waits for a new key never reach the studio.  The keys of
+  the list of the library stand the other way round: the list asks for
+  them before the map of the window does
+  (`the_key_belongs_to_the_list`), so that the arrow keys, the home key,
+  the end key, the page keys and the enter key belong to the list — but
+  only while the keyboard is not the DJ's
 - `apps/desktop/src/app/typing.rs` — the guard that keeps the keyboard
   with the DJ while he types.  Every text field of the shell is named in
   `TextField` (the search fields of the quick library and of the library

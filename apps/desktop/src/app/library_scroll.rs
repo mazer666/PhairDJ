@@ -36,6 +36,18 @@ pub const LIBRARY_ID: &str = "phairdj-library-tracks";
 /// and scrolls with them.
 pub const HEAD_ROWS: usize = 1;
 
+/// The number of rows a page of a list of tracks holds.
+///
+/// The page keys of the keyboard walk a page at a time: the page goes
+/// up to the first row of the list and the page goes down to the last
+/// one.  The number is the number of rows the DJ sees at once on a
+/// list of a common height, so that a jump of a page brings a new part
+/// of the list onto the screen.
+///
+/// The value lives here next to the other numbers of a list of tracks:
+/// the page is a fact about the list, not about the keyboard.
+pub const PAGE_ROWS: usize = 10;
+
 /// The height of a row of a list of tracks, in pixels.
 ///
 /// The value is the truth of the layout and not an assumption: every row
@@ -146,6 +158,19 @@ impl ListScroll {
     /// the scroll is exact from the first redraw.
     pub fn row_height(&self) -> f32 {
         LIBRARY_ROW_HEIGHT
+    }
+
+    /// The offset the list is scrolled to, in pixels.
+    ///
+    /// The value is the place the list was left at: the keyboard brings
+    /// the selected row onto the screen by moving the list, and the
+    /// scroll of the mouse overwrites it again.
+    ///
+    /// The accessor is read by the tests of the navigation of the list:
+    /// the shell itself asks the widget for the offset of the list.
+    #[cfg(test)]
+    pub fn offset(&self) -> f32 {
+        self.offset
     }
 
     /// The height of the content of the list, in pixels.

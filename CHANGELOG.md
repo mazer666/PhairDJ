@@ -7,6 +7,58 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 42: the keyboard walks the list a page at a time, and the list follows the selection
+
+- `apps/desktop/src/app/library_selection.rs` — the navigation of the list
+  of the library: the home key takes the selection of the DJ to the first
+  row, the end key to the last one and the page keys walk a page at a
+  time.  The new `SelectionStep` names the six steps of the selection,
+  the new `answers_the_list_key` names the keys that belong to the list,
+  and the selection stays inside the list: a step beyond the first row
+  keeps the first row, a step beyond the last one keeps the last one,
+  and a page of a short list ends at the last row of the list.
+- `apps/desktop/src/app/library_scroll.rs` — the new number
+  `PAGE_ROWS` (10 rows): the page is a fact about the list of tracks
+  and not about the keyboard, so it lives next to the other numbers of a
+  list of tracks.
+- `apps/desktop/src/app/library_scroll.rs` — the new accessor
+  `ListScroll::offset`, which the tests of the navigation read to prove
+  that the list really follows the selection.
+- `apps/desktop/src/app/hotkeys.rs` — the new question
+  `the_key_belongs_to_the_list`: the keys of the list of the library
+  stand the other way round as the bindings of the studio — the list
+  asks for its keys before the map of the window gets them.  The keys
+  belong to the list only while the keyboard is not the DJ's, so that a
+  text field that has the keyboard keeps them.
+- `apps/desktop/src/app/update/shortcuts.rs` — the key press is offered
+  to the list of the library before the map of the window, and the list
+  answers with the task that scrolls it.
+- `apps/desktop/src/app/library_selection.rs` — the resync of the
+  selection answers with the task that scrolls the list: a filter that
+  moved the selection brings its row onto the screen, and a filter that
+  left the selection alone leaves the list where the DJ left it.
+- `apps/desktop/src/app/library_filter.rs` and `apps/desktop/src/app.rs`
+  — `recompute_visible`, `set_filter` and `set_sort` answer with the
+  task that scrolls the list as well, so that a search, a new order, a
+  crate or a new library brings the row of the DJ onto the screen.
+- `apps/desktop/src/app/update/library.rs`,
+  `apps/desktop/src/app/update/studio.rs`,
+  `apps/desktop/src/app/manual_crates.rs`,
+  `apps/desktop/src/app/smart_crates.rs`,
+  `apps/desktop/src/app/analysis.rs` and
+  `apps/desktop/src/app/boot.rs` — the answers carry the task that
+  scrolls the list.  The analysis runs in the background and does not
+  pull the list away from the DJ, and the window starts at the top of
+  the list, where there is no scroll to follow yet.
+- `apps/desktop/src/app/library_navigation_tests.rs` — the tests of the
+  navigation: the home key, the end key, the page keys, the clamping on
+  a short list, the keys of the list as a set, the guard of the typing
+  and of a binding that waits for a new key, and the scroll task that a
+  filter answers when it moves the selection.
+- `apps/desktop/src/app/library_selection_tests.rs` — the helpers of the
+  tests (`track`, `state_with`, `press`) are shared with the tests of
+  the navigation.
+
 ### Changed — Wave 41: an exact row height for both lists and a selection that keeps its place
 
 - `apps/desktop/src/app/library_scroll.rs` — the height of a row of a

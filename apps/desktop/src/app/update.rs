@@ -67,10 +67,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::SelectAllTracks => library::select_all_tracks(state),
         Message::SaveSmartCrate => library::save_smart_crate(state),
         Message::DeleteSmartCrate(id) => library::delete_smart_crate(state, id),
-        Message::SmartCratesLoaded(Ok(crates)) => {
-            library::take_smart_crates(state, crates);
-            Task::none()
-        }
+        Message::SmartCratesLoaded(Ok(crates)) => library::take_smart_crates(state, crates),
         Message::SmartCratesLoaded(Err(error)) => {
             state.last_error = Some(error);
             Task::none()
@@ -83,25 +80,18 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::DeleteManualCrate(id) => library::delete_manual_crate(state, id),
         Message::AddTrackToManualCrate(track) => library::add_track(state, track),
         Message::RemoveTrackFromManualCrate(track) => library::remove_track(state, track),
-        Message::ManualCrateCreated(Ok(crates)) => {
-            library::take_created_crates(state, crates);
-            Task::none()
-        }
+        Message::ManualCrateCreated(Ok(crates)) => library::take_created_crates(state, crates),
         Message::ManualCrateCreated(Err(error)) => {
             state.last_error = Some(error);
             Task::none()
         }
-        Message::ManualCratesLoaded(Ok(crates)) => {
-            library::take_manual_crates(state, crates);
-            Task::none()
-        }
+        Message::ManualCratesLoaded(Ok(crates)) => library::take_manual_crates(state, crates),
         Message::ManualCratesLoaded(Err(error)) => {
             state.last_error = Some(error);
             Task::none()
         }
         Message::ManualCrateMembersLoaded(Ok((crate_id, members))) => {
-            library::take_crate_members(state, crate_id, members);
-            Task::none()
+            library::take_crate_members(state, crate_id, members)
         }
         Message::ManualCrateMembersLoaded(Err(error)) => {
             state.last_error = Some(error);
@@ -109,10 +99,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         }
         Message::SortBy(key) => library::set_sort(state, key),
         Message::ReloadLibrary => library::reload_library(state),
-        Message::TracksLoaded(Ok(loaded)) => {
-            library::take_tracks(state, loaded);
-            Task::none()
-        }
+        Message::TracksLoaded(Ok(loaded)) => library::take_tracks(state, loaded),
         Message::TracksLoaded(Err(error)) => {
             state.last_error = Some(error);
             Task::none()

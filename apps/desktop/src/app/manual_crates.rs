@@ -67,6 +67,9 @@ pub fn delete(state: &mut AppState, id: i64) -> Task<Message> {
 ///
 /// The members of the crate are read from the library; the list of the
 /// window is filtered by them afterwards.
+///
+/// The answer carries the task that scrolls the list: a crate that
+/// moved the selection of the DJ brings its row onto the screen.
 pub fn select(state: &mut AppState, id: Option<i64>) -> Task<Message> {
     state.selected_manual_crate = id;
 
@@ -75,20 +78,20 @@ pub fn select(state: &mut AppState, id: Option<i64>) -> Task<Message> {
             let path = state.library_path.clone();
             // The membership of a crate that was read already is used
             // right away; the library confirms it in the background.
-            state.recompute_visible();
+            let scrolled = state.recompute_visible().unwrap_or_else(Task::none);
 
-            Task::perform(
-                async move {
-                    crate::app::io::load_manual_crate_members(&path, crate_id)
-                        .map(|members| (crate_id, members))
-                },
-                Message::ManualCrateMembersLoaded,
-            )
+            Task::batch([
+                scrolled,
+                Task::perform(
+                    async move {
+                        crate::app::io::load_manual_crate_members(&path, crate_id)
+                            .map(|members| (crate_id, members))
+                    },
+                    Message::ManualCrateMembersLoaded,
+                ),
+            ])
         }
-        None => {
-            state.recompute_visible();
-            Task::none()
-        }
+        None => state.recompute_visible().unwrap_or_else(Task::none),
     }
 }
 
@@ -166,7 +169,10 @@ pub fn remove_track(state: &mut AppState, track_id: TrackId) -> Task<Message> {
 ///
 /// A crate that was deleted is forgotten: the selection falls back to
 /// every track and its membership leaves the window with it.
-pub fn take_crates(state: &mut AppState, crates: Vec<ManualCrate>) {
+///
+/// The answer carries the task that scrolls the list: the list of the
+/// DJ can change while the crates are read.
+pub fn take_crates(state: &mut AppState, crates: Vec<ManualCrate>) -> Task<Message> {
     state.manual_crates = crates;
 
     let known: Vec<i64> = state.manual_crates.iter().map(|value| value.id).collect();
@@ -181,28 +187,32 @@ pub fn take_crates(state: &mut AppState, crates: Vec<ManualCrate>) {
     }
 
     state.last_error = None;
-    state.recompute_visible();
+    state.recompute_visible().unwrap_or_else(Task::none)
 }
 
 /// Take over the crates that were read after a crate was written.
 ///
 /// The field of the name is cleared: the crate exists now and the name
 /// would be taken by the next crate the user writes.
-pub fn take_created_crates(state: &mut AppState, crates: Vec<ManualCrate>) {
-    take_crates(state, crates);
+pub fn take_created_crates(state: &mut AppState, crates: Vec<ManualCrate>) -> Task<Message> {
+    let task = take_crates(state, crates);
     state.manual_crate_name_input.clear();
+    task
 }
 
 /// Take over the members of the chosen crate.
 ///
 /// The members are the tracks of the user; the window only uses their
 /// numbers to filter the list.
-pub fn take_members(state: &mut AppState, crate_id: i64, members: Vec<TrackId>) {
+///
+/// The answer carries the task that scrolls the list: the members that
+/// arrived can move the selection of the DJ.
+pub fn take_members(state: &mut AppState, crate_id: i64, members: Vec<TrackId>) -> Task<Message> {
     state
         .manual_crate_members
         .insert(crate_id, members.into_iter().collect());
     state.last_error = None;
-    state.recompute_visible();
+    state.recompute_visible().unwrap_or_else(Task::none)
 }
 
 /// The crate a track is added to.

@@ -26,11 +26,14 @@ use crate::model::SortKey;
 ///
 /// The keyboard belongs to the field from the first character of the
 /// DJ: the shortcuts of the studio wait until he leaves the field.
+///
+/// The answer carries the task that scrolls the list: a search that
+/// moved the selection of the DJ brings its row onto the screen.
 pub fn set_filter(state: &mut AppState, text: String) -> Task<Message> {
     let field = typing::search_field(state.panel);
-    state.set_filter(text);
+    let scrolled = state.set_filter(text).unwrap_or_else(Task::none);
     typing::begin(state, field);
-    Task::none()
+    scrolled
 }
 
 /// The search field was cleared.
@@ -70,22 +73,25 @@ pub fn delete_smart_crate(state: &mut AppState, id: i64) -> Task<Message> {
 }
 
 /// The crates of the library were read again.
-pub fn take_smart_crates(state: &mut AppState, crates: Vec<phairdj_library::SmartCrate>) {
-    smart_crates::take_crates(state, crates);
+pub fn take_smart_crates(
+    state: &mut AppState,
+    crates: Vec<phairdj_library::SmartCrate>,
+) -> Task<Message> {
+    smart_crates::take_crates(state, crates)
 }
 
 /// The lower bound of the tempo changed.
 pub fn set_bpm_min(state: &mut AppState, text: String) -> Task<Message> {
-    smart_crates::set_bpm_min(state, text);
+    let scrolled = smart_crates::set_bpm_min(state, text);
     typing::begin(state, typing::TextField::BpmMin);
-    Task::none()
+    scrolled
 }
 
 /// The upper bound of the tempo changed.
 pub fn set_bpm_max(state: &mut AppState, text: String) -> Task<Message> {
-    smart_crates::set_bpm_max(state, text);
+    let scrolled = smart_crates::set_bpm_max(state, text);
     typing::begin(state, typing::TextField::BpmMax);
-    Task::none()
+    scrolled
 }
 
 /// The name of the manual crate that is about to be written changed.
@@ -124,13 +130,19 @@ pub fn remove_track(state: &mut AppState, track_id: phairdj_core::TrackId) -> Ta
 }
 
 /// A manual crate was written and the crates were read again.
-pub fn take_created_crates(state: &mut AppState, crates: Vec<phairdj_library::ManualCrate>) {
-    manual_crates::take_created_crates(state, crates);
+pub fn take_created_crates(
+    state: &mut AppState,
+    crates: Vec<phairdj_library::ManualCrate>,
+) -> Task<Message> {
+    manual_crates::take_created_crates(state, crates)
 }
 
 /// The manual crates of the library were read again.
-pub fn take_manual_crates(state: &mut AppState, crates: Vec<phairdj_library::ManualCrate>) {
-    manual_crates::take_crates(state, crates);
+pub fn take_manual_crates(
+    state: &mut AppState,
+    crates: Vec<phairdj_library::ManualCrate>,
+) -> Task<Message> {
+    manual_crates::take_crates(state, crates)
 }
 
 /// The members of a manual crate were read again.
@@ -138,21 +150,26 @@ pub fn take_crate_members(
     state: &mut AppState,
     crate_id: i64,
     members: Vec<phairdj_core::TrackId>,
-) {
-    manual_crates::take_members(state, crate_id, members);
+) -> Task<Message> {
+    manual_crates::take_members(state, crate_id, members)
 }
 
 /// The list was sorted by another column.
+///
+/// The answer carries the task that scrolls the list: a new order can
+/// move the selection of the DJ to another row.
 pub fn set_sort(state: &mut AppState, key: SortKey) -> Task<Message> {
-    state.set_sort(key);
-    Task::none()
+    state.set_sort(key).unwrap_or_else(Task::none)
 }
 
 /// The track list was read.
-pub fn take_tracks(state: &mut AppState, loaded: crate::app::LoadedTracks) {
+///
+/// The answer carries the task that scrolls the list: a library that
+/// changed can move the selection of the DJ to another row.
+pub fn take_tracks(state: &mut AppState, loaded: crate::app::LoadedTracks) -> Task<Message> {
     state.tracks = loaded.tracks;
     state.track_count = loaded.count;
-    state.recompute_visible();
+    state.recompute_visible().unwrap_or_else(Task::none)
 }
 
 /// The music folder was scanned.

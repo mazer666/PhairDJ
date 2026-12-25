@@ -24,8 +24,7 @@ use crate::model;
 /// there is no reference at all.
 pub fn toggle_harmonic_filter(state: &mut AppState) -> Task<Message> {
     state.harmonic_filter = !state.harmonic_filter;
-    recompute_visible(state);
-    Task::none()
+    recompute_visible(state).unwrap_or_else(Task::none)
 }
 
 /// Switch the filter by the key of the focused deck on or off.
@@ -36,15 +35,13 @@ pub fn toggle_harmonic_filter(state: &mut AppState) -> Task<Message> {
 /// list it knows.
 pub fn toggle_focused_key_filter(state: &mut AppState) -> Task<Message> {
     state.focused_key_filter = !state.focused_key_filter;
-    recompute_visible(state);
-    Task::none()
+    recompute_visible(state).unwrap_or_else(Task::none)
 }
 
 /// Clear the search field.
 pub fn clear_search(state: &mut AppState) -> Task<Message> {
     state.filter_text.clear();
-    recompute_visible(state);
-    Task::none()
+    recompute_visible(state).unwrap_or_else(Task::none)
 }
 
 /// Take every crate filter away.
@@ -56,8 +53,7 @@ pub fn clear_search(state: &mut AppState) -> Task<Message> {
 pub fn select_all_tracks(state: &mut AppState) -> Task<Message> {
     state.selected_smart_crate = None;
     state.selected_manual_crate = None;
-    recompute_visible(state);
-    Task::none()
+    recompute_visible(state).unwrap_or_else(Task::none)
 }
 
 /// Filter and sort the loaded tracks.
@@ -67,7 +63,11 @@ pub fn select_all_tracks(state: &mut AppState) -> Task<Message> {
 /// afterwards, then the rules of the chosen smart crate and finally
 /// the harmonic filter.  A track has to answer to all of them to be
 /// shown.
-pub fn recompute_visible(state: &mut AppState) {
+///
+/// The answer is the task that scrolls the list: a filter that moved
+/// the selection of the DJ brings its row onto the screen.  The answer
+/// is `None` when the selection did not move.
+pub fn recompute_visible(state: &mut AppState) -> Option<Task<Message>> {
     let mut visible = model::filter_tracks(&state.tracks, &state.filter_text);
 
     visible = model::filter_tracks_by_tempo(
@@ -112,6 +112,7 @@ pub fn recompute_visible(state: &mut AppState) {
 
     // The filter may have hidden the track the DJ had selected: the
     // selection follows the list, so that it never points at a row
-    // that is not on the screen.
-    super::library_selection::resync(state);
+    // that is not on the screen.  The list follows the selection: the
+    // row of the DJ comes onto the screen.
+    super::library_selection::resync(state)
 }

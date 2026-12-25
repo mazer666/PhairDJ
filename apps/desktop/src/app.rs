@@ -385,15 +385,22 @@ pub struct AppState {
 
 impl AppState {
     /// Apply the search text and recompute the visible tracks.
-    pub fn set_filter(&mut self, text: String) {
+    ///
+    /// The answer is the task that scrolls the list of the library: a
+    /// search that moved the selection of the DJ brings its row onto
+    /// the screen.
+    pub fn set_filter(&mut self, text: String) -> Option<Task<Message>> {
         self.filter_text = text;
-        self.recompute_visible();
+        self.recompute_visible()
     }
 
     /// Change the sort column and recompute the visible tracks.
-    pub fn set_sort(&mut self, key: SortKey) {
+    ///
+    /// The answer is the task that scrolls the list of the library: a
+    /// new order can move the selection of the DJ to another row.
+    pub fn set_sort(&mut self, key: SortKey) -> Option<Task<Message>> {
         self.sort_key = key;
-        self.recompute_visible();
+        self.recompute_visible()
     }
 
     /// The crate the list is filtered by.
@@ -414,8 +421,12 @@ impl AppState {
     }
 
     /// Filter and sort the loaded tracks.
-    pub fn recompute_visible(&mut self) {
-        library_filter::recompute_visible(self);
+    ///
+    /// The answer is the task that scrolls the list of the library: a
+    /// list that moved the selection of the DJ brings its row onto the
+    /// screen.  The answer is `None` when the selection did not move.
+    pub fn recompute_visible(&mut self) -> Option<Task<Message>> {
+        library_filter::recompute_visible(self)
     }
 
     /// The options the folder scan runs with.
@@ -492,6 +503,8 @@ mod keymap_tests;
 mod library_drag_tests;
 #[cfg(test)]
 mod library_filter_tests;
+#[cfg(test)]
+mod library_navigation_tests;
 #[cfg(test)]
 mod library_scroll_tests;
 #[cfg(test)]
