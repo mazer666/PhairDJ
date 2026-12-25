@@ -121,6 +121,64 @@ fn the_zoom_of_the_phase_strip_is_bound_for_both_directions() {
 }
 
 #[test]
+fn the_loop_of_four_beats_is_bound_for_both_decks() {
+    assert_eq!(
+        Intent::parse("deck.A.loop_4"),
+        Some(Intent::ToggleLoop4 { deck: Deck::A })
+    );
+    assert_eq!(
+        Intent::parse("deck.B.loop_4"),
+        Some(Intent::ToggleLoop4 { deck: Deck::B })
+    );
+    assert_eq!(
+        Intent::ToggleLoop4 { deck: Deck::A }.as_string(),
+        "deck.A.loop_4"
+    );
+    assert_eq!(
+        Intent::ToggleLoop4 { deck: Deck::B }.as_string(),
+        "deck.B.loop_4"
+    );
+}
+
+#[test]
+fn the_pads_of_the_sampler_are_counted_from_one() {
+    assert_eq!(
+        Intent::parse("sampler.pad.1"),
+        Some(Intent::TriggerSamplerPad { pad: 0 })
+    );
+    assert_eq!(
+        Intent::parse("sampler.pad.4"),
+        Some(Intent::TriggerSamplerPad { pad: 3 })
+    );
+    assert_eq!(
+        Intent::TriggerSamplerPad { pad: 0 }.as_string(),
+        "sampler.pad.1"
+    );
+}
+
+#[test]
+fn a_pad_of_the_sampler_that_does_not_exist_is_refused() {
+    assert!(Intent::parse("sampler.pad.0").is_none());
+    assert!(Intent::parse("sampler.pad.5").is_none());
+    assert!(Intent::parse("sampler.pads.1").is_none());
+}
+
+#[test]
+fn every_pad_of_the_sampler_has_a_binding() {
+    let keymap = Keymap::embedded().expect("the shipped key map must parse");
+    let intents = keymap.intents();
+
+    for pad in 0..crate::SAMPLER_PAD_COUNT as u8 {
+        let intent = Intent::TriggerSamplerPad { pad };
+        assert!(
+            intents.contains(&intent),
+            "the action '{}' has no binding",
+            intent.as_string()
+        );
+    }
+}
+
+#[test]
 fn a_binding_with_an_unknown_intent_is_refused() {
     let error = Keymap::parse("[keymap]\n\"F1\" = \"deck.A.does_not_exist\"\n")
         .expect_err("the file must be refused");

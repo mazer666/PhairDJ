@@ -24,6 +24,13 @@ pub const DECK_COUNT: usize = 2;
 /// The number of hot cue pads of a deck.
 pub const HOT_CUE_SLOT_COUNT: usize = 8;
 
+/// The number of pads of the performance sampler.
+///
+/// The pads are the ones the engine plays the samples on
+/// (`PHAIRDJ_SAMPLER_SLOT_COUNT`); the count lives here so that the
+/// keyboard map of the studio can name every pad of the sampler.
+pub const SAMPLER_PAD_COUNT: usize = 4;
+
 // ---------------------------------------------------------------------------
 // Identifiers
 // ---------------------------------------------------------------------------

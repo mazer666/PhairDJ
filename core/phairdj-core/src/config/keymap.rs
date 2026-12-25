@@ -37,7 +37,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
-use crate::types::HOT_CUE_SLOT_COUNT;
+use crate::types::{HOT_CUE_SLOT_COUNT, SAMPLER_PAD_COUNT};
 use crate::{Error, Result};
 
 /// The shipped keymap, embedded at compile time.
@@ -118,6 +118,15 @@ pub enum Intent {
         /// The deck.
         deck: Deck,
     },
+    /// The auto loop of four beats of a deck was switched on or off.
+    ///
+    /// The loop of four beats is the size the DJ plays most; the
+    /// shortcut places it at the playhead and takes it away again when
+    /// it already runs in that size.
+    ToggleLoop4 {
+        /// The deck.
+        deck: Deck,
+    },
     /// The slip mode of a deck was switched on or off.
     ToggleSlip {
         /// The deck.
@@ -177,6 +186,14 @@ pub enum Intent {
     ZoomPhaseIn,
     /// The phase waveform strip was zoomed out.
     ZoomPhaseOut,
+    /// A pad of the performance sampler was triggered.
+    ///
+    /// The pad is counted from one in the intent string, the way the
+    /// DJ sees it on the sampler of the studio.
+    TriggerSamplerPad {
+        /// The pad: 0 … 3.
+        pad: u8,
+    },
 }
 
 impl Intent {
@@ -197,6 +214,7 @@ impl Intent {
                     "set_cue" => Some(Intent::SetCue { deck }),
                     "sync" => Some(Intent::Sync { deck }),
                     "loop_toggle" => Some(Intent::ToggleLoop { deck }),
+                    "loop_4" => Some(Intent::ToggleLoop4 { deck }),
                     "slip_toggle" => Some(Intent::ToggleSlip { deck }),
                     "quantize_toggle" => Some(Intent::ToggleQuantize { deck }),
                     "vinyl_brake" => Some(Intent::VinylBrake { deck }),
@@ -232,6 +250,15 @@ impl Intent {
             ["view", "focus_deck_toggle"] => Some(Intent::ToggleFocusedDeck),
             ["view", "zoom_phase_in"] => Some(Intent::ZoomPhaseIn),
             ["view", "zoom_phase_out"] => Some(Intent::ZoomPhaseOut),
+            ["sampler", "pad", number] => {
+                // The pads are counted from one in the intent string, the
+                // way the DJ sees them on the sampler.
+                let number: u8 = number.parse().ok()?;
+                if number == 0 || number as usize > SAMPLER_PAD_COUNT {
+                    return None;
+                }
+                Some(Intent::TriggerSamplerPad { pad: number - 1 })
+            }
             _ => None,
         }
     }
@@ -247,6 +274,7 @@ impl Intent {
             Intent::SetCue { deck } => format!("deck.{}.set_cue", deck.letter()),
             Intent::Sync { deck } => format!("deck.{}.sync", deck.letter()),
             Intent::ToggleLoop { deck } => format!("deck.{}.loop_toggle", deck.letter()),
+            Intent::ToggleLoop4 { deck } => format!("deck.{}.loop_4", deck.letter()),
             Intent::ToggleSlip { deck } => format!("deck.{}.slip_toggle", deck.letter()),
             Intent::ToggleQuantize { deck } => format!("deck.{}.quantize_toggle", deck.letter()),
             Intent::HotCue { deck, slot } => {
@@ -263,6 +291,7 @@ impl Intent {
             Intent::ToggleFocusedDeck => String::from("view.focus_deck_toggle"),
             Intent::ZoomPhaseIn => String::from("view.zoom_phase_in"),
             Intent::ZoomPhaseOut => String::from("view.zoom_phase_out"),
+            Intent::TriggerSamplerPad { pad } => format!("sampler.pad.{}", pad + 1),
         }
     }
 
@@ -279,6 +308,7 @@ impl Intent {
             intents.push(Intent::SetCue { deck });
             intents.push(Intent::Sync { deck });
             intents.push(Intent::ToggleLoop { deck });
+            intents.push(Intent::ToggleLoop4 { deck });
             intents.push(Intent::ToggleSlip { deck });
             intents.push(Intent::ToggleQuantize { deck });
             intents.push(Intent::VinylBrake { deck });
@@ -296,6 +326,9 @@ impl Intent {
         intents.push(Intent::ToggleFocusedDeck);
         intents.push(Intent::ZoomPhaseIn);
         intents.push(Intent::ZoomPhaseOut);
+        for pad in 0..SAMPLER_PAD_COUNT as u8 {
+            intents.push(Intent::TriggerSamplerPad { pad });
+        }
         intents
     }
 }

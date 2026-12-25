@@ -7,6 +7,39 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the performance shortcuts of the studio: the loop of four beats and the pads of the sampler
+
+- `core/phairdj-core/src/config/keymap.rs` — two new intents of the vocabulary
+  of the keymap: `Intent::ToggleLoop4` (intent string `deck.A.loop_4`) and
+  `Intent::TriggerSamplerPad` (intent string `sampler.pad.1` … `sampler.pad.4`),
+  with their reading, their writing and their place in the vocabulary.
+  `core/phairdj-core/src/types.rs` carries the new count `SAMPLER_PAD_COUNT`,
+  so that the keyboard map names every pad of the performance sampler;
+  `apps/desktop/src/dj/sampler.rs` proves at compile time that the count of the
+  core and the count of the engine do not drift apart.
+- `config/keymap.toml` — the performance layer of the studio: `Shift+F9` and
+  `Shift+F10` place the auto loop of four beats on deck A and deck B,
+  `Ctrl+Alt+1` … `Ctrl+Alt+4` trigger the pads of the performance sampler,
+  `Ctrl+Alt+Q` / `Ctrl+Alt+E` switch the quantize of a deck and `Ctrl+Alt+S` /
+  `Ctrl+Alt+D` switch the slip mode of a deck.  Every key is one the shipped
+  map did not use, and every binding on a character key carries a modifier.
+- `apps/desktop/src/app/keymap.rs` — the dispatch of the two new intents: the
+  loop of four beats reaches the studio as `DjMessage::SetLoopBeats` with four
+  beats (the loop is taken away again when it already runs in that size), the
+  pad of the sampler as `DjMessage::TriggerSample`.  The hot cues, the slip
+  mode and the quantize of both decks were already bound and dispatched
+  (`Intent::HotCue`, `Intent::ToggleSlip`, `Intent::ToggleQuantize`); they
+  carry an additional one-hand binding now.
+
+### Changed — the library panel is split into its parts
+
+- `apps/desktop/src/panels/library.rs` — the panel is a frame around its parts
+  again: the table of the tracks moved to `apps/desktop/src/panels/library/rows.rs`
+  and the tools above it (search field, actions of the library, filter of the
+  keys, report of the last scan) to `apps/desktop/src/panels/library/actions.rs`.
+  The panel itself fell from 596 lines to 80 lines (`CODE-001`); the behaviour
+  of the panel is unchanged.
+
 ### Added — keyboard and MIDI control of the Instant Doubles, and the `CLR PLAYED` button
 
 - `core/phairdj-core/src/config/keymap.rs` — the intent `Intent::CloneDeck`

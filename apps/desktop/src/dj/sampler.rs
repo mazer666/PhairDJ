@@ -37,6 +37,13 @@ use super::{DjMessage, DjState, EngineCommand};
 /// The number of pads of the performance sampler.
 pub const SAMPLER_SLOT_COUNT: usize = phairdj_audio::SAMPLER_SLOT_COUNT as usize;
 
+/// The keyboard map names every pad of the sampler; the two counts must
+/// not drift apart from each other.
+const _: () = assert!(
+    phairdj_core::SAMPLER_PAD_COUNT == SAMPLER_SLOT_COUNT,
+    "the keyboard map must name every pad of the performance sampler"
+);
+
 /// The gain of a pad that was never touched: unity.
 pub const DEFAULT_SAMPLE_GAIN: f32 = 1.0;
 

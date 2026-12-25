@@ -296,8 +296,14 @@ a latency measurement on the reference machine
 - `apps/desktop/src/app/library_drag.rs` — the drag of a track of the library
   into a manual crate: the track in the hand, the crate under the mouse and
   the cancellation of a drag that ends anywhere else
-- `apps/desktop/src/panels/library.rs` — the track list, the search field and
-  the import
+- `apps/desktop/src/panels/library.rs` — the frame of the library panel:
+  the track list, the search field and the import
+- `apps/desktop/src/panels/library/rows.rs` — the table of the tracks of
+  the library: the row of every track with its grip, its title, its key,
+  its audition, its load buttons, its pads and its crate
+- `apps/desktop/src/panels/library/actions.rs` — the tools above the table:
+  the search field, the actions of the library, the filter of the keys and
+  the report of the last scan
 - `apps/desktop/src/panels/studio/deck/filter.rs` — the filter of a deck and
   its resonance: the sweep with its readout, the `RES` row with the slider of
   the resonance (0.5 … 10.0) and the readout `Q 0.71`
@@ -488,6 +494,9 @@ a latency measurement on the reference machine
   map: the `Intent` enum, the reading of an intent string and the writing of
   it back.  A new action of the studio needs a new intent there and a
   binding for it in `config/keymap.toml`
+- `core/phairdj-core/src/types.rs` — the shared counts of the studio
+  (`HOT_CUE_SLOT_COUNT`, `SAMPLER_PAD_COUNT`); a new kind of pad of the
+  studio gets its count there, so that the keyboard map can name every pad
 - `config/defaults.toml` → `[ui]` — display-related defaults, the
   threshold of the warning about the end of a track
   (`ending_soon_seconds`) and the mode the time readout starts in
@@ -1319,14 +1328,25 @@ in the same change
   handling
 - `engines/phairdj-midi/src/parser.rs` — the raw MIDI bytes and the
   semantic events they carry
-- `config/keymap.toml` — the shipped bindings and the intent-string format
+- `config/keymap.toml` — the shipped bindings and the intent-string format.
+  The performance layer of the studio lives here as well: `Shift+F9` and
+  `Shift+F10` place the auto loop of four beats on deck A and deck B,
+  `Ctrl+Alt+1` … `Ctrl+Alt+4` trigger the pads of the performance
+  sampler, `Ctrl+Alt+Q` / `Ctrl+Alt+E` switch the quantize of a deck and
+  `Ctrl+Alt+S` / `Ctrl+Alt+D` switch the slip mode of a deck.  A binding
+  on a character key always carries a modifier, and the modifiers of a
+  binding have to match exactly
 - `core/phairdj-core/src/config/keymap.rs` — the intent vocabulary, the
   reading of the file and the refusal of a binding that names an unknown
   intent (the loader of the file; the file itself is the source of truth
   of the bindings).  The intent `mixer.toggle_cue_split` is the shortcut
   that splits the cue bus; the shipped binding is `Ctrl+Shift+M`
 - `apps/desktop/src/app/keymap.rs` — the dispatch of an intent to a
-  message of the studio (`intent_message`)
+  message of the studio (`intent_message`).  The intent
+  `deck.A.loop_4` places the auto loop of four beats at the playhead and
+  takes it away again when it already runs in that size
+  (`DjMessage::SetLoopBeats`); the intent `sampler.pad.1` triggers the
+  first pad of the performance sampler (`DjMessage::TriggerSample`)
 - `core/phairdj-core/src/config/pitch_range.rs` — the ranges of the tempo
   fader of a deck (±8 %, ±16 %, ±100 %) and the helpers of the cycle
 - `apps/desktop/src/app/keymap.rs` — the keyboard map of the window: the

@@ -228,6 +228,109 @@ fn every_action_carries_exactly_one_message_of_the_studio() {
 }
 
 #[test]
+fn the_loop_of_four_beats_is_bound_to_a_key_of_both_decks() {
+    let keymap = shipped_map();
+    let shift = Modifiers::SHIFT;
+
+    assert_eq!(
+        keymap.resolve(Key::Named(Named::F9), shift),
+        Some(Intent::ToggleLoop4 { deck: Deck::A })
+    );
+    assert_eq!(
+        keymap.resolve(Key::Named(Named::F10), shift),
+        Some(Intent::ToggleLoop4 { deck: Deck::B })
+    );
+
+    assert!(
+        matches!(
+            intent_message(Intent::ToggleLoop4 { deck: Deck::A }),
+            DjMessage::SetLoopBeats { deck: 0, beats: 4 }
+        ),
+        "the loop of four beats must reach the studio"
+    );
+    assert!(
+        matches!(
+            intent_message(Intent::ToggleLoop4 { deck: Deck::B }),
+            DjMessage::SetLoopBeats { deck: 1, beats: 4 }
+        ),
+        "the loop of four beats must reach the studio"
+    );
+}
+
+#[test]
+fn the_pads_of_the_sampler_are_bound_to_a_key() {
+    let keymap = shipped_map();
+    let control_and_alt = Modifiers::CTRL.union(Modifiers::ALT);
+
+    for (number, pad) in [("1", 0u8), ("2", 1), ("3", 2), ("4", 3)] {
+        assert_eq!(
+            keymap.resolve(Key::Character(number.into()), control_and_alt),
+            Some(Intent::TriggerSamplerPad { pad }),
+            "the pad {number} of the sampler must be bound"
+        );
+        assert!(
+            matches!(
+                intent_message(Intent::TriggerSamplerPad { pad }),
+                DjMessage::TriggerSample { slot: message_slot } if message_slot == pad
+            ),
+            "the pad {number} of the sampler must reach the studio"
+        );
+    }
+}
+
+#[test]
+fn the_slip_and_the_quantize_of_both_decks_are_bound() {
+    let keymap = shipped_map();
+    let control = Modifiers::CTRL;
+    let control_and_alt = Modifiers::CTRL.union(Modifiers::ALT);
+
+    assert_eq!(
+        keymap.resolve(Key::Character("q".into()), control),
+        Some(Intent::ToggleQuantize { deck: Deck::A })
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("e".into()), control),
+        Some(Intent::ToggleQuantize { deck: Deck::B })
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("s".into()), control_and_alt),
+        Some(Intent::ToggleSlip { deck: Deck::A })
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("d".into()), control_and_alt),
+        Some(Intent::ToggleSlip { deck: Deck::B })
+    );
+}
+
+#[test]
+fn the_hot_cues_of_both_decks_are_bound() {
+    let keymap = shipped_map();
+    let control = Modifiers::CTRL;
+    let control_and_shift = Modifiers::CTRL.union(Modifiers::SHIFT);
+
+    // The pads of deck A and the pads of deck B stand in one row of
+    // eight keys, so that the DJ reaches them with one hand.
+    for (number, slot) in [("1", 0u32), ("2", 1), ("3", 2), ("4", 3)] {
+        assert_eq!(
+            keymap.resolve(Key::Character(number.into()), control_and_shift),
+            Some(Intent::HotCue {
+                deck: Deck::A,
+                slot
+            }),
+            "the hot cue {number} of deck A must be bound"
+        );
+        assert_eq!(
+            keymap.resolve(Key::Character(number.into()), control),
+            Some(Intent::HotCue {
+                deck: Deck::B,
+                slot
+            }),
+            "the hot cue {number} of deck B must be bound"
+        );
+    }
+}
+
+#[test]
 fn the_copy_of_the_user_wins_over_the_shipped_bindings() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("keymap.toml");

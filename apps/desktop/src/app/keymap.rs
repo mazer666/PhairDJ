@@ -151,6 +151,13 @@ pub fn intent_message(intent: Intent) -> DjMessage {
         Intent::SetCue { deck } => DjMessage::SetCue { deck: deck.index() },
         Intent::Sync { deck } => DjMessage::SyncDeck(deck.index() as usize),
         Intent::ToggleLoop { deck } => DjMessage::ToggleLoop { deck: deck.index() },
+        // The loop of four beats is placed at the playhead and taken
+        // away again when it already runs in that size: the message of
+        // the studio does the work.
+        Intent::ToggleLoop4 { deck } => DjMessage::SetLoopBeats {
+            deck: deck.index(),
+            beats: 4,
+        },
         Intent::ToggleSlip { deck } => DjMessage::ToggleSlip { deck: deck.index() },
         Intent::ToggleQuantize { deck } => DjMessage::ToggleQuantize { deck: deck.index() },
         Intent::HotCue { deck, slot } => DjMessage::HotCuePad {
@@ -172,6 +179,8 @@ pub fn intent_message(intent: Intent) -> DjMessage {
         Intent::ToggleFocusedDeck => DjMessage::ToggleFocusedDeck,
         Intent::ZoomPhaseIn => DjMessage::ZoomPhaseWaveformIn,
         Intent::ZoomPhaseOut => DjMessage::ZoomPhaseWaveformOut,
+        // The pads of the sampler are counted from zero in the studio.
+        Intent::TriggerSamplerPad { pad } => DjMessage::TriggerSample { slot: pad },
     }
 }
 
