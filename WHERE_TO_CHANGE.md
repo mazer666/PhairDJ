@@ -266,7 +266,9 @@ a latency measurement on the reference machine
   (`refresh_channel_peak_hold()`)
 - `apps/desktop/src/dj/mixer_state.rs` — the state of the mixer, among them
   the settings of the meter, the state of the clip latch and the held
-  peak of every channel
+  peak of every channel: `master_peak_hold` and `master_peak_hold_age`
+  hold the left and the right channel of the master apart, exactly like
+  `channel_peak_hold` does for a deck
 - `apps/desktop/src/dj/pitch.rs` — the range of the tempo fader of a deck
 - `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
 - `apps/desktop/src/dj/stems.rs` — the separated stems of a deck
@@ -281,6 +283,9 @@ a latency measurement on the reference machine
 - `apps/desktop/src/platter.rs` — the jog wheel of a deck
 - `apps/desktop/src/waveform.rs` — the waveform of a deck and the peak
   meters
+- `apps/desktop/src/waveform/loop_overlay.rs` — the shaded region of a
+  running loop on the waveform of a deck: the translucent field over the
+  frames the loop plays, with the brackets of the in and the out point
 - `apps/desktop/src/phase_waveform.rs` — the zoomed waveform strip of the
   two decks
 - `apps/desktop/src/camelot.rs` — the Camelot wheel and the harmonic fit
@@ -366,6 +371,10 @@ accessibility review
 - `apps/desktop/src/dj/meters.rs` — the level meter of the master: the
   decibel scale, the peak hold, the limiter and the clip latch
   (`refresh_clip_latch()`, `reset_clip_latch()`)
+- `apps/desktop/src/dj/meters.rs` — the true peak hold of the master
+  output: the left channel and the right channel hold their peak apart,
+  with the same helper and the same time of the peak hold as the deck
+  channels (`refresh_master_peak_hold()`)
 - `apps/desktop/src/dj/meters.rs` — the peak hold of every channel of a
   deck: the same helper and the same time of the peak hold as the master
   (`refresh_channel_peak_hold()`)
@@ -374,14 +383,18 @@ accessibility review
 - `apps/desktop/src/dj/mixer_state.rs` — the state of the meters of the
   channel strips, among them `channel_clip_latch`, `channel_clip_events`,
   `channel_peak_hold` and `channel_peak_hold_age`
+- `apps/desktop/src/dj/mixer_state.rs` — the held peaks of the master
+  output: `master_peak_hold` and `master_peak_hold_age` carry one entry
+  for the left channel and one for the right channel
 - `apps/desktop/src/panels/studio/master_meter.rs` — the meter in the
   interface: the bars, the numbers of the scale, the LED of the limiter and
-  the badge of the clip (`CLIP ×N`)
+  the badge of the clip (`CLIP ×N`); the two bars carry the peak hold of
+  their own channel and the `PK` readout names the louder of the two
 - `apps/desktop/src/panels/studio/level_bars.rs` — the drawing of a level
   bar that the meter of the master and the meter of a channel share
 - `apps/desktop/src/panels/studio/deck/level_meters.rs` — the per-deck
-  stereo level bars (left and right) with the peak hold, and the CLIP
-  LED of the channel next to them
+  stereo level bars (left and right) with the true L/R peak holds, and the
+  CLIP LED of the channel next to them
 - `apps/desktop/src/dj/hot_cues.rs` — the eight hot cue pads of a deck, in
   two banks of four
 - `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes

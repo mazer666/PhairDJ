@@ -54,14 +54,22 @@ pub struct MixerState {
     pub panic_mute: bool,
     /// The peak levels of the master output.
     pub master_levels: StereoLevels,
-    /// The peak the master output held, as a linear amplitude.
+    /// The peak each channel of the master output held, as a linear
+    /// amplitude.
     ///
-    /// The value is the loudest peak the meter has seen since the last
-    /// time the signal fell below it.  The peak is kept for a moment and
-    /// then falls slowly, so that a short transient stays visible.
-    pub master_peak_hold: f32,
-    /// The number of seconds the held peak has been held.
-    pub master_peak_hold_age: f32,
+    /// The first entry belongs to the left channel, the second one to
+    /// the right channel.  The value of an entry is the loudest peak
+    /// that channel has seen since the last time its signal fell below
+    /// it.  The two channels hold their peak apart: a peak in the left
+    /// channel never lifts the marker of the right one, and a quiet
+    /// left channel never lets the peak of the right channel fall.
+    pub master_peak_hold: [f32; 2],
+    /// The number of seconds the held peak of each channel has been
+    /// held.
+    ///
+    /// The first entry belongs to the left channel, the second one to
+    /// the right channel.
+    pub master_peak_hold_age: [f32; 2],
     /// The blend of the cue bus, 0.0 = cue only, 1.0 = master only.
     ///
     /// The value is the position of the "CUE MIX" fader of the mixer:
@@ -139,8 +147,8 @@ impl MixerState {
             master_gain: 1.0,
             panic_mute: false,
             master_levels: StereoLevels::SILENT,
-            master_peak_hold: 0.0,
-            master_peak_hold_age: 0.0,
+            master_peak_hold: [0.0; 2],
+            master_peak_hold_age: [0.0; 2],
             cue_mix: DEFAULT_CUE_MIX,
             cue_gain: DEFAULT_CUE_GAIN,
             meter: MeterSettings::default(),

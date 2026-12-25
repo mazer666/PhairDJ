@@ -8,6 +8,11 @@
 //! level of the louder channel in dBFS, the state of the limiter and
 //! the clip that was latched.
 //!
+//! The two channels hold their peak apart: every bar carries the marker
+//! of its own channel, so a peak in the left channel never stands on
+//! the right one.  The readout names the louder of the two held peaks,
+//! for that is the peak the DJ has to react to.
+//!
 //! The scale of the bar is named: a tick and a number stand at every
 //! point of the scale, so the DJ can read the level of the bar without
 //! guessing.  The numbers are short on purpose — they stand under a bar
@@ -58,7 +63,12 @@ pub fn master_meter(state: &AppState) -> Element<'_, Message> {
     let meter = mixer.meter;
     let peak = mixer.master_levels.peak();
     let decibels = linear_to_dbfs(peak, &meter);
-    let hold_decibels = linear_to_dbfs(mixer.master_peak_hold, &meter);
+
+    // The readout names the louder of the two held peaks: that is the
+    // peak the DJ has to react to, even when the level of the output is
+    // already back down.
+    let held_peak = mixer.master_peak_hold[0].max(mixer.master_peak_hold[1]);
+    let hold_decibels = linear_to_dbfs(held_peak, &meter);
 
     // The readout wears the colour of the zone the level is in: the
     // number is then the one the DJ has to act on.
@@ -72,7 +82,8 @@ pub fn master_meter(state: &AppState) -> Element<'_, Message> {
         canvas(MasterMeterProgram {
             left: mixer.master_levels.left,
             right: mixer.master_levels.right,
-            peak_hold: mixer.master_peak_hold,
+            peak_hold_left: mixer.master_peak_hold[0],
+            peak_hold_right: mixer.master_peak_hold[1],
             meter,
         })
         .width(Length::Fill)
@@ -157,10 +168,26 @@ pub struct MasterMeterProgram {
     pub left: f32,
     /// The level of the right channel, as a linear amplitude.
     pub right: f32,
-    /// The peak the meter holds, as a linear amplitude.
-    pub peak_hold: f32,
+    /// The peak the left channel holds, as a linear amplitude.
+    pub peak_hold_left: f32,
+    /// The peak the right channel holds, as a linear amplitude.
+    pub peak_hold_right: f32,
     /// The settings of the meter: the floor of the scale and the rest.
     pub meter: phairdj_core::config::MeterSettings,
+}
+
+impl MasterMeterProgram {
+    /// The peak that a bar holds.
+    ///
+    /// The left bar follows the left channel and the right bar the
+    /// right one: the two markers stand for their own channel and never
+    /// for the other one.
+    fn peak_hold(&self, side: usize) -> f32 {
+        match side {
+            0 => self.peak_hold_left,
+            _ => self.peak_hold_right,
+        }
+    }
 }
 
 impl canvas::Program<Message> for MasterMeterProgram {
@@ -182,6 +209,10 @@ impl canvas::Program<Message> for MasterMeterProgram {
 
         for (index, (label, level)) in [("L", self.left), ("R", self.right)].iter().enumerate() {
             let top = index as f32 * (BAR_HEIGHT + BAR_GAP);
+            let rect = Rectangle::new(
+                Point::new(LABEL_GUTTER, top),
+                Size::new(bar_width, BAR_HEIGHT),
+            );
 
             // The empty bar.
             frame.fill_rectangle(
@@ -203,11 +234,15 @@ impl canvas::Program<Message> for MasterMeterProgram {
                 shaping: Shaping::default(),
             });
 
-            self.draw_level(&mut frame, top, bar_width, *level);
+            self.draw_level(&mut frame, rect, *level);
+
+            // The peak that was held stands over its own bar: the left
+            // channel and the right channel hold their peak apart.
+            self.bar()
+                .draw_peak_hold(&mut frame, rect, self.peak_hold(index));
         }
 
         self.draw_scale(&mut frame, bar_width, bounds.width);
-        self.draw_peak_hold(&mut frame, bar_width);
 
         vec![frame.into_geometry()]
     }
@@ -221,12 +256,7 @@ impl MasterMeterProgram {
     /// ceiling of the output.  The drawing itself is the shared helper
     /// of the studio, so the meter of the master and the meter of a
     /// channel of a deck can never drift apart.
-    fn draw_level(&self, frame: &mut canvas::Frame, top: f32, bar_width: f32, level: f32) {
-        let rect = Rectangle::new(
-            Point::new(LABEL_GUTTER, top),
-            Size::new(bar_width, BAR_HEIGHT),
-        );
-
+    fn draw_level(&self, frame: &mut canvas::Frame, rect: Rectangle, level: f32) {
         self.bar().draw_level(frame, rect, level);
     }
 
@@ -275,18 +305,5 @@ impl MasterMeterProgram {
                 shaping: Shaping::default(),
             });
         }
-    }
-
-    /// Draw the peak that was held over the two bars.
-    ///
-    /// The peak is one line for both channels, because the engine holds
-    /// the louder of the two peaks of the master output.
-    fn draw_peak_hold(&self, frame: &mut canvas::Frame, bar_width: f32) {
-        let rect = Rectangle::new(
-            Point::new(LABEL_GUTTER, 0.0),
-            Size::new(bar_width, BAR_HEIGHT * 2.0 + BAR_GAP),
-        );
-
-        self.bar().draw_peak_hold(frame, rect, self.peak_hold);
     }
 }

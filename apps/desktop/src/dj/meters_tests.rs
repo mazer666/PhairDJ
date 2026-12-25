@@ -283,8 +283,64 @@ fn the_studio_holds_the_peak_of_the_master() {
 
     state.refresh_master_peak_hold();
 
-    assert_eq!(state.mixer().master_peak_hold, 0.8);
-    assert_eq!(state.mixer().master_peak_hold_age, 0.0);
+    // Every channel holds the peak of its own channel.
+    assert_eq!(state.mixer().master_peak_hold[0], 0.8);
+    assert_eq!(state.mixer().master_peak_hold[1], 0.2);
+    assert_eq!(state.mixer().master_peak_hold_age[0], 0.0);
+    assert_eq!(state.mixer().master_peak_hold_age[1], 0.0);
+}
+
+#[test]
+fn the_studio_holds_the_peak_of_every_channel_of_the_master() {
+    let mut state = with_master_levels(0.85, 0.15);
+
+    state.refresh_master_peak_hold();
+
+    // A peak in the left channel never lifts the marker of the right
+    // one: the two channels hold their peak apart.
+    assert_eq!(state.mixer().master_peak_hold[0], 0.85);
+    assert_eq!(state.mixer().master_peak_hold[1], 0.15);
+}
+
+#[test]
+fn a_quiet_channel_lets_its_peak_fall_on_its_own() {
+    let mut state = with_master_levels(0.85, 0.8);
+    state.refresh_master_peak_hold();
+
+    // The left channel falls quiet, the right one keeps its level.
+    state.mixer.master_levels = StereoLevels {
+        left: 0.05,
+        right: 0.8,
+    };
+    for _ in 0..200 {
+        state.refresh_master_peak_hold();
+    }
+
+    assert!(
+        state.mixer().master_peak_hold[0] < 0.85,
+        "the peak of the left channel did not fall: {}",
+        state.mixer().master_peak_hold[0]
+    );
+
+    // The right channel holds its peak: the quiet left channel never
+    // lets the peak of the right channel fall.
+    assert_eq!(state.mixer().master_peak_hold[1], 0.8);
+}
+
+#[test]
+fn a_loud_channel_never_lifts_the_peak_of_the_quiet_one() {
+    let mut state = with_master_levels(0.15, 0.15);
+    state.refresh_master_peak_hold();
+
+    // A peak in the left channel only.
+    state.mixer.master_levels = StereoLevels {
+        left: 0.85,
+        right: 0.15,
+    };
+    state.refresh_master_peak_hold();
+
+    assert_eq!(state.mixer().master_peak_hold[0], 0.85);
+    assert_eq!(state.mixer().master_peak_hold[1], 0.15);
 }
 
 #[test]
@@ -299,8 +355,10 @@ fn the_studio_keeps_the_peak_when_the_signal_falls() {
     };
     state.refresh_master_peak_hold();
 
-    assert_eq!(state.mixer().master_peak_hold, 0.8);
-    assert!(state.mixer().master_peak_hold_age > 0.0);
+    assert_eq!(state.mixer().master_peak_hold[0], 0.8);
+    assert_eq!(state.mixer().master_peak_hold[1], 0.8);
+    assert!(state.mixer().master_peak_hold_age[0] > 0.0);
+    assert!(state.mixer().master_peak_hold_age[1] > 0.0);
 }
 
 #[test]
@@ -317,9 +375,9 @@ fn the_studio_lets_the_peak_fall_again() {
     }
 
     assert!(
-        state.mixer().master_peak_hold < 0.8,
+        state.mixer().master_peak_hold[0] < 0.8,
         "the peak did not fall: {}",
-        state.mixer().master_peak_hold
+        state.mixer().master_peak_hold[0]
     );
 }
 
@@ -375,9 +433,14 @@ fn the_studio_reads_the_levels_of_the_master_of_the_engine() {
 
     assert_eq!(state.mixer().master_levels, master);
     assert_eq!(
-        state.mixer().master_peak_hold,
-        master.peak(),
-        "the held peak does not follow the master"
+        state.mixer().master_peak_hold[0],
+        master.left,
+        "the held peak of the left channel does not follow the master"
+    );
+    assert_eq!(
+        state.mixer().master_peak_hold[1],
+        master.right,
+        "the held peak of the right channel does not follow the master"
     );
 }
 

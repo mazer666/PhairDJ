@@ -40,6 +40,11 @@
 //! each of them follows its own channel.  A peak in the left channel
 //! never lifts the marker of the right one.
 //!
+//! The two channels of the master output hold their peak apart in the
+//! same way: the meter of the master shows a marker for the left
+//! channel and one for the right channel, and the readout names the
+//! louder of the two.
+//!
 //! The four numbers that describe this behaviour are settings of the
 //! user and live in [`phairdj_core::config::MeterSettings`]; the studio
 //! carries no second copy of them.
@@ -272,19 +277,33 @@ impl DjState {
     /// The tick of the studio calls this every 33 ms: the held peak
     /// follows the level of the master and falls slowly when the level
     /// falls below it.
+    ///
+    /// The left and the right channel hold their peak apart: the two
+    /// markers of the meter of the master follow their own channel, so
+    /// a peak in the left channel never lifts the marker of the right
+    /// one, and a quiet channel never lets the marker of the other one
+    /// fall.  The arithmetic is the one of the channel strips — the same
+    /// helper, the same decay and the same time of the peak hold from
+    /// the settings of the user.
     pub(super) fn refresh_master_peak_hold(&mut self) {
-        let peak = self.mixer.master_levels.peak();
         let hold_seconds = self.mixer.meter.peak_hold_seconds;
-        let (hold, age) = peak_hold_next(
-            self.mixer.master_peak_hold,
-            self.mixer.master_peak_hold_age,
-            peak,
-            tick_seconds(),
-            hold_seconds,
-        );
+        let channels = [
+            self.mixer.master_levels.left,
+            self.mixer.master_levels.right,
+        ];
 
-        self.mixer.master_peak_hold = hold;
-        self.mixer.master_peak_hold_age = age;
+        for channel in 0..channels.len() {
+            let (hold, age) = peak_hold_next(
+                self.mixer.master_peak_hold[channel],
+                self.mixer.master_peak_hold_age[channel],
+                channels[channel],
+                tick_seconds(),
+                hold_seconds,
+            );
+
+            self.mixer.master_peak_hold[channel] = hold;
+            self.mixer.master_peak_hold_age[channel] = age;
+        }
     }
 
     /// Move the clip latch of the master output forward.

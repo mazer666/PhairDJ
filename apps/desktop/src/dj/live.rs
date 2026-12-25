@@ -49,7 +49,9 @@ impl DjState {
 
         // The levels of the master are the levels the engine measures
         // behind the limiter of the output; the held peak follows them
-        // and the clip latch counts a peak over full scale.
+        // and the clip latch counts a peak over full scale.  The left
+        // and the right channel hold their peak apart, so the meter of
+        // the master shows two markers of their own.
         self.mixer.master_levels = engine.master_levels().unwrap_or(StereoLevels::SILENT);
         self.refresh_master_peak_hold();
         self.refresh_clip_latch();

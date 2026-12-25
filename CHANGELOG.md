@@ -7,6 +7,48 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the true L/R stereo peak holds and the shaded loop region of the waveform
+
+The peak hold is now a true stereo peak hold on the master output and on
+every deck: the left channel and the right channel hold their peak apart,
+so a peak in one channel never lifts the marker of the other one.  While
+a loop or a beat roll runs, the region it plays is shaded on the waveform
+of the deck.
+
+- **The true L/R stereo peak holds on the decks and on the master**
+  - `apps/desktop/src/dj/mixer_state.rs` — the held peaks of the master
+    output are now a pair: `master_peak_hold` and `master_peak_hold_age`
+    carry one entry for the left channel and one for the right channel,
+    exactly like `channel_peak_hold` does for the decks.
+  - `apps/desktop/src/dj/meters.rs` — `refresh_master_peak_hold()` moves
+    the two channels of the master apart with the same helper, the same
+    decay and the same time of the peak hold that
+    `refresh_channel_peak_hold()` uses for the decks, so a channel of the
+    master and a channel of a deck can never disagree about how long a
+    peak stays visible.
+  - `apps/desktop/src/dj/live.rs` — the tick of the studio refreshes the
+    two held peaks of the master with the levels of the engine.
+  - `apps/desktop/src/panels/studio/master_meter.rs` — the two bars of
+    the master carry the peak hold of their own channel; the `PK` readout
+    names the louder of the two held peaks, for that is the peak the DJ
+    has to react to.
+  - `apps/desktop/src/panels/studio/deck/level_meters.rs` — the stereo
+    bars of a deck carry the peak hold of the left and of the right
+    channel, with the `PK` readout of the louder of the two.
+  - `apps/desktop/src/dj/meters_tests.rs` — the tests of the master prove
+    that the two channels hold their peak apart: a peak of 0.85 in the
+    left channel never lifts the marker of the right channel, and a quiet
+    left channel never lets the peak of the right channel fall.
+
+- **The shaded loop and beat-roll region of the waveform**
+  - `apps/desktop/src/waveform/loop_overlay.rs` — the bounds of the
+    shaded region of a running loop and its drawing: a translucent field
+    over the frames the loop plays, with the in point and the out point
+    marked by two brackets.  The region never leaves the waveform.
+  - `apps/desktop/src/waveform.rs` — the waveform of a deck draws the
+    shaded region while a loop runs; a beat roll wears another colour
+    than an auto loop.
+
 ### Added — the metering settings, the CLIP LED of a channel and the stereo level bars of a deck
 
 The four numbers of the meter are now settings the DJ can change, every
