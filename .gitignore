@@ -11,6 +11,9 @@ engines/phairdj-audio/native/build/
 .vscode/
 *.swp
 
+# The self-hosted CI runner (GitHub Actions runner in the workspace)
+actions-runner/
+
 # Local overrides
 .env
 .env.*

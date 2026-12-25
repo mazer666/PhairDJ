@@ -105,13 +105,32 @@ same change.
 | Offline by default; every network path opt-in and off by default | `config/defaults.toml` → `[network]`, `[lyrics]` |
 | No telemetry, no analytics, no account | no such code exists in the repository |
 | Untrusted input handling for media, MIDI, plugins, scripts and MCP calls | `engines/phairdj-audio`, `engines/phairdj-midi`, `platform/phairdj-plugins` |
-| Plugin and script isolation | `platform/phairdj-plugins/src/js/`, `platform/phairdj-plugins/src/clap/` |
+| Agent bridge: permission-gated, rate-limited, safe-mode-aware, audited | `platform/phairdj-plugins/src/mcp/`, `apps/desktop/src/mcp.rs` |
+| Plugin and script isolation — **planned for Phase 2, not in place yet** | `platform/phairdj-plugins/src/js/`, `platform/phairdj-plugins/src/clap/` (placeholders; no host, no sandbox, no runtime loading) |
 | Audited actions of the agent bridge | `platform/phairdj-plugins/src/mcp/audit.rs` |
 | Dependency licence and vulnerability gates | `deny.toml`, `cargo deny check licences`, `cargo audit`, CI jobs "Licences" and "Security audit" |
 | No TypeScript or web view in the shipped application | `scripts/validate-repo.sh` |
 
 A change that weakens one of these properties needs the review of the
 Security Engineer and an update of this document.
+
+The extensibility surface of the project is not of one kind, and the
+table above says which part of it is real today:
+
+- **`platform/phairdj-plugins/src/mcp/` is the live surface.**  It is
+  the bridge for external agents.  Every call is checked against the
+  permissions the user granted, the default policy grants nothing, the
+  bridge is rate limited, the safe mode keeps the tools that move the
+  decks out of reach, and every call is written to the audit log
+  (`platform/phairdj-plugins/src/mcp/audit.rs`).  The desktop shell
+  adds the default-deny access of the user and the safe mode
+  (`apps/desktop/src/mcp.rs`).
+- **`platform/phairdj-plugins/src/js/` and
+  `platform/phairdj-plugins/src/clap/` are placeholders of Phase 2.**
+  They carry no host, no sandbox, no scanner and no watchdog yet, and
+  the application loads neither a JavaScript plugin nor a CLAP plugin
+  at runtime.  No isolation is claimed by them today: the property
+  holds only once the hosts exist and have been reviewed and audited.
 
 ## 6. Disclosure policy
 

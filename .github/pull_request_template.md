@@ -8,7 +8,7 @@ Closes #
 
 ## Checklist
 
-- [ ] I have read `LLM.md` and my changes follow its rules
+- [ ] I have read `AGENTS.md` and my changes follow its rules
 - [ ] All source files are under 600 lines (target 400)
 - [ ] New settings / constants are in `config/defaults.toml`, not hard-coded
 - [ ] New public functions have doc comments

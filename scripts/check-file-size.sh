@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# check_file_size.sh — Enforce PhairDJ's 600-line hard limit per source file.
+# check-file-size.sh — Enforce PhairDJ's 600-line hard limit per source file.
 #
 # Exit codes:
 #   0  All files are within the limit.
 #   1  One or more files exceed the limit.
 #
 # Usage:
-#   bash tools/check_file_size.sh           # from repo root
-#   bash tools/check_file_size.sh --warn    # warn at 400 lines too
+#   bash scripts/check-file-size.sh           # from repo root
+#   bash scripts/check-file-size.sh --warn    # warn at 400 lines too
 
 set -euo pipefail
 
@@ -16,7 +16,10 @@ SOFT_LIMIT=400
 WARN_ON_SOFT="${1:-}"
 
 EXTENSIONS=("rs" "ts" "tsx" "cpp" "hpp" "cc" "h")
-EXCLUDE_DIRS=("target" "node_modules" ".git" "dist" "build" "gen")
+# `vendor` holds the vendored bindings, `actions-runner` the self-hosted
+# CI runner and `target` the build artefacts: none of them is a source
+# file of PhairDJ and none of them may be edited by a contributor.
+EXCLUDE_DIRS=("target" "node_modules" ".git" "dist" "build" "gen" "vendor" "actions-runner")
 
 violations=0
 warnings=0
@@ -52,7 +55,7 @@ done < <(find . "${exclude_args[@]}" \( "${name_args[@]}" \) -print0)
 if [ "$violations" -gt 0 ]; then
   echo ""
   echo "$violations file(s) exceed the $HARD_LIMIT-line hard limit."
-  echo "Split them into smaller modules (see LLM.md Rule 1)."
+  echo "Split them into smaller modules (see AGENTS.md, Rule 1)."
   exit 1
 fi
 

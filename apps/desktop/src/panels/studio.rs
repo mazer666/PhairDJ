@@ -15,7 +15,9 @@
 
 use std::path::Path;
 
-use iced::widget::{button, canvas, column, container, horizontal_space, row, slider, text};
+use iced::widget::{
+    button, canvas, column, container, horizontal_space, row, scrollable, slider, text,
+};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
@@ -32,6 +34,9 @@ mod master_meter;
 mod quick_library;
 mod sampler;
 
+#[cfg(test)]
+mod layout_tests;
+
 use deck::deck_view;
 use ending_alert::ending_alerts;
 use macros::macro_strip;
@@ -46,6 +51,11 @@ use sampler::sampler_strip;
 const PHASE_STRIP_HEIGHT: f32 = 96.0;
 
 /// The studio panel.
+///
+/// The body of the panel scrolls: at the smallest size of the window
+/// (1024 x 700) the decks, the macro strip, the sampler and the quick
+/// library do not fit on one screen.  The scrollbar of the panel keeps
+/// every part of the studio reachable (S1).
 pub fn view(state: &AppState) -> Element<'_, Message> {
     let decks = row![
         deck_view(state, DECK_A),
@@ -55,7 +65,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     .spacing(12)
     .align_y(Alignment::Start);
 
-    column![
+    let body = column![
         recording_row(state),
         phase_strip_view(state),
         engine_notice(state),
@@ -65,8 +75,13 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         quick_library(state)
     ]
     .spacing(12)
-    .width(Length::Fill)
-    .into()
+    .width(Length::Fill);
+
+    scrollable(body)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .style(theme::scrollable_style())
+        .into()
 }
 
 /// The row of the master mix recorder.

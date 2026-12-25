@@ -16,7 +16,9 @@
 //! effect rack and the mixer strip live in their own files, so that
 //! every file of the studio stays readable.
 
-use iced::widget::{button, canvas, column, container, horizontal_space, row, slider, text, Space};
+use iced::widget::{
+    button, canvas, column, container, horizontal_space, row, scrollable, slider, text, Space,
+};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
@@ -53,6 +55,25 @@ use phrases::phrase_row;
 
 /// The height of the waveform of a deck.
 const WAVEFORM_HEIGHT: f32 = 116.0;
+
+/// The height of the scrolling column of a deck.
+///
+/// The column of a deck carries more controls than the window shows at
+/// its smallest size (1024 x 700): the transport, the tempo, the effect
+/// rack, the equaliser, the filter and the fader do not fit on one
+/// screen.  The column therefore scrolls inside its own frame, so that
+/// every control of the deck stays reachable and operable instead of
+/// being clipped away at the bottom (S1).
+pub(super) const DECK_COLUMN_HEIGHT: f32 = 520.0;
+
+/// The height of the scrolling column of a deck.
+///
+/// The value is the one of [`DECK_COLUMN_HEIGHT`]; the function exists
+/// so that the layout of the deck can be asked for without naming the
+/// constant in every place.
+pub(super) fn deck_column_height() -> f32 {
+    DECK_COLUMN_HEIGHT
+}
 
 /// One deck of the studio.
 pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
@@ -93,7 +114,15 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
     .spacing(8)
     .width(Length::Fill);
 
-    let card = container(body).padding(12).width(Length::Fill);
+    // The column scrolls: the controls below the fold of the column
+    // (the equaliser, the filter, the resonance and the fader) are
+    // reachable with the scrollbar of the column.
+    let scroll = scrollable(body)
+        .width(Length::Fill)
+        .height(Length::Fixed(deck_column_height()))
+        .style(theme::scrollable_style());
+
+    let card = container(scroll).padding(12).width(Length::Fill);
 
     if drop_target {
         card.style(theme::deck_drop_target_style(accent)).into()

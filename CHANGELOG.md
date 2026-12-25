@@ -7,6 +7,47 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Fixed — the studio and the decks scroll at the smallest window
+
+At the smallest size of the window (1024 x 700) the controls at the
+bottom of a deck — the equaliser, the filter, the resonance and the
+fader — were clipped away and could not be reached.  The column of a
+deck scrolls inside its own frame now, and the body of the studio
+panel scrolls as well, so that the decks, the macro strip, the sampler
+and the quick library stay reachable at every size of the window.
+
+- `apps/desktop/src/panels/studio/deck.rs` — the column of a deck is
+  wrapped in a `scrollable` with the style of the theme; the height of
+  the column is the constant `DECK_COLUMN_HEIGHT`.
+- `apps/desktop/src/panels/studio.rs` — the body of the panel is
+  wrapped in a `scrollable` with the style of the theme.
+- `apps/desktop/src/panels/studio/layout_tests.rs` — the tests of the
+  layout: the panel and both decks build, and the column of a deck is
+  shorter than the smallest window.
+
+### Changed — the security document tells the truth about the plugin hosts
+
+`SECURITY.md` claimed the isolation of the plugin and script hosts as a
+property the project maintains.  `platform/phairdj-plugins/src/js/` and
+`platform/phairdj-plugins/src/clap/` are placeholders of Phase 2: they
+carry no host, no sandbox and no scanner, and the application loads
+neither a JavaScript nor a CLAP plugin at runtime.  The document says
+so now, and names the MCP bridge as the live extensibility surface —
+permission-gated, rate-limited, safe-mode-aware and audited.
+
+- `SECURITY.md` — section 5 states which part of the extensibility
+  surface is real today and which part is planned.
+
+### Changed — the hygiene of the repository
+
+- `.gitignore` — the self-hosted CI runner (`actions-runner/`) is
+  ignored; the macOS metadata files (`.DS_Store`) were ignored already.
+- `scripts/check-file-size.sh` — the script excludes the vendored
+  bindings (`vendor/`) and the runner (`actions-runner/`), and points
+  at `AGENTS.md` instead of the file that does not exist.
+- `.github/pull_request_template.md` — the checklist points at
+  `AGENTS.md` as well.
+
 ### Added — the downbeat and the fine shift of the beatgrid
 
 The grid of a track was corrected by nudging it ten milliseconds at a
