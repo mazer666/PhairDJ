@@ -72,10 +72,11 @@ pub use pitch_range::{
     MIN_PITCH_RANGE_PCT, PITCH_RANGE_OPTIONS,
 };
 pub use platter::{
-    clamp_jog_bend_max, clamp_jog_bend_min, clamp_vinyl_brake_duration_ms, PlatterSettings,
-    JOG_BEND_MAX_DEFAULT, JOG_BEND_MAX_FLOOR, JOG_BEND_MAX_LIMIT, JOG_BEND_MIN_CEILING,
-    JOG_BEND_MIN_DEFAULT, JOG_BEND_MIN_LIMIT, JOG_BEND_NEUTRAL, VINYL_BRAKE_DURATION_MS_DEFAULT,
-    VINYL_BRAKE_DURATION_MS_MAX, VINYL_BRAKE_DURATION_MS_MIN, VINYL_BRAKE_DURATION_OPTIONS,
+    clamp_jog_bend_max, clamp_jog_bend_min, clamp_vinyl_brake_duration_ms, JogBendPreset,
+    PlatterSettings, JOG_BEND_MAX_DEFAULT, JOG_BEND_MAX_FLOOR, JOG_BEND_MAX_LIMIT,
+    JOG_BEND_MIN_CEILING, JOG_BEND_MIN_DEFAULT, JOG_BEND_MIN_LIMIT, JOG_BEND_NEUTRAL,
+    VINYL_BRAKE_DURATION_MS_DEFAULT, VINYL_BRAKE_DURATION_MS_MAX, VINYL_BRAKE_DURATION_MS_MIN,
+    VINYL_BRAKE_DURATION_OPTIONS,
 };
 pub use schema::{Schema, SchemaViolation, ValidationMode};
 pub use time_display::{

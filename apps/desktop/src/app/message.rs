@@ -154,7 +154,7 @@ pub enum Message {
     ///
     /// The value takes effect at once: the studio takes the new range
     /// over, so that the next bend of a deck uses it without a restart.
-    JogBendPresetSelected(crate::jog_bend_presets::JogBendPreset),
+    JogBendPresetSelected(phairdj_core::config::JogBendPreset),
     /// Write the settings to the user settings file.
     SaveSettings,
     /// The settings were written.

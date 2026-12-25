@@ -11,10 +11,9 @@ use super::*;
 use std::path::Path;
 
 use phairdj_core::config::keymap::{Deck, Intent};
+use phairdj_core::config::JogBendPreset;
 use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, Library, StemsState};
-
-use crate::jog_bend_presets::JogBendPreset;
 
 /// The paths of a start-up in a temporary directory.
 pub(crate) fn temp_paths(directory: &Path) -> BootstrapPaths {

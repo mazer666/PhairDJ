@@ -23,10 +23,9 @@
 use iced::widget::{column, horizontal_space, row, text};
 use iced::{Alignment, Element, Length};
 
-use phairdj_core::config::VINYL_BRAKE_DURATION_OPTIONS;
+use phairdj_core::config::{JogBendPreset, VINYL_BRAKE_DURATION_OPTIONS};
 
 use crate::app::{AppState, Message};
-use crate::jog_bend_presets::JogBendPreset;
 use crate::theme::TOKENS;
 
 use super::chip_row;

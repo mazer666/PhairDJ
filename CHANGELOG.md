@@ -7,6 +7,54 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the DDJ-FLX4 style preset reaches the platter and the effect rack
+
+The **DDJ-FLX4 Style (Ch 1/2)** preset of the Settings panel binds the
+hand of the DJ and the rack of the effects now.
+
+On the channel of its deck, every deck carries two buttons and eleven
+knobs that were unbound before:
+
+- the **vinyl brake** (the key 57) brings the deck to a stop over the
+  ramp of the settings;
+- the **cycle of the slot of the effect rack** (the key 58) walks through
+  the echo, the reverb, the flanger and the phaser;
+- the **jog bend** (the continuous control 10) bends the deck, the
+  middle of the knob being the normal speed;
+- the values of the rack follow on the controls 11 to 21: the wet mix,
+  the rate, the depth and the feedback of the flanger and of the phaser,
+  the feedback of the echo and the decay of the reverb.
+
+The controls 8 and 9 of the first channel belong to the mixer of the
+studio, so the controls of the platter and of the rack start behind them:
+no control of the preset drives two targets, and the mixer, the
+equaliser, the hot cue pads and the transport keep the controls they
+had.  A controller that numbers its keys differently is bound with the
+MIDI learn.
+
+### Changed — the ranges of the jog bend live in the core
+
+The three ranges of the jog bend the Settings panel offers — **±25 %**,
+**±50 %** and **±75 %** — are a setting of the product, so they live in
+the core now: `phairdj_core::config::JogBendPreset`, next to the limits
+of the bend in `config/platter.rs`.  The panel and the core share one
+source of truth; the table is no longer a module of the interface.
+
+The limits the ranges may not cross are unchanged, and a test in the core
+proves that every range lies inside them.
+
+### Changed — the MIDI targets have their own module
+
+The table of the targets a MIDI control can drive (`MidiTarget`) and the
+groups of the interface (`TargetGroup`) moved into
+`apps/desktop/src/midi/target.rs`; `apps/desktop/src/midi/controls.rs`
+keeps the behaviour of a target — its label, its range, the kind of the
+binding it expects — and re-exports the types, so that every caller
+looks for them in the same place as before.
+
+The split keeps the files of the MIDI hub within the limit of 600 lines
+of the project.
+
 ### Added — the ranges of the jog bend are chosen in the Settings panel
 
 The *Platter & Vinyl Brake* section of the Settings panel carries a chip row
@@ -22,8 +70,8 @@ setting of the user.
 
 The ranges are a choice of the interface, not a threshold of the engine: the
 limits they may not cross live in `phairdj_core::config` (`PlatterSettings`),
-and every range lies inside them.  The table of the ranges moves into the
-core together with the next wave of the settings.
+and every range lies inside them.  The table of the ranges moved into the
+core as well; it is `JogBendPreset` there now.
 
 ### Added — the effect rack of a deck is a MIDI target
 

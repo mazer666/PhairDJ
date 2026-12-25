@@ -36,6 +36,7 @@ pub mod hub;
 pub mod map;
 pub mod profile;
 pub mod takeover;
+pub mod target;
 
 pub use hub::MidiHub;
 
@@ -49,6 +50,8 @@ mod filter_tests;
 mod focus_tests;
 #[cfg(test)]
 mod fx_tests;
+#[cfg(test)]
+mod learn_targets_tests;
 #[cfg(test)]
 mod learn_tests;
 #[cfg(test)]

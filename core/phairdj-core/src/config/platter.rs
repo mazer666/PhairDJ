@@ -17,6 +17,11 @@
 //!     (1.0) always lies between the two, so that the bend can be pushed
 //!     in both directions.
 //!
+//! The three ranges of the bend that a DJ chooses from live in
+//! [`JogBendPreset`]; they are a choice of the interface and not a
+//! threshold of the engine: every range lies inside the limits the
+//! engine accepts.
+//!
 //! The values live in `config/defaults.toml` and are read through
 //! [`super::Settings`]; the defaults of this module are the shipped ones.
 
@@ -186,3 +191,73 @@ pub fn clamp_jog_bend_max(value: f32) -> f32 {
 
     value.clamp(JOG_BEND_MAX_FLOOR, JOG_BEND_MAX_LIMIT)
 }
+
+/// A range of the jog bend a DJ chooses in the settings.
+///
+/// The Settings panel offers three ranges, the same three that a
+/// controller of the trade carries: a narrow bend for the decks that
+/// have to stay close to the tempo of the track, the everyday range and
+/// the wide bend for the scratch and the manual mix.
+///
+/// The ranges are a choice of the interface, not a threshold of the
+/// engine: every range lies inside the limits the engine accepts, and
+/// the values of a range are written into the `[platter]` section of the
+/// settings of the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum JogBendPreset {
+    /// The narrow range: a quarter of the speed around the normal speed.
+    Narrow,
+    /// The everyday range: half of the speed around the normal speed.
+    Standard,
+    /// The wide range: three quarters of the speed around the normal
+    /// speed.
+    Wide,
+}
+
+impl JogBendPreset {
+    /// The ranges in the order of the chips of the panel.
+    pub const fn all() -> [JogBendPreset; 3] {
+        [
+            JogBendPreset::Narrow,
+            JogBendPreset::Standard,
+            JogBendPreset::Wide,
+        ]
+    }
+
+    /// The name of the range on the chip of the panel.
+    pub fn label(self) -> &'static str {
+        match self {
+            JogBendPreset::Narrow => "±25 %",
+            JogBendPreset::Standard => "±50 %",
+            JogBendPreset::Wide => "±75 %",
+        }
+    }
+
+    /// The slowest and the fastest speed of the range.
+    ///
+    /// The normal speed (1.0) always lies between the two limits, so
+    /// that the bend can be pushed in both directions.
+    pub fn bounds(self) -> (f32, f32) {
+        match self {
+            JogBendPreset::Narrow => (0.75, 1.25),
+            JogBendPreset::Standard => (0.50, 1.50),
+            JogBendPreset::Wide => (0.25, 1.75),
+        }
+    }
+
+    /// True when the range of the user is the range of this preset.
+    ///
+    /// The comparison allows for the rounding of the file: a range that
+    /// was written as 0.7500001 still belongs to the narrow range.
+    pub fn matches(self, minimum: f32, maximum: f32) -> bool {
+        let (low, high) = self.bounds();
+
+        (minimum - low).abs() <= RANGE_EPSILON && (maximum - high).abs() <= RANGE_EPSILON
+    }
+}
+
+/// The difference below which two limits are the same limit.
+///
+/// The value is a rounding of the file: a range that was written with
+/// more digits still belongs to the preset it came from.
+const RANGE_EPSILON: f32 = 1.0e-4;

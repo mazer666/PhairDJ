@@ -102,7 +102,7 @@ pub enum PlatterChange {
     /// The length of the ramp of the vinyl brake, in milliseconds.
     VinylBrakeDuration(u32),
     /// The range of the jog bend.
-    JogBendRange(crate::jog_bend_presets::JogBendPreset),
+    JogBendRange(phairdj_core::config::JogBendPreset),
 }
 
 /// The message that tells the user what a change of the platter did.

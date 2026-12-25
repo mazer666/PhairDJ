@@ -380,6 +380,140 @@ fn the_pads_of_the_second_bank_of_the_hot_cues_hold_no_other_control() {
 }
 
 #[test]
+fn the_third_preset_binds_the_jog_bend_and_the_vinyl_brake() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+
+    // The jog bend is a knob of the platter: it follows the controls of
+    // the mixer of the deck.
+    assert_eq!(
+        flx4.binding_for(MidiTarget::JogBend { deck: 0 }),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 10 })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::JogBend { deck: 1 }),
+        Some(MidiBinding::ControlChange { channel: 2, cc: 10 })
+    );
+
+    // The vinyl brake is a button of the platter: it follows the
+    // second bank of the hot cue pads.
+    assert_eq!(
+        flx4.binding_for(MidiTarget::VinylBrake { deck: 0 }),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 57
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::VinylBrake { deck: 1 }),
+        Some(MidiBinding::Note {
+            channel: 2,
+            note: 57
+        })
+    );
+}
+
+#[test]
+fn the_third_preset_binds_the_slot_and_the_values_of_the_effect_rack() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+
+    // The slot that is in front of the deck is a button.
+    assert_eq!(
+        flx4.binding_for(MidiTarget::FxSlotCycle { deck: 0 }),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 58
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::FxSlotCycle { deck: 1 }),
+        Some(MidiBinding::Note {
+            channel: 2,
+            note: 58
+        })
+    );
+
+    // The values of the rack follow the jog bend on the controls 11 to
+    // 21 of the channel of the deck.
+    for (offset, target) in [
+        MidiTarget::FxFlangerWet { deck: 0 },
+        MidiTarget::FxPhaserWet { deck: 0 },
+        MidiTarget::FxFlangerRate { deck: 0 },
+        MidiTarget::FxFlangerDepth { deck: 0 },
+        MidiTarget::FxFlangerFeedback { deck: 0 },
+        MidiTarget::FxPhaserRate { deck: 0 },
+        MidiTarget::FxPhaserDepth { deck: 0 },
+        MidiTarget::FxPhaserFeedback { deck: 0 },
+        MidiTarget::FxEchoFeedback { deck: 0 },
+        MidiTarget::FxReverbDecay { deck: 0 },
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let cc = 11 + offset as u8;
+
+        assert_eq!(
+            flx4.binding_for(target),
+            Some(MidiBinding::ControlChange { channel: 1, cc })
+        );
+    }
+}
+
+#[test]
+fn the_new_bindings_of_the_third_preset_take_no_control_away() {
+    let flx4 = ControllerPreset::DdjFlx4Style.bindings();
+
+    // The mixer of the studio keeps its two controls.
+    assert_eq!(
+        flx4.binding_for(MidiTarget::Crossfader),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 8 })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::CueMix),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 9 })
+    );
+
+    // The mixer of the decks keeps its controls.
+    assert_eq!(
+        flx4.binding_for(MidiTarget::Fader { deck: 0 }),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 1 })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::Eq { deck: 0, band: 2 }),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 6 })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::FxMix { deck: 0 }),
+        Some(MidiBinding::ControlChange { channel: 1, cc: 7 })
+    );
+
+    // The transport and the pads keep their keys.
+    assert_eq!(
+        flx4.binding_for(MidiTarget::TogglePlay { deck: 0 }),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 36
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::HotCue { deck: 0, slot: 7 }),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 56
+        })
+    );
+    assert_eq!(
+        flx4.binding_for(MidiTarget::BeatRoll {
+            deck: 0,
+            quarter_beats: 8,
+        }),
+        Some(MidiBinding::Note {
+            channel: 1,
+            note: 52
+        })
+    );
+}
+
+#[test]
 fn no_two_bindings_of_the_third_preset_share_a_control() {
     let flx4 = ControllerPreset::DdjFlx4Style.bindings();
     let assignments = flx4.assignments();
@@ -428,9 +562,9 @@ fn the_third_preset_differs_from_the_other_two() {
     let two_deck = ControllerPreset::TwoDeckStandard.bindings();
     let flx4 = ControllerPreset::DdjFlx4Style.bindings();
 
-    // Twenty-one keys and seven continuous controls per deck, plus the
-    // crossfader and the cue mix of the mixer.
-    assert_eq!(flx4.assignments().len(), 58);
+    // Twenty-three keys and eighteen continuous controls per deck, plus
+    // the crossfader and the cue mix of the mixer.
+    assert_eq!(flx4.assignments().len(), 84);
     assert_ne!(flx4.assignments(), default.assignments());
     assert_ne!(flx4.assignments(), two_deck.assignments());
 

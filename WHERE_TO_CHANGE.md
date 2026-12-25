@@ -63,8 +63,9 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   (`MeterSettings`), plus the points of the scale the meter names
 - `core/phairdj-core/src/config/platter.rs` — the settings of the
   platter and the vinyl brake: the length of the ramp of the brake and
-  the range of the jog bend (`PlatterSettings`), plus the mapping of the
-  position of a control onto the bend
+  the range of the jog bend (`PlatterSettings`), the ranges the user
+  chooses from (`JogBendPreset`, ±25 %, ±50 %, ±75 %), plus the mapping
+  of the position of a control onto the bend
 - `core/phairdj-macros/src/config.rs` — the thresholds that belong to the
   macro crate alone (the schema has no `macros` section yet); this module
   is the only place where they are named
@@ -76,9 +77,10 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
 - `apps/desktop/src/panels/settings/platter.rs` — the platter and vinyl
   brake section of the settings panel: the length of the ramp of the
   brake and the ranges of the jog bend
-- `apps/desktop/src/jog_bend_presets.rs` — the ranges of the jog bend the
-  panel offers (±25 %, ±50 %, ±75 %); the limits they may not cross live
-  in `core/phairdj-core/src/config/platter.rs`
+- `core/phairdj-core/src/config/platter.rs` — the ranges of the jog bend
+  the panel offers (`JogBendPreset`, ±25 %, ±50 %, ±75 %) and the limits
+  they may not cross; the panel itself only reads them from
+  `phairdj_core::config`
 - `apps/desktop/src/app/settings_apply.rs` — the settings that take effect
   without a restart of the shell
 - `apps/desktop/src/app/boot.rs` — the start-up that resolves the settings
@@ -376,6 +378,9 @@ a latency measurement on the reference machine
 - `apps/desktop/src/camelot.rs` — the Camelot wheel and the harmonic fit
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
+- `apps/desktop/src/midi/target.rs` — the table of the targets a MIDI
+  control can drive (`MidiTarget`) and the groups of the interface
+  (`TargetGroup`)
 - `apps/desktop/src/midi/hub.rs` — the hub of the shell: the device
   session, the bindings, the profile and the soft takeover
 - `apps/desktop/src/midi/map.rs` — the binding map and the state of the
@@ -1154,6 +1159,9 @@ in the same change
   resolution of a key press to an intent and the message of the studio
   every intent stands for
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
+- `apps/desktop/src/midi/target.rs` — the table of the targets a MIDI
+  control can drive (`MidiTarget`) and the groups of the interface
+  (`TargetGroup`)
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
   and the takeover behaviour (among them `FocusDeckToggle`, the target that
   moves the focus to the other deck, `FilterResonance`, the continuous

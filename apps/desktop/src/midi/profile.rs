@@ -34,6 +34,24 @@ const HOT_CUE_BANK_SIZE: usize = 4;
 /// the hot cue pads takes the notes 53 to 56.
 const SECOND_HOT_CUE_BANK_NOTE: u8 = 53;
 
+/// The note of the vinyl brake of a deck.
+///
+/// The button of the brake follows the second bank of the hot cue pads.
+const VINYL_BRAKE_NOTE: u8 = 57;
+
+/// The note of the cycle of the slot of the effect rack.
+///
+/// The button follows the vinyl brake.
+const FX_SLOT_CYCLE_NOTE: u8 = 58;
+
+/// The first continuous control of the platter and of the effect rack.
+///
+/// The controls 1 to 7 belong to the mixer of a deck, the controls 8
+/// and 9 of the first channel belong to the mixer of the studio.  The
+/// controls of the platter and of the rack start behind them, so that
+/// no control of the preset drives two targets.
+const PLATTER_AND_FX_CC_START: u8 = 10;
+
 /// The revision of the profile format this build understands.
 ///
 /// A file that declares another revision is refused instead of being
@@ -138,11 +156,13 @@ fn two_deck_standard_bindings() -> MidiControlMap {
 /// The controller sends the deck A on the first MIDI channel and the
 /// deck B on the second one.  The keys of a deck are the transport, the
 /// cue point, the sync, the cue source, the eight hot cue pads, the two
-/// beat jumps, the four beat loop, the key lock, the slip mode and the
-/// four beat-roll pads; the continuous controls of a deck are its fader,
-/// its trim, its filter, the three bands of its equaliser and the mix of
-/// its effect rack.  The crossfader and the cue mix of the mixer stand
-/// on the first channel.
+/// beat jumps, the four beat loop, the key lock, the slip mode, the
+/// four beat-roll pads, the vinyl brake and the cycle of the slot of the
+/// effect rack; the continuous controls of a deck are its fader, its
+/// trim, its filter, the three bands of its equaliser, the mix of its
+/// effect rack, the platter of the jog bend and every value of the
+/// effect rack.  The crossfader and the cue mix of the mixer stand on
+/// the first channel.
 ///
 /// The numbers of the keys follow the usual layout of the pads of a
 /// two deck controller.  A controller that numbers its keys or its
@@ -195,6 +215,23 @@ fn ddj_flx4_style_bindings() -> MidiControlMap {
             );
         }
 
+        // The buttons of the platter and of the effect rack follow the
+        // second bank of the hot cue pads.
+        map.bind(
+            MidiBinding::Note {
+                channel,
+                note: VINYL_BRAKE_NOTE,
+            },
+            MidiTarget::VinylBrake { deck },
+        );
+        map.bind(
+            MidiBinding::Note {
+                channel,
+                note: FX_SLOT_CYCLE_NOTE,
+            },
+            MidiTarget::FxSlotCycle { deck },
+        );
+
         for (cc, target) in [
             (1, MidiTarget::Fader { deck }),
             (2, MidiTarget::Trim { deck }),
@@ -204,6 +241,31 @@ fn ddj_flx4_style_bindings() -> MidiControlMap {
             (6, MidiTarget::Eq { deck, band: 2 }),
             (7, MidiTarget::FxMix { deck }),
         ] {
+            map.bind(MidiBinding::ControlChange { channel, cc }, target);
+        }
+
+        // The controls of the platter and of the effect rack follow the
+        // controls of the mixer of the deck: the jog bend, the wet mix
+        // and the modulation of the flanger and of the phaser, the
+        // feedback of the echo and the decay of the reverb.
+        for (offset, target) in [
+            MidiTarget::JogBend { deck },
+            MidiTarget::FxFlangerWet { deck },
+            MidiTarget::FxPhaserWet { deck },
+            MidiTarget::FxFlangerRate { deck },
+            MidiTarget::FxFlangerDepth { deck },
+            MidiTarget::FxFlangerFeedback { deck },
+            MidiTarget::FxPhaserRate { deck },
+            MidiTarget::FxPhaserDepth { deck },
+            MidiTarget::FxPhaserFeedback { deck },
+            MidiTarget::FxEchoFeedback { deck },
+            MidiTarget::FxReverbDecay { deck },
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let cc = PLATTER_AND_FX_CC_START + offset as u8;
+
             map.bind(MidiBinding::ControlChange { channel, cc }, target);
         }
     }

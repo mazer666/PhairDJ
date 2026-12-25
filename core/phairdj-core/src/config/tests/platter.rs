@@ -164,3 +164,68 @@ fn a_control_outside_of_its_range_is_brought_into_it() {
     assert!((settings.jog_bend_from_normalized(2.0) - 1.5).abs() < 1e-6);
     assert!((settings.jog_bend_from_normalized(f32::NAN) - 1.0).abs() < 1e-6);
 }
+
+#[test]
+fn the_presets_offer_three_ranges() {
+    assert_eq!(JogBendPreset::all().len(), 3);
+}
+
+#[test]
+fn the_ranges_are_symmetric_around_the_normal_speed() {
+    for preset in JogBendPreset::all() {
+        let (minimum, maximum) = preset.bounds();
+
+        assert!(minimum < 1.0, "{preset:?} cannot slow the deck down");
+        assert!(maximum > 1.0, "{preset:?} cannot speed the deck up");
+        assert!((1.0 - minimum - (maximum - 1.0)).abs() < 1e-6);
+    }
+}
+
+#[test]
+fn the_wide_range_holds_the_narrow_one() {
+    let (narrow_minimum, narrow_maximum) = JogBendPreset::Narrow.bounds();
+    let (standard_minimum, standard_maximum) = JogBendPreset::Standard.bounds();
+    let (wide_minimum, wide_maximum) = JogBendPreset::Wide.bounds();
+
+    assert!(wide_minimum < standard_minimum);
+    assert!(standard_minimum < narrow_minimum);
+    assert!(wide_maximum > standard_maximum);
+    assert!(standard_maximum > narrow_maximum);
+}
+
+#[test]
+fn a_range_is_recognised() {
+    assert!(JogBendPreset::Narrow.matches(0.75, 1.25));
+    assert!(JogBendPreset::Standard.matches(0.50, 1.50));
+    assert!(JogBendPreset::Wide.matches(0.25, 1.75));
+
+    // A range that was written with more digits still belongs to the
+    // preset it came from.
+    assert!(JogBendPreset::Wide.matches(0.2500001, 1.75));
+
+    assert!(!JogBendPreset::Narrow.matches(0.50, 1.50));
+    assert!(!JogBendPreset::Wide.matches(0.75, 1.25));
+}
+
+#[test]
+fn the_labels_name_the_share_of_the_speed() {
+    assert_eq!(JogBendPreset::Narrow.label(), "±25 %");
+    assert_eq!(JogBendPreset::Standard.label(), "±50 %");
+    assert_eq!(JogBendPreset::Wide.label(), "±75 %");
+}
+
+#[test]
+fn every_range_lies_inside_the_limits_of_the_engine() {
+    for preset in JogBendPreset::all() {
+        let (minimum, maximum) = preset.bounds();
+
+        assert!(
+            minimum >= JOG_BEND_MIN_LIMIT && maximum <= JOG_BEND_MAX_LIMIT,
+            "{preset:?} leaves the range the engine accepts"
+        );
+        // The engine takes the limits over unchanged: a range is a
+        // range the bend may really use.
+        assert_eq!(clamp_jog_bend_min(minimum), minimum);
+        assert_eq!(clamp_jog_bend_max(maximum), maximum);
+    }
+}
