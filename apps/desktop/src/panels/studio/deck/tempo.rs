@@ -22,8 +22,10 @@ use super::deck_accent;
 ///
 /// The strip is wide enough for its longest label: **KEY LOCK** and the
 /// range of the pitch fader stand on one line, and the half and the
-/// double of the tempo stand next to each other.
-pub(crate) const TEMPO_STRIP_WIDTH: f32 = 78.0;
+/// double of the tempo stand next to each other.  The strip is the
+/// outer edge of a deck, so every pixel of it counts: it stays as narrow
+/// as its labels allow.
+pub(crate) const TEMPO_STRIP_WIDTH: f32 = 72.0;
 
 /// The height of the tempo fader.
 const TEMPO_FADER_HEIGHT: f32 = 126.0;

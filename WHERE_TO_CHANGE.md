@@ -344,7 +344,11 @@ a latency measurement on the reference machine
 - `apps/desktop/src/app/report.rs` — the diagnostic report and the export
   with its section *live audio telemetry*
 - `apps/desktop/src/panels/mod.rs` — the list of the panels
-- `apps/desktop/src/panels/studio.rs` — the DJ studio panel
+- `apps/desktop/src/panels/studio.rs` — the DJ studio panel; the row of the
+  decks (deck A, the mixer and deck B) keeps the width it needs and scrolls
+  sideways when the window is narrower, so the outer edge of a deck is never
+  cut away; the width of the row, the width of the mixer and the gaps of the
+  row live in this file
 - `apps/desktop/src/panels/studio.rs` — the mixer column of the studio:
   the blend of the cue bus (*CUE MIX*), the gain of the cue bus (*CUE
   GAIN*) and the **SPLIT** button next to them, the switch that sends the
@@ -352,7 +356,10 @@ a latency measurement on the reference machine
   right one; the state of the switch lives in
   `apps/desktop/src/dj/mixer_state.rs`, the engine owns it and the studio
   reads it back (`apps/desktop/src/dj/readback.rs`)
-- `apps/desktop/src/panels/studio/deck.rs` — one deck of the studio
+- `apps/desktop/src/panels/studio/deck.rs` — one deck of the studio; the
+  width of a deck (`DECK_WIDTH`) is the sum of its tempo strip, its platter,
+  its channel strip, the gaps between them and the padding of its card, so a
+  deck is never squeezed until a label of it breaks
 - `apps/desktop/src/panels/studio/deck/fx.rs` — the effect rack of a deck:
   the pills of the four effects, the controls of the effect in front and
   the mix of the rack
@@ -374,7 +381,12 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/studio/deck/channel.rs` — the channel strip of a
   deck: the equaliser, the filter with its resonance and the fader of the
   channel; every column of the strip has the same width, so the labels
-  under the faders stand under each other
+  under the faders stand under each other; the gaps between the columns
+  (`EQ_COLUMN_SPACING`, `STRIP_SPACING`) are the room the strip takes from
+  the mixer
+- `apps/desktop/src/panels/studio/crossfader.rs` — the pills of the curve of
+  the crossfader (*POWER*, *LINEAR*, *CUT*); they stand in the row of the
+  mixer and keep the narrow padding of a label, so they stay inside the card
 - `apps/desktop/src/panels/shortcuts/summary.rs` — the summary bar of the
   reference of the shortcuts (the pills *All*, *Custom* and *Unbound*) and
   the prompt that asks what shall happen to a key that another action holds

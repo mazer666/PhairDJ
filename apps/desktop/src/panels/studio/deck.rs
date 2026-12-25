@@ -50,6 +50,29 @@ use header::{beat_and_time_row, deck_header};
 /// The height of the waveform of a deck.
 const WAVEFORM_HEIGHT: f32 = 84.0;
 
+/// The padding of the card of a deck.
+pub(crate) const DECK_CARD_PADDING: f32 = 6.0;
+
+/// The space between the parts of a deck.
+///
+/// The tempo strip, the platter and the channel strip stand next to each
+/// other; the gap between them is the room in which the three parts stay
+/// apart.
+pub(crate) const DECK_PARTS_SPACING: f32 = 6.0;
+
+/// The width of a deck.
+///
+/// The deck never becomes narrower than this: the tempo strip, the
+/// platter and the channel strip keep their width, and the deck is the
+/// sum of their widths, of the gaps between them and of the padding of
+/// its card.  The row of the decks scrolls sideways when the window is
+/// too narrow, so a deck is never squeezed until a label of it breaks.
+pub(crate) const DECK_WIDTH: f32 = DECK_CARD_PADDING * 2.0
+    + DECK_PARTS_SPACING * 2.0
+    + tempo::TEMPO_STRIP_WIDTH
+    + crate::platter::PLATTER_SIZE
+    + channel::CHANNEL_STRIP_WIDTH;
+
 /// One deck of the studio.
 pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
     let accent = deck_accent(index);
@@ -62,21 +85,17 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
     // so that the two decks are the mirror image of each other.
     let tempo = tempo::tempo_strip(state, index);
     let channel = channel::channel_strip(state, index);
-    let platter = column![
-        track_line(state, index),
-        platter_view(state, index),
-        transport_row(state, index),
-    ]
-    .spacing(6)
-    .align_x(Alignment::Center)
-    .width(Length::Fill);
+    let platter = column![track_line(state, index), platter_view(state, index),]
+        .spacing(6)
+        .align_x(Alignment::Center)
+        .width(Length::Fill);
 
     let performance = if index == DECK_A {
         row![tempo, platter, channel]
     } else {
         row![channel, platter, tempo]
     }
-    .spacing(8)
+    .spacing(DECK_PARTS_SPACING)
     .align_y(Alignment::Start)
     .width(Length::Fill);
 
@@ -85,6 +104,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
         deck_header(state, index),
         beat_and_time_row(state, index),
         performance,
+        transport_row(state, index),
         waveform_view(state, index),
         drawer::drawer_tabs(state, index),
         drawer::drawer_body(state, index),
@@ -92,7 +112,9 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
     .spacing(6)
     .width(Length::Fill);
 
-    let card = container(body).padding(8).width(Length::Fill);
+    let card = container(body)
+        .padding(DECK_CARD_PADDING)
+        .width(Length::Fill);
 
     if drop_target {
         card.style(theme::deck_drop_target_style(accent)).into()

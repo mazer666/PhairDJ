@@ -40,12 +40,20 @@ use iced::time::every;
 use iced::Task;
 
 /// The width of the window when it opens.
-const WINDOW_WIDTH: f32 = 1280.0;
+///
+/// The window opens wide enough for the whole studio: the two decks, the
+/// mixer and the quick library stand next to each other without being
+/// cut, and the room that is left over is the room the DJ needs to see
+/// the studio at a glance.
+const WINDOW_WIDTH: f32 = 1360.0;
 
 /// The height of the window when it opens.
 const WINDOW_HEIGHT: f32 = 840.0;
 
 /// The narrowest width the window may take.
+///
+/// The window may become narrower than the studio; the row of the decks
+/// then scrolls sideways, so the outer edge of a deck stays reachable.
 const MIN_WINDOW_WIDTH: f32 = 1024.0;
 
 /// The smallest height the window may take.

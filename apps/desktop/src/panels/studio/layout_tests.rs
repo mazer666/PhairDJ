@@ -7,6 +7,11 @@
 //! gives its whole width to the panel, the decks stand side by side with
 //! the mixer in the middle, and the deck carries no scrollbar of its
 //! own — the secondary tools of a deck wait in the drawer (S1).
+//!
+//! The width of the studio is a rule of its own: the row of the decks
+//! keeps the room of two decks and of the mixer, so a label of a deck
+//! never breaks.  When the window is narrower than the studio, the row
+//! scrolls sideways and the outer edge of a deck stays reachable.
 
 use super::view;
 use crate::app::{bootstrap_with, AppState, BootstrapPaths};
@@ -15,14 +20,12 @@ use crate::drawers::DeckDrawer;
 /// The smallest size of the window of the application.
 const MINIMUM_WINDOW_WIDTH: f32 = 1024.0;
 
-/// The width of the window the studio needs for the decks to stand side
-/// by side without being cut.
+/// The width of the window the studio fits into without being cut.
 ///
-/// A deck carries the tempo strip, the platter and the channel strip.
-/// The three of them need more room than the smallest window of the
-/// application offers, so the window of the studio is wider than the
-/// minimum: below this width the outer edge of a deck is cut away.
-const STUDIO_WINDOW_WIDTH: f32 = 1360.0;
+/// The studio stands in a window of 1280 px with room to spare: the
+/// decks, the mixer and the library fit side by side, and the DJ does
+/// not have to scroll to see the whole performance surface.
+const COMFORTABLE_WINDOW_WIDTH: f32 = 1280.0;
 
 /// The width the window takes for its own frame.
 const WINDOW_PADDINGS: f32 = 16.0;
@@ -30,20 +33,15 @@ const WINDOW_PADDINGS: f32 = 16.0;
 /// The padding of the panel of the studio.
 const PANEL_PADDINGS: f32 = 20.0;
 
-/// The width of the mixer between the two decks.
-const MIXER_WIDTH: f32 = 190.0;
+/// The width the studio needs to show the whole row of the decks.
+fn studio_width() -> f32 {
+    super::decks_row::STUDIO_ROW_WIDTH + WINDOW_PADDINGS + PANEL_PADDINGS
+}
 
-/// The space between the two decks and the mixer.
-const DECK_SPACING: f32 = 24.0;
-
-/// The width of the platter, the one part of a deck that never shrinks.
-const PLATTER_WIDTH: f32 = 156.0;
-
-/// The space the parts of a deck take from each other.
-const DECK_SPACING_INNER: f32 = 16.0;
-
-/// The padding of the card of a deck.
-const DECK_PADDINGS: f32 = 16.0;
+/// The width the window of the studio offers to the row of the decks.
+fn viewport_width(window_width: f32) -> f32 {
+    window_width - WINDOW_PADDINGS - PANEL_PADDINGS
+}
 
 /// A state of the application in a temporary directory.
 ///
@@ -101,35 +99,90 @@ fn both_decks_build_without_a_column_of_their_own() {
 }
 
 #[test]
-fn a_deck_keeps_room_for_the_platter_at_the_smallest_window() {
-    let deck_width =
-        (STUDIO_WINDOW_WIDTH - WINDOW_PADDINGS - PANEL_PADDINGS - MIXER_WIDTH - DECK_SPACING) / 2.0;
+fn a_deck_keeps_room_for_the_platter_and_for_its_strips() {
+    // A deck is the tempo strip, the platter and the channel strip, with
+    // the gaps between them and the padding of its card.  The deck never
+    // gives up one of them: a label that does not fit is cut by the
+    // caller, never broken by the widget.
+    let needed = super::deck::tempo::TEMPO_STRIP_WIDTH
+        + crate::platter::PLATTER_SIZE
+        + super::deck::channel::CHANNEL_STRIP_WIDTH
+        + super::deck::DECK_PARTS_SPACING * 2.0
+        + super::deck::DECK_CARD_PADDING * 2.0;
 
-    let needed = PLATTER_WIDTH
-        + DECK_SPACING_INNER
-        + DECK_PADDINGS
-        + super::deck::tempo::TEMPO_STRIP_WIDTH
-        + super::deck::channel::CHANNEL_STRIP_WIDTH;
-
-    assert!(
-        deck_width >= needed,
-        "a deck is {deck_width} px wide in the studio window, but it needs {needed} px \
-         for the platter, the tempo strip and the channel strip"
+    assert_eq!(
+        super::deck::DECK_WIDTH,
+        needed,
+        "the width of a deck does not match its parts"
     );
 }
 
 #[test]
-fn the_studio_needs_a_wider_window_than_the_smallest_one() {
-    // The decks carry the tempo strip, the platter and the channel
-    // strip: they need more room than the smallest window of the
-    // application offers.  The rule is named here, so that a change of
-    // the layout has to answer it.
-    let needed = STUDIO_WINDOW_WIDTH;
-    let minimum = MINIMUM_WINDOW_WIDTH;
+fn the_studio_fits_into_a_window_of_1280_pixels() {
+    // The rule of the width: the whole studio — the two decks, the
+    // mixer and the library — stands in a window of 1280 px with room
+    // to spare.  Nothing of the performance surface is cut away.
+    let needed = studio_width();
 
     assert!(
-        needed > minimum,
-        "the studio needs {needed} px, but the application starts at {minimum} px"
+        needed <= COMFORTABLE_WINDOW_WIDTH,
+        "the studio needs {needed} px, but it has to fit into {COMFORTABLE_WINDOW_WIDTH} px"
+    );
+    assert!(
+        COMFORTABLE_WINDOW_WIDTH - needed >= 20.0,
+        "the studio needs {needed} px, so it fills the window of {COMFORTABLE_WINDOW_WIDTH} px \
+         without room to spare"
+    );
+}
+
+#[test]
+fn the_window_opens_wide_enough_for_the_whole_studio() {
+    // The window opens at the size where the studio stands whole: the
+    // DJ sees the decks, the mixer and the library at the same time.
+    let settings = crate::window_settings();
+
+    assert!(
+        settings.size.width >= studio_width(),
+        "the window opens at {} px, but the studio needs {} px",
+        settings.size.width,
+        studio_width()
+    );
+    assert!(
+        settings.size.width > viewport_width(MINIMUM_WINDOW_WIDTH),
+        "the window opens at {} px, but the smallest window of the application is {MINIMUM_WINDOW_WIDTH} px",
+        settings.size.width
+    );
+}
+
+#[test]
+fn the_outer_edge_of_a_deck_stays_reachable_at_the_smallest_window() {
+    // At the smallest window of the application the row of the decks is
+    // wider than the window: the row scrolls sideways, so the tempo
+    // strip of the second deck is never cut away.
+    let viewport = viewport_width(MINIMUM_WINDOW_WIDTH);
+
+    assert!(
+        super::decks_row::STUDIO_ROW_WIDTH > viewport,
+        "the row of the decks is {} px wide, so it fits into the window of {MINIMUM_WINDOW_WIDTH} px \
+         and the outer edge of a deck would be cut away",
+        super::decks_row::STUDIO_ROW_WIDTH
+    );
+}
+
+#[test]
+fn the_row_of_the_decks_carries_both_decks_and_the_mixer_whole() {
+    // The row is the sum of its parts: nothing of a deck is missing and
+    // nothing of the mixer is missing, so the scroll of the row reaches
+    // the outer edge of the second deck.
+    let needed = 2.0 * super::deck::DECK_WIDTH
+        + super::MIXER_BODY_WIDTH
+        + super::MIXER_CARD_PADDING * 2.0
+        + super::decks_row::STUDIO_COLUMN_SPACING * 2.0;
+
+    assert_eq!(
+        super::decks_row::STUDIO_ROW_WIDTH,
+        needed,
+        "the width of the row of the decks does not match its parts"
     );
 }
 

@@ -28,6 +28,7 @@ use crate::theme::{self, TOKENS};
 
 mod crossfader;
 mod deck;
+mod decks_row;
 mod ending_alert;
 mod harmonic_badge;
 mod level_bars;
@@ -39,7 +40,6 @@ mod sampler;
 #[cfg(test)]
 mod layout_tests;
 
-use deck::deck_view;
 use ending_alert::ending_alerts;
 use macros::macro_strip;
 use master_meter::master_meter;
@@ -52,6 +52,15 @@ use sampler::sampler_strip;
 /// so it does not take the room the decks need.
 const PHASE_STRIP_HEIGHT: f32 = 96.0;
 
+/// The width of the body of the mixer.
+///
+/// The mixer stands in the middle of the studio; its width is the room
+/// of its faders, of its meters and of the words beside them.
+const MIXER_BODY_WIDTH: f32 = 174.0;
+
+/// The padding of the card of the mixer.
+const MIXER_CARD_PADDING: f32 = 10.0;
+
 /// The studio panel.
 ///
 /// The body of the panel scrolls: at the smallest size of the window
@@ -59,19 +68,11 @@ const PHASE_STRIP_HEIGHT: f32 = 96.0;
 /// library do not fit on one screen.  The scrollbar of the panel keeps
 /// every part of the studio reachable (S1).
 pub fn view(state: &AppState) -> Element<'_, Message> {
-    let decks = row![
-        deck_view(state, DECK_A),
-        mixer_view(state),
-        deck_view(state, DECK_B),
-    ]
-    .spacing(12)
-    .align_y(Alignment::Start);
-
     let body = column![
         recording_row(state),
         phase_strip_view(state),
         engine_notice_row(state),
-        decks,
+        decks_row::view(state),
         studio_drawer_bar(state),
         studio_drawer_body(state),
         quick_library(state)
@@ -392,10 +393,10 @@ fn mixer_view(state: &AppState) -> Element<'_, Message> {
         panic_button(state),
     ]
     .spacing(10)
-    .width(Length::Fixed(190.0));
+    .width(Length::Fixed(MIXER_BODY_WIDTH));
 
     container(body)
-        .padding(12)
+        .padding(MIXER_CARD_PADDING)
         .style(theme::deck_card_style(TOKENS.accent))
         .into()
 }

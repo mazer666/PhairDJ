@@ -552,7 +552,7 @@ fn a_shortcut_reaches_the_studio() {
 fn the_window_opens_at_the_size_of_the_studio() {
     let settings = crate::window_settings();
 
-    assert_eq!(settings.size.width, 1280.0);
+    assert_eq!(settings.size.width, 1360.0);
     assert_eq!(settings.size.height, 840.0);
 
     let minimum = settings.min_size.expect("the window has a minimum size");

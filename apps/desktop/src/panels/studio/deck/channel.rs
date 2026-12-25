@@ -25,8 +25,23 @@ use super::deck_accent;
 /// width, so the labels under the faders stand under each other and
 /// none of them is broken.  The column of the meters stands at the end
 /// of the strip.
-pub(crate) const CHANNEL_STRIP_WIDTH: f32 =
-    COLUMN_WIDTH * 5.0 + 4.0 * 5.0 + super::level_meters::METERS_COLUMN_WIDTH;
+pub(crate) const CHANNEL_STRIP_WIDTH: f32 = COLUMN_WIDTH * 5.0
+    + EQ_COLUMN_SPACING * 2.0
+    + STRIP_SPACING * 3.0
+    + super::level_meters::METERS_COLUMN_WIDTH;
+
+/// The space between the three bands of the equaliser.
+///
+/// The bands stand close to each other: the strip is at the inner edge
+/// of a deck, next to the mixer, and the room it takes away from the
+/// mixer belongs to the mixer.
+const EQ_COLUMN_SPACING: f32 = 3.0;
+
+/// The space between the parts of the channel strip.
+///
+/// The gap keeps the equaliser, the filter, the fader of the channel and
+/// the meters apart; the label of a column never touches its neighbour.
+const STRIP_SPACING: f32 = 3.0;
 
 /// The height of a fader of the strip.
 const FADER_HEIGHT: f32 = 118.0;
@@ -74,7 +89,7 @@ pub(super) fn channel_strip(state: &AppState, index: u32) -> Element<'_, Message
         eq_fader(state, index, 1, "MID"),
         eq_fader(state, index, 2, "HIGH"),
     ]
-    .spacing(4);
+    .spacing(EQ_COLUMN_SPACING);
 
     // The filter of the deck and the resonance of the filter share one
     // column: the resonance belongs to the filter, and the column is
@@ -165,7 +180,7 @@ pub(super) fn channel_strip(state: &AppState, index: u32) -> Element<'_, Message
         fader,
         super::level_meters::channel_meters(state, index),
     ]
-    .spacing(4)
+    .spacing(STRIP_SPACING)
     .align_y(Alignment::End)
     .width(Length::Fixed(CHANNEL_STRIP_WIDTH))
     .into()
@@ -301,7 +316,7 @@ mod tests {
         // the channel stand in five columns of the same width, and the
         // column of the meters stands behind them.
         let columns = 5.0;
-        let gaps = 5.0 * 4.0;
+        let gaps = EQ_COLUMN_SPACING * 2.0 + STRIP_SPACING * 3.0;
 
         assert_eq!(
             CHANNEL_STRIP_WIDTH,

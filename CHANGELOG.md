@@ -7,6 +7,46 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — Wave 35: a width-aware studio that fits a laptop and loses no edge
+
+- `apps/desktop/src/main.rs` — the window opens at 1360 × 840 now, so the
+  studio starts with room around it on a modern screen.  The smallest size
+  of the window stays 1024 × 700: below the width of the studio the row of
+  the decks scrolls sideways instead of being cut.
+- `apps/desktop/src/panels/studio.rs` — the row of the decks (deck A, the
+  mixer and deck B) keeps the width it needs and stands in a horizontal
+  scroll area.  When the window is narrower than the studio, the tempo
+  strip of the second deck stays reachable: nothing is clipped off the
+  screen.  The row scrolls in both directions, so the wheel of the mouse
+  still moves the studio up and down; the row moves sideways with a swipe
+  of the trackpad, with the shift key and with the scrollbar under it.
+  The scrollbar stands in its own band under the decks, so it never covers
+  a control of a deck, and the deck itself keeps no scrollbar of its own.
+- `apps/desktop/src/panels/studio/deck.rs` — the width of a deck
+  (`DECK_WIDTH`) is now the sum of its parts: the tempo strip, the platter,
+  the channel strip, the gaps between them and the padding of its card.
+  The gaps and the padding of the card are narrower (6 px instead of 8 px),
+  so a deck keeps its room without growing wider than it has to.
+- `apps/desktop/src/panels/studio/deck/tempo.rs` — the outer tempo column
+  is 72 px wide (78 px before) and still carries every label on one line:
+  **TAP**, the half and the double of the tempo, **KEY LOCK** and the range
+  of the pitch are never broken.
+- `apps/desktop/src/panels/studio/deck/channel.rs` — the gaps between the
+  columns of the channel strip are 3 px; the columns themselves keep their
+  34 px, so **LOW**, **MID**, **HIGH**, **FLT** and **CH** stand on one
+  line and never touch each other.
+- `apps/desktop/src/panels/studio.rs` — the mixer is 174 px wide (190 px
+  before) and its card has 10 px of padding (12 px before).
+- `apps/desktop/src/panels/studio/crossfader.rs` — the pills of the curve
+  of the crossfader (*POWER*, *LINEAR*, *CUT*) are 46 px wide and carry the
+  narrow padding of a label, so the three of them stand inside the card of
+  the mixer instead of reaching over its edge.
+- `apps/desktop/src/panels/studio/layout_tests.rs` — the rule of the width
+  is named: the studio fits into a window of 1280 px with room to spare,
+  the window opens wide enough for the whole studio, and at the smallest
+  window of the application the row of the decks is wider than the window,
+  so the outer edge of a deck is reachable instead of cut away.
+
 ### Changed — Wave 34: a real jog wheel, no clipped labels and a quick library that clears both crates
 
 - `apps/desktop/src/platter.rs` — the wheel of a deck is a real jog wheel
@@ -67,11 +107,11 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ### Known limitations
 
-- The decks of the studio carry the tempo strip, the platter and the
-  channel strip; they need a window of about 1360 px, while the
-  application starts at 1024 px.  A window below that width cuts the
-  outer edge of a deck away.  The window of the studio is a Change
-  Request for the owner, not a decision of an agent.
+- The row of the decks is wider than the smallest window of the
+  application (1024 px): the studio needs about 1250 px for two decks and
+  the mixer.  Below that width the row scrolls sideways, so nothing is
+  cut away, but the DJ has to scroll to reach the outer edge of the
+  second deck.
 
 ### Changed — the hot cue pads of a deck stand in two banks of four
 
