@@ -278,6 +278,14 @@ pub struct AppState {
     /// through the list and the enter key loads the track onto the deck
     /// that has the focus (see `app/library_selection.rs`).
     pub selected_track: Option<TrackId>,
+    /// The place of the selected track in the list of the library.
+    ///
+    /// The value is the index of the selected track in the filtered
+    /// list of the library.  A filter that hides the selected track
+    /// moves the selection to the row that took its place: the place of
+    /// the DJ in the list is kept, and the selection does not jump back
+    /// to the first row (see `app/library_selection.rs`).
+    pub selected_index: Option<usize>,
     /// The scroll of the table of the library panel.
     ///
     /// The scroll belongs to the window: the keyboard moves the
@@ -484,6 +492,8 @@ mod keymap_tests;
 mod library_drag_tests;
 #[cfg(test)]
 mod library_filter_tests;
+#[cfg(test)]
+mod library_scroll_tests;
 #[cfg(test)]
 mod library_selection_tests;
 #[cfg(test)]

@@ -11,8 +11,12 @@
 //! The shell cannot ask a widget how big it is, so the widget tells
 //! it: every redraw the list reports the area that shows the rows and
 //! the size of its content ([`ListViewport`]).  With those two numbers
-//! the shell knows the height of a row and can say where the list has
-//! to scroll to.
+//! the shell knows where the list has to scroll to.
+//!
+//! The height of a row is not part of the measurement: the lists set
+//! the height of their rows themselves ([`LIBRARY_ROW_HEIGHT`]), so
+//! the arithmetic of the scroll is exact even before the first
+//! measurement arrives.
 //!
 //! The scrollable carries a stable name ([`quick_library_id`] and
 //! [`library_id`]): the name is the address the shell uses to scroll a
@@ -32,12 +36,18 @@ pub const LIBRARY_ID: &str = "phairdj-library-tracks";
 /// and scrolls with them.
 pub const HEAD_ROWS: usize = 1;
 
-/// The height of a row of a list, in pixels.
+/// The height of a row of a list of tracks, in pixels.
 ///
-/// The value is the height the shell assumes while the list has not
-/// reported its content yet.  It is the height of a row of the table of
-/// the library panel, which carries the most text.
-pub const ASSUMED_ROW_HEIGHT: f32 = 28.0;
+/// The value is the truth of the layout and not an assumption: every row
+/// of the quick library of the studio and every row of the table of the
+/// library panel carries this height, and the head of a table counts as
+/// a row of its own.  The arithmetic of the scroll therefore knows the
+/// height of a row before the list has reported its size for the first
+/// time, and the offset it computes is exact from the first key press.
+///
+/// The height leaves the room the tallest cell of a row needs (the
+/// buttons of the row) and the padding of the row around it.
+pub const LIBRARY_ROW_HEIGHT: f32 = 40.0;
 
 /// The name of the scrollable of the quick library of the studio.
 ///
@@ -130,15 +140,40 @@ impl ListScroll {
 
     /// The height of one row of the list, in pixels.
     ///
-    /// The rows of a table have the same height, so the height of a
-    /// row is the height of the content divided by the number of rows.
-    /// A list that has not reported its content yet is measured with
-    /// the height the shell assumes.
+    /// Every row of a list of tracks carries the same height, and the
+    /// list sets that height itself: the value is therefore known
+    /// before the list has reported its content, and the arithmetic of
+    /// the scroll is exact from the first redraw.
     pub fn row_height(&self) -> f32 {
-        if self.content_height > 0.0 && self.rows > 0 {
-            self.content_height / self.rows as f32
+        LIBRARY_ROW_HEIGHT
+    }
+
+    /// The height of the content of the list, in pixels.
+    ///
+    /// The list reports the height of its content on every redraw.  A
+    /// list that has not reported yet is measured with the rows it
+    /// holds: every row of a list of tracks has the same height.
+    pub fn content_height(&self) -> f32 {
+        if self.content_height > 0.0 {
+            self.content_height
         } else {
-            ASSUMED_ROW_HEIGHT
+            self.rows as f32 * LIBRARY_ROW_HEIGHT
+        }
+    }
+
+    /// The offset the list cannot scroll past.
+    ///
+    /// The end of the content is the end of the scroll: a row at the
+    /// bottom of the list is brought to the bottom of the area that
+    /// shows the rows, and never below it.  A list that knows no end
+    /// is not held back.
+    fn max_offset(&self) -> f32 {
+        let content = self.content_height();
+
+        if content > 0.0 {
+            (content - self.viewport_height).max(0.0)
+        } else {
+            f32::INFINITY
         }
     }
 
@@ -157,13 +192,14 @@ impl ListScroll {
         }
 
         let row_bottom = row_top + row_height;
+        let limit = self.max_offset();
 
         if row_top < self.offset {
-            return row_top;
+            return row_top.min(limit);
         }
 
         if row_bottom > self.offset + self.viewport_height {
-            return (row_bottom - self.viewport_height).max(0.0);
+            return (row_bottom - self.viewport_height).clamp(0.0, limit);
         }
 
         self.offset

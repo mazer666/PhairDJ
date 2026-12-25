@@ -460,6 +460,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // No track is selected when the window opens: the DJ selects
         // the first track himself.
         selected_track: None,
+        // The place of the selected track in the list is not known
+        // before a track is selected.
+        selected_index: None,
         // The lists of tracks have not been measured yet; the shell
         // learns their size from the panels.
         library_scroll: library_scroll::ListScroll::new(),

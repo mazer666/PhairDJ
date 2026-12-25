@@ -8,6 +8,11 @@
 //! window and not to a panel, so that the quick library of the studio
 //! and the library panel show the same track as selected.
 //!
+//! The window remembers the place of the selected track in the list
+//! (`selected_index`): a filter that hides the track moves the selection
+//! to the row that took its place, and the DJ keeps the place in the
+//! list he was at.
+//!
 //! Three things move the selection:
 //!
 //!   * a click on the row of a track selects that track;
@@ -62,21 +67,42 @@ pub fn listed_tracks(state: &AppState) -> &[Track] {
 ///
 /// A filter that hides the selected track leaves the selection on a row
 /// that is not on the screen any more.  The selection then moves to the
-/// first track of the list, and it goes away when the list is empty.
-/// A selection that still points at a track of the list stays where it
-/// is: the filter does not move the selection of the DJ.
+/// row that took its place: the place of the DJ in the list is kept, so
+/// that a filter that narrows the list down does not throw the
+/// selection back to the first row.  The selection goes away when the
+/// list is empty.  A selection that still points at a track of the list
+/// stays where it is: the filter does not move the selection of the DJ.
+///
+/// The list of the library is the list of the whole window and not the
+/// list of the panel that has the focus: the selection therefore
+/// survives the change of the panel, even when the quick library of the
+/// studio shows fewer tracks than the library panel.
 pub fn resync(state: &mut AppState) {
     let Some(selected) = state.selected_track else {
+        state.selected_index = None;
         return;
     };
 
-    let tracks = listed_tracks(state);
+    let tracks = &state.visible_tracks;
 
-    if tracks.iter().any(|track| track.id == selected) {
-        return;
-    }
+    let (next_track, next_index) = match tracks.iter().position(|track| track.id == selected) {
+        Some(index) => (Some(selected), Some(index)),
+        None => {
+            // The filter has hidden the selected track: the row at the
+            // same index takes its place, or the last row of the list
+            // when the list has become shorter than that.
+            let wanted = state.selected_index.unwrap_or(0);
+            let index = wanted.min(tracks.len().saturating_sub(1));
 
-    state.selected_track = tracks.first().map(|track| track.id);
+            (
+                tracks.get(index).map(|track| track.id),
+                tracks.get(index).map(|_| index),
+            )
+        }
+    };
+
+    state.selected_track = next_track;
+    state.selected_index = next_index;
 }
 
 /// Scroll the list of the panel so that the selected row stays visible.
@@ -122,6 +148,7 @@ pub fn move_selection(state: &mut AppState, step: SelectionStep) -> Option<Task<
 
     if tracks.is_empty() {
         state.selected_track = None;
+        state.selected_index = None;
         return None;
     }
 
@@ -137,6 +164,7 @@ pub fn move_selection(state: &mut AppState, step: SelectionStep) -> Option<Task<
     };
 
     state.selected_track = Some(tracks[next].id);
+    state.selected_index = Some(next);
 
     scroll_to_selection(state, next)
 }
@@ -145,9 +173,15 @@ pub fn move_selection(state: &mut AppState, step: SelectionStep) -> Option<Task<
 ///
 /// The click of the DJ on the row of a track selects the track: the
 /// row stands out, and the enter key loads it onto the deck that has
-/// the focus.
+/// the focus.  The place of the track in the list is remembered as
+/// well: a filter that hides the track later on moves the selection to
+/// the row that took its place.
 pub fn select(state: &mut AppState, track_id: TrackId) {
     state.selected_track = Some(track_id);
+    state.selected_index = state
+        .visible_tracks
+        .iter()
+        .position(|track| track.id == track_id);
 }
 
 /// Load the selected track onto the deck that has the focus.

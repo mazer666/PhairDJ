@@ -16,9 +16,6 @@ use phairdj_core::config::keymap::{Deck, Intent};
 use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, StemsState, Track};
 
-use super::library_scroll::{
-    library_id, quick_library_id, ListScroll, ListViewport, ASSUMED_ROW_HEIGHT, HEAD_ROWS,
-};
 use super::*;
 
 /// A track of the library.
@@ -70,6 +67,21 @@ fn state_with(tracks: Vec<Track>) -> AppState {
 /// Three tracks in the library.
 fn three_tracks() -> Vec<Track> {
     vec![track("First"), track("Second"), track("Third")]
+}
+
+/// Five tracks whose titles stand in alphabetical order.
+///
+/// Four of the five titles carry the letter `e` and one does not: a
+/// filter on that letter narrows the list down to four tracks without
+/// moving the ones that stay.
+fn five_tracks() -> Vec<Track> {
+    vec![
+        track("Cee"),
+        track("Dee"),
+        track("Eff"),
+        track("Goh"),
+        track("Hee"),
+    ]
 }
 
 /// Press a key in the window.
@@ -379,6 +391,51 @@ fn the_selection_falls_back_to_the_first_visible_track_when_the_filter_hides_it(
 }
 
 #[test]
+fn the_selection_keeps_its_place_when_the_filter_narrows_the_list() {
+    // The filter hides the selected track in the middle of the list:
+    // the selection moves to the row that took its place, and the DJ
+    // keeps the place in the list he was at.
+    let tracks = five_tracks();
+    let mut state = state_with(tracks.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[3].id));
+    search(&mut state, "e");
+
+    // The list holds four tracks now, and the selection stays at the
+    // fourth row instead of jumping back to the first one.
+    assert_eq!(state.selected_track, Some(tracks[4].id));
+    assert_eq!(state.selected_index, Some(3));
+}
+
+#[test]
+fn the_selection_is_clamped_to_the_last_row_when_the_list_becomes_shorter() {
+    // The filter leaves fewer tracks than the place of the selection:
+    // the selection moves to the last row of the list.
+    let tracks = vec![track("Cee"), track("Dee"), track("Goh")];
+    let mut state = state_with(tracks.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[2].id));
+    search(&mut state, "e");
+
+    assert_eq!(state.selected_track, Some(tracks[1].id));
+    assert_eq!(state.selected_index, Some(1));
+}
+
+#[test]
+fn the_selection_follows_the_list_when_the_filter_keeps_the_track() {
+    // The track stays in the list, but it stands at another row: the
+    // place of the selection follows the track.
+    let tracks = five_tracks();
+    let mut state = state_with(tracks.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[4].id));
+    search(&mut state, "e");
+
+    assert_eq!(state.selected_track, Some(tracks[4].id));
+    assert_eq!(state.selected_index, Some(3));
+}
+
+#[test]
 fn the_selection_goes_away_when_the_filter_hides_every_track() {
     let tracks = three_tracks();
     let mut state = state_with(tracks.clone());
@@ -387,6 +444,51 @@ fn the_selection_goes_away_when_the_filter_hides_every_track() {
     search(&mut state, "nothing matches this");
 
     assert_eq!(state.selected_track, None);
+    assert_eq!(state.selected_index, None);
+}
+
+#[test]
+fn the_selection_survives_the_change_of_the_panel() {
+    // The selection belongs to the window and not to a panel: the DJ
+    // finds the same track selected in every panel.
+    let tracks = three_tracks();
+    let mut state = state_with(tracks.clone());
+    state.panel = Panel::Library;
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[1].id));
+
+    let _ = update(&mut state, Message::SelectPanel(Panel::Studio));
+    assert_eq!(state.selected_track, Some(tracks[1].id));
+
+    let _ = update(&mut state, Message::SelectPanel(Panel::Settings));
+    assert_eq!(state.selected_track, Some(tracks[1].id));
+
+    let _ = update(&mut state, Message::SelectPanel(Panel::Library));
+    assert_eq!(state.selected_track, Some(tracks[1].id));
+}
+
+#[test]
+fn the_selection_survives_a_list_that_is_computed_again_in_the_studio() {
+    // The quick library of the studio shows fewer tracks than the
+    // library panel.  The selection of a track that stands behind the
+    // limit of the quick library is not lost when the list is computed
+    // again: the list of the library is the list of the window.
+    let tracks = five_tracks();
+    let mut state = state_with(tracks.clone());
+    state.settings.ui.quick_library_limit = 2;
+    state.panel = Panel::Library;
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[3].id));
+    let _ = update(&mut state, Message::SelectPanel(Panel::Studio));
+
+    // The library is read again after a scan.
+    state.recompute_visible();
+
+    assert_eq!(
+        state.selected_track,
+        Some(tracks[3].id),
+        "the selection belongs to the window and not to the panel"
+    );
 }
 
 #[test]
@@ -414,108 +516,4 @@ fn the_selection_survives_the_scan_of_the_library() {
     state.recompute_visible();
 
     assert_eq!(state.selected_track, Some(tracks[1].id));
-}
-
-// ---------------------------------------------------------------------------
-// The scroll of the list
-// ---------------------------------------------------------------------------
-
-/// A scroll that knows the size of its list.
-///
-/// The list of three tracks and a head: four rows of twenty pixels, so
-/// that the arithmetic of the scroll can be checked by hand.
-fn measured_scroll() -> ListScroll {
-    let mut scroll = ListScroll::new();
-    scroll.viewport(ListViewport {
-        height: 60.0,
-        content_height: 80.0,
-        offset: 0.0,
-    });
-    scroll.rows(4);
-    scroll
-}
-
-#[test]
-fn the_height_of_a_row_is_the_content_divided_by_the_rows() {
-    let scroll = measured_scroll();
-
-    assert_eq!(scroll.row_height(), 20.0);
-}
-
-#[test]
-fn a_list_that_was_not_measured_is_measured_with_the_assumed_row_height() {
-    let scroll = ListScroll::new();
-
-    assert_eq!(scroll.row_height(), ASSUMED_ROW_HEIGHT);
-}
-
-#[test]
-fn the_offset_of_a_row_that_is_in_view_does_not_move_the_list() {
-    let scroll = measured_scroll();
-
-    // The head and the first track are in view: the list stays where it
-    // is.
-    assert_eq!(scroll.offset_for(0), 0.0);
-    assert_eq!(scroll.offset_for(1), 0.0);
-}
-
-#[test]
-fn the_offset_of_a_row_below_the_view_scrolls_the_list_to_the_row() {
-    let scroll = measured_scroll();
-
-    // The fourth row lies below the area that shows the rows: the list
-    // scrolls until the row is in view.
-    assert_eq!(scroll.offset_for(3), 40.0);
-}
-
-#[test]
-fn the_offset_of_a_row_above_the_view_scrolls_the_list_to_the_row() {
-    let mut scroll = measured_scroll();
-    scroll.viewport(ListViewport {
-        height: 60.0,
-        content_height: 80.0,
-        offset: 40.0,
-    });
-
-    // The first track lies above the area: the list scrolls back up.
-    assert_eq!(scroll.offset_for(0), 20.0);
-}
-
-#[test]
-fn a_list_that_was_not_measured_puts_the_row_at_the_top() {
-    let mut scroll = ListScroll::new();
-    scroll.rows(4);
-
-    // The height of the area is not known yet: the row goes to the top
-    // of the list, which keeps it in view whatever the height is.
-    assert_eq!(
-        scroll.offset_for(2),
-        (2 + HEAD_ROWS) as f32 * ASSUMED_ROW_HEIGHT
-    );
-}
-
-#[test]
-fn a_row_that_is_in_view_does_not_scroll_the_list() {
-    let mut scroll = measured_scroll();
-
-    assert_eq!(scroll.scroll_target(0), None);
-    assert_eq!(scroll.scroll_target(1), None);
-}
-
-#[test]
-fn a_row_below_the_view_scrolls_the_list() {
-    let mut scroll = measured_scroll();
-
-    assert_eq!(scroll.scroll_target(3), Some(40.0));
-    // The list moved: the same row does not move it a second time.
-    assert_eq!(scroll.scroll_target(3), None);
-}
-
-#[test]
-fn the_names_of_the_lists_are_stable() {
-    // The shell scrolls a list by its name: a name that changes would
-    // leave the list behind.
-    assert_eq!(quick_library_id(), quick_library_id());
-    assert_eq!(library_id(), library_id());
-    assert_ne!(quick_library_id(), library_id());
 }

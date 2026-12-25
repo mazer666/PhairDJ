@@ -283,11 +283,17 @@ a latency measurement on the reference machine
   `apps/desktop/src/app/library_selection.rs` (the track the DJ has
   selected: a click on a row selects it, the arrow keys move the
   selection through the tracks the panel shows, and the enter key loads
-  the selected track onto the deck that has the focus),
+  the selected track onto the deck that has the focus; the place of the
+  selection in the list is kept as well, so that a filter that hides the
+  selected track moves the selection to the row that took its place
+  instead of throwing it back to the first row),
   `apps/desktop/src/app/library_scroll.rs` (the scroll of the two lists
-  of tracks: the stable names of the scrollables, the measurements the
-  lists report, and the offset that brings the selected row into
-  view),
+  of tracks: the stable names of the scrollables, the shared height of
+  a row of a track (`LIBRARY_ROW_HEIGHT`), the measurements the lists
+  report, and the offset that brings the selected row into view),
+  `apps/desktop/src/app/library_scroll_tests.rs` (the tests of that
+  arithmetic: the exact offsets for an empty list, a list at the top,
+  in the middle and at the bottom),
   `apps/desktop/src/app/drop.rs` (a dropped file),
   `apps/desktop/src/app/midi.rs` (the events of the controller),
   `apps/desktop/src/app/library_filter.rs` (the filters of the list: the
@@ -339,7 +345,9 @@ a latency measurement on the reference machine
   the artist are the area the DJ clicks: a single click selects the
   track, and the double click loads the track onto the deck that has the
   focus.  The row of the selected track wears the accent of the
-  interface as its border
+  interface as its border.  Every row of the table and the head of it
+  carry the shared height of a row of a track
+  (`LIBRARY_ROW_HEIGHT`), so that the scroll of the list is exact
 - `apps/desktop/src/panels/library/actions.rs` — the tools above the table:
   the search field, the actions of the library, the filter of the keys and
   the report of the last scan
@@ -460,7 +468,9 @@ a latency measurement on the reference machine
   table in `apps/desktop/src/panels/studio/quick_library/table.rs`.  The
   title of a track is the area the DJ clicks: a single click selects the
   track, and the double click loads the track onto the deck that has the
-  focus
+  focus.  Every row of the table and the head of it carry the shared
+  height of a row of a track (`LIBRARY_ROW_HEIGHT`), so that the scroll
+  of the list is exact
 - `apps/desktop/src/panels/studio/harmonic_badge.rs` — the harmonic badge in
   the centre of the studio: the relation of the two keys (`MATCH`,
   `HARMONIC`, `CLASH`), the switch of the harmonic filter of the library and

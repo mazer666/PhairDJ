@@ -7,6 +7,39 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — Wave 41: an exact row height for both lists and a selection that keeps its place
+
+- `apps/desktop/src/app/library_scroll.rs` — the height of a row of a
+  track is a fact of the layout and not an assumption: the constant
+  `LIBRARY_ROW_HEIGHT` (40 px) replaces the old guess
+  `ASSUMED_ROW_HEIGHT`, the height of a row no longer depends on the
+  measurement of the list, and the offset that brings a row into view is
+  exact even before the first redraw.  The offset is held back at the
+  end of the content, so that the last row of a list stands at the
+  bottom of the area that shows the rows and not below it.
+- `apps/desktop/src/panels/studio/quick_library/table.rs` and
+  `apps/desktop/src/panels/library/rows.rs` — every row of a track and
+  the head of both tables carry the shared height of a row of a track,
+  so that the arithmetic of the scroll matches the table on the screen
+  pixel by pixel.
+- `apps/desktop/src/app.rs` and `apps/desktop/src/app/boot.rs` — the
+  window remembers the place of the selected track in the list
+  (`selected_index`).
+- `apps/desktop/src/app/library_selection.rs` — a filter that hides the
+  selected track moves the selection to the row that took its place
+  (clamped to the last row of the list), instead of throwing the
+  selection back to the first row.  The list of the library is the list
+  of the window and not the list of the panel that has the focus: the
+  selection therefore survives the change of the panel, even when the
+  quick library of the studio shows fewer tracks than the library panel.
+- `apps/desktop/src/app/library_selection_tests.rs` and
+  `apps/desktop/src/app/library_scroll_tests.rs` — the tests of the new
+  behaviour: the selection that keeps its place when a filter narrows
+  the list down, the selection that is clamped to the last row, the
+  selection that survives the change of the panel, and the exact
+  arithmetic of the scroll for an empty list, a selection at the top,
+  in the middle and at the bottom of the list.
+
 ### Added — Wave 40: the list follows the selection, and the numbers of the shell live in the settings
 
 - `core/phairdj-core/src/config/timing.rs` — two new numbers of the

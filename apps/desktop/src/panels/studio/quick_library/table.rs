@@ -21,7 +21,7 @@ use iced::{Alignment, Element, Length};
 
 use phairdj_library::Track;
 
-use crate::app::library_scroll::{self, ListViewport, TrackList};
+use crate::app::library_scroll::{self, ListViewport, TrackList, LIBRARY_ROW_HEIGHT};
 use crate::app::{AppState, Message, TextField};
 use crate::camelot;
 use crate::dj::{DjMessage, DECK_A, DECK_B};
@@ -122,7 +122,7 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
     }
 
     container(
-        scrollable(column(rows).spacing(2))
+        scrollable(column(rows).spacing(0))
             .id(library_scroll::quick_library_id())
             .on_scroll(|viewport| {
                 Message::TrackListViewport(TrackList::QuickLibrary, ListViewport::of(&viewport))
@@ -140,22 +140,29 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
 /// The head names the columns of the table, so the DJ reads the row of a
 /// track without guessing what a number stands for.  The head carries
 /// the same widths as the rows, so the columns stand under each other.
+///
+/// The head carries the height of a row of a track: it stands above the
+/// tracks and scrolls with them, and the arithmetic of the scroll counts
+/// it as a row of its own.
 fn table_header() -> Element<'static, Message> {
-    row![
-        header_cell("Title", Length::Fill),
-        header_cell("Artist", Length::Fixed(ARTIST_WIDTH)),
-        header_cell("Time", Length::Fixed(DURATION_WIDTH)),
-        header_cell("BPM", Length::Fixed(BPM_WIDTH)),
-        header_cell("Key", Length::Fixed(KEY_WIDTH)),
-        header_cell("Preview", Length::Fixed(PREVIEW_WIDTH)),
-        header_cell(
-            "Deck",
-            Length::Fixed(LOAD_A_WIDTH + LOAD_B_WIDTH + LOAD_FOCUS_WIDTH + 8.0)
-        ),
-        header_cell("Pads", Length::Fixed(PAD_COLUMN_WIDTH)),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center)
+    container(
+        row![
+            header_cell("Title", Length::Fill),
+            header_cell("Artist", Length::Fixed(ARTIST_WIDTH)),
+            header_cell("Time", Length::Fixed(DURATION_WIDTH)),
+            header_cell("BPM", Length::Fixed(BPM_WIDTH)),
+            header_cell("Key", Length::Fixed(KEY_WIDTH)),
+            header_cell("Preview", Length::Fixed(PREVIEW_WIDTH)),
+            header_cell(
+                "Deck",
+                Length::Fixed(LOAD_A_WIDTH + LOAD_B_WIDTH + LOAD_FOCUS_WIDTH + 8.0)
+            ),
+            header_cell("Pads", Length::Fixed(PAD_COLUMN_WIDTH)),
+        ]
+        .spacing(8)
+        .align_y(Alignment::Center),
+    )
+    .height(Length::Fixed(LIBRARY_ROW_HEIGHT))
     .into()
 }
 
@@ -314,15 +321,20 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
     .width(Length::Fill);
 
     // The row the keyboard moves over stands out: it wears the accent
-    // of the interface as its border.
+    // of the interface as its border.  Every row carries the height of
+    // a row of the library, so that the scroll of the list is exact.
     if state.selected_track == Some(track.id) {
         return container(content)
             .style(theme::table_row_style(false, false, true))
             .width(Length::Fill)
+            .height(Length::Fixed(LIBRARY_ROW_HEIGHT))
             .into();
     }
 
-    content.into()
+    container(content)
+        .width(Length::Fill)
+        .height(Length::Fixed(LIBRARY_ROW_HEIGHT))
+        .into()
 }
 
 /// The badge of the key of a track.

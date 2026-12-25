@@ -17,6 +17,7 @@ use iced::{Element, Length};
 
 use phairdj_library::{AnalysisState, Track};
 
+use crate::app::library_scroll::LIBRARY_ROW_HEIGHT;
 use crate::app::{AppState, Message};
 use crate::camelot;
 use crate::dj::{DjMessage, DECK_A, DECK_B};
@@ -82,6 +83,7 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
         .padding(6)
         .style(theme::table_header_style())
         .width(Length::Fill)
+        .height(Length::Fixed(LIBRARY_ROW_HEIGHT))
         .into()];
 
     for (index, track) in state.visible_tracks.iter().enumerate() {
@@ -119,7 +121,8 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
                 container(row)
                     .padding(6)
                     .style(theme::table_row_style(index % 2 == 1, hovered, selected))
-                    .width(Length::Fill),
+                    .width(Length::Fill)
+                    .height(Length::Fixed(LIBRARY_ROW_HEIGHT)),
             )
             .on_enter(Message::HoverTrackEntered(track.id))
             .on_exit(Message::HoverTrackLeft(track.id))
