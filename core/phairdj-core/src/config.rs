@@ -324,7 +324,7 @@ fn read_settings_document(path: &Path) -> Result<toml::Value> {
 }
 
 /// Write a file that only the owning user may read.
-fn write_private_file(path: &Path, contents: &str) -> Result<()> {
+pub(crate) fn write_private_file(path: &Path, contents: &str) -> Result<()> {
     use std::io::Write;
 
     // SEC-004 criterion 3: never write through a symbolic link.

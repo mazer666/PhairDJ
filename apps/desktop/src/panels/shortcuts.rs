@@ -11,10 +11,17 @@
 //! shows the bindings that are really in force: the copy of the user
 //! on top of the shipped map is part of it.
 //!
+//! The search field narrows the reference down to the bindings that fit
+//! to the text: the key combination, the name of the action or the
+//! intent string.  A group without a binding that fits is not shown.
+//!
+//! The button of a line rebinds the action: the next key the DJ presses
+//! becomes its key, and the copy of the user is written with it.
+//!
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
 
-use iced::widget::{column, container, row, scrollable, text};
+use iced::widget::{button, column, container, row, scrollable, text, text_input};
 use iced::{Alignment, Element, Length};
 
 use phairdj_core::config::keymap::{Binding, Intent, KeySpec};
@@ -68,10 +75,15 @@ impl Category {
 pub struct Shortcut {
     /// The key combination, as the DJ presses it.
     pub keys: String,
-    /// The action the combination stands for.
-    pub action: String,
+    /// The name of the action, as a DJ reads it.
+    pub label: String,
     /// The intent string of the binding, in the vocabulary of the map.
-    pub intent: String,
+    pub intent_text: String,
+    /// The action the binding stands for.
+    ///
+    /// The action itself is needed for the rebinding: the button of the
+    /// line names the action the DJ rebinds.
+    pub intent: Intent,
 }
 
 /// A group of the reference.
@@ -85,7 +97,7 @@ pub struct ShortcutGroup {
 
 /// The reference of the keyboard shortcuts.
 pub fn view(state: &AppState) -> Element<'_, Message> {
-    let groups = groups(state.keymap.bindings());
+    let groups = groups(state.keymap.bindings(), &state.shortcuts_search);
 
     let mut content = column![
         text("Keyboard Shortcuts")
@@ -94,19 +106,24 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         text("The bindings of the map this window read. Ctrl+/ opens and closes this reference.")
             .size(11)
             .color(TOKENS.text_muted),
+        search_row(state),
     ]
     .spacing(4);
 
+    if let Some(notice) = &state.shortcuts_notice {
+        content = content.push(text(notice.clone()).size(11).color(TOKENS.text_muted));
+    }
+
     if groups.is_empty() {
         content = content.push(
-            text("The keyboard map of this window is empty.")
+            text("No binding of the map fits to the search.")
                 .size(12)
                 .color(TOKENS.text_muted),
         );
     }
 
     for group in &groups {
-        content = content.push(group_view(group));
+        content = content.push(group_view(group, state));
     }
 
     scrollable(content.spacing(12).width(Length::Fill))
@@ -115,20 +132,51 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         .into()
 }
 
+/// The row with the search field and the two buttons of the reference.
+///
+/// The search narrows the reference down; the reset releases the
+/// changes of the user and brings the shipped bindings back.
+fn search_row(state: &AppState) -> Element<'_, Message> {
+    let search = text_input(
+        "Search key, action or intent",
+        state.shortcuts_search.as_str(),
+    )
+    .on_input(Message::ShortcutsSearchChanged)
+    .style(theme::text_input_style())
+    .width(Length::Fill);
+
+    let clear = button("Clear")
+        .on_press(Message::ClearShortcutsSearch)
+        .style(theme::secondary_button_style());
+
+    let reset = button("Reset all")
+        .on_press(Message::ResetShortcuts)
+        .style(theme::secondary_button_style());
+
+    row![search, clear, reset].spacing(8).into()
+}
+
 /// The groups of the reference, built from the bindings of the map.
 ///
 /// A group without a binding is not part of the reference: a heading
-/// without a line under it would only take space.
-pub fn groups(bindings: &[Binding]) -> Vec<ShortcutGroup> {
+/// without a line under it would only take space.  The same holds for a
+/// group whose bindings do not fit to the search.
+pub fn groups(bindings: &[Binding], search: &str) -> Vec<ShortcutGroup> {
     let mut groups: Vec<(Category, Vec<Shortcut>)> = Vec::new();
 
     for binding in bindings {
-        let category = category_of(&binding.intent);
         let shortcut = Shortcut {
             keys: key_combo(&binding.key),
-            action: action_label(&binding.intent),
-            intent: binding.intent.as_string(),
+            label: action_label(&binding.intent),
+            intent_text: binding.intent.as_string(),
+            intent: binding.intent,
         };
+
+        if !fits_to_search(&shortcut, search) {
+            continue;
+        }
+
+        let category = category_of(&binding.intent);
 
         match groups.iter_mut().find(|(group, _)| *group == category) {
             Some((_, lines)) => lines.push(shortcut),
@@ -145,6 +193,23 @@ pub fn groups(bindings: &[Binding]) -> Vec<ShortcutGroup> {
             shortcuts,
         })
         .collect()
+}
+
+/// True when a line of the reference fits to the search.
+///
+/// The search looks at the key combination, at the name of the action
+/// and at the intent string; the text is read without regard to its
+/// case.  An empty search fits to every line.
+pub fn fits_to_search(shortcut: &Shortcut, search: &str) -> bool {
+    let needle = search.trim().to_lowercase();
+
+    if needle.is_empty() {
+        return true;
+    }
+
+    shortcut.keys.to_lowercase().contains(&needle)
+        || shortcut.label.to_lowercase().contains(&needle)
+        || shortcut.intent_text.to_lowercase().contains(&needle)
 }
 
 /// The group an action belongs to.
@@ -245,33 +310,57 @@ fn key_name(key: &str) -> String {
 }
 
 /// The group of the reference, with its lines.
-fn group_view(group: &ShortcutGroup) -> Element<'static, Message> {
+fn group_view(group: &ShortcutGroup, state: &AppState) -> Element<'static, Message> {
     let mut lines = column![text(group.title).size(13).color(TOKENS.text_bright)].spacing(3);
 
     for shortcut in &group.shortcuts {
-        lines = lines.push(shortcut_row(shortcut));
+        lines = lines.push(shortcut_row(shortcut, state));
     }
 
     column![lines].spacing(6).width(Length::Fill).into()
 }
 
 /// One line of the reference: the key, the action and the intent.
-fn shortcut_row(shortcut: &Shortcut) -> Element<'static, Message> {
-    row![
-        container(
-            text(shortcut.keys.clone())
-                .size(11)
-                .color(TOKENS.text_bright)
-        )
-        .padding(4)
-        .style(theme::badge_style(theme::StatusBadge::Neutral))
-        .width(Length::Fixed(KEY_COLUMN)),
-        text(shortcut.action.clone()).size(12).color(TOKENS.text),
-        text(shortcut.intent.clone())
+///
+/// The button of the line rebinds the action.  While the action waits
+/// for a key, the line asks for one and offers to stop the waiting.
+fn shortcut_row(shortcut: &Shortcut, state: &AppState) -> Element<'static, Message> {
+    let keys = container(
+        text(shortcut.keys.clone())
+            .size(11)
+            .color(TOKENS.text_bright),
+    )
+    .padding(4)
+    .style(theme::badge_style(theme::StatusBadge::Neutral))
+    .width(Length::Fixed(KEY_COLUMN));
+
+    let action = column![
+        text(shortcut.label.clone()).size(12).color(TOKENS.text),
+        text(shortcut.intent_text.clone())
             .size(10)
             .color(TOKENS.text_subtle),
     ]
-    .spacing(10)
-    .align_y(Alignment::Center)
-    .into()
+    .spacing(1);
+
+    let rebind = if state.shortcuts_rebind == Some(shortcut.intent) {
+        column![
+            text("press a key…").size(11).color(TOKENS.accent),
+            button("Cancel")
+                .on_press(Message::ShortcutsRebindCancelled)
+                .style(theme::secondary_button_style()),
+        ]
+        .spacing(4)
+        .align_x(Alignment::Center)
+    } else {
+        column![button("Rebind")
+            .on_press(Message::ShortcutsRebindRequested(shortcut.intent))
+            .style(theme::secondary_button_style()),]
+        .spacing(4)
+        .align_x(Alignment::Center)
+    };
+
+    row![keys, action, rebind]
+        .spacing(10)
+        .align_y(Alignment::Center)
+        .into()
 }

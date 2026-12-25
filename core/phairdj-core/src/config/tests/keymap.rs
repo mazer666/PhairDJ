@@ -250,3 +250,222 @@ fn the_copy_of_the_user_wins_over_the_shipped_bindings() {
         .iter()
         .any(|binding| binding.key.key == "F2"));
 }
+
+// ---------------------------------------------------------------------------
+// The rebinding of a key
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_rebound_key_takes_the_place_of_the_old_one() {
+    let mut keymap = Keymap::embedded().expect("the shipped key map must parse");
+    let intent = Intent::TogglePlay { deck: Deck::A };
+
+    let previous = keymap.rebind(intent, KeySpec::parse("Ctrl+Alt+Z").expect("the key"));
+
+    assert_eq!(
+        previous,
+        Some(KeySpec::parse("F1").expect("the key")),
+        "the answer must name the key the action had before"
+    );
+
+    let binding = keymap
+        .bindings()
+        .iter()
+        .find(|binding| binding.intent == intent)
+        .expect("the action must be bound");
+    assert_eq!(binding.key.key, "Z");
+    assert!(binding.key.control);
+
+    assert!(
+        !keymap
+            .bindings()
+            .iter()
+            .any(|binding| binding.key.key == "F1"),
+        "the old key must be free"
+    );
+}
+
+#[test]
+fn a_key_that_another_action_held_is_taken_away() {
+    let mut keymap = Keymap::embedded().expect("the shipped key map must parse");
+
+    // F5 is the jump to the cue point of deck A.
+    keymap.rebind(
+        Intent::TogglePlay { deck: Deck::A },
+        KeySpec::parse("F5").expect("the key"),
+    );
+
+    assert!(
+        !keymap
+            .bindings()
+            .iter()
+            .any(|binding| binding.key.key == "F5"
+                && binding.intent == Intent::JumpToCue { deck: Deck::A }),
+        "the action that held the key must not fire on it any more"
+    );
+
+    let binding = keymap
+        .bindings()
+        .iter()
+        .find(|binding| binding.key.key == "F5")
+        .expect("the key must be bound");
+    assert_eq!(binding.intent, Intent::TogglePlay { deck: Deck::A });
+}
+
+#[test]
+fn a_character_key_without_a_modifier_may_not_be_bound() {
+    assert!(
+        !KeySpec::parse("a").expect("the key").may_bind(),
+        "a key that carries text needs a modifier"
+    );
+    assert!(
+        !KeySpec::parse("Shift+a").expect("the key").may_bind(),
+        "the shift key alone is not enough: the DJ holds it while he types"
+    );
+    assert!(
+        KeySpec::parse("Ctrl+a").expect("the key").may_bind(),
+        "a key with a modifier may be bound"
+    );
+    assert!(
+        !KeySpec::parse("Hyper").expect("the key").may_bind(),
+        "a key the window does not know may not be bound"
+    );
+    assert!(
+        KeySpec::parse("F5").expect("the key").may_bind(),
+        "a key by name may be bound"
+    );
+}
+
+#[test]
+fn the_map_is_written_as_a_toml_document_and_read_back() {
+    let mut keymap = Keymap::embedded().expect("the shipped key map must parse");
+    keymap.rebind(
+        Intent::TogglePlay { deck: Deck::A },
+        KeySpec::parse("Ctrl+Alt+Z").expect("the key"),
+    );
+
+    let text = keymap.to_toml();
+    let read = Keymap::parse(&text).expect("the document must be readable");
+
+    assert_eq!(
+        read.bindings().len(),
+        keymap.bindings().len(),
+        "the document must hold every binding"
+    );
+    assert_eq!(
+        read.bindings()
+            .iter()
+            .find(|binding| binding.key.key == "Z")
+            .map(|binding| binding.intent),
+        Some(Intent::TogglePlay { deck: Deck::A }),
+        "the document must hold the new binding"
+    );
+}
+
+#[test]
+fn the_overrides_of_the_user_hold_the_changed_bindings_and_the_released_keys() {
+    let shipped = Keymap::embedded().expect("the shipped key map must parse");
+    let mut effective = shipped.clone();
+
+    effective.rebind(
+        Intent::TogglePlay { deck: Deck::A },
+        KeySpec::parse("F5").expect("the key"),
+    );
+
+    let overrides = Keymap::overrides_of(&shipped, &effective);
+
+    assert_eq!(
+        overrides
+            .bindings()
+            .iter()
+            .find(|binding| binding.key.key == "F5")
+            .map(|binding| binding.intent),
+        Some(Intent::TogglePlay { deck: Deck::A }),
+        "the changed key must be an override"
+    );
+    assert!(
+        overrides.released().iter().any(|key| key == "F1"),
+        "the key the action had before must be released"
+    );
+    assert!(
+        !overrides.released().iter().any(|key| key == "F5"),
+        "the key of the override must not be released"
+    );
+
+    // The overrides reproduce the map that is in force.
+    let mut rebuilt = shipped.clone();
+    rebuilt.merge(overrides);
+    assert_eq!(
+        rebuilt
+            .bindings()
+            .iter()
+            .find(|binding| binding.key.key == "F5")
+            .map(|binding| binding.intent),
+        Some(Intent::TogglePlay { deck: Deck::A }),
+        "the rebuilt map must carry the new binding"
+    );
+    assert!(
+        !rebuilt
+            .bindings()
+            .iter()
+            .any(|binding| binding.key.key == "F1"),
+        "the rebuilt map must not carry the old binding"
+    );
+}
+
+#[test]
+fn a_released_key_loses_its_shipped_binding() {
+    let mut shipped = Keymap::embedded().expect("the shipped key map must parse");
+    let user = Keymap::parse("released = [\"F1\"]\n").expect("the file must be readable");
+
+    shipped.merge(user);
+
+    assert!(
+        !shipped
+            .bindings()
+            .iter()
+            .any(|binding| binding.key.key == "F1"),
+        "the released key must not be bound any more"
+    );
+    assert!(
+        shipped
+            .bindings()
+            .iter()
+            .any(|binding| binding.key.key == "F2"),
+        "the other bindings must stay in place"
+    );
+}
+
+#[test]
+fn the_map_of_the_user_is_written_with_the_permissions_of_a_private_file() {
+    let directory = tempfile::tempdir().expect("the temporary directory exists");
+    let path = directory.path().join("keymap.toml");
+
+    let keymap = Keymap::parse("[keymap]\n\"Ctrl+Alt+Z\" = \"deck.A.toggle_play\"\n")
+        .expect("the map must be readable");
+    keymap.save_to(&path).expect("the map must be written");
+
+    assert!(path.exists(), "the file must exist");
+    assert!(
+        !path.with_extension("toml.tmp").exists(),
+        "the temporary file must be gone"
+    );
+
+    let read = Keymap::parse(&std::fs::read_to_string(&path).expect("the file")).expect("read");
+    assert_eq!(read.bindings().len(), 1);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+
+        let mode = std::fs::metadata(&path)
+            .expect("the file")
+            .permissions()
+            .mode();
+        assert_eq!(
+            mode & 0o777,
+            0o600,
+            "the file must belong to the user alone"
+        );
+    }
+}

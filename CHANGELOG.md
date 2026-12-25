@@ -7,6 +7,67 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the searchable reference of the shortcuts and the live rebinding of a key
+
+- `apps/desktop/src/panels/shortcuts.rs` — the reference of the shortcuts
+  carries a search field: the text narrows the reference down to the
+  bindings that fit to it, looked at in the key combination, in the name
+  of the action and in the intent string, read without regard to the
+  case.  A group without a binding that fits is not shown, so the
+  reference never carries an empty heading.  Every line carries the
+  button **Rebind**, and the panel carries the buttons **Clear** and
+  **Reset all**.
+- `apps/desktop/src/app.rs`, `apps/desktop/src/app/message.rs`,
+  `apps/desktop/src/app/update.rs` — the state of the window carries the
+  text of the search (`shortcuts_search`), the action that waits for a
+  new key (`shortcuts_rebind`) and the message of the last action on the
+  map (`shortcuts_notice`); the messages are
+  `ShortcutsSearchChanged`, `ClearShortcutsSearch`,
+  `ShortcutsRebindRequested`, `ShortcutsRebindCancelled`, `ResetShortcuts`
+  and `KeyPressed`.
+- `apps/desktop/src/app/hotkeys.rs`, `apps/desktop/src/main.rs` — the key
+  press comes into the window as a message instead of as an action: the
+  window reads the map that is in force at the moment of the key press,
+  so a key the DJ has just rebound is in force at once.  A binding that
+  waits for a new key takes the key first, and the keys of the search
+  field of the reference belong to the DJ: the shortcuts of the studio
+  wait while he types in it.
+- `apps/desktop/src/app/shortcuts.rs` — the logic of the reference: the
+  search, the rebinding that waits for a key, the escape key that
+  cancels it and the reset that brings the shipped bindings back.
+- `apps/desktop/src/app/keymap.rs` — the map of the window is the live
+  map: it holds the shipped bindings and the overrides of the user
+  (`rebind_and_save`, `reset_and_save`).  The copy of the user lives
+  next to the settings of the user, in `keymap.toml` (`user_keymap_path`).
+- `core/phairdj-core/src/config/keymap.rs` — the rebinding of a key
+  (`Keymap::rebind`): the key the action had before is released and the
+  key it gets is taken away from the action that held it, so that two
+  actions never fight for one key.  The module also holds the overrides
+  of the user (`Keymap::overrides_of`), the writing of the file of the
+  user (`Keymap::save_to` — atomic, with the permissions of a private
+  file, 0600 on the platforms that have them) and the rule that a key
+  that carries text needs a modifier (`KeySpec::may_bind`; the shift key
+  alone does not count, because the DJ holds it while he types a capital
+  letter).
+- `core/phairdj-core/src/config/keymap.rs` — the file of the key map
+  knows a list `released`: a key in that list loses its shipped
+  binding, so that an action the DJ has moved to another key does not
+  fire on the old one any more.  The shipped file
+  (`config/keymap.toml`) does not need the list; the file of the user
+  holds it.
+
+### Known limitations
+
+- The keyboard belongs to the search field of the reference from the
+  first character the DJ types in it.  A key the DJ presses into the
+  empty field before he typed anything — a modified key, for example —
+  still reaches the studio.  `iced` does not tell the window which text
+  field has the focus, so the window cannot ask.
+- A rebinding may leave an action without a key: the action that held
+  the key the DJ chose loses it, and the action that was moved keeps
+  only its new key.  The reference shows the actions without a key
+  nowhere; the reset brings the shipped bindings back.
+
 ### Added — the live reference of the keyboard shortcuts
 
 - `apps/desktop/src/panels/shortcuts.rs` — a new panel that shows every

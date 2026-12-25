@@ -90,11 +90,14 @@ fn main() -> iced::Result {
         .subscription(|_state| {
             iced::Subscription::batch([
                 every(dj::TICK_INTERVAL).map(|_| app::Message::Dj(dj::DjMessage::Tick)),
-                // The shortcuts of the studio.  They are the keys that
-                // carry no text, so typing in the search field never
-                // triggers one: a character key is taken by the search
-                // field itself and never reaches the subscription.
-                iced::keyboard::on_key_press(app::hotkey_from_key),
+                // The shortcuts of the studio.  The key press comes
+                // into the window as a message: the window knows the
+                // map that is in force and it knows whether the keys
+                // belong to a search field or to a binding that waits
+                // for a new key.  A character key is never bound
+                // without a modifier, so the search field of the
+                // library keeps every character the DJ types.
+                iced::keyboard::on_key_press(app::key_press_message),
                 // The events of the MIDI controller.  They travel over
                 // the subscription channel of the window: the worker
                 // thread pushes them into it and the window picks them

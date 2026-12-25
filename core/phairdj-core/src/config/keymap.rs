@@ -16,6 +16,10 @@
 //!      bindings win over the shipped ones; the rest of the shipped map
 //!      stays in place.
 //!
+//! The copy of the user can also *release* a key: a key in the list
+//! `released` loses its shipped binding, so that an action the DJ has
+//! moved to another key does not fire twice (see [`Keymap::overrides_of`]).
+//!
 //! The format of an intent string:
 //!
 //!   <namespace>.<scope>.<action>[.<argument>]
@@ -34,6 +38,7 @@
 //! `Left`, `Right`, `Up`, `Down`).
 
 use std::collections::BTreeMap;
+use std::path::Path;
 
 use serde::Deserialize;
 
@@ -46,6 +51,46 @@ use crate::{Error, Result};
 /// the disk is read as well, so that a user can change the map without
 /// rebuilding the application.
 pub const EMBEDDED_KEYMAP: &str = include_str!("../../../../config/keymap.toml");
+
+/// The name of the file the key map of the user is written to.
+///
+/// The file lives next to the settings of the user, in the
+/// configuration directory of the platform.
+pub const USER_KEYMAP_FILE_NAME: &str = "keymap.toml";
+
+/// The keys the window knows by name.
+///
+/// A binding on a key outside this list would never fire, so the map
+/// of the user refuses such a key.
+pub const NAMED_KEYS: [&str; 27] = [
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8",
+    "F9",
+    "F10",
+    "F11",
+    "F12",
+    "Escape",
+    "Tab",
+    "Space",
+    "Enter",
+    "Backspace",
+    "Delete",
+    "Insert",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+    "Left",
+    "Right",
+    "Up",
+    "Down",
+];
 
 /// The deck an intent belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -411,6 +456,81 @@ impl KeySpec {
             command: false,
         }
     }
+
+    /// The key as the file of the map writes it.
+    ///
+    /// The modifiers come first and the key behind them: `Ctrl+Shift+1`.
+    /// A letter is written in upper case, the way the key of the
+    /// keyboard carries it.
+    pub fn as_string(&self) -> String {
+        let mut parts: Vec<String> = Vec::new();
+
+        if self.control {
+            parts.push(String::from("Ctrl"));
+        }
+        if self.alt {
+            parts.push(String::from("Alt"));
+        }
+        if self.shift {
+            parts.push(String::from("Shift"));
+        }
+        if self.command {
+            parts.push(String::from("Cmd"));
+        }
+        parts.push(Self::key_label(&self.key));
+
+        parts.join("+")
+    }
+
+    /// True when the key is a key that carries text.
+    ///
+    /// A single character belongs to the search fields of the window:
+    /// the DJ types it there, so a binding on it would fire while he
+    /// writes.
+    pub fn is_character(&self) -> bool {
+        self.key.trim().chars().count() == 1
+    }
+
+    /// True when the key may carry a binding.
+    ///
+    /// A key that carries text needs a modifier, and not only the shift
+    /// key: the DJ holds the shift key while he writes a capital
+    /// letter.  A key by name has to be a key the window knows, so
+    /// that a binding never sits on a key that cannot be pressed.
+    pub fn may_bind(&self) -> bool {
+        if self.is_character() {
+            self.control || self.alt || self.command
+        } else {
+            NAMED_KEYS
+                .iter()
+                .any(|name| name.eq_ignore_ascii_case(self.key.trim()))
+        }
+    }
+
+    /// The name of the key, as the file of the map writes it.
+    fn key_label(key: &str) -> String {
+        let trimmed = key.trim();
+        let mut characters = trimmed.chars();
+
+        match (characters.next(), characters.next()) {
+            (Some(letter), None) if letter.is_ascii_alphabetic() => {
+                letter.to_ascii_uppercase().to_string()
+            }
+            _ => trimmed.to_string(),
+        }
+    }
+}
+
+/// True when two keys are the same key.
+///
+/// The name of the key is compared without regard to its case, so that
+/// the key `Q` of the file and the key `q` of the keyboard are one key.
+fn same_key(left: &KeySpec, right: &KeySpec) -> bool {
+    left.control == right.control
+        && left.shift == right.shift
+        && left.alt == right.alt
+        && left.command == right.command
+        && left.key.trim().eq_ignore_ascii_case(right.key.trim())
 }
 
 /// One binding of the keymap.
@@ -432,6 +552,12 @@ pub struct Binding {
 pub struct Keymap {
     /// The bindings, in the order of the file.
     bindings: Vec<Binding>,
+    /// The keys the file releases.
+    ///
+    /// The shipped binding of a released key is taken away when the two
+    /// maps are merged: an action the DJ has moved to another key does
+    /// not fire on the old one any more.
+    released: Vec<String>,
 }
 
 /// The file the keymap is written in.
@@ -440,6 +566,9 @@ struct KeymapFile {
     /// The bindings of the file.
     #[serde(default)]
     keymap: BTreeMap<String, String>,
+    /// The keys the file releases.
+    #[serde(default)]
+    released: Vec<String>,
 }
 
 impl Keymap {
@@ -466,7 +595,10 @@ impl Keymap {
             });
         }
 
-        Ok(Keymap { bindings })
+        Ok(Keymap {
+            bindings,
+            released: file.released,
+        })
     }
 
     /// The keymap that is shipped with the application.
@@ -477,6 +609,11 @@ impl Keymap {
     /// The bindings of the map.
     pub fn bindings(&self) -> &[Binding] {
         &self.bindings
+    }
+
+    /// The keys the map releases.
+    pub fn released(&self) -> &[String] {
+        &self.released
     }
 
     /// The action a key stands for.
@@ -504,16 +641,167 @@ impl Keymap {
     /// of a key the other map does not mention is added.  The user copy
     /// of the keymap therefore overrides the shipped map key by key and
     /// leaves the rest of it in place.
+    ///
+    /// A key the other map releases loses its binding: the action it
+    /// stood for was moved to another key.
     pub fn merge(&mut self, other: Keymap) {
+        for released in &other.released {
+            let key = match KeySpec::parse(released) {
+                Ok(key) => key,
+                // A key the map cannot read is left alone: the file was
+                // read already and the warning belongs to the reader.
+                Err(_) => continue,
+            };
+            self.bindings
+                .retain(|binding| !same_key(&binding.key, &key));
+        }
+
         for binding in other.bindings {
             match self
                 .bindings
                 .iter_mut()
-                .find(|existing| existing.key == binding.key)
+                .find(|existing| same_key(&existing.key, &binding.key))
             {
                 Some(existing) => *existing = binding,
                 None => self.bindings.push(binding),
             }
         }
     }
+
+    /// Bind a key to an action.
+    ///
+    /// The key the action had before is released, and the key it gets
+    /// is taken away from the action that held it: two actions never
+    /// fight for one key.  The answer is the key the action had before.
+    pub fn rebind(&mut self, intent: Intent, key: KeySpec) -> Option<KeySpec> {
+        let previous = self
+            .bindings
+            .iter()
+            .find(|binding| binding.intent == intent)
+            .map(|binding| binding.key.clone());
+
+        // The action loses the key it had, and the key it gets is
+        // taken away from the action that held it.
+        self.bindings
+            .retain(|binding| binding.intent != intent && !same_key(&binding.key, &key));
+
+        self.bindings.push(Binding {
+            key,
+            intent,
+            intent_text: intent.as_string(),
+        });
+
+        previous
+    }
+
+    /// The overrides of the user to the shipped map.
+    ///
+    /// The answer holds the bindings that differ from the shipped map
+    /// and the keys of the shipped map that the user released.  Writing
+    /// the answer into the file of the user replaces the shipped map
+    /// key by key and reproduces the map that is in force.
+    pub fn overrides_of(shipped: &Keymap, effective: &Keymap) -> Keymap {
+        let mut bindings = Vec::new();
+
+        for binding in &effective.bindings {
+            let differs = match shipped
+                .bindings
+                .iter()
+                .find(|other| same_key(&other.key, &binding.key))
+            {
+                Some(other) => other.intent != binding.intent,
+                None => true,
+            };
+
+            if differs {
+                bindings.push(binding.clone());
+            }
+        }
+
+        let mut released = Vec::new();
+        for binding in &shipped.bindings {
+            // A key that the map binds any more is released; a key that
+            // carries another action is an override, not a release.
+            let still_bound = effective
+                .bindings
+                .iter()
+                .any(|other| same_key(&other.key, &binding.key));
+
+            if !still_bound {
+                released.push(binding.key.as_string());
+            }
+        }
+
+        Keymap { bindings, released }
+    }
+
+    /// The map as the file of the user writes it.
+    ///
+    /// The document holds the bindings of the map and the keys the map
+    /// releases; reading it back gives the same map.
+    pub fn to_toml(&self) -> String {
+        let mut text = String::from(
+            "# PhairDJ — the keyboard map of the user.\n\
+             #\n\
+             # The bindings of this file win over the shipped ones, key by\n\
+             # key.  A key in the list `released` has lost its shipped\n\
+             # binding.\n\
+             #\n\
+             # The file belongs to the user: PhairDJ writes it when a key is\n\
+             # rebound and reads it when the application starts.\n",
+        );
+
+        if !self.released.is_empty() {
+            text.push_str("\nreleased = [");
+            for (number, released) in self.released.iter().enumerate() {
+                if number > 0 {
+                    text.push_str(", ");
+                }
+                text.push_str(&format!("\"{}\"", escape(released)));
+            }
+            text.push_str("]\n");
+        }
+
+        text.push_str("\n[keymap]\n");
+
+        let mut sorted: Vec<&Binding> = self.bindings.iter().collect();
+        sorted.sort_by_key(|binding| binding.key.as_string());
+
+        for binding in sorted {
+            text.push_str(&format!(
+                "\"{}\" = \"{}\"\n",
+                escape(&binding.key.as_string()),
+                escape(&binding.intent_text)
+            ));
+        }
+
+        text
+    }
+
+    /// Write the map into a file.
+    ///
+    /// The file is written as a whole and replaces the old one in one
+    /// step, with the permissions of a private file: a half written map
+    /// can never be read (SEC-004, criterion 3).
+    pub fn save_to(&self, path: &Path) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            crate::config::diagnostics::ensure_private_dir(parent)?;
+        }
+
+        // A symbolic link in the place of the map would change a file
+        // the application does not own.
+        crate::config::diagnostics::refuse_symbolic_link(path)?;
+
+        let text = self.to_toml();
+        let temporary = path.with_extension("toml.tmp");
+        crate::config::write_private_file(&temporary, &text)?;
+        std::fs::rename(&temporary, path)?;
+
+        Ok(())
+    }
+}
+
+/// Escape a text for a TOML string.
+fn escape(text: &str) -> String {
+    text.replace('\\', "\\\\").replace('"', "\\\"")
 }

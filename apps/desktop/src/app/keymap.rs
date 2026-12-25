@@ -16,9 +16,13 @@
 //!
 //! A binding whose key or intent the build does not know is refused
 //! when the file is read: a dead binding never reaches the studio.
+//!
+//! The map of the window is the live map: a key the DJ rebinds is in
+//! force at once, and the copy of the user is written with it, so that
+//! the binding survives the next start of the application.
 
-use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use phairdj_core::config::keymap as core_keymap;
@@ -30,34 +34,17 @@ use crate::dj::DjMessage;
 /// The keyboard map of the window.
 #[derive(Debug, Clone)]
 pub struct Keymap {
-    /// The bindings of the map.
+    /// The bindings that are in force.
     ///
-    /// The map is shared, so that the subscription of the window can
-    /// hold it without copying the bindings for every message.
+    /// The map is shared, so that the panels can hold it without
+    /// copying the bindings for every message.
     map: Arc<core_keymap::Keymap>,
-}
-
-/// The map of the window.
-///
-/// The keyboard subscription of `iced` asks for a plain function, so
-/// the map of the window lives here for the whole session; the start-up
-/// installs it.
-static WINDOW_KEYMAP: OnceLock<Keymap> = OnceLock::new();
-
-/// Install the map of the window.
-///
-/// The first map wins: a second start in the same process keeps the
-/// map that is already in place.
-pub fn install(keymap: Keymap) {
-    let _ = WINDOW_KEYMAP.set(keymap);
-}
-
-/// The map of the window.
-pub fn current() -> &'static Keymap {
-    WINDOW_KEYMAP.get_or_init(|| {
-        let (keymap, _) = Keymap::load(None, None);
-        keymap
-    })
+    /// The shipped bindings, without the changes of the user.
+    ///
+    /// The map is the fallback of the reset: the bindings the
+    /// application ships with come back when the user releases his
+    /// changes.
+    shipped: Arc<core_keymap::Keymap>,
 }
 
 impl Keymap {
@@ -70,7 +57,7 @@ impl Keymap {
     pub fn load(shipped: Option<&Path>, user: Option<&Path>) -> (Keymap, Vec<String>) {
         let mut warnings: Vec<String> = Vec::new();
 
-        let mut map = match core_keymap::Keymap::embedded() {
+        let mut base = match core_keymap::Keymap::embedded() {
             Ok(map) => map,
             Err(error) => {
                 warnings.push(format!(
@@ -79,6 +66,7 @@ impl Keymap {
                 return (
                     Keymap {
                         map: Arc::new(core_keymap::Keymap::default()),
+                        shipped: Arc::new(core_keymap::Keymap::default()),
                     },
                     warnings,
                 );
@@ -88,7 +76,7 @@ impl Keymap {
         if let Some(path) = shipped {
             if path.exists() {
                 match read_map(path) {
-                    Ok(file) => map = file,
+                    Ok(file) => base = file,
                     Err(error) => warnings.push(format!(
                         "The key map {} could not be read ({error}). The built-in map is used.",
                         path.display()
@@ -97,10 +85,11 @@ impl Keymap {
             }
         }
 
+        let mut effective = base.clone();
         if let Some(path) = user {
             if path.exists() {
                 match read_map(path) {
-                    Ok(file) => map.merge(file),
+                    Ok(file) => effective.merge(file),
                     Err(error) => warnings.push(format!(
                         "The key map of the user could not be read ({error}). The shipped bindings are used."
                     )),
@@ -108,7 +97,13 @@ impl Keymap {
             }
         }
 
-        (Keymap { map: Arc::new(map) }, warnings)
+        (
+            Keymap {
+                map: Arc::new(effective),
+                shipped: Arc::new(base),
+            },
+            warnings,
+        )
     }
 
     /// The bindings of the map.
@@ -130,12 +125,94 @@ impl Keymap {
             .find(|binding| matches(&binding.key, &key, modifiers))
             .map(|binding| binding.intent)
     }
+
+    /// Bind a key to an action and write the map of the user.
+    ///
+    /// The map of the window changes only when the file of the user was
+    /// written: the live map and the file never disagree.  The answer
+    /// is the key the action had before.
+    pub fn rebind_and_save(
+        &mut self,
+        intent: Intent,
+        key: KeySpec,
+        path: &Path,
+    ) -> Result<Option<KeySpec>, String> {
+        let mut map = (*self.map).clone();
+        let previous = map.rebind(intent, key);
+
+        core_keymap::Keymap::overrides_of(&self.shipped, &map)
+            .save_to(path)
+            .map_err(|error| error.to_string())?;
+
+        self.map = Arc::new(map);
+
+        Ok(previous)
+    }
+
+    /// Restore the shipped bindings and write the map of the user.
+    ///
+    /// The file of the user keeps its place, but it no longer holds a
+    /// change: the bindings the application ships with are in force
+    /// again.
+    pub fn reset_and_save(&mut self, path: &Path) -> Result<(), String> {
+        core_keymap::Keymap::overrides_of(&self.shipped, &self.shipped)
+            .save_to(path)
+            .map_err(|error| error.to_string())?;
+
+        self.map = self.shipped.clone();
+
+        Ok(())
+    }
+}
+
+/// The path of the key map of the user.
+///
+/// The file lives next to the settings of the user, in the
+/// configuration directory of the platform.
+pub fn user_keymap_path(settings_path: &Path) -> PathBuf {
+    settings_path
+        .parent()
+        .map(|directory| directory.join(core_keymap::USER_KEYMAP_FILE_NAME))
+        .unwrap_or_else(|| PathBuf::from(core_keymap::USER_KEYMAP_FILE_NAME))
 }
 
 /// Read a key map from a file.
 fn read_map(path: &Path) -> Result<core_keymap::Keymap, String> {
     let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
     core_keymap::Keymap::parse(&text).map_err(|error| error.to_string())
+}
+
+/// The key of a key press, as the map of the window writes it.
+///
+/// The answer is `None` for a key the window does not know: such a key
+/// cannot be bound, because the binding would never fire.
+pub fn key_spec_from(key: &Key, modifiers: Modifiers) -> Option<KeySpec> {
+    match key {
+        Key::Named(named) => {
+            let name = named_name(*named)?;
+            Some(KeySpec {
+                key: name.to_string(),
+                control: modifiers.control(),
+                shift: modifiers.shift(),
+                alt: modifiers.alt(),
+                command: modifiers.logo(),
+            })
+        }
+        Key::Character(text) => {
+            // The shift of the keyboard is a modifier of the binding
+            // and not part of the name of the key: the symbol above the
+            // "1" is the "1" with the shift key held.
+            let name = normalize_character(text)?;
+            Some(KeySpec {
+                key: name.to_string(),
+                control: modifiers.control(),
+                shift: modifiers.shift(),
+                alt: modifiers.alt(),
+                command: modifiers.logo(),
+            })
+        }
+        Key::Unidentified => None,
+    }
 }
 
 // ---------------------------------------------------------------------------

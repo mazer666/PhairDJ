@@ -12,8 +12,6 @@ use std::path::Path;
 use iced::keyboard::{key::Named, Key, Modifiers};
 use phairdj_core::config::keymap::Intent;
 
-use super::hotkeys::hotkey_from_key;
-use super::keymap::Keymap;
 use super::*;
 use crate::dj::DjMessage;
 
@@ -28,17 +26,28 @@ fn temp_paths(directory: &Path) -> BootstrapPaths {
     }
 }
 
+/// The action a key press stands for, read from the map of the window.
+fn intent_of(state: &AppState, key: Key, modifiers: Modifiers) -> Option<Intent> {
+    state.keymap.resolve(key, modifiers)
+}
+
 #[test]
 fn the_tab_key_moves_the_focus_to_the_other_deck() {
-    crate::app::keymap::install(Keymap::load(None, None).0);
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
 
-    let message =
-        hotkey_from_key(Key::Named(Named::Tab), Modifiers::default()).expect("Tab is a shortcut");
+    assert_eq!(
+        intent_of(&state, Key::Named(Named::Tab), Modifiers::default()),
+        Some(Intent::ToggleFocusedDeck),
+        "Tab is a shortcut"
+    );
 
-    assert!(matches!(
-        message,
-        Message::Hotkey(Intent::ToggleFocusedDeck)
-    ));
+    let _ = update(
+        &mut state,
+        Message::KeyPressed(Key::Named(Named::Tab), Modifiers::default()),
+    );
+
+    assert_eq!(state.dj.focused_deck(), 1, "the focus moved to deck B");
 }
 
 #[test]
@@ -55,24 +64,54 @@ fn the_tab_key_moves_the_focus_of_the_studio() {
 
 #[test]
 fn a_key_the_map_does_not_bind_does_nothing() {
-    crate::app::keymap::install(Keymap::load(None, None).0);
+    let directory = tempfile::tempdir().unwrap();
+    let state = bootstrap_with(&temp_paths(directory.path()));
 
     assert!(
-        hotkey_from_key(Key::Character("q".into()), Modifiers::default()).is_none(),
+        intent_of(&state, Key::Character("q".into()), Modifiers::default()).is_none(),
         "a character key must not trigger an action of the studio"
     );
 }
 
 #[test]
 fn the_escape_key_releases_the_panic_mute() {
-    crate::app::keymap::install(Keymap::load(None, None).0);
+    let directory = tempfile::tempdir().unwrap();
+    let state = bootstrap_with(&temp_paths(directory.path()));
 
-    let message = hotkey_from_key(Key::Named(Named::Escape), Modifiers::default())
+    let intent = intent_of(&state, Key::Named(Named::Escape), Modifiers::default())
         .expect("Escape is a shortcut");
 
-    assert!(matches!(message, Message::Hotkey(Intent::TogglePanicMute)));
+    assert_eq!(intent, Intent::TogglePanicMute);
     assert!(matches!(
         crate::app::keymap::intent_message(Intent::TogglePanicMute),
         Some(DjMessage::TogglePanicMute)
     ));
+}
+
+#[test]
+fn the_shortcuts_wait_while_the_search_field_of_the_reference_has_the_keyboard() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    // The DJ types in the search field of the reference: the keys are
+    // his and not the studio's.
+    let _ = update(
+        &mut state,
+        Message::ShortcutsSearchChanged("deck".to_string()),
+    );
+
+    assert!(
+        state.shortcuts_search_focused,
+        "the keyboard belongs to the search field"
+    );
+
+    let _ = update(
+        &mut state,
+        Message::KeyPressed(Key::Named(Named::Escape), Modifiers::default()),
+    );
+
+    assert!(
+        !state.dj.mixer().panic_mute,
+        "the panic mute must not fire while the DJ types in the search field"
+    );
 }

@@ -34,6 +34,24 @@ pub enum Message {
     /// the shortcut `Ctrl+/`; both open the reference and close it
     /// again.
     ToggleShortcuts,
+    /// The search field of the reference of the shortcuts changed.
+    ///
+    /// The message carries the text of the field; the reference shows
+    /// the bindings that fit to it.
+    ShortcutsSearchChanged(String),
+    /// The search field of the reference of the shortcuts was cleared.
+    ClearShortcutsSearch,
+    /// A binding of the reference waits for a new key.
+    ///
+    /// The message carries the action the DJ rebinds; the next key
+    /// press becomes its binding.
+    ShortcutsRebindRequested(Intent),
+    /// The rebinding of a binding was cancelled.
+    ShortcutsRebindCancelled,
+    /// The bindings of the user were released.
+    ///
+    /// The bindings the application ships with come back.
+    ResetShortcuts,
     /// The search field changed.
     FilterChanged(String),
     /// The search field was cleared.
@@ -231,6 +249,12 @@ pub enum Message {
     /// The message carries the intent the key stands for; the map
     /// that binds the key lives in `config/keymap.toml`.
     Hotkey(Intent),
+    /// A key of the keyboard was pressed.
+    ///
+    /// The window decides what the key means: a binding that waits for
+    /// a new key takes it first, a search field that has the keyboard
+    /// keeps it, and the map of the window answers the rest.
+    KeyPressed(iced::keyboard::Key, iced::keyboard::Modifiers),
     /// A command of the MIDI hub.
     Midi(MidiCommand),
     /// The mapping of the controller changed.

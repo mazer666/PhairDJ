@@ -319,7 +319,15 @@ a latency measurement on the reference machine
   opened by the `KEYS` button of the header (`apps/desktop/src/view.rs`)
   and by the shortcut `Ctrl+/`; the panel it opens is `Panel::Shortcuts`
   and it closes back to the panel the DJ came from
-  (`apps/desktop/src/app/shortcuts.rs`)
+  (`apps/desktop/src/app/shortcuts.rs`).  The search field of the panel
+  narrows the reference down to the bindings that fit to the text (the
+  key combination, the name of the action or the intent string, read
+  without regard to the case); a group without a binding that fits is not
+  shown.  The button **Rebind** of a line arms the action, the next key
+  the DJ presses becomes its key and the copy of the user is written
+  with it; **Cancel** (or the escape key) stops the waiting.  The button
+  **Reset all** releases the changes of the user and brings the shipped
+  bindings back
 - `apps/desktop/src/dj/telemetry.rs` — the rows of the live telemetry of
   the engine (status, underruns, peaks, clips, transport, playhead, loop,
   slip mode, recorder, sampler).  The rows are read by the diagnostics
@@ -1353,7 +1361,12 @@ in the same change
   that splits the cue bus; the shipped binding is `Ctrl+Shift+M`.  The
   intent `view.toggle_shortcuts` is the one intent the window answers
   itself: it opens and closes the reference of the shortcuts and never
-  reaches the studio
+  reaches the studio.  The same module holds the rebinding of a key
+  (`Keymap::rebind`), the overrides of the user
+  (`Keymap::overrides_of`), the writing of the file of the user
+  (`Keymap::save_to`, atomic and with the permissions of a private file)
+  and the rule that a key that carries text needs a modifier
+  (`KeySpec::may_bind`)
 - `apps/desktop/src/app/keymap.rs` — the dispatch of an intent to a
   message of the studio (`intent_message`).  The intent
   `deck.A.loop_4` places the auto loop of four beats at the playhead and
@@ -1366,7 +1379,15 @@ in the same change
   fader of a deck (±8 %, ±16 %, ±100 %) and the helpers of the cycle
 - `apps/desktop/src/app/keymap.rs` — the keyboard map of the window: the
   resolution of a key press to an intent and the message of the studio
-  every intent stands for
+  every intent stands for.  The map of the window is the live map: it
+  holds the shipped bindings and the overrides of the user, and a key
+  the DJ rebinds is in force at once (`rebind_and_save`,
+  `reset_and_save`).  The copy of the user lives next to the settings of
+  the user, in `keymap.toml` (`user_keymap_path`); a key in its list
+  `released` has lost its shipped binding
+- `apps/desktop/src/app/shortcuts.rs` — the logic of the reference: the
+  search, the rebinding that waits for a key, the escape key that
+  cancels it and the reset that brings the shipped bindings back
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/target.rs` — the table of the targets a MIDI
   control can drive (`MidiTarget`) and the groups of the interface
@@ -1407,7 +1428,10 @@ in the same change
   (the adapter of the keyboard subscription; the bindings live in
   `config/keymap.toml`, among them `Tab`, which moves the focus from one
   deck to the other, and `Ctrl+=` / `Ctrl+-`, which zoom the phase
-  waveform strip)
+  waveform strip).  The key press comes into the window as a message
+  (`Message::KeyPressed`): the window reads the map that is in force at
+  the moment of the key press, and the keys of a search field or of a
+  binding that waits for a new key never reach the studio
 - `apps/desktop/src/panels/settings.rs` — the presentation of the mapping
   and the MIDI learn action
 - `apps/desktop/src/panels/settings/midi.rs` — the mapping table, the learn

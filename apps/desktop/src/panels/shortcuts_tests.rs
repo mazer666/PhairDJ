@@ -31,7 +31,7 @@ fn state_with_shipped_map() -> AppState {
 fn the_reference_shows_every_binding_of_the_map() {
     let state = state_with_shipped_map();
     let bindings = state.keymap.bindings();
-    let groups = shortcuts::groups(bindings);
+    let groups = shortcuts::groups(bindings, "");
 
     let lines: Vec<&shortcuts::Shortcut> = groups
         .iter()
@@ -46,12 +46,12 @@ fn the_reference_shows_every_binding_of_the_map() {
 
     for binding in bindings {
         let combo = shortcuts::key_combo(&binding.key);
-        let action = shortcuts::action_label(&binding.intent);
+        let label = shortcuts::action_label(&binding.intent);
 
         assert!(
             lines.iter().any(|line| line.keys == combo
-                && line.action == action
-                && line.intent == binding.intent.as_string()),
+                && line.label == label
+                && line.intent_text == binding.intent.as_string()),
             "the binding '{}' ({combo}) must appear in the reference",
             binding.intent_text
         );
@@ -61,7 +61,7 @@ fn the_reference_shows_every_binding_of_the_map() {
 #[test]
 fn no_group_of_the_reference_is_empty() {
     let state = state_with_shipped_map();
-    let groups = shortcuts::groups(state.keymap.bindings());
+    let groups = shortcuts::groups(state.keymap.bindings(), "");
 
     assert!(!groups.is_empty(), "the reference must not be empty");
 
@@ -91,7 +91,7 @@ fn every_action_of_the_vocabulary_carries_a_name() {
 #[test]
 fn the_bindings_are_grouped_the_way_a_dj_works() {
     let state = state_with_shipped_map();
-    let groups = shortcuts::groups(state.keymap.bindings());
+    let groups = shortcuts::groups(state.keymap.bindings(), "");
 
     let titles: Vec<&str> = groups.iter().map(|group| group.title).collect();
     assert_eq!(
@@ -114,7 +114,7 @@ fn the_bindings_are_grouped_the_way_a_dj_works() {
         mixer
             .shortcuts
             .iter()
-            .any(|line| line.action == "Toggle Split Cue" && line.keys == "Ctrl+Shift+M"),
+            .any(|line| line.label == "Toggle Split Cue" && line.keys == "Ctrl+Shift+M"),
         "the split cue must stand in the group of the mixer"
     );
 }

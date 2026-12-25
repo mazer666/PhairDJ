@@ -28,6 +28,10 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                 shortcuts::open(state);
             } else {
                 state.panel = panel;
+                // The reference is left: the keyboard belongs to the DJ
+                // again and a binding waits for no key.
+                state.shortcuts_search_focused = false;
+                state.shortcuts_rebind = None;
             }
 
             Task::none()
@@ -35,6 +39,48 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::ToggleShortcuts => {
             shortcuts::toggle(state);
             Task::none()
+        }
+        Message::ShortcutsSearchChanged(text) => {
+            shortcuts::set_search(state, text);
+            Task::none()
+        }
+        Message::ClearShortcutsSearch => {
+            shortcuts::clear_search(state);
+            Task::none()
+        }
+        Message::ShortcutsRebindRequested(intent) => {
+            shortcuts::arm_rebind(state, intent);
+            Task::none()
+        }
+        Message::ShortcutsRebindCancelled => {
+            shortcuts::cancel_rebind(state);
+            Task::none()
+        }
+        Message::ResetShortcuts => {
+            shortcuts::reset(state);
+            Task::none()
+        }
+        Message::KeyPressed(key, modifiers) => {
+            // A binding that waits for a new key takes the key first:
+            // the key the DJ presses becomes the key of the action.
+            if state.shortcuts_rebind.is_some() {
+                shortcuts::capture_rebind(state, key, modifiers);
+                return Task::none();
+            }
+
+            // The keyboard belongs to the search field of the
+            // reference: the keys are the DJ's and not the studio's.
+            if state.shortcuts_search_focused {
+                return Task::none();
+            }
+
+            // The map of the window decides what the key means.  It is
+            // the live map: a key the DJ has just rebound is in force
+            // at once.
+            match state.keymap.resolve(key, modifiers) {
+                Some(intent) => update(state, Message::Hotkey(intent)),
+                None => Task::none(),
+            }
         }
         Message::FilterChanged(text) => {
             state.set_filter(text);

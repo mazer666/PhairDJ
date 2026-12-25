@@ -64,7 +64,7 @@ pub use auto_gain::AutoGainChange;
 pub use boot::{bootstrap, fallback_state};
 #[cfg(test)]
 pub use boot::{bootstrap_with, BootstrapPaths};
-pub use hotkeys::hotkey_from_key;
+pub use hotkeys::key_press_message;
 pub use io::{load_tracks, save_settings, scan_music_folder};
 pub use message::Message;
 pub use midi::MidiMappingAction;
@@ -208,6 +208,25 @@ pub struct AppState {
     /// of the user on top of the shipped map — and it is the source of
     /// the reference of the shortcuts.
     pub keymap: crate::app::keymap::Keymap,
+    /// The text of the search field of the reference of the shortcuts.
+    ///
+    /// The search narrows the reference down to the bindings that fit
+    /// to the text: the key combination, the name of the action or the
+    /// intent string.
+    pub shortcuts_search: String,
+    /// True while the keyboard belongs to the search field of the
+    /// reference.
+    ///
+    /// The DJ types in the field, so the keys are his and not the
+    /// studio's: the shortcuts of the studio wait until he leaves the
+    /// field.
+    pub shortcuts_search_focused: bool,
+    /// The action that waits for a new key.
+    ///
+    /// The value is `None` when no binding waits to be rebound.
+    pub shortcuts_rebind: Option<phairdj_core::config::keymap::Intent>,
+    /// The message of the last action on the key map of the user.
+    pub shortcuts_notice: Option<String>,
     /// Whether a scan is running.
     pub busy: bool,
     /// The file the last diagnostic dump was written to.
@@ -418,6 +437,8 @@ mod mixer_session_tests;
 mod phase_zoom_tests;
 #[cfg(test)]
 mod report_tests;
+#[cfg(test)]
+mod shortcuts_tests;
 #[cfg(test)]
 mod smart_crates_tests;
 #[cfg(test)]
