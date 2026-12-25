@@ -7,13 +7,79 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — Wave 34: a real jog wheel, no clipped labels and a quick library that clears both crates
+
+- `apps/desktop/src/platter.rs` — the wheel of a deck is a real jog wheel
+  now: the canvas of the platter grew from 132 px to 156 px, so the record
+  covers the deck like the jog wheel of a turntable.  The wheel stands in
+  the centre of the deck, and the time of the track still stands on the
+  label of the record.
+- `apps/desktop/src/panels/studio/deck.rs` — the platter of a deck stands
+  in the centre of its column, between the title of the track and the
+  transport.  The deck does not scroll: everything that belongs to the
+  performance stands on one screen.
+- `apps/desktop/src/panels/studio/deck/tempo.rs` — the outer tempo column
+  is 78 px wide and carries every label on one line: **TAP** stands on a
+  row of its own, the half and the double of the tempo stand next to each
+  other, and **KEY LOCK** and the range of the pitch are never broken.
+- `apps/desktop/src/panels/studio/deck/channel.rs` — the inner channel
+  strip carries five columns of 34 px (the three bands of the equaliser,
+  the filter with its resonance and the fader of the channel); the labels
+  **LOW**, **MID**, **HIGH**, **FLT** and **CH** stand on one line and never
+  touch each other.
+- `apps/desktop/src/panels/studio/deck/level_meters.rs` — the meters of a
+  channel stand under each other (the badge of the clip, the bars of the
+  level and the peak that was held), so the column of the meters is as
+  narrow as the meter itself and the strip of the channel keeps its room.
+- `apps/desktop/src/panels/studio/deck/hot_cues.rs` — the buttons under a
+  hot cue pad are wide enough for what they carry: **Rename** is 42 px
+  wide, the button of the colour and the button that clears the pad are
+  22 px wide, and none of them is an empty circle any more.
+- `apps/desktop/src/panels/studio.rs` — the row of the recorder of the
+  master mix only stands while the recorder has something to say: while a
+  recording runs, or when the recorder has just reported.  The toolbar
+  carries the button of the recorder, so the studio keeps the room for
+  the decks while nothing runs.
+- `apps/desktop/src/dj/recorder.rs` — the recorder owns the wording of its
+  own messages, and `is_recorder_notice` tells the studio whether a
+  message belongs to it.
+
+### Added — the entry **All Tracks** takes every crate filter away
+
+- `apps/desktop/src/app/message.rs` — the message `SelectAllTracks`: it
+  stands for the entry **All Tracks** of the quick library.
+- `apps/desktop/src/app/library_filter.rs` — `select_all_tracks` takes the
+  smart crate and the manual crate away at the same time, so the table
+  shows every track of the library again.  The search text and the
+  harmonic filter stay where they are.
+- `apps/desktop/src/panels/studio/quick_library/crates.rs` — the entry
+  **All Tracks** sends the new message.
+
+### Changed — the quick library is split in three files
+
+- `apps/desktop/src/panels/studio/quick_library.rs` — the quick library
+  stands in three files now: the module itself (the composition of the
+  two halves), `apps/desktop/src/panels/studio/quick_library/crates.rs`
+  (the crate column) and
+  `apps/desktop/src/panels/studio/quick_library/table.rs` (the track
+  table).  The behaviour of the library does not change: the messages of
+  the crates and of the table keep their meaning.
+
+### Known limitations
+
+- The decks of the studio carry the tempo strip, the platter and the
+  channel strip; they need a window of about 1360 px, while the
+  application starts at 1024 px.  A window below that width cuts the
+  outer edge of a deck away.  The window of the studio is a Change
+  Request for the owner, not a decision of an agent.
+
 ### Changed — the hot cue pads of a deck stand in two banks of four
 
 - `apps/desktop/src/panels/studio/deck/hot_cues.rs` — the eight pads of a
   deck stand in two banks of four, and every pad carries the number of the
   pad and the name the user gave it.  A pad without a name shows a dash, so
   the DJ sees that the pad is free.  Three small buttons stand under a pad:
-  **Name** opens the edit of the name, **●** switches the colour of the pad
+  **Rename** opens the edit of the name, **●** switches the colour of the pad
   and **x** removes the cue point.  The field that takes the name appears
   only while a name is edited, so the panel never carries two fields at
   once; the messages of the pads (`HotCuePad`, `ClearHotCue`,

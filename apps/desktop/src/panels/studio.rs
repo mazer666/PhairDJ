@@ -142,6 +142,11 @@ fn studio_drawer_body(state: &AppState) -> Element<'_, Message> {
 
 /// The row of the master mix recorder.
 ///
+/// The row only stands while the recorder has something to say: while a
+/// recording runs, or when the last message of the studio is about the
+/// master mix.  The rest of the time the toolbar carries the button of
+/// the recorder, and the studio keeps the room for the decks.
+///
 /// The button starts and stops the recording of the master mix; it
 /// carries the running time while the recording runs.  The text beside
 /// it names the file of the last recording, so that the user knows
@@ -149,6 +154,12 @@ fn studio_drawer_body(state: &AppState) -> Element<'_, Message> {
 fn recording_row(state: &AppState) -> Element<'_, Message> {
     let recording = state.dj.recording();
     let active = recording.active;
+
+    // Nothing to say and nothing to record: the row would take the
+    // room of the decks without telling the DJ anything.
+    if !active && !recorder_reported(state) {
+        return Space::with_height(0.0).into();
+    }
 
     let button = button(
         text(crate::dj::recording_button_label(recording))
@@ -198,6 +209,21 @@ fn recording_row(state: &AppState) -> Element<'_, Message> {
         .spacing(10)
         .align_y(Alignment::Center)
         .into()
+}
+
+/// True when the last message of the studio belongs to the recorder.
+///
+/// The recorder owns the wording of its own messages, so the studio
+/// asks the recorder instead of repeating the words of the recorder.
+fn recorder_reported(state: &AppState) -> bool {
+    state
+        .dj
+        .last_notice()
+        .is_some_and(crate::dj::is_recorder_notice)
+        || state
+            .dj
+            .last_error()
+            .is_some_and(crate::dj::is_recorder_notice)
 }
 
 /// The name of a file without its folder.

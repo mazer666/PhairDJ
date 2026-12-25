@@ -266,7 +266,9 @@ a latency measurement on the reference machine
   `apps/desktop/src/app/hotkeys.rs` (the shortcuts),
   `apps/desktop/src/app/drop.rs` (a dropped file),
   `apps/desktop/src/app/midi.rs` (the events of the controller),
-  `apps/desktop/src/app/library_filter.rs`,
+  `apps/desktop/src/app/library_filter.rs` (the filters of the list: the
+  search text, the harmonic filter and the crate filters, including the
+  entry **All Tracks** that takes every crate filter away),
   `apps/desktop/src/app/settings_apply.rs`,
   `apps/desktop/src/app/audio_devices.rs`,
   `apps/desktop/src/app/analysis.rs`,
@@ -366,9 +368,13 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/studio/deck/drawer.rs` — the tabs of the drawer
   of a deck and the body of the open drawer
 - `apps/desktop/src/panels/studio/deck/tempo.rs` — the tempo strip of a deck:
-  the pitch fader, the range of the pitch and the readouts of the tempo
+  the pitch fader, the range of the pitch and the readouts of the tempo;
+  the strip is wide enough for its longest label (**KEY LOCK**) and the
+  tap, the half and the double of the tempo stand in rows of their own
 - `apps/desktop/src/panels/studio/deck/channel.rs` — the channel strip of a
-  deck: the equaliser, the filter and the fader of the channel
+  deck: the equaliser, the filter with its resonance and the fader of the
+  channel; every column of the strip has the same width, so the labels
+  under the faders stand under each other
 - `apps/desktop/src/panels/shortcuts/summary.rs` — the summary bar of the
   reference of the shortcuts (the pills *All*, *Custom* and *Unbound*) and
   the prompt that asks what shall happen to a key that another action holds
@@ -399,7 +405,10 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/studio/macros.rs` — the strip of the transition
   macros
 - `apps/desktop/src/panels/studio/quick_library.rs` — the compact library of
-  the studio; its load button loads onto the deck that has the focus
+  the studio; its load button loads onto the deck that has the focus.  The
+  crate column lives in
+  `apps/desktop/src/panels/studio/quick_library/crates.rs` and the track
+  table in `apps/desktop/src/panels/studio/quick_library/table.rs`
 - `apps/desktop/src/panels/studio/harmonic_badge.rs` — the harmonic badge in
   the centre of the studio: the relation of the two keys (`MATCH`,
   `HARMONIC`, `CLASH`), the switch of the harmonic filter of the library and
@@ -476,7 +485,8 @@ a latency measurement on the reference machine
   waits for the boundary of a phrase of a deck
 - `apps/desktop/src/platter.rs` — the jog wheel of a deck: the click that
   toggles the transport, the turn of the wheel that bends the deck and
-  the indicator of the bend and of the vinyl brake
+  the indicator of the bend and of the vinyl brake; the size of the wheel
+  (`PLATTER_SIZE`) is the one part of a deck that never shrinks
 - `apps/desktop/src/platter_bend.rs` — the maths of the hand on the
   platter: the angle of the pointer, the angle of a turn and the bend
   that a turn is worth
@@ -1246,7 +1256,9 @@ Architect and the Security Engineer
 
 - `apps/desktop/src/dj/recorder.rs` — the state of the recorder, the
   name of a recording file, the timer of the button and the start and
-  the stop of a recording
+  the stop of a recording; the recorder owns the wording of its own
+  messages, and `is_recorder_notice` tells the studio whether a message
+  belongs to it
 - `apps/desktop/src/dj/recorder_tests.rs` — the tests of the recorder
 - `apps/desktop/src/dj/readback.rs` — the tick of the studio reads the
   running time of the recorder from the engine, together with the rest of

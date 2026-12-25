@@ -13,18 +13,42 @@ use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::dj::{filter_is_flat, filter_readout, filter_resonance_label, DjMessage, STEM_NAMES};
+use crate::panels::labels::{label_padding, one_line};
 use crate::theme::{self, TOKENS};
 
 use super::deck_accent;
 
 /// The width of the channel strip.
-pub(crate) const CHANNEL_STRIP_WIDTH: f32 = 146.0;
+///
+/// The strip carries five columns: the three bands of the equaliser, the
+/// filter and the fader of the channel.  Every column has the same
+/// width, so the labels under the faders stand under each other and
+/// none of them is broken.  The column of the meters stands at the end
+/// of the strip.
+pub(crate) const CHANNEL_STRIP_WIDTH: f32 =
+    COLUMN_WIDTH * 5.0 + 4.0 * 5.0 + super::level_meters::METERS_COLUMN_WIDTH;
 
 /// The height of a fader of the strip.
 const FADER_HEIGHT: f32 = 118.0;
 
+/// The height of the fader of the filter.
+///
+/// The filter shares its column with the resonance of the filter, so its
+/// fader is shorter than the faders of the equaliser.
+const FILTER_FADER_HEIGHT: f32 = 92.0;
+
+/// The height of the fader of the resonance of the filter.
+const RESONANCE_FADER_HEIGHT: f32 = 54.0;
+
 /// The width of one fader of the strip.
 const FADER_WIDTH: f32 = 20.0;
+
+/// The width of one column of the strip.
+///
+/// The column is wide enough for the label of its fader: **LOW**, **MID**,
+/// **HIGH**, **FLT** and **CH** stand on one line and never touch each
+/// other.
+const COLUMN_WIDTH: f32 = 34.0;
 
 /// The largest linear gain of a band of the equaliser.
 ///
@@ -50,16 +74,46 @@ pub(super) fn channel_strip(state: &AppState, index: u32) -> Element<'_, Message
         eq_fader(state, index, 1, "MID"),
         eq_fader(state, index, 2, "HIGH"),
     ]
-    .spacing(3);
+    .spacing(4);
 
-    let filter = column![
+    // The filter of the deck and the resonance of the filter share one
+    // column: the resonance belongs to the filter, and the column is
+    // the room both of them need.
+    let filter_slider =
         vertical_slider::VerticalSlider::new(-1.0..=1.0, deck.filter, move |value| {
             Message::Dj(DjMessage::SetFilter { deck: index, value })
         })
         .step(0.01_f32)
         .style(theme::slider_style(accent))
         .width(FADER_WIDTH)
-        .height(Length::Fixed(FADER_HEIGHT)),
+        .height(Length::Fixed(FILTER_FADER_HEIGHT));
+
+    // The button that puts the resonance of the filter back to its
+    // default: a filter with a wide resonance is hard to get out of.
+    let reset_resonance = button(one_line("RST").size(7))
+        .on_press(Message::Dj(DjMessage::ResetFilterResonance(index as usize)))
+        .style(theme::secondary_button_style())
+        .padding(label_padding())
+        .width(Length::Fill);
+
+    let resonance_slider = vertical_slider::VerticalSlider::new(
+        crate::dj::MIN_FILTER_RESONANCE..=crate::dj::MAX_FILTER_RESONANCE,
+        deck.filter_resonance,
+        move |resonance| {
+            Message::Dj(DjMessage::SetFilterResonance {
+                deck: index,
+                resonance,
+            })
+        },
+    )
+    .step(0.1_f32)
+    .style(theme::slider_style(accent))
+    .width(FADER_WIDTH)
+    .height(Length::Fixed(RESONANCE_FADER_HEIGHT));
+
+    let filter = column![
+        filter_slider,
+        one_line("FLT").size(7).color(TOKENS.text_muted),
         text(filter_readout(deck.filter, deck.filter_cutoff_hz))
             .size(7)
             .color(if filter_is_flat(deck.filter, deck.filter_cutoff_hz) {
@@ -67,47 +121,27 @@ pub(super) fn channel_strip(state: &AppState, index: u32) -> Element<'_, Message
             } else {
                 TOKENS.info
             }),
-    ]
-    .spacing(2)
-    .align_x(Alignment::Center);
-
-    // The button that puts the resonance of the filter back to its
-    // default: a filter with a wide resonance is hard to get out of.
-    let reset_resonance = button(text("RESET").size(8))
-        .on_press(Message::Dj(DjMessage::ResetFilterResonance(index as usize)))
-        .style(theme::secondary_button_style())
-        .width(Length::Fill);
-
-    let resonance = column![
-        vertical_slider::VerticalSlider::new(
-            crate::dj::MIN_FILTER_RESONANCE..=crate::dj::MAX_FILTER_RESONANCE,
-            deck.filter_resonance,
-            move |resonance| Message::Dj(DjMessage::SetFilterResonance {
-                deck: index,
-                resonance
-            }),
-        )
-        .step(0.1_f32)
-        .style(theme::slider_style(accent))
-        .width(FADER_WIDTH)
-        .height(Length::Fixed(FADER_HEIGHT)),
+        resonance_slider,
+        one_line("RES").size(7).color(TOKENS.text_muted),
         text(filter_resonance_label(deck.filter_resonance))
             .size(7)
-            .color(TOKENS.text_muted),
+            .color(TOKENS.text_subtle),
         reset_resonance,
     ]
     .spacing(2)
-    .align_x(Alignment::Center);
+    .align_x(Alignment::Center)
+    .width(Length::Fixed(COLUMN_WIDTH));
 
     // The headphone cue of the channel: the DJ hears the deck in the
     // headphones while the room keeps the program.
-    let cue = button(text("PFL").size(9).color(if deck.cue_enabled {
+    let cue = button(one_line("PFL").size(9).color(if deck.cue_enabled {
         TOKENS.background
     } else {
         TOKENS.text_muted
     }))
     .on_press(Message::Dj(DjMessage::ToggleDeckCue(index as usize)))
     .style(theme::toggle_button_style(deck.cue_enabled, accent))
+    .padding(label_padding())
     .width(Length::Fill);
 
     let fader = column![
@@ -118,16 +152,16 @@ pub(super) fn channel_strip(state: &AppState, index: u32) -> Element<'_, Message
         .style(theme::slider_style(accent))
         .width(24.0)
         .height(Length::Fixed(FADER_HEIGHT)),
-        text("VOL").size(8).color(TOKENS.text_muted),
+        one_line("CH").size(8).color(TOKENS.text_muted),
         cue,
     ]
     .spacing(2)
-    .align_x(Alignment::Center);
+    .align_x(Alignment::Center)
+    .width(Length::Fixed(COLUMN_WIDTH));
 
     row![
         equaliser,
         filter,
-        resonance,
         fader,
         super::level_meters::channel_meters(state, index),
     ]
@@ -160,14 +194,15 @@ fn eq_fader<'a>(
     .width(FADER_WIDTH)
     .height(Length::Fixed(FADER_HEIGHT));
 
-    let kill = button(text("K").size(8))
+    let kill = button(one_line("K").size(8))
         .on_press(Message::Dj(DjMessage::ToggleEqKill { deck: index, band }))
         .style(theme::secondary_button_style())
+        .padding(label_padding())
         .width(Length::Fill);
 
     column![
         fader,
-        text(label).size(8).color(TOKENS.text_muted),
+        one_line(label).size(8).color(TOKENS.text_muted),
         kill,
         text(crate::dj::eq_gain_label(gain))
             .size(7)
@@ -175,7 +210,7 @@ fn eq_fader<'a>(
     ]
     .spacing(1)
     .align_x(Alignment::Center)
-    .width(Length::Fixed(FADER_WIDTH + 4.0))
+    .width(Length::Fixed(COLUMN_WIDTH))
     .into()
 }
 
@@ -204,20 +239,25 @@ fn stems_strip(state: &AppState, index: u32) -> Element<'_, Message> {
         .width(FADER_WIDTH)
         .height(Length::Fixed(FADER_HEIGHT));
 
-        let mute = button(text("M").size(8))
+        let mute = button(one_line("M").size(8))
             .on_press(Message::Dj(DjMessage::ToggleStemMute {
                 deck: index,
                 stem: stem_index,
             }))
             .style(theme::toggle_button_style(deck.is_stem_muted(stem), accent))
+            .padding(label_padding())
             .width(Length::Fill);
 
         faders.push(
-            column![fader, text(*name).size(7).color(TOKENS.text_muted), mute,]
-                .spacing(1)
-                .align_x(Alignment::Center)
-                .width(Length::Fixed(FADER_WIDTH + 4.0))
-                .into(),
+            column![
+                fader,
+                one_line(*name).size(7).color(TOKENS.text_muted),
+                mute,
+            ]
+            .spacing(1)
+            .align_x(Alignment::Center)
+            .width(Length::Fixed(COLUMN_WIDTH))
+            .into(),
         );
     }
 
@@ -226,4 +266,47 @@ fn stems_strip(state: &AppState, index: u32) -> Element<'_, Message> {
         .align_y(Alignment::End)
         .width(Length::Fixed(CHANNEL_STRIP_WIDTH))
         .into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The width a character of the interface font takes at the size of
+    /// the labels of the strip.
+    ///
+    /// The estimate is deliberately generous: the test guards the strip
+    /// against a width that is too small for its longest label, it does
+    /// not measure the font.
+    const CHARACTER_WIDTH: f32 = 6.0;
+
+    /// The padding the label of a button of the strip carries.
+    const LABEL_PADDING: f32 = 8.0;
+
+    #[test]
+    fn a_column_is_wide_enough_for_its_label() {
+        // The longest label of the strip is the one of the high band of
+        // the equaliser.
+        let needed = "HIGH".chars().count() as f32 * CHARACTER_WIDTH + LABEL_PADDING;
+
+        assert!(
+            COLUMN_WIDTH >= needed,
+            "a column of the channel strip is {COLUMN_WIDTH} px wide, but the label needs {needed} px"
+        );
+    }
+
+    #[test]
+    fn the_strip_carries_five_columns_and_the_meters() {
+        // The three bands of the equaliser, the filter and the fader of
+        // the channel stand in five columns of the same width, and the
+        // column of the meters stands behind them.
+        let columns = 5.0;
+        let gaps = 5.0 * 4.0;
+
+        assert_eq!(
+            CHANNEL_STRIP_WIDTH,
+            columns * COLUMN_WIDTH + gaps + super::super::level_meters::METERS_COLUMN_WIDTH,
+            "the width of the channel strip does not match its columns"
+        );
+    }
 }

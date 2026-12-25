@@ -28,7 +28,7 @@
 
 use iced::widget::canvas;
 use iced::widget::canvas::Text as CanvasText;
-use iced::widget::{button, column, container, row, text};
+use iced::widget::{button, column, container, text};
 use iced::{
     alignment, mouse, Element, Font, Length, Pixels, Point, Rectangle, Renderer, Size, Theme,
 };
@@ -58,6 +58,13 @@ const LABEL_STRIP_HEIGHT: f32 = 10.0;
 /// The width of the whole meter, the two bars and the gap between them.
 const METER_WIDTH: f32 = BAR_WIDTH * 2.0 + BAR_GAP;
 
+/// The width of the column of the meters.
+///
+/// The badge of the clip, the bars of the level and the readout of the
+/// held peak stand under each other, so the column stays as narrow as
+/// the meter itself and the strip of the channel keeps its room.
+pub(super) const METERS_COLUMN_WIDTH: f32 = 64.0;
+
 /// The meters of the channel of a deck: the LED of the clip, the two
 /// bars of the level and the readout of the held peak.
 ///
@@ -85,13 +92,17 @@ pub(super) fn channel_meters(state: &AppState, index: u32) -> Element<'_, Messag
     .padding(1)
     .style(theme::meter_style());
 
-    row![
+    // The three parts of the meter stand under each other: the column
+    // of the meters is as wide as the meter itself, and the strip of
+    // the channel does not grow because of it.
+    column![
         clip_badge(state, index),
         bars,
-        peak_hold_readout(state, index)
+        peak_hold_readout(state, index),
     ]
-    .spacing(6)
-    .align_y(iced::Alignment::Center)
+    .spacing(4)
+    .align_x(iced::Alignment::Center)
+    .width(Length::Fixed(METERS_COLUMN_WIDTH))
     .into()
 }
 
@@ -140,6 +151,7 @@ fn clip_badge(state: &AppState, index: u32) -> Element<'_, Message> {
     button(text(label).size(8).color(color))
         .on_press(Message::Dj(DjMessage::ResetDeckClipLatch(channel)))
         .style(theme::meter_clip_button_style(latched))
+        .padding(crate::panels::labels::tool_padding())
         .into()
 }
 

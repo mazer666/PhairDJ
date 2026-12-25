@@ -112,6 +112,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::ToggleHarmonicFilter => library_filter::toggle_harmonic_filter(state),
         Message::ToggleFocusedKeyFilter => library_filter::toggle_focused_key_filter(state),
         Message::SelectSmartCrate(id) => smart_crates::select(state, id),
+        Message::SelectAllTracks => library_filter::select_all_tracks(state),
         Message::SaveSmartCrate => smart_crates::save(state),
         Message::DeleteSmartCrate(id) => smart_crates::delete(state, id),
         Message::SmartCratesLoaded(Ok(crates)) => {

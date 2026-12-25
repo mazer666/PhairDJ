@@ -34,6 +34,23 @@ const RECORDING_NAME: &str = "PhairDJ-Mix";
 /// The suffix of a recording file.
 const RECORDING_SUFFIX: &str = "wav";
 
+/// The subject every message of the recorder carries.
+///
+/// The subject is the one place that knows the wording of the
+/// recorder: the panels ask [`is_recorder_notice`] whether a message
+/// belongs to the recorder, instead of repeating the words of the
+/// recorder themselves.
+const RECORDER_SUBJECT: &str = "master mix";
+
+/// True when a message of the studio belongs to the recorder.
+///
+/// The row of the recorder in the studio only stands while the recorder
+/// has something to say: while a recording runs, or when the last
+/// message of the studio is about the master mix.
+pub fn is_recorder_notice(message: &str) -> bool {
+    message.contains(RECORDER_SUBJECT)
+}
+
 /// The state of the master mix recorder.
 ///
 /// The state is the truth about what the recorder of the engine does:
@@ -102,16 +119,15 @@ impl DjState {
     /// A recording that cannot be started is reported, never pretended.
     fn start_recording(&mut self) {
         let Some(engine) = self.engine.clone() else {
-            self.errors.push(
-                "The audio engine is not running: the master mix cannot be recorded.".to_string(),
-            );
+            self.errors.push(format!(
+                "The audio engine is not running: the {RECORDER_SUBJECT} cannot be recorded."
+            ));
             return;
         };
 
         let Some(directory) = self.recordings_dir.clone() else {
             self.errors.push(
-                "The recordings folder of the user is unknown: the master mix cannot be recorded."
-                    .to_string(),
+                format!("The recordings folder of the user is unknown: the {RECORDER_SUBJECT} cannot be recorded."),
             );
             return;
         };
@@ -133,11 +149,11 @@ impl DjState {
                 self.recording.path = Some(path);
                 self.recording.elapsed_seconds = 0;
                 self.recording.last_dropped_frames = 0;
-                self.notice = Some(format!("The master mix is recorded into {name}."));
+                self.notice = Some(format!("The {RECORDER_SUBJECT} is recorded into {name}."));
             }
-            Err(error) => self
-                .errors
-                .push(format!("The master mix could not be recorded ({error}).")),
+            Err(error) => self.errors.push(format!(
+                "The {RECORDER_SUBJECT} could not be recorded ({error})."
+            )),
         }
     }
 
@@ -157,9 +173,9 @@ impl DjState {
         let Some(engine) = self.engine.clone() else {
             self.recording.active = false;
             self.recording.path = None;
-            self.errors.push(
-                "The audio engine is gone: the master mix recording was not closed.".to_string(),
-            );
+            self.errors.push(format!(
+                "The audio engine is gone: the {RECORDER_SUBJECT} recording was not closed."
+            ));
             return None;
         };
 
@@ -169,7 +185,7 @@ impl DjState {
                 self.recording.active = false;
                 self.recording.path = None;
                 self.errors.push(format!(
-                    "The master mix recording could not be closed ({error})."
+                    "The {RECORDER_SUBJECT} recording could not be closed ({error})."
                 ));
                 return None;
             }
@@ -193,7 +209,7 @@ impl DjState {
             .unwrap_or_else(|| String::from("the recording"));
 
         let mut notice = format!(
-            "The master mix was saved as {name} ({}).",
+            "The {RECORDER_SUBJECT} was saved as {name} ({}).",
             format_duration(seconds)
         );
 

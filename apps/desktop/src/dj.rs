@@ -73,7 +73,7 @@ pub use phairdj_core::config::{
 pub use phairdj_core::config::{PlatterSettings, JOG_BEND_MAX_DEFAULT, JOG_BEND_MIN_DEFAULT};
 pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
 pub use readback::EngineSnapshot;
-pub use recorder::{recording_button_label, RecordingState};
+pub use recorder::{is_recorder_notice, recording_button_label, RecordingState};
 pub use reopen::ReopenOutcome;
 pub use sampler::{
     SamplerPadState, SamplerState, MAX_SAMPLE_GAIN, MIN_SAMPLE_GAIN, SAMPLER_SLOT_COUNT,

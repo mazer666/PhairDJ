@@ -337,3 +337,19 @@ fn the_path_of_a_recording_is_unique() {
         "a second recording must not take the file of the first one"
     );
 }
+
+#[test]
+fn a_message_of_the_recorder_is_recognised() {
+    // The studio asks the recorder whether a message belongs to it, so
+    // the row of the recorder only stands when the recorder has
+    // something to say.
+    assert!(is_recorder_notice(
+        "The master mix was saved as PhairDJ-Mix-20260101-120000.wav (03:21)."
+    ));
+    assert!(is_recorder_notice(
+        "The master mix could not be recorded (the device is gone)."
+    ));
+
+    assert!(!is_recorder_notice("The track was loaded onto deck A."));
+    assert!(!is_recorder_notice(""));
+}

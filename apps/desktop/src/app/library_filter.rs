@@ -47,6 +47,19 @@ pub fn clear_search(state: &mut AppState) -> Task<Message> {
     Task::none()
 }
 
+/// Take every crate filter away.
+///
+/// The smart crate and the manual crate are two filters of their own,
+/// but the entry **All Tracks** means every track of the library: both
+/// of them are taken away, so the table does not keep the members of a
+/// crate that the user has just left.
+pub fn select_all_tracks(state: &mut AppState) -> Task<Message> {
+    state.selected_smart_crate = None;
+    state.selected_manual_crate = None;
+    recompute_visible(state);
+    Task::none()
+}
+
 /// Filter and sort the loaded tracks.
 ///
 /// The filters are applied one after the other, and every one of them

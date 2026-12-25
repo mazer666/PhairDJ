@@ -95,6 +95,12 @@ pub enum Message {
     ///
     /// `None` stands for every track of the library.
     SelectSmartCrate(Option<i64>),
+    /// Every crate filter was taken away.
+    ///
+    /// The message stands for the entry **All Tracks** of the quick
+    /// library: it takes the smart crate and the manual crate away at
+    /// the same time, so the table shows every track of the library.
+    SelectAllTracks,
     /// The current filters were saved as a new smart crate.
     SaveSmartCrate,
     /// A smart crate was deleted.

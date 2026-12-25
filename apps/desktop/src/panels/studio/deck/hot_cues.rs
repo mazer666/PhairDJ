@@ -16,9 +16,13 @@
 //!
 //! Three small buttons stand under a pad:
 //!
-//!   * **Name** opens the edit of the name of the pad,
+//!   * **Rename** opens the edit of the name of the pad,
 //!   * **●** switches the colour of the pad to the next one,
 //!   * **x** removes the cue point of the pad.
+//!
+//! The buttons are wide enough for their label: the word of the button
+//! that renames the pad stays on one line, and the two signs beside it
+//! stay readable.
 //!
 //! Only one name is edited at a time: the field that takes the name
 //! stands under the banks and belongs to the pad the DJ asked for.  The
@@ -47,7 +51,10 @@ const CLEAR_BUTTON_WIDTH: f32 = 22.0;
 const COLOR_BUTTON_WIDTH: f32 = 22.0;
 
 /// The width of the button that opens the edit of the name of a pad.
-const RENAME_BUTTON_WIDTH: f32 = 38.0;
+///
+/// The button carries a word, so it needs more room than the two
+/// buttons beside it, which carry a sign.
+const RENAME_BUTTON_WIDTH: f32 = 42.0;
 
 /// The height of the small buttons under a pad.
 const TOOL_BUTTON_HEIGHT: f32 = 20.0;
@@ -144,7 +151,7 @@ fn hot_cue_pad(state: &AppState, index: u32, slot: usize) -> Element<'_, Message
     // the field belongs to.
     let editing = deck.hot_cue_meta.edited_slot() == Some(slot);
 
-    let rename_button = button(one_line("Name").size(9).color(if editing {
+    let rename_button = button(one_line("Rename").size(9).color(if editing {
         TOKENS.accent
     } else {
         TOKENS.text_subtle
@@ -300,5 +307,22 @@ mod tests {
     #[test]
     fn the_eight_pads_stand_in_two_banks_of_four() {
         assert_eq!(HOT_CUE_SLOTS, PAD_BANK_SIZE * 2);
+    }
+
+    #[test]
+    fn the_rename_button_is_wide_enough_for_its_word() {
+        // The width a character of the interface font takes at the size
+        // of the label of the button.  The estimate is deliberately
+        // generous: the test guards the button against a width that is
+        // too small for its word, it does not measure the font.
+        const CHARACTER_WIDTH: f32 = 6.0;
+        const LABEL_PADDING: f32 = 4.0;
+
+        let needed = "Rename".chars().count() as f32 * CHARACTER_WIDTH + LABEL_PADDING;
+
+        assert!(
+            RENAME_BUTTON_WIDTH >= needed,
+            "the rename button is {RENAME_BUTTON_WIDTH} px wide, but the word needs {needed} px"
+        );
     }
 }

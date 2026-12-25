@@ -39,7 +39,12 @@ use crate::platter_bend::{angle_at, angle_delta, bend_ratio, is_drag};
 use crate::theme::TOKENS;
 
 /// The edge length of the square the platter is drawn in.
-pub const PLATTER_SIZE: f32 = 132.0;
+///
+/// The wheel is as big as a real jog wheel: the record fills the square
+/// almost completely, so the DJ reads the state of the deck from the
+/// corner of his eye.  The size is a fixed value, because the platter is
+/// the one part of a deck that never shrinks.
+pub const PLATTER_SIZE: f32 = 156.0;
 
 /// The time one revolution of the platter takes.
 ///
@@ -446,6 +451,7 @@ pub fn platter_view(state: &AppState, index: u32) -> Element<'_, Message> {
         .width(Length::Fixed(PLATTER_SIZE)),
     ]
     .spacing(4)
+    .align_x(Alignment::Center)
     .into()
 }
 

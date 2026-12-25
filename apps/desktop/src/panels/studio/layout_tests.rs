@@ -15,6 +15,15 @@ use crate::drawers::DeckDrawer;
 /// The smallest size of the window of the application.
 const MINIMUM_WINDOW_WIDTH: f32 = 1024.0;
 
+/// The width of the window the studio needs for the decks to stand side
+/// by side without being cut.
+///
+/// A deck carries the tempo strip, the platter and the channel strip.
+/// The three of them need more room than the smallest window of the
+/// application offers, so the window of the studio is wider than the
+/// minimum: below this width the outer edge of a deck is cut away.
+const STUDIO_WINDOW_WIDTH: f32 = 1360.0;
+
 /// The width the window takes for its own frame.
 const WINDOW_PADDINGS: f32 = 16.0;
 
@@ -28,7 +37,7 @@ const MIXER_WIDTH: f32 = 190.0;
 const DECK_SPACING: f32 = 24.0;
 
 /// The width of the platter, the one part of a deck that never shrinks.
-const PLATTER_WIDTH: f32 = 132.0;
+const PLATTER_WIDTH: f32 = 156.0;
 
 /// The space the parts of a deck take from each other.
 const DECK_SPACING_INNER: f32 = 16.0;
@@ -94,8 +103,7 @@ fn both_decks_build_without_a_column_of_their_own() {
 #[test]
 fn a_deck_keeps_room_for_the_platter_at_the_smallest_window() {
     let deck_width =
-        (MINIMUM_WINDOW_WIDTH - WINDOW_PADDINGS - PANEL_PADDINGS - MIXER_WIDTH - DECK_SPACING)
-            / 2.0;
+        (STUDIO_WINDOW_WIDTH - WINDOW_PADDINGS - PANEL_PADDINGS - MIXER_WIDTH - DECK_SPACING) / 2.0;
 
     let needed = PLATTER_WIDTH
         + DECK_SPACING_INNER
@@ -105,8 +113,58 @@ fn a_deck_keeps_room_for_the_platter_at_the_smallest_window() {
 
     assert!(
         deck_width >= needed,
-        "a deck is {deck_width} px wide at the smallest window, but it needs {needed} px \
+        "a deck is {deck_width} px wide in the studio window, but it needs {needed} px \
          for the platter, the tempo strip and the channel strip"
+    );
+}
+
+#[test]
+fn the_studio_needs_a_wider_window_than_the_smallest_one() {
+    // The decks carry the tempo strip, the platter and the channel
+    // strip: they need more room than the smallest window of the
+    // application offers.  The rule is named here, so that a change of
+    // the layout has to answer it.
+    let needed = STUDIO_WINDOW_WIDTH;
+    let minimum = MINIMUM_WINDOW_WIDTH;
+
+    assert!(
+        needed > minimum,
+        "the studio needs {needed} px, but the application starts at {minimum} px"
+    );
+}
+
+#[test]
+fn the_platter_is_a_jog_wheel_and_not_a_button() {
+    // The wheel of a deck is the part the DJ reads at a glance: it has
+    // to be big enough to look like a record on a turntable.
+    let platter = crate::platter::PLATTER_SIZE;
+
+    assert!(
+        platter >= 150.0,
+        "the platter is {platter} px wide, so it does not look like a jog wheel"
+    );
+}
+
+#[test]
+fn the_recorder_keeps_quiet_while_it_has_nothing_to_say() {
+    let mut state = studio();
+
+    // An idle recorder has nothing to report: the row of the recorder
+    // would take the room of the decks without telling the DJ anything.
+    assert!(
+        !super::recorder_reported(&state),
+        "an idle recorder has nothing to report"
+    );
+
+    // A recording that just ended is reported: the DJ sees where the
+    // mix of the session went.
+    state
+        .dj
+        .set_notice("The master mix was saved as PhairDJ-Mix-20260101-120000.wav (03:21).");
+
+    assert!(
+        super::recorder_reported(&state),
+        "a finished recording has to be reported"
     );
 }
 

@@ -10,7 +10,9 @@
 use std::path::PathBuf;
 
 use phairdj_core::TrackId;
-use phairdj_library::{AnalysisState, StemsState, Track};
+use phairdj_library::{
+    AnalysisState, ManualCrate, SmartCrate, SmartCrateFilter, StemsState, Track,
+};
 
 use super::*;
 use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
@@ -206,6 +208,69 @@ fn the_clear_button_keeps_the_harmonic_filter() {
 }
 
 // ---------------------------------------------------------------------------
+// The crates of the quick library
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_entry_all_tracks_takes_the_manual_crate_away() {
+    let mut state = state_with(vec![track("Alpha", None), track("Beta", None)]);
+
+    let alpha = state.tracks[0].id;
+    state.manual_crates = vec![ManualCrate {
+        id: 7,
+        name: "Favourites".to_string(),
+        created_at: 0,
+    }];
+    state
+        .manual_crate_members
+        .insert(7, [alpha].into_iter().collect());
+
+    let _ = update(&mut state, Message::SelectManualCrate(Some(7)));
+    assert_eq!(visible_titles(&state), vec!["Alpha".to_string()]);
+
+    // The entry **All Tracks** takes the manual crate away as well: the
+    // table shows every track of the library again.
+    let _ = update(&mut state, Message::SelectAllTracks);
+
+    assert!(state.selected_manual_crate.is_none());
+    assert_eq!(visible_titles(&state).len(), 2);
+}
+
+#[test]
+fn the_entry_all_tracks_takes_the_smart_crate_away() {
+    let mut state = state_with(vec![track("Alpha", None), track("Beta", None)]);
+
+    state.smart_crates = vec![SmartCrate {
+        id: 3,
+        name: "Everything".to_string(),
+        filter: SmartCrateFilter::bpm_range(0.0, 1000.0),
+        is_default: false,
+        created_at: 0,
+    }];
+
+    let _ = update(&mut state, Message::SelectSmartCrate(Some(3)));
+    assert_eq!(visible_titles(&state).len(), 2);
+
+    let _ = update(&mut state, Message::SelectAllTracks);
+
+    assert!(state.selected_smart_crate.is_none());
+    assert_eq!(visible_titles(&state).len(), 2);
+}
+
+#[test]
+fn the_entry_all_tracks_leaves_the_search_text_where_it_is() {
+    let mut state = state_with(vec![track("Alpha", None), track("Beta", None)]);
+
+    let _ = update(&mut state, Message::FilterChanged("Alp".to_string()));
+    let _ = update(&mut state, Message::SelectAllTracks);
+
+    // The search field is a filter of its own: the entry **All Tracks**
+    // takes the crates away, not the text the DJ typed.
+    assert_eq!(state.filter_text, "Alp".to_string());
+    assert_eq!(visible_titles(&state), vec!["Alpha".to_string()]);
+}
+
+// ---------------------------------------------------------------------------
 // The match of the studio
 // ---------------------------------------------------------------------------
 
@@ -214,7 +279,7 @@ fn the_clear_button_keeps_the_harmonic_filter() {
 /// The quick library shows the same list as the library panel, so the
 /// filter of the studio narrows it down as well.
 fn quick_library_titles(state: &AppState) -> Vec<String> {
-    crate::panels::studio::quick_library::shown_tracks(state)
+    crate::panels::studio::quick_library::table::shown_tracks(state)
         .iter()
         .map(|track| track.title.clone().unwrap_or_default())
         .collect()

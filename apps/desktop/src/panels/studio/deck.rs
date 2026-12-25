@@ -68,6 +68,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
         transport_row(state, index),
     ]
     .spacing(6)
+    .align_x(Alignment::Center)
     .width(Length::Fill);
 
     let performance = if index == DECK_A {
