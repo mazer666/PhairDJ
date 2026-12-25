@@ -7,6 +7,58 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the per-channel clip latches of the decks and the shared badge wording
+
+The clip latch of a deck now counts the left and the right channel apart,
+exactly like the master output: a peak that reaches the full scale in the
+left channel latches the left side of the badge of that deck and never the
+right one.  The badge of the master and the badge of a deck are written by
+one helper, so they read the same way: `CLIP L×3 R×2`.
+
+- **The clip latch of a deck counts its two channels apart**
+  - `apps/desktop/src/dj/mixer_state.rs` — `channel_clip_latch`,
+    `channel_clip_events` and `channel_clip_active` now carry one entry
+    per deck *and* one per channel: the left channel and the right
+    channel of a deck hold their clip apart.
+  - `apps/desktop/src/dj/meters.rs` — `refresh_channel_clip_latch()` calls
+    the same helper (`clip_latch_next()`) for each side of a deck, so the
+    decks and the master output can never disagree about what a clip is;
+    `reset_deck_clip_latch()` clears both sides of a deck at once and
+    leaves the other deck alone.
+  - `apps/desktop/src/dj/live.rs` — the tick of the studio moves the
+    latch of both channels of every deck with the levels of the engine.
+  - `apps/desktop/src/panels/studio/deck/level_meters.rs` — the badge of
+    the clip of a deck names the side that reached the full scale
+    (`CLIP L×3 R×2`) with the shared helper of the studio.
+  - `apps/desktop/src/panels/studio/master_meter.rs` — the badge of the
+    master uses the same helper, so the two badges cannot drift apart.
+  - `apps/desktop/src/dj/channel_meter_tests.rs` — the tests prove that a
+    clip of the left channel of deck A latches the left side of deck A
+    only: never the right side, never deck B, and a reset of deck A
+    clears both of its sides.
+  - `apps/desktop/src/dj/meters_tests.rs` — the tests of the wording of
+    the badge: `CLIP`, `CLIP L×3`, `CLIP R×2` and `CLIP L×3 R×2`.
+
+### Added — the verification of the stereo metering of the engine
+
+A new acceptance target proves that the meters of the engine separate the
+two channels of the output: a file with a signal of −0.1 dBFS in the left
+channel and silence in the right one is rendered offline, and the meters of
+the deck and of the master must report the signal on the left side and
+silence on the right side.
+
+- **The stereo metering of the engine**
+  - `engines/phairdj-audio/tests/dsp_acceptance/stereo_metering.rs` — the
+    new target `the_meters_separate_the_two_channels_of_the_output`: it
+    drives the real native library through the public `phairdj_audio::Engine`
+    API, so the numbers come from the real DSP and not from a mock.  The
+    measured values are **deck A left 0.98853 / right 0.00000** and
+    **master left 0.91994 / right 0.00000**; they were reproduced in three
+    consecutive runs.  The values are written down in
+    `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §12.5.
+  - `WHERE_TO_CHANGE.md` — the target is listed next to the other files of
+    the engine, so the measurement can be found and repeated.
+
 ### Added — the true L/R stereo peak holds and the shaded loop region of the waveform
 
 The peak hold is now a true stereo peak hold on the master output and on
@@ -71,12 +123,13 @@ the level of its channel in stereo, with the peak that was held.
 - **The CLIP LED of a channel**
   - `apps/desktop/src/dj/mixer_state.rs` — the state of the latch of
     every channel: `channel_clip_latch`, `channel_clip_events` and
-    `channel_clip_active`, one entry per deck.
+    `channel_clip_active`, one entry per deck and one per channel (the
+    left channel and the right channel of a deck).
   - `apps/desktop/src/dj/meters.rs` — `refresh_channel_clip_latch()`
     counts a clip of a channel once per passage over full scale and
     keeps it visible for the time the user configured;
-    `reset_deck_clip_latch()` acknowledges the clip of one channel and
-    leaves the other one alone.
+    `reset_deck_clip_latch()` acknowledges the clip of a deck — both of
+    its channels — and leaves the other deck alone.
   - `apps/desktop/src/dj/live.rs` — the tick of the studio moves the
     latch of every channel with the levels of the engine.
   - `apps/desktop/src/dj/messages.rs` — the message

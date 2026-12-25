@@ -611,8 +611,9 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 | SAMPLER-001 | `apps/desktop/src/dj/sampler_kit_tests.rs` (17), `apps/desktop/src/dj/sampler_tests.rs` (12) |
 | PLUG-007, MIXER-003 (the curve of the agent and of the controller) | `platform/phairdj-plugins/src/mcp/tests.rs` (`the_transport_scope_reaches_the_curve_of_the_crossfader`, `a_read_only_grant_refuses_the_curve_of_the_crossfader`, `the_safe_mode_of_the_bridge_refuses_the_curve_of_the_crossfader`, `an_unknown_curve_is_refused_before_the_backend`), `platform/phairdj-plugins/src/mcp/macro_channels.rs` (`the_channel_of_the_echo_is_the_one_the_transition_macro_uses`), `apps/desktop/src/mcp/tests.rs` (`the_agent_changes_the_curve_of_the_crossfader`, `the_safe_mode_refuses_the_curve_of_the_crossfader`), `apps/desktop/src/midi/tests.rs` (`the_curve_cycle_is_a_trigger_of_the_mixer`, `the_cycle_of_the_curve_walks_through_the_curves_of_the_mixer`) |
 | The rescue blend and the focused deck (new in `45408bd`, no requirement ID of its own yet) | `apps/desktop/src/dj/focus_tests.rs` (8), `apps/desktop/src/app/hotkeys_tests.rs` (2 of 3), `apps/desktop/src/midi/focus_tests.rs` (2) |
+| The stereo meters of the engine and the left/right clip latches (no requirement ID of their own yet) | `engines/phairdj-audio/tests/dsp_acceptance/stereo_metering.rs` (1, §12.5); `apps/desktop/src/dj/meters_tests.rs` (the clip latch of the master and the wording of the badge); `apps/desktop/src/dj/channel_meter_tests.rs` (the clip latch of the decks, §12.6) |
 
-## 12. The offline DSP acceptance suite (MIXER-003, MIXER-005, MIXER-006, DECK-004)
+## 12. The offline DSP acceptance suite (MIXER-003, MIXER-005, MIXER-006, DECK-004, the stereo metering)
 
 `engines/phairdj-audio/tests/dsp_acceptance.rs` renders the real native
 engine offline and measures the result.  The signals are synthetic (a
@@ -735,6 +736,77 @@ carries no phase step.
 Criterion 1 of DECK-004 is met on the software side.  The loop that is
 heard on the speakers while the deck is cued stays *pending hardware
 verification*.
+
+### 12.5 The stereo separation of the meters of the engine
+
+`engines/phairdj-audio/tests/dsp_acceptance/stereo_metering.rs`
+(`the_meters_separate_the_two_channels_of_the_output`) plays a stereo file
+that carries a signal of **−0.1 dBFS** in the left channel and silence in
+the right one, renders it through the real native library and reads the
+meters of the deck and of the master output.
+
+The measured values, read with `--nocapture`:
+
+| Meter | Left | Right |
+|---|---:|---:|
+| Deck A | **0.98853** | **0.00000** |
+| Master output | **0.91994** | **0.00000** |
+
+The signal level of the file is `0.98855`; the deck meter reads
+`0.98853`, the master meter reads `0.91994` — the difference is the
+limiter of the master output, which holds the sum back below full scale
+(§12.2).  The right channel reads **`0.00000` on both meters**: the engine
+does not fold the two channels into one number.  A swapped channel, a mono
+fold or a limiter that works on one side only would show up in this
+measurement.
+
+The measurement was **reproduced in three consecutive runs** of the target
+(`cargo test -p phairdj-audio --test dsp_acceptance
+the_meters_separate_the_two_channels_of_the_output -- --nocapture
+--test-threads=1`); all three runs read `0.98853 / 0.00000` for the deck
+and `0.91994 / 0.00000` for the master.  Unlike the ramps of §12.1, this
+target is **deterministic**.
+
+The measurement is an **offline render of the DSP chain**, not a
+measurement of an audio device: the meters of a *device* that is really
+open stay *pending hardware verification*.
+
+### 12.6 The left and the right clip latch of the master and of the decks
+
+The shell counts the clips of the master output and of the decks per
+channel, so the badge of the master and the badge of a deck name the side
+that reached the full scale.
+
+The master output counts its two channels apart — `apps/desktop/src/dj/meters_tests.rs`:
+`a_clip_in_the_left_channel_never_latches_the_right_one`,
+`a_clip_in_the_right_channel_never_latches_the_left_one`,
+`the_two_channels_count_their_clips_apart`,
+`a_click_on_the_badge_clears_both_channels`.
+
+The decks count their two channels apart in the same way —
+`apps/desktop/src/dj/channel_meter_tests.rs`:
+`a_clip_of_the_left_channel_latches_the_left_side_only`,
+`a_clip_of_the_right_channel_latches_the_right_side_only`,
+`a_clip_of_the_left_channel_does_not_reach_the_right_channel`,
+`a_clip_of_the_left_channel_of_a_deck_does_not_reach_the_other_deck`,
+`the_two_channels_of_a_deck_count_a_clip_apart`,
+`a_reset_clears_both_sides_of_the_deck`,
+`a_reset_clears_only_the_sides_that_clipped`,
+`a_reset_of_one_deck_leaves_the_other_one_alone`,
+`the_two_decks_keep_a_latch_of_their_own`.
+
+Every latch of the studio — the two channels of the master and the two
+channels of every deck — works with the same helper
+(`clip_latch_next()` in `apps/desktop/src/dj/meters.rs`), and every badge is
+written by the same helper (`clip_badge_label()`), so the master and the
+decks can never disagree about what a clip is or how it is worded
+(`the_badge_names_the_side_that_clipped`,
+`a_side_that_never_clipped_is_left_out_of_the_badge`,
+`the_master_and_the_deck_share_the_wording_of_the_badge`).
+
+The evidence of the shell is a **proof by test of the arithmetic**, not a
+measurement of a device: the interface reads the same `StereoLevels` that
+the engine measured in §12.5.
 
 ---
 

@@ -48,9 +48,13 @@
 //! The two channels of the master output count their clips apart as
 //! well: a peak that reaches the full scale in the left channel latches
 //! the left side of the badge of the master and never the right one.
-//! Every latch of the studio — the two channels of the master and the
-//! strip of a deck — works with the same helper, so they can never
-//! disagree about what a clip is.
+//!
+//! The two channels of a deck count their clips apart in the same way:
+//! a peak in the left channel of a deck latches the left side of the
+//! badge of that deck and never the right one.  Every latch of the
+//! studio — the two channels of the master and the two channels of every
+//! deck — works with the same helper, so they can never disagree about
+//! what a clip is.
 //!
 //! The four numbers that describe this behaviour are settings of the
 //! user and live in [`phairdj_core::config::MeterSettings`]; the studio
@@ -213,6 +217,24 @@ pub fn scale_label(decibels: f32) -> String {
     }
 
     format!("{decibels:.0}")
+}
+
+/// The label of the badge of a clip.
+///
+/// The badge names the side that reached the full scale: `CLIP L×3`
+/// stands for three clips in the left channel, `CLIP R×2` for two in the
+/// right one and `CLIP L×3 R×2` for both.  A side that never clipped is
+/// left out, so the badge stays as short as the DJ needs it.
+///
+/// The master output and the channel strips of the decks share this
+/// helper, so the two badges can never disagree about the wording.
+pub fn clip_badge_label(events: [u32; 2]) -> String {
+    match events {
+        [0, 0] => "CLIP".to_string(),
+        [left, 0] => format!("CLIP L×{left}"),
+        [0, right] => format!("CLIP R×{right}"),
+        [left, right] => format!("CLIP L×{left} R×{right}"),
+    }
 }
 
 /// The held peak after the next tick of the studio.
@@ -462,58 +484,78 @@ impl DjState {
     /// like the clip of the master output.  The strips and the master
     /// work with the same helper, so they can never disagree about what
     /// a clip is and how long it stays visible.
+    ///
+    /// The left and the right channel of a deck count their clips apart:
+    /// a peak in the left channel never latches the right side of the
+    /// badge of the deck and the right channel never counts a clip of
+    /// the left one.  Both sides work with the same helper, so the
+    /// meter of a deck and the meter of the master can never disagree
+    /// about what a clip is.
     pub(super) fn refresh_channel_clip_latch(&mut self) {
         let meter = self.mixer.meter;
         let elapsed = tick_seconds();
 
         for index in 0..DECK_COUNT {
-            let peak = self.decks[index].levels.peak();
+            let levels = self.decks[index].levels;
+            let peaks = [levels.left, levels.right];
 
-            clip_latch_next(
-                &mut self.mixer.channel_clip_latch[index],
-                &mut self.mixer.channel_clip_active[index],
-                &mut self.mixer.channel_clip_events[index],
-                peak,
-                &meter,
-                elapsed,
-            );
+            for side in 0..peaks.len() {
+                clip_latch_next(
+                    &mut self.mixer.channel_clip_latch[index][side],
+                    &mut self.mixer.channel_clip_active[index][side],
+                    &mut self.mixer.channel_clip_events[index][side],
+                    peaks[side],
+                    &meter,
+                    elapsed,
+                );
+            }
         }
     }
 
     /// Reset the clip latch of the channel strip of a deck.
     ///
-    /// The DJ acknowledges a clip of a channel with a click on the badge
-    /// of the strip: the badge goes dark and the counter of the channel
-    /// starts at zero again.  A deck that does not exist is ignored.
+    /// The DJ acknowledges a clip of a deck with a click on the badge of
+    /// the strip: the badge goes dark and the counter of the deck starts
+    /// at zero again.  The click covers both channels of the deck — the
+    /// badge shows one latch — and leaves the other deck alone.  A deck
+    /// that does not exist is ignored.
     pub fn reset_deck_clip_latch(&mut self, deck: usize) {
         if deck >= DECK_COUNT {
             return;
         }
 
-        self.mixer.channel_clip_latch[deck] = 0.0;
-        self.mixer.channel_clip_events[deck] = 0;
-        self.mixer.channel_clip_active[deck] = false;
+        for side in 0..2 {
+            self.mixer.channel_clip_latch[deck][side] = 0.0;
+            self.mixer.channel_clip_events[deck][side] = 0;
+            self.mixer.channel_clip_active[deck][side] = false;
+        }
     }
 
-    /// The number of seconds the clip of a channel stays visible.
+    /// The number of seconds the clips of the channels of a deck stay
+    /// visible.
     ///
-    /// The value is zero when no clip of that channel is latched.
-    pub fn deck_clip_latch_remaining(&self, deck: usize) -> f32 {
+    /// The first entry belongs to the left channel of the deck, the
+    /// second one to the right channel.  A value is zero when no clip of
+    /// that channel is latched.
+    pub fn deck_clip_latch_remaining(&self, deck: usize) -> [f32; 2] {
         self.mixer
             .channel_clip_latch
             .get(deck)
             .copied()
-            .unwrap_or(0.0)
+            .unwrap_or([0.0; 2])
     }
 
-    /// The number of clips a channel had since the last reset.
+    /// The number of clips the channels of a deck had since the last
+    /// reset.
     ///
-    /// One clip is one passage over full scale of that channel.
-    pub fn deck_clip_events(&self, deck: usize) -> u32 {
+    /// The first entry belongs to the left channel of the deck, the
+    /// second one to the right channel.  One clip is one passage over
+    /// full scale of that channel.
+    pub fn deck_clip_events(&self, deck: usize) -> [u32; 2] {
         self.mixer
             .channel_clip_events
             .get(deck)
             .copied()
-            .unwrap_or(0)
+            .unwrap_or([0; 2])
     }
 }

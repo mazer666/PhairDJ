@@ -9,6 +9,11 @@
 //! be acknowledged with a click.  The tests cover the counting, the
 //! fall of the latch and the reset.
 //!
+//! The left and the right channel of a deck count their clips apart: a
+//! clip in the left channel never latches the right side of the badge
+//! and never reaches the other deck.  The tests cover that symmetry and
+//! the reset that clears both sides of a deck at once.
+//!
 //! Every channel holds a peak of its own as well: the held peak of a
 //! deck follows the level of that deck, falls slowly when the level
 //! falls below it and uses the time of the peak hold from the settings
@@ -60,8 +65,8 @@ fn a_clip_of_a_channel_latches_the_badge_of_the_strip() {
 
     state.refresh_channel_clip_latch();
 
-    assert!(state.deck_clip_latch_remaining(0) > 0.0);
-    assert_eq!(state.deck_clip_events(0), 1);
+    assert!(state.deck_clip_latch_remaining(0)[0] > 0.0);
+    assert_eq!(state.deck_clip_events(0), [1, 0]);
 }
 
 #[test]
@@ -70,8 +75,8 @@ fn a_quiet_channel_latches_nothing() {
 
     state.refresh_channel_clip_latch();
 
-    assert_eq!(state.deck_clip_latch_remaining(0), 0.0);
-    assert_eq!(state.deck_clip_events(0), 0);
+    assert_eq!(state.deck_clip_latch_remaining(0), [0.0, 0.0]);
+    assert_eq!(state.deck_clip_events(0), [0, 0]);
 }
 
 #[test]
@@ -83,8 +88,8 @@ fn a_clip_that_lasts_is_counted_once() {
         state.refresh_channel_clip_latch();
     }
 
-    assert_eq!(state.deck_clip_events(0), 1);
-    assert_eq!(state.deck_clip_latch_remaining(0), 10.0);
+    assert_eq!(state.deck_clip_events(0), [1, 1]);
+    assert_eq!(state.deck_clip_latch_remaining(0), [10.0, 10.0]);
 }
 
 #[test]
@@ -110,7 +115,7 @@ fn a_second_clip_is_counted_when_the_channel_was_quiet_in_between() {
     }
     state.refresh_channel_clip_latch();
 
-    assert_eq!(state.deck_clip_events(0), 2);
+    assert_eq!(state.deck_clip_events(0), [2, 2]);
 }
 
 #[test]
@@ -126,8 +131,8 @@ fn the_latch_of_a_clip_falls_when_the_channel_is_quiet() {
     }
     state.refresh_channel_clip_latch();
 
-    assert!(state.deck_clip_latch_remaining(0) < 10.0);
-    assert!(state.deck_clip_latch_remaining(0) > 9.0);
+    assert!(state.deck_clip_latch_remaining(0)[0] < 10.0);
+    assert!(state.deck_clip_latch_remaining(0)[0] > 9.0);
 }
 
 #[test]
@@ -145,8 +150,8 @@ fn the_latch_of_a_clip_falls_to_zero() {
         state.refresh_channel_clip_latch();
     }
 
-    assert_eq!(state.deck_clip_latch_remaining(0), 0.0);
-    assert_eq!(state.deck_clip_events(0), 1);
+    assert_eq!(state.deck_clip_latch_remaining(0), [0.0, 0.0]);
+    assert_eq!(state.deck_clip_events(0), [1, 1]);
 }
 
 #[test]
@@ -156,12 +161,12 @@ fn a_click_on_the_badge_resets_the_latch_and_the_counter() {
 
     state.reset_deck_clip_latch(0);
 
-    assert_eq!(state.deck_clip_latch_remaining(0), 0.0);
-    assert_eq!(state.deck_clip_events(0), 0);
+    assert_eq!(state.deck_clip_latch_remaining(0), [0.0, 0.0]);
+    assert_eq!(state.deck_clip_events(0), [0, 0]);
 }
 
 #[test]
-fn the_two_channels_keep_a_latch_of_their_own() {
+fn the_two_decks_keep_a_latch_of_their_own() {
     let mut state = headless();
 
     if let Some(deck) = state.deck_mut(0) {
@@ -179,12 +184,12 @@ fn the_two_channels_keep_a_latch_of_their_own() {
 
     state.refresh_channel_clip_latch();
 
-    assert_eq!(state.deck_clip_events(0), 1);
-    assert_eq!(state.deck_clip_events(1), 0);
+    assert_eq!(state.deck_clip_events(0), [1, 1]);
+    assert_eq!(state.deck_clip_events(1), [0, 0]);
 }
 
 #[test]
-fn a_reset_of_one_channel_leaves_the_other_one_alone() {
+fn a_reset_of_one_deck_leaves_the_other_one_alone() {
     let mut state = headless();
 
     for index in 0..2 {
@@ -199,8 +204,8 @@ fn a_reset_of_one_channel_leaves_the_other_one_alone() {
 
     state.reset_deck_clip_latch(0);
 
-    assert_eq!(state.deck_clip_events(0), 0);
-    assert_eq!(state.deck_clip_events(1), 1);
+    assert_eq!(state.deck_clip_events(0), [0, 0]);
+    assert_eq!(state.deck_clip_events(1), [1, 1]);
 }
 
 #[test]
@@ -210,7 +215,7 @@ fn a_reset_of_a_deck_that_does_not_exist_is_ignored() {
 
     state.reset_deck_clip_latch(7);
 
-    assert_eq!(state.deck_clip_events(0), 1);
+    assert_eq!(state.deck_clip_events(0), [1, 1]);
 }
 
 #[test]
@@ -223,7 +228,137 @@ fn the_time_of_the_latch_comes_from_the_settings_of_the_user() {
 
     state.refresh_channel_clip_latch();
 
-    assert_eq!(state.deck_clip_latch_remaining(0), 20.0);
+    assert_eq!(state.deck_clip_latch_remaining(0), [20.0, 20.0]);
+}
+
+// ---------------------------------------------------------------------------
+// The left and the right channel of a deck count their clips apart
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_clip_of_the_left_channel_latches_the_left_side_only() {
+    let mut state = with_deck_a_levels(1.05, 0.2);
+
+    state.refresh_channel_clip_latch();
+
+    // The right channel never reached the full scale: it keeps no latch
+    // and counts no clip.
+    assert_eq!(state.deck_clip_events(0), [1, 0]);
+    assert!(state.deck_clip_latch_remaining(0)[0] > 0.0);
+    assert_eq!(state.deck_clip_latch_remaining(0)[1], 0.0);
+}
+
+#[test]
+fn a_clip_of_the_right_channel_latches_the_right_side_only() {
+    let mut state = with_deck_a_levels(0.2, 1.05);
+
+    state.refresh_channel_clip_latch();
+
+    assert_eq!(state.deck_clip_events(0), [0, 1]);
+    assert_eq!(state.deck_clip_latch_remaining(0)[0], 0.0);
+    assert!(state.deck_clip_latch_remaining(0)[1] > 0.0);
+}
+
+#[test]
+fn a_clip_of_the_left_channel_does_not_reach_the_right_channel() {
+    let mut state = with_deck_a_levels(1.05, 0.2);
+    state.refresh_channel_clip_latch();
+
+    // The right channel stays quiet: its latch falls while the left one
+    // is held.
+    if let Some(deck) = state.deck_mut(0) {
+        deck.levels = StereoLevels {
+            left: 1.05,
+            right: 0.2,
+        };
+    }
+    state.refresh_channel_clip_latch();
+
+    assert_eq!(state.deck_clip_events(0), [1, 0]);
+    assert!(state.deck_clip_latch_remaining(0)[0] > 9.0);
+    assert_eq!(state.deck_clip_latch_remaining(0)[1], 0.0);
+}
+
+#[test]
+fn a_clip_of_the_left_channel_of_a_deck_does_not_reach_the_other_deck() {
+    let mut state = headless();
+
+    if let Some(deck) = state.deck_mut(0) {
+        deck.levels = StereoLevels {
+            left: 1.05,
+            right: 0.2,
+        };
+    }
+    if let Some(deck) = state.deck_mut(1) {
+        deck.levels = StereoLevels {
+            left: 0.2,
+            right: 0.2,
+        };
+    }
+
+    state.refresh_channel_clip_latch();
+
+    assert_eq!(state.deck_clip_events(0), [1, 0]);
+    assert_eq!(state.deck_clip_events(1), [0, 0]);
+    assert_eq!(state.deck_clip_latch_remaining(1), [0.0, 0.0]);
+}
+
+#[test]
+fn a_reset_clears_both_sides_of_the_deck() {
+    let mut state = with_deck_a_levels(1.05, 1.05);
+    state.refresh_channel_clip_latch();
+
+    state.reset_deck_clip_latch(0);
+
+    assert_eq!(state.deck_clip_latch_remaining(0), [0.0, 0.0]);
+    assert_eq!(state.deck_clip_events(0), [0, 0]);
+}
+
+#[test]
+fn a_reset_clears_only_the_sides_that_clipped() {
+    let mut state = with_deck_a_levels(1.05, 0.2);
+    state.refresh_channel_clip_latch();
+
+    state.reset_deck_clip_latch(0);
+
+    // The right channel never clipped, and after the reset it still
+    // counts nothing.
+    assert_eq!(state.deck_clip_events(0), [0, 0]);
+    assert_eq!(state.deck_clip_latch_remaining(0)[1], 0.0);
+}
+
+#[test]
+fn the_two_channels_of_a_deck_count_a_clip_apart() {
+    let mut state = headless();
+
+    // The left channel clips twice, the right channel once.
+    if let Some(deck) = state.deck_mut(0) {
+        deck.levels = StereoLevels {
+            left: 1.05,
+            right: 1.05,
+        };
+    }
+    state.refresh_channel_clip_latch();
+
+    if let Some(deck) = state.deck_mut(0) {
+        deck.levels = StereoLevels {
+            left: 0.2,
+            right: 1.05,
+        };
+    }
+    state.refresh_channel_clip_latch();
+
+    if let Some(deck) = state.deck_mut(0) {
+        deck.levels = StereoLevels {
+            left: 1.05,
+            right: 1.05,
+        };
+    }
+    state.refresh_channel_clip_latch();
+
+    // The quiet left channel in between separated the two clips of the
+    // left side; the right channel never was quiet, so it holds one.
+    assert_eq!(state.deck_clip_events(0), [2, 1]);
 }
 
 /// The levels a deck falls back to.

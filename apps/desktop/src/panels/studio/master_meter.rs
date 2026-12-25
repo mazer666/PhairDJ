@@ -35,8 +35,8 @@ use iced::{
 
 use crate::app::{AppState, Message};
 use crate::dj::{
-    is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, scale_label, DjMessage, DjState,
-    MeterZone, METER_SCALE_LABELS,
+    clip_badge_label, is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, scale_label,
+    DjMessage, DjState, MeterZone, METER_SCALE_LABELS,
 };
 use crate::theme::{self, TOKENS};
 
@@ -150,20 +150,16 @@ fn led(label: &str, lit: bool) -> Element<'_, Message> {
 /// names the side that clipped: `CLIP L×3` stands for three clips in
 /// the left channel, `CLIP R×2` for two in the right one, and
 /// `CLIP L×3 R×2` for both.  A side that never clipped is left out, so
-/// the badge stays as short as the DJ needs it.
+/// the badge stays as short as the DJ needs it.  The wording comes from
+/// the shared helper of the studio, so the badge of the master and the
+/// badge of a deck can never disagree about it.
 fn clip_badge(dj: &DjState) -> Element<'_, Message> {
-    let left_events = dj.master_clip_events(0);
-    let right_events = dj.master_clip_events(1);
+    let events = [dj.master_clip_events(0), dj.master_clip_events(1)];
 
     let latched =
         dj.master_clip_latch_remaining(0) > 0.0 || dj.master_clip_latch_remaining(1) > 0.0;
 
-    let label = match (left_events, right_events) {
-        (0, 0) => "CLIP".to_string(),
-        (left, 0) => format!("CLIP L×{left}"),
-        (0, right) => format!("CLIP R×{right}"),
-        (left, right) => format!("CLIP L×{left} R×{right}"),
-    };
+    let label = clip_badge_label(events);
 
     let color = if latched {
         TOKENS.background

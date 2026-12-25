@@ -3,9 +3,13 @@
 //
 //! panels/studio/deck/level_meters.rs — the meters of a channel of a deck.
 //!
-//! The strip of a channel carries the LED of the clip and the two bars
+//! The strip of a channel carries the badge of the clip and the two bars
 //! of the level of the channel: the left channel and the right channel,
 //! the peak that was held and the colours of the zones of the scale.
+//!
+//! The two channels count their clips apart, so the badge names the side
+//! that reached the full scale — the same wording the badge of the
+//! master output uses.
 //!
 //! The two channels hold their peak apart: every bar carries the marker
 //! of its own channel, so a peak in the left channel never stands on
@@ -30,7 +34,7 @@ use iced::{
 };
 
 use crate::app::{AppState, Message};
-use crate::dj::{linear_to_dbfs, DjMessage, MixerState};
+use crate::dj::{clip_badge_label, linear_to_dbfs, DjMessage, MixerState};
 use crate::theme::{self, TOKENS};
 
 use super::super::level_bars::{BarDirection, LevelBar};
@@ -107,18 +111,25 @@ fn held_peak(mixer: &MixerState, channel: usize, side: usize) -> f32 {
 
 /// The badge of the clip of the channel of the deck.
 ///
-/// While a clip is latched the badge names the number of the clips
-/// since the last reset.
+/// While a clip is latched the badge names the number of the clips since
+/// the last reset.
+///
+/// The two channels of the deck count their clips apart, so the badge
+/// names the side that reached the full scale: `CLIP L×3` stands for
+/// three clips in the left channel, `CLIP R×2` for two in the right one,
+/// and `CLIP L×3 R×2` for both.  The wording comes from the shared
+/// helper of the studio, so the badge of a deck and the badge of the
+/// master output can never disagree about it.
 fn clip_badge(state: &AppState, index: u32) -> Element<'_, Message> {
     let channel = index as usize;
-    let latched = state.dj.deck_clip_latch_remaining(channel) > 0.0;
     let events = state.dj.deck_clip_events(channel);
+    let latched = state
+        .dj
+        .deck_clip_latch_remaining(channel)
+        .iter()
+        .any(|remaining| *remaining > 0.0);
 
-    let label = if events > 0 {
-        format!("CLIP ×{events}")
-    } else {
-        "CLIP".to_string()
-    };
+    let label = clip_badge_label(events);
 
     let color = if latched {
         TOKENS.background

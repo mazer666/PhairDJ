@@ -507,6 +507,41 @@ fn the_helper_of_the_latch_counts_a_passage_once() {
 }
 
 // ---------------------------------------------------------------------------
+// The label of the badge of a clip
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_badge_names_the_side_that_clipped() {
+    assert_eq!(clip_badge_label([0, 0]), "CLIP");
+    assert_eq!(clip_badge_label([3, 0]), "CLIP L×3");
+    assert_eq!(clip_badge_label([0, 2]), "CLIP R×2");
+    assert_eq!(clip_badge_label([3, 2]), "CLIP L×3 R×2");
+}
+
+#[test]
+fn a_side_that_never_clipped_is_left_out_of_the_badge() {
+    // The badge stays as short as the DJ needs it: a side without a
+    // clip is not named.
+    assert!(!clip_badge_label([0, 2]).contains("L×"));
+    assert!(clip_badge_label([0, 2]).contains("R×"));
+    assert!(clip_badge_label([3, 0]).contains("L×"));
+    assert!(!clip_badge_label([3, 0]).contains("R×"));
+}
+
+#[test]
+fn the_master_and_the_deck_share_the_wording_of_the_badge() {
+    let mut state = with_master_levels(1.05, 1.05);
+    state.refresh_clip_latch();
+
+    // The badge of the master and the badge of a deck are written by
+    // the same helper, so they can never disagree about the wording.
+    let master = clip_badge_label([state.master_clip_events(0), state.master_clip_events(1)]);
+
+    assert_eq!(master, "CLIP L×1 R×1");
+    assert_eq!(clip_badge_label([1, 1]), master);
+}
+
+// ---------------------------------------------------------------------------
 // The settings of the meter
 // ---------------------------------------------------------------------------
 

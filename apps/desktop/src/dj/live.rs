@@ -59,7 +59,10 @@ impl DjState {
         self.refresh_clip_latch();
 
         // Every channel has a clip latch of its own: a peak of a deck
-        // that reaches the full scale is counted on that channel.
+        // that reaches the full scale is counted on that channel.  The
+        // left and the right channel of a deck count their clips apart,
+        // so a clip in the left channel never latches the right side of
+        // the badge of that deck.
         self.refresh_channel_clip_latch();
 
         // Every channel holds a peak of its own: the held peak of a

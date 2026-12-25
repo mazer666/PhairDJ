@@ -124,6 +124,14 @@ changed as well)
 - `engines/phairdj-audio/src/fx.rs` — the effect controls of the façade
 - `engines/phairdj-audio/src/cue.rs` — the cue bus
 - `engines/phairdj-audio/benches/latency.rs` — the benchmark harness
+- `engines/phairdj-audio/tests/dsp_acceptance/stereo_metering.rs` — the
+  measurement that proves that the meters of the engine separate the two
+  channels: a file with a signal in the left channel and silence in the
+  right one is rendered offline, and the meters of the deck and of the
+  master must report the signal on the left side and silence on the right
+  side.  The measured values (deck A left 0.98853 / right 0.00000, master
+  left 0.91994 / right 0.00000) are written down in
+  `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §12.5
 - `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
   studio
 - `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
@@ -229,7 +237,8 @@ a latency measurement on the reference machine
   meter of the master and the meter of a channel are drawn by it
 - `apps/desktop/src/panels/studio/deck/level_meters.rs` — the meters of a
   channel of a deck: the stereo level bars (left and right), the peak
-  that was held and the CLIP LED, next to the channel fader
+  that was held and the badge of the clip (left and right counted apart),
+  next to the channel fader
 - `apps/desktop/src/panels/library.rs` — the load button of a track: it
   loads onto the deck that has the focus
 - `apps/desktop/src/panels/studio/macros.rs` — the strip of the transition
@@ -371,6 +380,13 @@ accessibility review
 - `apps/desktop/src/dj/meters.rs` — the level meter of the master: the
   decibel scale, the peak hold, the limiter and the clip latch
   (`refresh_clip_latch()`, `reset_clip_latch()`)
+- `apps/desktop/src/dj/meters.rs` — the clip latch of the channels of a
+  deck: the left and the right channel count their clips apart with the
+  same helper as the master output (`refresh_channel_clip_latch()`,
+  `reset_deck_clip_latch()` clears both sides of a deck)
+- `apps/desktop/src/dj/meters.rs` — the wording of the badge of a clip
+  (`clip_badge_label()`): the master output and the decks share it, so
+  both badges read `CLIP L×3 R×2` in the same way
 - `apps/desktop/src/dj/meters.rs` — the true peak hold of the master
   output: the left channel and the right channel hold their peak apart,
   with the same helper and the same time of the peak hold as the deck
@@ -382,19 +398,25 @@ accessibility review
   `meter`, `clip_latch_remaining` and `clip_events`
 - `apps/desktop/src/dj/mixer_state.rs` — the state of the meters of the
   channel strips, among them `channel_clip_latch`, `channel_clip_events`,
-  `channel_peak_hold` and `channel_peak_hold_age`
+  `channel_peak_hold` and `channel_peak_hold_age`; the clip latches carry
+  one entry per deck and one per channel (left and right), the peak holds
+  do the same
 - `apps/desktop/src/dj/mixer_state.rs` — the held peaks of the master
   output: `master_peak_hold` and `master_peak_hold_age` carry one entry
   for the left channel and one for the right channel
 - `apps/desktop/src/panels/studio/master_meter.rs` — the meter in the
   interface: the bars, the numbers of the scale, the LED of the limiter and
-  the badge of the clip (`CLIP ×N`); the two bars carry the peak hold of
-  their own channel and the `PK` readout names the louder of the two
+  the badge of the clip (`CLIP L×3 R×2`); the two bars carry the peak hold
+  of their own channel and the `PK` readout names the louder of the two
 - `apps/desktop/src/panels/studio/level_bars.rs` — the drawing of a level
   bar that the meter of the master and the meter of a channel share
 - `apps/desktop/src/panels/studio/deck/level_meters.rs` — the per-deck
   stereo level bars (left and right) with the true L/R peak holds, and the
-  CLIP LED of the channel next to them
+  badge of the clip next to them: it names the side that reached the full
+  scale (`CLIP L×3 R×2`) with the same helper the badge of the master uses
+- `apps/desktop/src/dj/channel_meter_tests.rs` — the tests of the clip
+  latch of the decks: the left and the right channel count their clips
+  apart, and a reset clears both sides of a deck
 - `apps/desktop/src/dj/hot_cues.rs` — the eight hot cue pads of a deck, in
   two banks of four
 - `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes
