@@ -346,6 +346,14 @@ pub struct UiSettings {
     /// The quick library is the list next to the decks; the panel of
     /// the library shows every track of the collection.
     pub quick_library_limit: usize,
+    /// Whether the quick library of the studio starts expanded.
+    ///
+    /// The quick library stands compact by default, so that the decks,
+    /// the mixer and the library fit into the window without a scroll.
+    /// A DJ who browses the crates and the tracks may open it; the
+    /// choice is written back here, so that the next start of the
+    /// application shows the quick library the way it was left.
+    pub quick_library_expanded: bool,
 }
 
 impl Default for UiSettings {
@@ -359,6 +367,7 @@ impl Default for UiSettings {
             double_click_ms: DOUBLE_CLICK_MS_DEFAULT,
             studio_tick_ms: STUDIO_TICK_MS_DEFAULT,
             quick_library_limit: QUICK_LIBRARY_LIMIT_DEFAULT,
+            quick_library_expanded: false,
         }
     }
 }

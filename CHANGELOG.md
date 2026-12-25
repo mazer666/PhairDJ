@@ -7,6 +7,60 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 45: the quick library keeps its state, and a key opens it
+
+- `core/phairdj-core/src/config/sections.rs` — the new field
+  `quick_library_expanded` of `UiSettings`: the state of the quick library
+  of the studio.  The quick library stands compact by default, so that the
+  decks, the mixer and the library fit into the window without a scroll.
+- `config/defaults.toml` — the new key `quick_library_expanded` of the
+  section `[ui]` (false): the quick library starts compact.
+- `config/schema.json` — the property `ui.quick_library_expanded` (boolean):
+  a file that carries a value of another type is refused when it is read.
+- `apps/desktop/src/app/quick_library.rs` — the new module: it writes the
+  state of the quick library into the settings file of the user
+  (`settings_with_quick_library`, `persist_quick_library_expanded`).  The
+  file is written as a whole, like every other save of the settings.
+- `apps/desktop/src/app/boot.rs` — the start-up reads the state of the
+  quick library from the settings of the user, so that the quick library
+  is the way the DJ left it.
+- `apps/desktop/src/app/update/studio.rs` — the answer to
+  `Message::ToggleQuickLibraryExpanded` writes the new state into the
+  settings file, so that the next start of PhairDJ shows the quick library
+  the same way.
+- `core/phairdj-core/src/config/keymap_intent.rs` — the new intent
+  `ToggleQuickLibraryExpanded` with the intent string
+  `view.toggle_quick_library`: the quick library of the studio belongs to
+  the window and not to the engine.
+- `config/keymap.toml` — the new shipped binding `Ctrl+B` for the intent
+  `view.toggle_quick_library`.  The key was free; no other binding of the
+  map uses it, and the modifiers of a binding have to match exactly.
+- `apps/desktop/src/app/keymap.rs` — `intent_message` answers `None` for
+  the intent the window answers itself: the quick library of the studio is
+  a list of the window, and the engine knows nothing of it.
+- `apps/desktop/src/app/hotkeys.rs` — the new `window_message`: the
+  message of the window an intent stands for.  The intent of the quick
+  library never travels through the studio.
+- `apps/desktop/src/app/update/shortcuts.rs` — the intent of the quick
+  library is answered by the window itself.
+- `apps/desktop/src/panels/shortcuts.rs` — the line of the quick library
+  in the reference of the shortcuts: the group **Mixer & View** and the
+  name **Expand / Compact Quick Library**.
+- `core/phairdj-core/src/config/tests/quick_library.rs` — the tests of the
+  setting: the default of the built-in settings, the default of the
+  shipped file, the file of the user, the refusal of a value of the wrong
+  type and the round trip through the writer.
+- `core/phairdj-core/src/config/tests/keymap.rs` — the tests of the new
+  binding: the intent reads back as it is written, the key `Ctrl+B` is
+  bound, and no two bindings of the shipped map share a key.
+- `apps/desktop/src/app/quick_library_tests.rs` — the tests of the window:
+  the state of the settings file is the state the session starts with, the
+  shortcut expands and compacts the quick library, and the state is
+  written into the settings file.
+- `apps/desktop/src/app/keymap_tests.rs` — the tests of the shipped map:
+  the key `Ctrl+B` opens the quick library, and no key of the map is bound
+  twice.
+
 ### Added — Wave 44: the page of the keyboard follows the list, and the quick library expands
 
 - `apps/desktop/src/app/library_scroll.rs` — the page of a list of tracks is

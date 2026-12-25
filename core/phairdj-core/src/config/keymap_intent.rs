@@ -167,6 +167,12 @@ pub enum Intent {
     /// window shows the reference of the shortcuts it read, so that a
     /// DJ can look the keys up while he plays.
     ToggleShortcutsHelp,
+    /// The quick library of the studio was expanded or compacted.
+    ///
+    /// The intent belongs to the window and not to the engine: the
+    /// quick library is the list next to the decks, and the DJ opens
+    /// it to browse the crates and the tracks.
+    ToggleQuickLibraryExpanded,
 }
 
 impl Intent {
@@ -224,6 +230,7 @@ impl Intent {
             ["view", "zoom_phase_in"] => Some(Intent::ZoomPhaseIn),
             ["view", "zoom_phase_out"] => Some(Intent::ZoomPhaseOut),
             ["view", "toggle_shortcuts"] => Some(Intent::ToggleShortcutsHelp),
+            ["view", "toggle_quick_library"] => Some(Intent::ToggleQuickLibraryExpanded),
             ["sampler", "pad", number] => {
                 // The pads are counted from one in the intent string, the
                 // way the DJ sees them on the sampler.
@@ -267,6 +274,7 @@ impl Intent {
             Intent::ZoomPhaseOut => String::from("view.zoom_phase_out"),
             Intent::TriggerSamplerPad { pad } => format!("sampler.pad.{}", pad + 1),
             Intent::ToggleShortcutsHelp => String::from("view.toggle_shortcuts"),
+            Intent::ToggleQuickLibraryExpanded => String::from("view.toggle_quick_library"),
         }
     }
 
@@ -305,6 +313,7 @@ impl Intent {
             intents.push(Intent::TriggerSamplerPad { pad });
         }
         intents.push(Intent::ToggleShortcutsHelp);
+        intents.push(Intent::ToggleQuickLibraryExpanded);
         intents
     }
 }

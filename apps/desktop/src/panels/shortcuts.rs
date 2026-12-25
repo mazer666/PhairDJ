@@ -345,7 +345,8 @@ fn category_of(intent: &Intent) -> Category {
         | Intent::ToggleFocusedDeck
         | Intent::ZoomPhaseIn
         | Intent::ZoomPhaseOut
-        | Intent::ToggleShortcutsHelp => Category::MixerAndView,
+        | Intent::ToggleShortcutsHelp
+        | Intent::ToggleQuickLibraryExpanded => Category::MixerAndView,
     }
 }
 
@@ -376,6 +377,7 @@ pub fn action_label(intent: &Intent) -> String {
         Intent::ZoomPhaseOut => "Zoom Phase Waveform Out".to_string(),
         Intent::TriggerSamplerPad { pad } => format!("Sampler Pad {}", pad + 1),
         Intent::ToggleShortcutsHelp => "Toggle Shortcuts Reference".to_string(),
+        Intent::ToggleQuickLibraryExpanded => "Expand / Compact Quick Library".to_string(),
     }
 }
 

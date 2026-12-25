@@ -280,10 +280,10 @@ pub fn key_spec_from(key: &Key, modifiers: Modifiers) -> Option<KeySpec> {
 /// The message of the studio an intent stands for.
 ///
 /// The answer is `None` for an intent the window answers itself: the
-/// reference of the shortcuts is a panel of the window and not a move
-/// of the studio.  Every other intent of the vocabulary has exactly
-/// one message: the match is exhaustive, so an intent without a
-/// message cannot be compiled.
+/// reference of the shortcuts and the quick library of the studio are
+/// panels of the window and not a move of the studio.  Every other
+/// intent of the vocabulary has exactly one message: the match is
+/// exhaustive, so an intent without a message cannot be compiled.
 pub fn intent_message(intent: Intent) -> Option<DjMessage> {
     let message = match intent {
         Intent::TogglePlay { deck } => DjMessage::TogglePlay { deck: deck.index() },
@@ -323,6 +323,10 @@ pub fn intent_message(intent: Intent) -> Option<DjMessage> {
         Intent::TriggerSamplerPad { pad } => DjMessage::TriggerSample { slot: pad },
         // The window answers the reference of the shortcuts itself.
         Intent::ToggleShortcutsHelp => return None,
+        // The quick library of the studio is a list of the window: the
+        // window answers this intent itself as well (see
+        // `hotkeys::window_message`).
+        Intent::ToggleQuickLibraryExpanded => return None,
     };
 
     Some(message)

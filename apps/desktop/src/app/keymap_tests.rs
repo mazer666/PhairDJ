@@ -229,8 +229,11 @@ fn every_action_carries_exactly_one_message_of_the_studio() {
                 binding.intent_text
             ),
             None => assert!(
-                matches!(binding.intent, Intent::ToggleShortcutsHelp),
-                "only the reference of the shortcuts is answered by the window"
+                matches!(
+                    binding.intent,
+                    Intent::ToggleShortcutsHelp | Intent::ToggleQuickLibraryExpanded
+                ),
+                "only the reference of the shortcuts and the quick library are answered by the window"
             ),
         }
     }
@@ -353,6 +356,38 @@ fn the_reference_of_the_shortcuts_is_bound_to_the_slash_key() {
         None,
         "the slash key must not trigger the reference without the modifier"
     );
+}
+
+#[test]
+fn the_quick_library_is_bound_to_the_control_b_key() {
+    let keymap = shipped_map();
+    let control = Modifiers::CTRL;
+
+    assert_eq!(
+        keymap.resolve(Key::Character("b".into()), control),
+        Some(Intent::ToggleQuickLibraryExpanded)
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("b".into()), Modifiers::default()),
+        None,
+        "the quick library must not be opened without the modifier"
+    );
+}
+
+#[test]
+fn no_key_of_the_shipped_map_is_bound_twice() {
+    let keymap = shipped_map();
+    let bindings = keymap.core_map().bindings();
+
+    for (index, binding) in bindings.iter().enumerate() {
+        for other in bindings.iter().skip(index + 1) {
+            assert_ne!(
+                binding.key, other.key,
+                "the key '{}' is bound twice: '{}' and '{}'",
+                binding.key.key, binding.intent_text, other.intent_text
+            );
+        }
+    }
 }
 
 #[test]

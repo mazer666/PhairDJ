@@ -13,6 +13,7 @@ mod keymap_swap;
 mod mixer;
 mod paths;
 mod platter;
+mod quick_library;
 mod shell;
 mod time_display;
 mod timing;

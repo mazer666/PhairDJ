@@ -90,7 +90,8 @@
         "phase_zoom_factor": { "type": "number", "minimum": 0.5, "maximum": 4.0 },
         "double_click_ms": { "type": "integer", "minimum": 150, "maximum": 1000 },
         "studio_tick_ms": { "type": "integer", "minimum": 16, "maximum": 200 },
-        "quick_library_limit": { "type": "integer", "minimum": 10, "maximum": 500 }
+        "quick_library_limit": { "type": "integer", "minimum": 10, "maximum": 500 },
+        "quick_library_expanded": { "type": "boolean" }
       }
     },
     "network": {

@@ -397,6 +397,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         }
     };
 
+    // The quick library of the studio stands compact or expanded, as the
+    // user left it the last time: the state is a setting of the user,
+    // not a choice of the session.
+    let quick_library_expanded = settings.ui.quick_library_expanded;
+
     let mut state = AppState {
         music_root: PathBuf::new(),
         music_root_input: settings.library.music_root.clone(),
@@ -508,8 +513,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         studio_drawer: None,
         // The quick library stands compact at the bottom of the studio:
         // the decks, the mixer and the library fit into the window of
-        // 840 pixels without a scroll.
-        quick_library_expanded: false,
+        // 840 pixels without a scroll.  A user who browses the crates
+        // and the tracks opens it; the choice is read from the settings.
+        quick_library_expanded,
     };
 
     // The studio reads and writes the beatgrids of the library.

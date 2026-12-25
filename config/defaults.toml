@@ -272,6 +272,14 @@ studio_tick_ms = 33
 # Accepted range: 10 .. 500 tracks.
 quick_library_limit = 60
 
+# Whether the quick library of the studio starts expanded.
+# The quick library stands compact by default, so that the decks, the
+# mixer and the library fit into the window without a scroll.  A DJ who
+# browses the crates and the tracks opens it; the choice is written back
+# here, so that the next start of the application shows the quick library
+# the way it was left.
+quick_library_expanded = false
+
 # ---------------------------------------------------------------------------
 # Network and privacy
 # ---------------------------------------------------------------------------

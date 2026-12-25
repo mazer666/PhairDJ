@@ -51,7 +51,10 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   (`Settings`, `AudioSettings`, `LibrarySettings`, `MixerSettings`,
   `PlatterSettings`, `StemsSettings`, `LyricsSettings`, `UiSettings`,
   `NetworkSettings`) and the default of every section; the module is
-  re-exported by `config.rs`, so the public API is the same from both places
+  re-exported by `config.rs`, so the public API is the same from both places.
+  `UiSettings` holds the state of the quick library of the studio
+  (`quick_library_expanded`), which the window reads at the start and
+  writes when the pill of the quick library turns around
 - `core/phairdj-core/src/config/` — the directory lookup and the
   diagnostics of the resolved paths
 - `core/phairdj-core/src/config/time_display.rs` — the settings of the
@@ -376,7 +379,10 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/shortcuts.rs` — the reference of the keyboard
   shortcuts: every action of the vocabulary (`Intent::all()`), grouped into
   deck A, deck B, sampler and mixer & view, with the name of the action and
-  the key combination of every binding.  An action without a key stands in
+  the key combination of every binding.  The line of the quick library
+  (**Expand / Compact Quick Library**) stands in the group **Mixer & View**
+  with the name of its action (`action_label`) and its group
+  (`category_of`).  An action without a key stands in
   the reference with the badge **UNBOUND**; a line that differs from the
   shipped map carries the badge **CUSTOM** and the button **Revert**.  The
   reference is
@@ -515,6 +521,13 @@ a latency measurement on the reference machine
   browses the crates and the tracks; the flag of the window
   (`AppState::quick_library_expanded`) carries the state of the pill, and
   the message `Message::ToggleQuickLibraryExpanded` turns it
+- `apps/desktop/src/app/quick_library.rs` — the persistence of the state of
+  the quick library: the setting `ui.quick_library_expanded` of the user
+  (`settings_with_quick_library`, `persist_quick_library_expanded`).  The
+  state is read at the start (`app/boot.rs`) and written when the pill
+  turns around (`app/update/studio.rs`), so that the quick library is the
+  way the DJ left it.  The file of the user is written as a whole, never
+  edited in place
 - `apps/desktop/src/panels/studio/harmonic_badge.rs` — the harmonic badge in
   the centre of the studio: the relation of the two keys (`MATCH`,
   `HARMONIC`, `CLASH`), the switch of the harmonic filter of the library and
@@ -660,8 +673,9 @@ a latency measurement on the reference machine
   studio gets its count there, so that the keyboard map can name every pad
 - `config/defaults.toml` → `[ui]` — display-related defaults, the
   threshold of the warning about the end of a track
-  (`ending_soon_seconds`) and the mode the time readout starts in
-  (`time_remaining_mode`)
+  (`ending_soon_seconds`), the mode the time readout starts in
+  (`time_remaining_mode`) and the state of the quick library of the
+  studio (`quick_library_expanded`)
 - `core/phairdj-core/src/config/time_display.rs` — the settings of the
   time readout of a deck: the threshold of the warning about the end of
   a track and the mode the readout starts in
@@ -1498,7 +1512,8 @@ in the same change
   sampler, `Ctrl+Alt+Q` / `Ctrl+Alt+E` switch the quantize of a deck and
   `Ctrl+Alt+S` / `Ctrl+Alt+D` switch the slip mode of a deck.  `Ctrl+/`
   opens and closes the reference of the shortcuts (intent
-  `view.toggle_shortcuts`).  A binding
+  `view.toggle_shortcuts`), and `Ctrl+B` expands and compacts the quick
+  library of the studio (intent `view.toggle_quick_library`).  A binding
   on a character key always carries a modifier, and the modifiers of a
   binding have to match exactly
 - `core/phairdj-core/src/config/keymap_intent.rs` — the vocabulary of the
@@ -1517,7 +1532,9 @@ in the same change
   that splits the cue bus; the shipped binding is `Ctrl+Shift+M`.  The
   intent `view.toggle_shortcuts` is the one intent the window answers
   itself: it opens and closes the reference of the shortcuts and never
-  reaches the studio.  The same module holds the rebinding of a key
+  reaches the studio.  The intent `view.toggle_quick_library` is the
+  second one: the quick library of the studio is a list of the window,
+  and the engine knows nothing of it.  The same module holds the rebinding of a key
   (`Keymap::rebind`), the way back for a single action
   (`Keymap::revert_intent` — the custom binding of the action is
   released and the shipped key comes back), the questions the reference
@@ -1534,7 +1551,12 @@ in the same change
   (`DjMessage::SetLoopBeats`); the intent `sampler.pad.1` triggers the
   first pad of the performance sampler (`DjMessage::TriggerSample`).
   `intent_message` answers `None` for the intent the window answers
-  itself (`Intent::ToggleShortcutsHelp`)
+  itself (`Intent::ToggleShortcutsHelp` and
+  `Intent::ToggleQuickLibraryExpanded`)
+- `apps/desktop/src/app/hotkeys.rs` — the shortcuts of the studio: the
+  key press becomes an intent, and `window_message` names the message of
+  the window for the intent that belongs to the window (the quick
+  library of the studio) instead of the engine
 - `core/phairdj-core/src/config/pitch_range.rs` — the ranges of the tempo
   fader of a deck (±8 %, ±16 %, ±100 %) and the helpers of the cycle
 - `apps/desktop/src/app/keymap.rs` — the keyboard map of the window: the
@@ -1636,8 +1658,9 @@ in the same change
 1. A new action gets a stable intent string; renaming an intent string is a
    breaking change for the user keymap.
 2. Every intent of the vocabulary needs a binding in `config/keymap.toml`
-   and a message in `apps/desktop/src/app/keymap.rs`; a binding that names
-   an unknown intent is refused when the file is read.
+   and a message in `apps/desktop/src/app/keymap.rs` — or, for an action
+   of the window, a message in `apps/desktop/src/app/hotkeys.rs`; a binding
+   that names an unknown intent is refused when the file is read.
 3. MIDI input is untrusted input: a malformed message must not crash the
    process.
 4. Test the mapping with a real controller before accepting it.

@@ -34,6 +34,11 @@
 //! The keys of the list of the library stand the other way round: the
 //! list of the library asks for them before the map of the window does
 //! (see [`the_key_belongs_to_the_list`]).
+//!
+//! A few actions of the map belong to the window and not to the engine:
+//! the quick library of the studio is a list of the window.  Such an
+//! intent is answered by the window itself (see [`window_message`]), so
+//! that it never travels through the studio.
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use phairdj_core::config::keymap::Intent;
@@ -83,6 +88,22 @@ pub fn keyboard_belongs_to_the_dj(state: &AppState) -> bool {
 /// key first.
 pub fn the_key_belongs_to_the_list(state: &AppState, key: &Key) -> bool {
     !keyboard_belongs_to_the_dj(state) && library_selection::answers_the_list_key(key)
+}
+
+/// The message of the window an intent stands for.
+///
+/// A few actions of the map belong to the window and not to the engine:
+/// the quick library of the studio is a list of the window, and the
+/// engine knows nothing of it.  Such an intent never travels through
+/// the studio; the window answers it itself.
+///
+/// The answer is `None` for every intent that is a move of the studio:
+/// those stand for a message of the engine (see `keymap::intent_message`).
+pub fn window_message(intent: Intent) -> Option<Message> {
+    match intent {
+        Intent::ToggleQuickLibraryExpanded => Some(Message::ToggleQuickLibraryExpanded),
+        _ => None,
+    }
 }
 
 /// Answer a key press.

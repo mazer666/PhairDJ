@@ -212,6 +212,43 @@ fn the_reference_of_the_shortcuts_is_the_only_binding_of_the_slash_key() {
 }
 
 #[test]
+fn the_quick_library_is_bound_to_the_b_key_of_the_control_key() {
+    assert_eq!(
+        Intent::parse("view.toggle_quick_library"),
+        Some(Intent::ToggleQuickLibraryExpanded)
+    );
+    assert_eq!(
+        Intent::ToggleQuickLibraryExpanded.as_string(),
+        "view.toggle_quick_library"
+    );
+
+    let keymap = Keymap::embedded().expect("the shipped key map must parse");
+    let spec = KeySpec::parse("Ctrl+B").expect("the key must parse");
+    let binding = keymap
+        .bindings()
+        .iter()
+        .find(|binding| binding.key == spec)
+        .expect("the quick library must be bound");
+    assert_eq!(binding.intent, Intent::ToggleQuickLibraryExpanded);
+}
+
+#[test]
+fn no_two_bindings_of_the_shipped_map_share_a_key() {
+    let keymap = Keymap::embedded().expect("the shipped key map must parse");
+    let bindings = keymap.bindings();
+
+    for (index, binding) in bindings.iter().enumerate() {
+        for other in bindings.iter().skip(index + 1) {
+            assert_ne!(
+                binding.key, other.key,
+                "the key '{}' is bound twice: '{}' and '{}'",
+                binding.key.key, binding.intent_text, other.intent_text
+            );
+        }
+    }
+}
+
+#[test]
 fn a_binding_with_an_unknown_intent_is_refused() {
     let error = Keymap::parse("[keymap]\n\"F1\" = \"deck.A.does_not_exist\"\n")
         .expect_err("the file must be refused");

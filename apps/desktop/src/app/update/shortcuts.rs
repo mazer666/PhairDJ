@@ -126,6 +126,12 @@ pub fn hotkey(state: &mut AppState, intent: Intent) -> Task<Message> {
         return Task::none();
     }
 
+    // The quick library of the studio is a list of the window: the
+    // window answers this intent itself as well.
+    if let Some(message) = hotkeys::window_message(intent) {
+        return crate::app::update(state, message);
+    }
+
     let Some(message) = keymap::intent_message(intent) else {
         return Task::none();
     };

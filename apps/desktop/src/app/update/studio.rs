@@ -15,7 +15,8 @@
 use iced::Task;
 
 use crate::app::{
-    crossfader, drop, midi, mixer_session, phase_zoom, time_display, typing, AppState, Message,
+    crossfader, drop, midi, mixer_session, phase_zoom, quick_library, time_display, typing,
+    AppState, Message,
 };
 use crate::dj::{BackgroundMessage, DjMessage};
 
@@ -259,9 +260,14 @@ pub fn toggle_studio_drawer(
 /// pixels without a scroll.  An expanded quick library is taller than
 /// the panel: the studio scrolls then, and the decks stay at the top of
 /// it, within reach of the DJ.
+///
+/// The state is a setting of the user: the choice is written into the
+/// settings file, so that the next start of the application shows the
+/// quick library the way the DJ left it.
 pub fn toggle_quick_library_expanded(state: &mut AppState) -> Task<Message> {
     state.quick_library_expanded = !state.quick_library_expanded;
-    Task::none()
+
+    quick_library::persist_quick_library_expanded(state, state.quick_library_expanded)
 }
 
 /// The mouse button was pressed.

@@ -54,6 +54,7 @@ mod mixer_session;
 mod panel;
 mod paths;
 mod phase_zoom;
+mod quick_library;
 mod report;
 mod settings_apply;
 mod shortcuts;
@@ -527,6 +528,8 @@ mod midi_tests;
 mod mixer_session_tests;
 #[cfg(test)]
 mod phase_zoom_tests;
+#[cfg(test)]
+mod quick_library_tests;
 #[cfg(test)]
 mod report_tests;
 #[cfg(test)]
