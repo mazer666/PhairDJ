@@ -37,10 +37,13 @@ find_package(Threads REQUIRED)
 add_library(phairdj_audio SHARED
     src/engine.cpp
     src/engine_dsp.cpp
+    src/engine_analysis.cpp
     src/decoder.cpp
     src/deck.cpp
     src/deck_slip.cpp
     src/deck_chain.cpp
+    src/deck_prefetch.cpp
+    src/deck_transport.cpp
     src/dsp.cpp
     src/fx.cpp
     src/limiter.cpp
@@ -99,6 +102,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/bpm_test.cpp
       tests/key_detect_test.cpp
       tests/mixer_dsp_test.cpp
+      tests/mixer_fx_test.cpp
       tests/xfader_curve_test.cpp
       tests/cue_bus_test.cpp
       tests/trim_test.cpp

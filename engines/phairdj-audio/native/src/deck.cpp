@@ -2,10 +2,14 @@
 // Copyright (C) 2026 mazer666
 //
 /**
- * deck.cpp — Deck implementation.
+ * deck.cpp — Deck implementation: lifecycle, loading and the audio callback.
  *
  * Keeps a ring buffer prefilled from a background thread so the audio
  * callback never has to wait for disk I/O or decoding.
+ *
+ * The remaining parts of a deck live in their own translation units:
+ *   deck_transport.cpp — transport, cue points and loop region.
+ *   deck_prefetch.cpp  — the prefetch thread and its timing.
  */
 
 #include "deck.hpp"
@@ -14,7 +18,6 @@
 #include <chrono>
 #include <cstring>
 #include <thread>
-#include <vector>
 
 namespace phairdj {
 
@@ -152,101 +155,6 @@ bool Deck::load_stems(const std::string& path_main,
 
     return true;
 }
-
-// ---------------------------------------------------------------------------
-// Transport controls
-// ---------------------------------------------------------------------------
-
-void Deck::play()  { state_.playing.store(true);  }
-void Deck::pause() { state_.playing.store(false); }
-
-void Deck::seek(uint64_t frame) {
-    seek_target_.store(frame);
-    seek_pending_.store(true);
-    wake_prefetch();
-}
-
-uint64_t Deck::position() const { return position_.load(); }
-
-const AudioInfo* Deck::audio_info() const {
-    return loaded_.load() ? &audio_info_ : nullptr;
-}
-
-// ---------------------------------------------------------------------------
-// Cue points
-// ---------------------------------------------------------------------------
-
-bool Deck::set_cue(int slot, uint64_t frame) noexcept {
-    if (slot < 0 || slot >= defaults::CUE_SLOT_COUNT) return false;
-    cue_frames_[slot].store(frame, std::memory_order_relaxed);
-    cue_set_[slot].store(true, std::memory_order_relaxed);
-    return true;
-}
-
-bool Deck::clear_cue(int slot) noexcept {
-    if (slot < 0 || slot >= defaults::CUE_SLOT_COUNT) return false;
-    cue_set_[slot].store(false, std::memory_order_relaxed);
-    cue_frames_[slot].store(0, std::memory_order_relaxed);
-    return true;
-}
-
-bool Deck::has_cue(int slot) const noexcept {
-    if (slot < 0 || slot >= defaults::CUE_SLOT_COUNT) return false;
-    return cue_set_[slot].load(std::memory_order_relaxed);
-}
-
-uint64_t Deck::cue_frame(int slot) const noexcept {
-    if (slot < 0 || slot >= defaults::CUE_SLOT_COUNT) return 0;
-    return cue_frames_[slot].load(std::memory_order_relaxed);
-}
-
-bool Deck::jump_to_cue(int slot) {
-    if (!has_cue(slot)) return false;
-    seek(cue_frame(slot));
-    return true;
-}
-
-// ---------------------------------------------------------------------------
-// Loop region
-// ---------------------------------------------------------------------------
-
-bool Deck::set_loop(uint64_t start_frame, uint64_t end_frame, bool enabled) {
-    // A region of zero (or negative) length is refused.
-    if (end_frame <= start_frame) return false;
-
-    loop_start_.store(start_frame, std::memory_order_relaxed);
-    loop_end_.store(end_frame, std::memory_order_relaxed);
-
-    if (!enabled) {
-        clear_loop();
-        return true;
-    }
-
-    loop_enabled_.store(true, std::memory_order_relaxed);
-    // Anchor the deck at the in-point so the region is entered from its
-    // beginning and the producer and the consumer stay aligned.
-    seek(start_frame);
-    return true;
-}
-
-void Deck::clear_loop() {
-    loop_enabled_.store(false, std::memory_order_relaxed);
-
-    // While the slip mode is engaged the playhead snaps back to the hidden
-    // playhead, so the deck continues where the track would have been.  The
-    // snap itself happens in the audio callback.
-    if (slip_enabled()) {
-        request_slip_snap();
-        return;
-    }
-
-    // Re-align the producer with the position the consumer has reached.
-    if (loaded_.load()) seek(position_.load());
-}
-
-bool     Deck::loop_enabled() const noexcept { return loop_enabled_.load(std::memory_order_relaxed); }
-uint64_t Deck::loop_start()   const noexcept { return loop_start_.load(std::memory_order_relaxed);   }
-uint64_t Deck::loop_end()     const noexcept { return loop_end_.load(std::memory_order_relaxed);     }
 
 // ---------------------------------------------------------------------------
 // Audio callback — mix_into  (realtime-safe)
@@ -505,142 +413,6 @@ void Deck::advance_position(uint64_t frames) noexcept {
     // The hidden playhead of the slip mode follows the material; it ignores
     // the wrap above.
     advance_slip(frames, next);
-}
-
-// ---------------------------------------------------------------------------
-// Prefetch thread
-// ---------------------------------------------------------------------------
-
-void Deck::prefetch_loop() {
-    // Buffer we decode into (on heap — fine since this is not the RT thread).
-    constexpr uint32_t CHUNK = 2048;   // frames per decode call
-    std::vector<float> buf(CHUNK * 2);
-
-    while (prefetch_run_.load()) {
-        // Handle pending seek.  Quiesce the consumer while resetting rings so
-        // pre-seek frames are dropped cleanly without discarding post-seek frames.
-        if (seek_pending_.load(std::memory_order_acquire)) {
-            acquire_exclusive();
-            seek_pending_.store(false, std::memory_order_release);
-            const uint64_t target = seek_target_.load(std::memory_order_acquire);
-            for (int i = 0; i < 4; ++i) {
-                rings_[i].reset();
-                if (decoders_[i]) {
-                    decoders_[i]->seek_to(target);
-                }
-            }
-            position_.store(target, std::memory_order_relaxed);
-            eof_.store(false, std::memory_order_relaxed);
-            // The time-stretcher holds frames of the old position.
-            stretcher_.reset();
-            // The decoder is at the new position, so the material the
-            // consumer drops as stale is no longer stale.
-            drop_stale_frames_.store(false, std::memory_order_release);
-            consumer_generation_ = stream_generation_.load(std::memory_order_relaxed);
-            release_exclusive();
-        }
-
-        // Fill the ring buffers up to 75 % capacity.
-        if (!eof_.load(std::memory_order_relaxed)) {
-            bool any_eof = false;
-            for (int i = 0; i < 4; ++i) {
-                for (;;) {
-                    // One chunk per region: the control thread stays
-                    // responsive while the producer decodes.
-                    if (!enter_shared_region()) break;
-                    bool more = false;
-                    if (decoders_[i] && !eof_.load(std::memory_order_relaxed) &&
-                        rings_[i].write_available() > CHUNK * 2) {
-                        uint32_t want = CHUNK;
-
-                        // Inside an active loop the decoder never reads past the
-                        // out-point; it returns to the in-point instead.
-                        const uint64_t loop_start = loop_start_.load(std::memory_order_relaxed);
-                        const uint64_t loop_end   = loop_end_.load(std::memory_order_relaxed);
-                        if (loop_enabled_.load(std::memory_order_relaxed) && loop_end > loop_start) {
-                            uint64_t pos = decoders_[i]->position();
-                            if (pos >= loop_end) {
-                                decoders_[i]->seek_to(loop_start);
-                                pos = loop_start;
-                            }
-                            const uint64_t room = loop_end - pos;
-                            if (room < want) want = static_cast<uint32_t>(room);
-                        }
-
-                        if (want > 0) {
-                            uint32_t got = 0;
-                            const auto res = decoders_[i]->read_frames(buf.data(), want, got);
-                            if (got > 0) {
-                                rings_[i].push(buf.data(), got * 2);
-                            }
-                            if (res == DecodeResult::EndOfFile) {
-                                any_eof = true;
-                            } else if (res == DecodeResult::Ok) {
-                                more = true;
-                            }
-                        }
-                    }
-                    leave_shared_region();
-                    if (!more) break;
-                }
-            }
-            if (any_eof) {
-                // The file is fully decoded; the consumer still has the
-                // buffered audio and stops the deck when it runs dry.
-                eof_.store(true, std::memory_order_relaxed);
-            }
-        }
-
-        // Sleep until woken or the refresh interval is over.
-        //
-        // A playing deck whose buffers are running low is refilled within
-        // 2 ms: an offline render consumes the buffer far faster than the
-        // real time, and a producer that sleeps 20 ms would starve it.
-        // A deck that is not playing may sleep the full 20 ms, because
-        // nothing consumes the buffer.
-        {
-            const auto timeout = prefetch_sleep_time();
-            std::unique_lock<std::mutex> lock(prefetch_mutex_);
-            prefetch_cv_.wait_for(lock, timeout,
-                [this] {
-                    if (!prefetch_run_.load() || seek_pending_.load()) return true;
-                    // Wake if any active decoder needs filling
-                    for (int i = 0; i < 4; ++i) {
-                        if (decoders_[i] && rings_[i].write_available() > DECK_RING_CAP / 2) return true;
-                    }
-                    return false;
-                });
-        }
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Prefetch timing
-// ---------------------------------------------------------------------------
-
-std::chrono::milliseconds Deck::prefetch_sleep_time() const {
-    // The refresh interval of an idle deck.
-    constexpr auto IDLE = std::chrono::milliseconds(20);
-    // The refresh interval of a playing deck whose buffers run low.
-    constexpr auto HURRY = std::chrono::milliseconds(2);
-
-    if (!state_.playing.load(std::memory_order_relaxed)) return IDLE;
-
-    // How full the buffers are: the level of the ring buffers in frames.
-    std::size_t level = 0;
-    bool found = false;
-    for (int i = 0; i < 4; ++i) {
-        if (!decoders_[i]) continue;
-        const std::size_t frames = rings_[i].read_available() / 2;
-        level = found ? std::min(level, frames) : frames;
-        found = true;
-    }
-    if (!found) return IDLE;   // no decoder: nothing to fill
-
-    // Below half of the capacity the buffer has room for more material:
-    // the producer refills it quickly, so the consumer never runs dry.
-    const std::size_t half = DECK_RING_CAP / 4;   // frames, two channels
-    return (level < half) ? HURRY : IDLE;
 }
 
 // ---------------------------------------------------------------------------

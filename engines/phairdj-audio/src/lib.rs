@@ -51,6 +51,7 @@ mod analysis;
 mod cue;
 mod devices;
 mod ffi;
+mod ffi_analysis;
 mod fx;
 mod loudness;
 mod mixer;

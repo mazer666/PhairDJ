@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+/**
+ * engine_analysis.cpp — C ABI of the offline analysis: tempo, key and
+ * waveform of an audio file.
+ *
+ * The analysis needs no engine instance: it decodes the file itself, at its
+ * native sample rate.  Every function of this file is blocking and must run
+ * on a worker thread, never in the audio callback.
+ */
+
+#include "../include/phairdj_engine.h"
+
+#include "bpm.hpp"
+#include "decoder.hpp"
+#include "key_detect.hpp"
+#include "loudness.hpp"
+#include "waveform.hpp"
+
+#include <algorithm>
+#include <cstring>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace {
+
+/**
+ * Length of the audio window the tempo detector inspects.
+ *
+ * `phairdj::detect_bpm` looks at the first minute of a track only; decoding
+ * more would not change the result, but it would cost memory on long files.
+ */
+constexpr uint32_t ANALYSIS_WINDOW_SECONDS = 60;
+
+/** Number of frames read per decoder call during the analysis. */
+constexpr uint32_t ANALYSIS_CHUNK_FRAMES = 4096;
+
+/**
+ * Size of the buffer the key analysis needs.
+ *
+ * The longest key name is three characters ("F#m"); the terminator makes four.
+ */
+constexpr uint32_t KEY_BUFFER_SIZE = 4;
+
+/**
+ * Decode a file for the offline analysis.
+ *
+ * The file is decoded at its native sample rate, so that the estimates do not
+ * depend on the sample rate of the engine.  The first
+ * `ANALYSIS_WINDOW_SECONDS` seconds are collected in `samples` — that is the
+ * window the tempo detector works on.  When the loudness is measured, the
+ * whole file is decoded and fed to the meter; otherwise only the analysis
+ * window is read.  Returns false when the file cannot be opened or holds no
+ * audio.
+ */
+bool decode_for_analysis(const char*      file_path,
+                         std::vector<float>& samples,
+                         uint32_t&     sample_rate,
+                         uint64_t&     total_frames,
+                         bool          measure_loudness,
+                         std::unique_ptr<phairdj::LoudnessMeter>& meter) {
+    auto decoder = phairdj::Decoder::open(std::string(file_path), 0);
+    if (!decoder) return false;
+
+    sample_rate = decoder->info().sample_rate;
+    total_frames = decoder->info().total_frames;
+    if (sample_rate == 0 || total_frames == 0) return false;
+
+    // The meter needs the sample rate of the file, so it is built here —
+    // after the decoder has reported it.
+    if (measure_loudness) {
+        meter = std::make_unique<phairdj::LoudnessMeter>(sample_rate);
+    }
+
+    const uint64_t window_frames = std::min<uint64_t>(
+        total_frames,
+        static_cast<uint64_t>(sample_rate) * ANALYSIS_WINDOW_SECONDS);
+
+    // Without a meter the analysis only needs the window; with a meter the
+    // whole file has to be read, because the integrated loudness covers the
+    // complete track.
+    const uint64_t decode_limit = measure_loudness ? total_frames : window_frames;
+
+    samples.reserve(static_cast<std::size_t>(window_frames) * 2);
+    std::vector<float> chunk(ANALYSIS_CHUNK_FRAMES * 2);
+
+    uint64_t frames_done = 0;
+    while (frames_done < decode_limit) {
+        const uint32_t wanted = static_cast<uint32_t>(
+            std::min<uint64_t>(ANALYSIS_CHUNK_FRAMES, decode_limit - frames_done));
+        uint32_t got = 0;
+        const auto res = decoder->read_frames(chunk.data(), wanted, got);
+        if (got == 0) break;
+        if (frames_done < window_frames) {
+            const uint64_t take = std::min<uint64_t>(got, window_frames - frames_done);
+            samples.insert(samples.end(), chunk.begin(),
+                           chunk.begin() + static_cast<std::size_t>(take) * 2);
+        }
+        if (meter) meter->process(chunk.data(), got);
+        frames_done += got;
+        if (res != phairdj::DecodeResult::Ok) break;
+    }
+
+    return frames_done > 0;
+}
+
+} // namespace
+
+// ---------------------------------------------------------------------------
+// Offline file analysis
+// ---------------------------------------------------------------------------
+
+PhairdjResult phairdj_engine_analyse_file(const char* file_path,
+                                           float*     out_bpm,
+                                           uint64_t*  out_first_beat_frame,
+                                           uint32_t*  out_sample_rate,
+                                           uint64_t*  out_total_frames,
+                                           int*       out_reliable,
+                                           float*     out_integrated_lufs,
+                                           float*     out_peak_dbfs,
+                                           float*     out_true_peak_dbfs) {
+    if (!file_path || !out_bpm || !out_first_beat_frame || !out_sample_rate ||
+        !out_total_frames || !out_reliable) {
+        return PhairdjResult_InvalidArg;
+    }
+
+    // The loudness is measured over the whole file, the tempo over the
+    // first minute.  The meter is only built when the caller asks for the
+    // loudness, so that the tempo analysis stays as cheap as it was.
+    const bool wants_loudness = out_integrated_lufs || out_peak_dbfs ||
+                                out_true_peak_dbfs;
+
+    std::vector<float> samples;
+    uint32_t sample_rate = 0;
+    uint64_t total_frames = 0;
+    std::unique_ptr<phairdj::LoudnessMeter> meter;
+    if (!decode_for_analysis(file_path, samples, sample_rate, total_frames,
+                             wants_loudness, meter)) {
+        return PhairdjResult_Io;
+    }
+
+    const phairdj::BeatgridResult grid =
+        phairdj::detect_bpm(samples.data(), samples.size() / 2, sample_rate);
+
+    *out_bpm              = grid.bpm;
+    *out_first_beat_frame = grid.first_beat;
+    *out_sample_rate      = sample_rate;
+    *out_total_frames     = total_frames;
+    *out_reliable         = grid.reliable ? 1 : 0;
+
+    if (meter) {
+        const phairdj::LoudnessMeasurement measurement = meter->finish();
+        if (out_integrated_lufs) *out_integrated_lufs = measurement.integrated_lufs;
+        if (out_peak_dbfs)       *out_peak_dbfs       = measurement.peak_dbfs;
+        if (out_true_peak_dbfs)  *out_true_peak_dbfs  = measurement.true_peak_dbfs;
+    }
+    return PhairdjResult_Ok;
+}
+
+PhairdjResult phairdj_engine_analyse_file_key(const char* file_path,
+                                               char*      key_buf,
+                                               uint32_t   buf_len) {
+    if (!file_path || !key_buf) return PhairdjResult_InvalidArg;
+    if (buf_len < KEY_BUFFER_SIZE) return PhairdjResult_InvalidArg;
+
+    std::vector<float> samples;
+    uint32_t sample_rate = 0;
+    uint64_t total_frames = 0;
+    std::unique_ptr<phairdj::LoudnessMeter> meter;
+    if (!decode_for_analysis(file_path, samples, sample_rate, total_frames,
+                             false, meter)) {
+        return PhairdjResult_Io;
+    }
+
+    const phairdj::KeyEstimate estimate =
+        phairdj::estimate_key(samples.data(), samples.size() / 2, sample_rate);
+
+    const std::string key = estimate.key;
+    if (key.size() + 1 > buf_len) return PhairdjResult_InvalidArg;
+    std::memcpy(key_buf, key.c_str(), key.size() + 1);
+    return PhairdjResult_Ok;
+}
+
+// ---------------------------------------------------------------------------
+// Offline waveform analysis
+// ---------------------------------------------------------------------------
+
+PhairdjResult phairdj_engine_compute_waveform_file(const char* file_path,
+                                                    uint32_t   num_bins,
+                                                    float*     out_min,
+                                                    float*     out_max,
+                                                    uint32_t*  out_sample_rate) {
+    if (!file_path || !out_min || !out_max || num_bins == 0) {
+        return PhairdjResult_InvalidArg;
+    }
+
+    // The file is decoded at its native rate: the peaks of a file do not
+    // depend on the rate of the engine that shows them.
+    const phairdj::WaveformStatus status = phairdj::compute_file_peaks(
+        std::string(file_path), num_bins, 0, out_min, out_max, out_sample_rate);
+
+    switch (status) {
+        case phairdj::WaveformStatus::Ok:
+            return PhairdjResult_Ok;
+        case phairdj::WaveformStatus::EmptyFile:
+            return PhairdjResult_Internal;
+        case phairdj::WaveformStatus::OpenFailed:
+        default:
+            return PhairdjResult_Io;
+    }
+}

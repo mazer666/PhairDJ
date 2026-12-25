@@ -11,6 +11,14 @@
  * Rules: no C++ types in this header (no std::, no templates, no references);
  * returned pointers are owned by the caller unless stated otherwise; functions
  * that can fail return PhairdjResult, where PhairdjResult_Ok means success.
+ *
+ * The ABI is split over a few headers so that every file stays readable.
+ * This header stays the single entry point: including it exports exactly the
+ * same declarations as before.
+ *
+ *   phairdj_engine_types.h    — result codes, configuration, enumerations.
+ *   phairdj_engine_analysis.h — tempo, key and waveform analysis.
+ *   phairdj_engine_sampler.h  — performance sampler and mix recording.
  */
 
 #pragma once
@@ -18,49 +26,17 @@
 #include <stdint.h>
 #include <stdbool.h>
 
+#include "phairdj_engine_types.h"
+#include "phairdj_engine_analysis.h"
+#include "phairdj_engine_sampler.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /* -------------------------------------------------------------------------
-   Result codes
-------------------------------------------------------------------------- */
-
-/** Numeric result codes returned by fallible engine functions. */
-typedef enum {
-    PhairdjResult_Ok          = 0, /**< Success. */
-    PhairdjResult_InvalidArg  = 1, /**< A function argument was out of range. */
-    PhairdjResult_NotReady    = 2, /**< Engine not yet initialised. */
-    PhairdjResult_Io          = 3, /**< File or device I/O error. */
-    PhairdjResult_Internal    = 4, /**< Unexpected internal error. */
-} PhairdjResult;
-
-/* -------------------------------------------------------------------------
-   Engine configuration
-------------------------------------------------------------------------- */
-
-/** Largest block phairdj_engine_render_block accepts, in frames. */
-#define PHAIRDJ_MAX_RENDER_FRAMES 4096
-
-/** Number of equaliser bands per deck (0 = low, 1 = mid, 2 = high). */
-#define PHAIRDJ_EQ_BAND_COUNT 3
-
-/** Number of cue slots per deck. */
-#define PHAIRDJ_CUE_SLOT_COUNT 8
-
-/** Configuration passed to phairdj_engine_create. */
-typedef struct {
-    uint32_t sample_rate;  /**< Output sample rate in Hz (e.g. 44100). */
-    uint32_t buffer_size;  /**< Frames per audio callback buffer (e.g. 128). */
-    uint32_t channel_count;/**< Output channel count (2 = stereo). */
-} PhairdjEngineConfig;
-
-/* -------------------------------------------------------------------------
    Engine lifecycle
 ------------------------------------------------------------------------- */
-
-/** Opaque handle to the audio engine.  Caller owns and must call destroy. */
-typedef struct PhairdjEngine PhairdjEngine;
 
 /**
  * Create and initialise a new audio engine instance.
@@ -175,20 +151,6 @@ void phairdj_engine_set_fader(PhairdjEngine* engine, uint32_t deck_index, float 
 
 /** Set the crossfader position (0.0 = Deck A, 1.0 = Deck B). */
 void phairdj_engine_set_crossfader(PhairdjEngine* engine, float value);
-
-/**
- * The curve the crossfader follows.
- *
- * The curve is described with the crossfader position in the -1 … +1
- * notation: -1 is Deck A, 0 the centre, +1 is Deck B.  The ScratchCut curve
- * keeps both decks at unity until the outer 12 % of the travel and cuts them
- * there.
- */
-typedef enum {
-    PhairdjCrossfaderCurve_ConstantPower = 0, /**< Equal power (cos/sin). */
-    PhairdjCrossfaderCurve_Linear       = 1, /**< Linear blend. */
-    PhairdjCrossfaderCurve_ScratchCut    = 2, /**< Steep cut in the outer 12 %. */
-} PhairdjCrossfaderCurve;
 
 /** Set the crossfader curve.  An unknown value is ignored. */
 void phairdj_engine_set_crossfader_curve(PhairdjEngine* engine, PhairdjCrossfaderCurve curve);
@@ -454,81 +416,6 @@ PhairdjResult phairdj_engine_render_cue_block(PhairdjEngine* engine,
                                           uint32_t   num_frames);
 
 /* -------------------------------------------------------------------------
-   Performance sampler  (pad slots 0 … PHAIRDJ_SAMPLER_SLOT_COUNT - 1)
-------------------------------------------------------------------------- */
-
-/** Number of performance sampler pads. */
-#define PHAIRDJ_SAMPLER_SLOT_COUNT 4
-
-/**
- * Load an audio file into a sampler pad.
- *
- * The file is decoded on the calling thread; the audio callback picks the
- * result up without a lock.  Returns PhairdjResult_InvalidArg for an invalid
- * slot and PhairdjResult_Io when the file cannot be decoded.
- */
-PhairdjResult phairdj_engine_load_sample(PhairdjEngine* engine,
-                                          uint32_t   slot,
-                                          const char* file_path);
-
-/**
- * Trigger a sampler pad.
- *
- * Returns PhairdjResult_NotReady when the pad holds no sample.
- */
-PhairdjResult phairdj_engine_trigger_sample(PhairdjEngine* engine, uint32_t slot);
-
-/** Stop a sampler pad. */
-PhairdjResult phairdj_engine_stop_sample(PhairdjEngine* engine, uint32_t slot);
-
-/** Set the linear gain of a sampler pad (clamped to 0.0 … 2.0). */
-PhairdjResult phairdj_engine_set_sample_gain(PhairdjEngine* engine,
-                                              uint32_t   slot,
-                                              float      linear_gain);
-
-/** Enable or disable the loop of a sampler pad. */
-PhairdjResult phairdj_engine_set_sample_loop(PhairdjEngine* engine,
-                                             uint32_t   slot,
-                                             int        loop_enabled);
-
-/** Returns 1 while the sampler pad plays, 0 otherwise. */
-int phairdj_engine_is_sample_playing(PhairdjEngine* engine, uint32_t slot);
-
-/* -------------------------------------------------------------------------
-   Master mix recording  (the master output behind the peak limiter)
-------------------------------------------------------------------------- */
-
-/**
- * Start recording the master mix into `path_utf8`.
- *
- * The file is written as a WAV (24 bit PCM, stereo) at the sample rate of
- * the engine.  The capture is lock-free: the audio callback copies into a
- * pre-allocated ring buffer, a writer thread writes the file.
- * Returns PhairdjResult_Ok on success, PhairdjResult_NotReady when a
- * recording already runs and PhairdjResult_Io when the file cannot be
- * opened.
- */
-int32_t phairdj_engine_start_recording(PhairdjEngine* engine, const char* path_utf8);
-
-/**
- * Stop the recording, write the remaining frames and close the file.
- *
- * `out_frames_written` receives the number of frames written to the file
- * and `out_dropped_frames` the number of frames the capture had to drop
- * because the writer fell behind.  Both pointers may be null.  Stopping
- * while no recording runs is safe.
- */
-int32_t phairdj_engine_stop_recording(PhairdjEngine* engine,
-                                       uint64_t* out_frames_written,
-                                       uint64_t* out_dropped_frames);
-
-/** Returns true while a recording runs. */
-bool phairdj_engine_is_recording(PhairdjEngine* engine);
-
-/** Frames of the master output captured since the recording started. */
-uint64_t phairdj_engine_recorded_frames(PhairdjEngine* engine);
-
-/* -------------------------------------------------------------------------
    Diagnostics and offline rendering
 ------------------------------------------------------------------------- */
 
@@ -562,80 +449,6 @@ int phairdj_engine_is_loaded(PhairdjEngine* engine, uint32_t deck_index);
 
 /** Returns 1 if the audio output stream is running, 0 otherwise. */
 int phairdj_engine_is_running(PhairdjEngine* engine);
-
-/* -------------------------------------------------------------------------
-   BPM analysis  (run on a background thread, not in the audio callback)
-------------------------------------------------------------------------- */
-
-/**
- * Detect BPM from raw PCM samples and store the beatgrid for a deck.
- *
- * `samples` is interleaved stereo float, `frame_count` stereo frames.  This
- * is a blocking call — run it from a worker thread, not the UI thread.
- */
-PhairdjResult phairdj_engine_analyse_bpm(PhairdjEngine*   engine,
-                                   uint32_t     deck_index,
-                                   const float* samples,
-                                   uint64_t     frame_count);
-
-/**
- * Return the last detected BPM for a deck.
- * Returns 0.0 if no analysis has been performed yet.
- */
-float phairdj_engine_get_bpm(PhairdjEngine* engine, uint32_t deck_index);
-
-/* -------------------------------------------------------------------------
-   Offline file analysis  (run on a background thread, not in the audio callback)
-------------------------------------------------------------------------- */
-
-/**
- * Analyse an audio file offline: estimate its tempo and the position of its
- * first beat.
- *
- * The file is decoded locally (never over the network) and the tempo is
- * estimated with the same detector the decks use.  No engine instance is
- * needed for the call.
- *
- *   file_path            — path of the file to analyse.
- *   out_bpm              — estimated tempo in beats per minute.
- *   out_first_beat_frame — frame of the first beat, counted in frames of
- *                          `out_sample_rate`.
- *   out_sample_rate      — sample rate of the analysis; the file is analysed
- *                          at its native rate, so the estimate does not
- *                          depend on the sample rate of the engine.
- *   out_total_frames     — total number of frames of the file.
- *   out_reliable         — 1 when the tempo estimate is confident, 0 when it
- *                          is a fallback value.
- *   out_integrated_lufs  — K-weighted integrated loudness of the whole file
- *                          in LUFS (ITU-R BS.1770-4).  May be null.
- *   out_peak_dbfs        — sample peak of the file in dBFS.  May be null.
- *   out_true_peak_dbfs   — true peak of the file in dBFS.  May be null.
- *
- * The first five output pointers must be non-null.  Returns
- * PhairdjResult_InvalidArg for a null pointer and PhairdjResult_Io when the
- * file cannot be opened or decoded.  Blocking call — run it from a worker
- * thread, never from the UI thread.
- */PhairdjResult phairdj_engine_analyse_file(const char* file_path,
-                                           float*     out_bpm,
-                                           uint64_t*  out_first_beat_frame,
-                                           uint32_t*  out_sample_rate,
-                                           uint64_t*  out_total_frames,
-                                           int*       out_reliable,
-                                           float*     out_integrated_lufs,
-                                           float*     out_peak_dbfs,
-                                           float*     out_true_peak_dbfs);
-
-/**
- * Analyse an audio file offline: estimate its musical key.
- *
- * Writes the key name ("C", "F#m", …) NUL-terminated into `key_buf`; `buf_len`
- * must hold at least 4 bytes.  Returns PhairdjResult_InvalidArg for a null
- * pointer and for a too small buffer, PhairdjResult_Io when the file cannot be
- * opened or decoded.  Blocking call — run it from a worker thread.
- */
-PhairdjResult phairdj_engine_analyse_file_key(const char* file_path,
-                                               char*      key_buf,
-                                               uint32_t   buf_len);
 
 /* -------------------------------------------------------------------------
    Tempo control  (vinyl-style: changes speed and pitch together)
@@ -681,57 +494,6 @@ PhairdjResult phairdj_engine_set_key_lock(PhairdjEngine* engine,
  * A null handle or an invalid deck index returns 0.
  */
 int phairdj_engine_is_key_lock(PhairdjEngine* engine, uint32_t deck_index);
-
-/* -------------------------------------------------------------------------
-   Waveform analysis  (run on a background thread, not in the audio callback)
-------------------------------------------------------------------------- */
-
-/**
- * Compute waveform peak data for a loaded deck.
- *
- * Does a fresh decode pass over the file and fills two caller-allocated
- * arrays of `num_bins` floats each: `out_min[i]` — the minimum (negative)
- * amplitude in bin i, `out_max[i]` — the maximum (positive) amplitude.
- * Blocking call — run from a worker thread.  Returns PhairdjResult_NotReady
- * if no file has been loaded on the deck yet.
- */
-PhairdjResult phairdj_engine_compute_waveform(PhairdjEngine* engine,
-                                       uint32_t   deck_index,
-                                       uint32_t   num_bins,
-                                       float*     out_min,
-                                       float*     out_max);
-
-/**
- * Compute stem waveform peak data.
- *
- * Like compute_waveform, but returns 4 arrays of `num_bins` floats
- * representing the absolute peak amplitudes for vocals, drums, bass, and
- * other.  Returns PhairdjResult_NotReady if stems are not loaded.
- */
-PhairdjResult phairdj_engine_compute_stem_waveforms(PhairdjEngine* engine,
-                                            uint32_t   deck_index,
-                                            uint32_t   num_bins,
-                                            float*     out_v,
-                                            float*     out_d,
-                                            float*     out_b,
-                                            float*     out_o);
-
-/**
- * Compute waveform peak data for a file, without a deck: fills `out_min` and
- * `out_max` (num_bins floats each) and reports the rate of the file in
- * `out_sample_rate` (may be null).
- */
-PhairdjResult phairdj_engine_compute_waveform_file(const char* file_path,
-                                                    uint32_t   num_bins,
-                                                    float*     out_min,
-                                                    float*     out_max,
-                                                    uint32_t*  out_sample_rate);
-
-/**
- * Return the total number of frames in the currently-loaded file.
- * Returns 0 if no file is loaded.
- */
-uint64_t phairdj_engine_total_frames(PhairdjEngine* engine, uint32_t deck_index);
 
 #ifdef __cplusplus
 } /* extern "C" */
