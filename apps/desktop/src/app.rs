@@ -350,6 +350,27 @@ impl AppState {
     }
 }
 
+impl Drop for AppState {
+    /// Write the controls of the mixer that still wait, before the state
+    /// goes away.
+    ///
+    /// A fader of the mixer waits for its window before the file of the
+    /// user is written.  The application can end inside that window, and
+    /// then the wait would take the change of the DJ with it: the file is
+    /// written here, without waiting (MIXER-011).
+    ///
+    /// The write is the write of the "Save" button — the file is written as
+    /// a whole and atomically — and it happens in the thread that ends the
+    /// application, so it is finished before the process goes away.
+    ///
+    /// A state that waits for nothing writes nothing.
+    fn drop(&mut self) {
+        if mixer_session::flush_if_dirty(self) {
+            tracing::debug!("the controls of the mixer were written at the end of the session");
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Status
 // ---------------------------------------------------------------------------

@@ -96,6 +96,8 @@ Rules:
 | `MIXER-007` | Panic mute | MIXER | Preset | — | **pending** | Integration test, Manual acceptance |
 | `MIXER-008` | Channel trim and loudness based auto gain | MIXER | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test, Integration test (M2-M7) - partial |
 | `MIXER-009` | Per-deck DJ effect rack | MIXER | Optional | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test, Integration test (M2-M7) - partial |
+| `MIXER-010` | Headphone split cue | MIXER | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test, Integration test (M2-M7) - partial |
+| `MIXER-011` | Mixer session persistence | MIXER | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **accepted** | Unit test, Integration test (M2-M7) |
 | `MACRO-001` | Recording of control events | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
 | `MACRO-002` | Macro storage format | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test, Integration test (M2-M7) - partial |
 | `MACRO-003` | Beat-relative anchoring | MACRO | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Integration test (M2-M7) - partial |
@@ -178,11 +180,11 @@ Rules:
 | CORE | 8 |
 | PLATFORM | 8 |
 | AUDIO | 10 |
-| DECK | 8 |
-| LIB | 9 |
+| DECK | 9 |
+| LIB | 10 |
 | BPM | 7 |
 | STEM | 8 |
-| MIXER | 9 |
+| MIXER | 11 |
 | MACRO | 8 |
 | LYR | 7 |
 | MIDI | 8 |
@@ -194,26 +196,26 @@ Rules:
 | DOC | 6 |
 | SAMPLER | 1 |
 | RECORD | 1 |
-| **Total** | **137** |
+| **Total** | **141** |
 
 ### 2.2 Requirements per priority
 
 | Priority | Count |
 |---|---:|
-| Preset | 120 |
+| Preset | 123 |
 | Later | 1 |
-| Optional | 16 |
-| **Total** | **137** |
+| Optional | 17 |
+| **Total** | **141** |
 
 ### 2.3 Status
 
 | Status | Count |
 |---|---:|
-| accepted | 2 |
-| partially accepted | 27 |
-| pending | 107 |
+| accepted | 3 |
+| partially accepted | 38 |
+| pending | 99 |
 | later | 1 |
-| **Total** | **137** |
+| **Total** | **141** |
 
 ### 2.4 Evidence kinds
 
@@ -221,11 +223,11 @@ Evidence kinds are not exclusive: a requirement may name more than one verificat
 
 | Evidence | Requirements |
 |---|---:|
-| Benchmark | 20 |
-| Device test | 15 |
+| Benchmark | 17 |
+| Device test | 11 |
 | Integration test | 103 |
-| Manual acceptance | 54 |
-| Unit test | 33 |
+| Manual acceptance | 39 |
+| Unit test | 34 |
 
 ---
 
@@ -294,3 +296,4 @@ guarantee for other hosts. The full record is
 
 Each later change adds a row naming the acceptance records that were added, so that the history of the acceptance state stays visible.
 | 2026-12-24 | Addition of `DECK-009` (the quantize mode per deck) and of the offline DSP acceptance suite `engines/phairdj-audio/tests/dsp_acceptance.rs`. `DECK-009` is **partially accepted**: the placement of the hot cues, the loops and the beat-rolls on the beatgrid is proven by the software tests of the record of M2 to M7, the click that the placement makes on the speakers is *pending hardware verification*. `MIXER-003`, `MIXER-005`, `MIXER-006` and `DECK-004` are **partially accepted**: the offline render proves the software side, the criteria that need an output device stay *pending hardware verification*. The identifier set of `REQUIREMENTS.md` and of this table stays identical (138 identifiers). | none |
+| 2026-12-25 | Two requirements added to the baseline 0.1 for behaviour that is implemented but had no identifier: `MIXER-010` (the headphone split cue — the cue bus on the left channel, the master bus on the right channel, the switch in the studio, on a MIDI controller and on the keyboard `Ctrl+Shift+M`, the read-back from the engine) and `MIXER-011` (the persistence of the session of the mixer — the section `[mixer]`, the debounced write, the write at the end of the session and the restore at the next start). `MIXER-010` is **partially accepted**: the routing and the read-back are proven by the named tests of the record of M2 to M7, the criterion that needs a device stays *pending hardware verification*. `MIXER-011` is **accepted**: every criterion of it is a criterion of the software and is proven by a named test. The counts of §2.1 … §2.4 were **recomputed from the table of this document** — they were stale (they named 137 requirements while the table held 139). The identifier set of `REQUIREMENTS.md` and of this table is identical (141 identifiers). | [`docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md`](M2-M7-SOFTWARE-VERIFICATION.md) |

@@ -70,6 +70,44 @@ marked `-alpha`, `-beta` or `-rc`.
   of the split cue is written right away and it writes the fader that
   waited).
 
+### Changed — the mixer session is written at the end of the session
+
+- `apps/desktop/src/app/mixer_session.rs` — `flush_if_dirty()` writes the four
+  controls of the mixer that still wait into the settings file of the user
+  **without** waiting for the window of the studio; the write is the write of
+  the "Save" button — the file is written as a whole and atomically — and it
+  happens in the thread that ends the application, so it is finished before
+  the process goes away.
+- `apps/desktop/src/app.rs` — `impl Drop for AppState` calls that write when
+  the state of the window goes away.  A fader that moved in the last 500 ms
+  before the application ended is never lost; a session that waits for
+  nothing writes nothing (MIXER-011).
+- `apps/desktop/src/app/cache_tests.rs` — the notice of the cache is read
+  with a clone: the state of the window carries a `Drop` and may not be
+  taken apart.
+- Tests: `apps/desktop/src/app/mixer_session_tests.rs` (the fader that waits
+  is written when the application ends, the session that waits for nothing
+  writes nothing at its end, the flush of the session writes the file once
+  and ends the wait).
+
+### Documentation — the requirements `MIXER-010` and `MIXER-011`
+
+- `REQUIREMENTS.md` — two requirements for behaviour that is implemented but
+  had no identifier: `MIXER-010` (the headphone split cue — the cue bus on
+  the left channel, the master bus on the right channel, the switch in the
+  studio, on a MIDI controller and on the keyboard `Ctrl+Shift+M`, the
+  read-back from the engine) and `MIXER-011` (the persistence of the session
+  of the mixer — the section `[mixer]`, the debounced write, the write at the
+  end of the session and the restore at the next start).  The index of the
+  requirements was corrected as well (141 identifiers).
+- `docs/acceptance/REQUIREMENT-COVERAGE.md` — the two new rows, the counts of
+  §2.1 … §2.4 **recomputed from the table** (they were stale: they named 137
+  requirements while the table held 139) and a row in the change log of the
+  table.
+- `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` — the entries of §2.7 and
+  the evidence rows of §11.6 name the two requirements; the split cue heard
+  by ear stays **pending hardware verification** (§9.1).
+
 ### Added — RT-safe headphone Split Cue in `phairdj-audio` (`Mixer::process_cue_block`)
 
 - `engines/phairdj-audio/native/src/mixer.{hpp,cpp}`, `engine_dsp.cpp`, `phairdj_engine.h`, and `src/cue.rs` add `phairdj_engine_set_cue_split` / `phairdj_engine_is_cue_split` (`Engine::set_cue_split` / `Engine::is_cue_split`), routing mono Cue Bus (incl. preview) to the left headphone channel and mono Master Bus to the right channel without allocations or locks (`218/218` C++ tests + `tests/cue_split.rs` passing).

@@ -934,6 +934,32 @@ Downstream traceability rules:
 - **Verification.** Unit-Test (effect behaviour) plus Integrationstest (chain order and tempo lock) plus Integrationstest (read-back of the four wet shares).
 - **Depends on.** MIXER-006, BPM-002, BPM-007.
 
+### MIXER-010 — Headphone split cue
+- **Statement.** The cue bus shall be able to play the cued signal on the left channel of the headphones and the master output on the right channel: with the split engaged the left channel carries the cue bus — the cued decks and the audition of the library — folded to mono, the right channel carries the master bus folded to mono. The switch shall be reachable from the studio, from a MIDI controller and from the keyboard, and the studio shall hold no second copy of the state: the value the interface shows is the value the engine holds.
+- **Priority.** Preset
+- **Acceptance criteria.**
+  1. With the split engaged the left channel of the headphone output carries the cue bus and the right channel the master bus; the audition of the library belongs to the cue bus and never reaches the master bus.
+  2. Both channels are folded to mono, so a difference between the channels of a source never reaches the other ear; the gain of the cue bus scales both sides, so the switch does not change the loudness of the headphones.
+  3. The switch is reachable from the studio (a button of the mixer), from a MIDI controller (a learnable target that carries no value) and from the keyboard (`Ctrl+Shift+M`); the three paths reach the same state of the engine.
+  4. The state is read back from the engine: the value the interface shows is the value the engine holds, and the split survives the reopening of a deck.
+  5. The switch is a decision and not a movement: it is written into the settings of the user right away, without waiting for a window (MIXER-011).
+  6. The split is a part of the session of the mixer: it survives the restart of the application (MIXER-011).
+- **Verification.** Unit-Test (the routing of the split on the left and the right channel) plus Integrationstest (the read-back, the three paths and the restore) plus manuelle Abnahme (the headphones of the DJ).
+- **Depends on.** AUDIO-009, MIXER-006, MIDI-002.
+
+### MIXER-011 — Mixer session persistence
+- **Statement.** The controls of the mixer — the split of the cue bus, the blend of the cue bus, the gain of the cue bus and the gain of the master output — shall be settings of the user: they shall live in the section `[mixer]` of the settings, they shall be written back without the DJ asking for it, and the next start of PhairDJ shall begin with the mixer the DJ left.
+- **Priority.** Preset
+- **Acceptance criteria.**
+  1. The section `[mixer]` of the defaults and of the schema of the product carries `cue_split_enabled`, `cue_mix`, `cue_gain` and `master_gain`; a settings file without the section starts with the defaults of the product.
+  2. A continuous control is written automatically: the faders wait for the window of the studio (500 ms) before the file of the user is written, so a burst of steps becomes a single write; a switch is written right away.
+  3. The file of the user is written as a whole and atomically — a temporary file and a rename — and is never edited in place; the file stays readable for its owner alone.
+  4. A control that changed in the last moments of the session is written before the application ends: the wait of the faders never takes the change of the DJ with it.
+  5. The next start of the application reads the values back and hands them to the engine: the mixer of the next session is the mixer of the last session, the split of the cue bus included.
+  6. The studio holds no second copy of the values: the controls of the panel are read from the engine.
+- **Verification.** Unit-Test (the read-back, the write and the flush at the end of the session) plus Integrationstest (the restart) plus manuelle Abnahme (the mixer of the next session).
+- **Depends on.** CORE-006, MIXER-005, MIXER-010.
+
 ---
 
 # 9. Transition macros
@@ -1773,10 +1799,10 @@ Downstream traceability rules:
 | PLATFORM | 8 | PLATFORM-001 … PLATFORM-008 |
 | AUDIO | 10 | AUDIO-001 … AUDIO-010 |
 | DECK | 9 | DECK-001 … DECK-009 |
-| LIB | 9 | LIB-001 … LIB-009 |
+| LIB | 10 | LIB-001 … LIB-010 |
 | BPM | 7 | BPM-001 … BPM-007 |
 | STEM | 8 | STEM-001 … STEM-008 |
-| MIXER | 9 | MIXER-001 … MIXER-009 |
+| MIXER | 11 | MIXER-001 … MIXER-011 |
 | MACRO | 8 | MACRO-001 … MACRO-008 |
 | LYR | 7 | LYR-001 … LYR-007 |
 | MIDI | 8 | MIDI-001 … MIDI-008 |
@@ -1788,7 +1814,7 @@ Downstream traceability rules:
 | DOC | 6 | DOC-001 … DOC-006 |
 | SAMPLER | 1 | SAMPLER-001 … SAMPLER-001 |
 | RECORD | 1 | RECORD-001 … RECORD-001 |
-| **Total** | **138** | |
+| **Total** | **141** | |
 
 
 

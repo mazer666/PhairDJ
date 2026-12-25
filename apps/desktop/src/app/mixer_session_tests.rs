@@ -144,6 +144,79 @@ fn the_chosen_controls_are_written_into_the_settings_file() {
 }
 
 // ---------------------------------------------------------------------------
+// The end of the session
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_fader_that_waits_is_written_when_the_application_ends() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let paths = temp_paths(directory.path());
+    let mut state = temp_state(directory.path());
+
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::SetCueMix(0.42)),
+    );
+
+    // The fader waits for its window: the file of the user is untouched.
+    assert_eq!(state.mixer_session_writes, 0);
+    assert!(state.mixer_session_dirty_at.is_some());
+    assert!(!paths.settings_file.exists());
+
+    // The application ends inside the window of the studio.  The wait is
+    // over: the file of the user is written before the process goes away.
+    drop(state);
+
+    let text = std::fs::read_to_string(&paths.settings_file).expect("the settings are written");
+    assert!(text.contains("[mixer]"), "{text}");
+    assert!(text.contains("cue_mix = 0.42"), "{text}");
+}
+
+#[test]
+fn the_session_that_waits_for_nothing_writes_nothing_at_its_end() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let paths = temp_paths(directory.path());
+    let contents = "[audio]\nbuffer_size = 256\n";
+    std::fs::create_dir_all(
+        paths
+            .settings_file
+            .parent()
+            .expect("the folder of the settings"),
+    )
+    .expect("create the folder of the settings");
+    std::fs::write(&paths.settings_file, contents).expect("write the settings");
+
+    let state = temp_state(directory.path());
+    assert!(state.mixer_session_dirty_at.is_none());
+
+    // The application ends with a mixer that waits for nothing: the file
+    // of the user stays as it is.
+    drop(state);
+
+    let text = std::fs::read_to_string(&paths.settings_file).expect("the settings are still there");
+    assert_eq!(text, contents);
+}
+
+#[test]
+fn the_flush_of_the_session_writes_the_file_once_and_ends_the_wait() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let mut state = temp_state(directory.path());
+
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::SetCueGain(0.35)),
+    );
+
+    assert!(mixer_session::flush_if_dirty(&mut state));
+    assert_eq!(state.mixer_session_writes, 1);
+    assert!(state.mixer_session_dirty_at.is_none());
+
+    // The file of the user is current: a second flush writes nothing.
+    assert!(!mixer_session::flush_if_dirty(&mut state));
+    assert_eq!(state.mixer_session_writes, 1);
+}
+
+// ---------------------------------------------------------------------------
 // The wait of the faders
 // ---------------------------------------------------------------------------
 

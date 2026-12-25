@@ -22,6 +22,11 @@
 //!
 //! A switch is a decision and not a movement: the split of the cue bus
 //! is written right away, even while a fader waits.
+//!
+//! The wait ends when the application ends: a fader that moved in the
+//! last moments of the session is written without waiting, so the mixer
+//! the DJ left is the mixer the next start begins with (see
+//! [`flush_if_dirty`]).
 
 use std::time::{Duration, Instant};
 
@@ -160,4 +165,43 @@ pub fn flush_due(state: &mut AppState, now: Instant) -> Option<Task<Message>> {
     state.mixer_session_dirty_at = None;
 
     Some(persist_mixer(state))
+}
+
+/// Write the controls of the mixer that still wait, without waiting.
+///
+/// The faders wait [`MIXER_SAVE_DEBOUNCE`] before the file of the user is
+/// written.  When the application ends inside that window, the wait would
+/// take the change of the DJ with it: the file is written right away
+/// instead, so the mixer of the next start is the mixer the DJ left
+/// (MIXER-011).
+///
+/// The write is the same write of [`persist_mixer`] — the file of the user
+/// is written as a whole and atomically — but it happens in the thread
+/// that ends the application, so the answer is known before the process
+/// goes away.
+///
+/// The answer is `true` when the file was written.  A failure is reported
+/// in the log of the application: the file of the user is not lost, the
+/// write simply did not happen.
+pub fn flush_if_dirty(state: &mut AppState) -> bool {
+    if state.mixer_session_dirty_at.is_none() {
+        // Nothing waits: the file of the user is already current.
+        return false;
+    }
+
+    state.mixer_session_dirty_at = None;
+
+    let settings = settings_with_mixer(state);
+    state.settings.mixer = settings.mixer;
+    state.mixer_session_writes += 1;
+
+    let path = state.settings_path.clone();
+
+    match save_settings(&settings, &path) {
+        Ok(()) => true,
+        Err(error) => {
+            tracing::error!(%error, "the controls of the mixer could not be written");
+            false
+        }
+    }
 }

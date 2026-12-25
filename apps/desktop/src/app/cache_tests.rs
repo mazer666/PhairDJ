@@ -137,7 +137,10 @@ fn the_confirmed_clear_empties_the_waveform_cache_and_keeps_the_tracks() {
     assert_eq!(library_waveform_count(&paths), 0);
 
     // The panel tells the user what the clear did.
-    let notice = state.cache_notice.expect("the panel reports the clear");
+    let notice = state
+        .cache_notice
+        .clone()
+        .expect("the panel reports the clear");
     assert!(notice.contains("was cleared"), "{notice}");
     assert!(notice.contains('1'), "{notice}");
 }
@@ -240,7 +243,10 @@ fn the_confirmed_stem_clear_empties_the_stem_cache_and_keeps_the_library() {
     assert_eq!(library_waveform_count(&paths), 1);
 
     // The panel tells the user what the clear did.
-    let notice = state.cache_notice.expect("the panel reports the clear");
+    let notice = state
+        .cache_notice
+        .clone()
+        .expect("the panel reports the clear");
     assert!(notice.contains("was cleared"), "{notice}");
 }
 

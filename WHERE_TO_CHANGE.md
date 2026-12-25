@@ -548,9 +548,14 @@ accessibility review
 - `apps/desktop/src/app/mixer_session.rs` — the persistence of the four
   controls of the mixer (the split cue, the blend of the cue bus, the gain
   of the cue bus and the gain of the master output) in the settings file of
-  the user: `persist_mixer()`, `persist_mixer_edit()`, `flush_due()` and the
-  window of the studio `MIXER_SAVE_DEBOUNCE`; a fader waits for that window,
-  a switch is written right away
+  the user: `persist_mixer()`, `persist_mixer_edit()`, `flush_due()`,
+  `flush_if_dirty()` and the window of the studio `MIXER_SAVE_DEBOUNCE`; a
+  fader waits for that window, a switch is written right away, and a fader
+  that still waits at the end of the session is written without waiting
+- `apps/desktop/src/app.rs` — the `Drop` of the state of the window
+  (`impl Drop for AppState`): it calls `mixer_session::flush_if_dirty()`, so
+  that a control the DJ changed in the last moments of the session is not
+  lost when the application ends
 - `apps/desktop/src/app/update.rs` — the mixer that changed is written into
   the settings file, and the tick of the studio (33 ms) writes the fader
   that rested
