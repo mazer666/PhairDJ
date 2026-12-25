@@ -565,7 +565,12 @@ a latency measurement on the reference machine
 - `core/phairdj-core/src/config/keymap.rs` — the vocabulary of the keyboard
   map: the `Intent` enum, the reading of an intent string and the writing of
   it back.  A new action of the studio needs a new intent there and a
-  binding for it in `config/keymap.toml`
+  binding for it in `config/keymap.toml`.  The module is split into four
+  files below `core/phairdj-core/src/config/keymap/`: `key_spec.rs` (the
+  key of the keyboard), `binding.rs` (one binding and the outcomes of a
+  rebinding), `map.rs` (the map and what the window does with it) and
+  `persist.rs` (the file of the map).  The public path of every item stays
+  `phairdj_core::config::keymap`
 - `core/phairdj-core/src/types.rs` — the shared counts of the studio
   (`HOT_CUE_SLOT_COUNT`, `SAMPLER_PAD_COUNT`); a new kind of pad of the
   studio gets its count there, so that the keyboard map can name every pad
@@ -1420,7 +1425,11 @@ in the same change
 - `core/phairdj-core/src/config/keymap.rs` — the reading of the file and
   the refusal of a binding that names an unknown
   intent (the loader of the file; the file itself is the source of truth
-  of the bindings).  The intent `mixer.toggle_cue_split` is the shortcut
+  of the bindings).  The loader lives in
+  `core/phairdj-core/src/config/keymap/persist.rs`, the map itself in
+  `core/phairdj-core/src/config/keymap/map.rs`; the public path of every
+  item stays `phairdj_core::config::keymap`.  The
+  intent `mixer.toggle_cue_split` is the shortcut
   that splits the cue bus; the shipped binding is `Ctrl+Shift+M`.  The
   intent `view.toggle_shortcuts` is the one intent the window answers
   itself: it opens and closes the reference of the shortcuts and never
@@ -1514,6 +1523,19 @@ in the same change
   back to the studio.  A new text field of the shell gets its name here
   and the guard follows it; the tests live in
   `apps/desktop/src/app/hotkeys_tests.rs`
+- `apps/desktop/src/panels/field.rs` — every text field of the shell is
+  built here (`field::text_field`).  The field gets the stable identity
+  of `iced` that belongs to its name (`typing::id_of`) and it reports
+  the click of the DJ (`Message::TextFieldClicked`), so that the guard
+  stands from the click on and not only from the first character on.  A
+  new text field of the shell is built through this helper, otherwise it
+  has no identity and the guard cannot see it
+- `apps/desktop/src/app/typing.rs` — the constraint of `iced` 0.13 is
+  written down here: the focus of a text field lives in the state of the
+  widget, `iced::application` hands the window no tree of widgets, and
+  `iced` 0.13 has no task that reports the focus of a widget.  The
+  window therefore cannot ask whether a field has the focus and answers
+  with the click of the DJ instead
 - `apps/desktop/src/panels/settings.rs` — the presentation of the mapping
   and the MIDI learn action
 - `apps/desktop/src/panels/settings/midi.rs` — the mapping table, the learn

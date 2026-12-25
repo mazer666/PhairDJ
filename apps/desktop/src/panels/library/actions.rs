@@ -16,8 +16,9 @@ use iced::widget::{
 };
 use iced::{Alignment, Element, Length};
 
-use crate::app::{AppState, Message};
+use crate::app::{AppState, Message, TextField};
 use crate::dj::DjMessage;
+use crate::panels::field;
 use crate::theme::{self, TOKENS};
 
 /// The search field of the library.
@@ -36,11 +37,13 @@ pub(super) fn search_bar(state: &AppState) -> Element<'_, Message> {
 fn search_row(state: &AppState) -> Vec<Element<'_, Message>> {
     let mut widgets: Vec<Element<'_, Message>> = vec![
         text("Search").size(12).color(TOKENS.text_muted).into(),
-        text_input("Title, artist or album", state.filter_text.as_str())
-            .on_input(Message::FilterChanged)
-            .style(theme::text_input_style())
-            .width(Length::Fill)
-            .into(),
+        field::text_field(
+            TextField::LibrarySearch,
+            text_input("Title, artist or album", state.filter_text.as_str())
+                .on_input(Message::FilterChanged)
+                .style(theme::text_input_style())
+                .width(Length::Fill),
+        ),
     ];
 
     if !state.filter_text.is_empty() {

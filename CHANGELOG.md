@@ -7,6 +7,56 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — Wave 37: no file above 600 lines and a guard that stands from the click on
+
+- `core/phairdj-core/src/config/keymap.rs` — the keyboard map of the core
+  is split into four modules below
+  `core/phairdj-core/src/config/keymap/`: `key_spec.rs` (the key of the
+  keyboard: how it is read, how it is written, whether it may carry a
+  binding), `binding.rs` (one binding and the outcomes of a rebinding, a
+  swap and a revert), `map.rs` (the map itself and what the window does
+  with it) and `persist.rs` (the file of the map: how it is read, how it
+  is written and where the copy of the user lives).  Every public item
+  keeps its path: `phairdj_core::config::keymap::{Binding, Deck, Intent,
+  KeySpec, Keymap, RevertOutcome, SwapOutcome, EMBEDDED_KEYMAP,
+  NAMED_KEYS, USER_KEYMAP_FILE_NAME}`.
+- `apps/desktop/src/app/shortcuts_tests.rs` — the tests of the reference
+  of the shortcuts are split into three files below
+  `apps/desktop/src/app/shortcuts_tests/`: `rebind.rs` (the rebinding of a
+  key and the file of the user), `search.rs` (the reference and the
+  search in it) and `revert.rs` (the revert of one action).
+- Both files were the last two files of the repository above the target
+  of 600 lines: `bash scripts/validate-repo.sh` now reports no warning
+  and no failure.
+- `apps/desktop/src/app/typing.rs` — the constraint of `iced` 0.13 is
+  written down: the focus of a text field lives in the state of the
+  widget, `iced::application` hands the window no tree of widgets,
+  `text_input` has no builder that takes a state from outside, and
+  `iced` 0.13 has no task that reports the focus of a widget.  The
+  window therefore cannot ask whether a field has the focus.
+- `apps/desktop/src/app/typing.rs` — every text field of the shell
+  carries a stable identity now (`TextField::name` and
+  `typing::id_of`), so that the tree of `iced` knows one field from
+  another.
+- `apps/desktop/src/panels/field.rs` — the new helper that builds every
+  text field of the shell (`field::text_field`).  It gives the field its
+  identity and it reports the click of the DJ
+  (`Message::TextFieldClicked`): the guard of the typing stands from the
+  click into the field on and not only from the first character on.  A
+  DJ who clicks into an empty search field and presses `F5` can no
+  longer set the studio in motion.
+- `apps/desktop/src/app/typing.rs`, `apps/desktop/src/app/message.rs` and
+  `apps/desktop/src/app/update.rs` — the new message
+  `Message::TextFieldClicked(TextField)` gives the keyboard to the field
+  the DJ clicked into.  The click is read from the release of the mouse
+  button and not from its press, because `iced` gives the press to the
+  text field itself (the field takes the focus there) and does not let
+  it pass to the area around it.
+- `apps/desktop/src/app/typing_tests.rs` — the tests of the new guard:
+  every field carries an identity of its own, the identity does not
+  change, the click gives the keyboard to the field and the press of the
+  mouse gives it back to the studio.
+
 ### Changed — Wave 36: a typing guard for every text field and a window that answers in parts
 
 - `apps/desktop/src/app/typing.rs` — the guard that keeps the keyboard

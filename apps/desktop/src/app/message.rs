@@ -19,7 +19,7 @@ use crate::analysis::AnalysisOutcome;
 use crate::app::panel::Panel;
 use crate::app::shortcuts::ShortcutsFilter;
 use crate::app::stems_model::StemsModelUpdate;
-use crate::app::{AutoGainChange, LoadedTracks, MidiMappingAction};
+use crate::app::{AutoGainChange, LoadedTracks, MidiMappingAction, TextField};
 use crate::dj::DjMessage;
 use crate::drawers::{DeckDrawer, StudioDrawer};
 use crate::midi::{MidiCommand, MidiUpdate};
@@ -382,4 +382,10 @@ pub enum Message {
     /// The message says that the DJ does something else than typing:
     /// the keyboard belongs to the studio again.
     MousePressed,
+    /// The DJ clicked into a text field.
+    ///
+    /// The message names the field the DJ clicked into: the field takes
+    /// the keyboard of the DJ from the click on, not only from the
+    /// first character on (see `app/typing.rs`).
+    TextFieldClicked(TextField),
 }

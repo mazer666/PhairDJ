@@ -33,8 +33,9 @@
 use iced::widget::{button, column, horizontal_space, row, text, text_input};
 use iced::{Alignment, Element, Length};
 
-use crate::app::{AppState, Message};
+use crate::app::{AppState, Message, TextField};
 use crate::dj::{DjMessage, HOT_CUE_SLOTS};
+use crate::panels::field;
 use crate::panels::labels::{label_padding, one_line, tool_padding};
 use crate::theme::{self, TOKENS};
 
@@ -233,15 +234,18 @@ fn hot_cue_label_editor(state: &AppState, index: u32) -> Option<Element<'_, Mess
 
     let placeholder = format!("Name of pad {}", slot + 1);
 
-    let field = text_input(&placeholder, &text_in_edit)
-        .on_input(move |text| Message::Dj(DjMessage::HotCueLabelChanged { deck: index, text }))
-        .on_submit(Message::Dj(DjMessage::SetHotCueLabel {
-            deck: index,
-            slot: slot as u32,
-            label: Some(text_in_edit.clone()),
-        }))
-        .size(11)
-        .width(Length::Fixed(160.0));
+    let field = field::text_field(
+        TextField::HotCueLabel { deck: index },
+        text_input(&placeholder, &text_in_edit)
+            .on_input(move |text| Message::Dj(DjMessage::HotCueLabelChanged { deck: index, text }))
+            .on_submit(Message::Dj(DjMessage::SetHotCueLabel {
+                deck: index,
+                slot: slot as u32,
+                label: Some(text_in_edit.clone()),
+            }))
+            .size(11)
+            .width(Length::Fixed(160.0)),
+    );
 
     let label = if text_in_edit.trim().is_empty() {
         None

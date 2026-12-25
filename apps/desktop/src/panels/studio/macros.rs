@@ -20,10 +20,11 @@
 use iced::widget::{button, container, row, scrollable, text, text_input};
 use iced::{Alignment, Element, Length};
 
-use crate::app::{AppState, Message};
+use crate::app::{AppState, Message, TextField};
 use phairdj_macros::{MacroSummary, TransitionMode};
 
 use crate::dj::{transition_target_deck, DjMessage, MacroState, DECK_B};
+use crate::panels::field;
 use crate::theme::{self, TOKENS};
 
 /// The width of the bar that shows the progress of a running replay.
@@ -103,11 +104,13 @@ fn transition_modes(state: &AppState) -> Element<'_, Message> {
 /// The name the user types is the name the macro is saved under; an
 /// empty field leaves the name to the studio ("Macro N").
 fn name_field(macros: &MacroState) -> Element<'_, Message> {
-    text_input("Transition name...", macros.macro_name_input())
-        .on_input(|name| Message::Dj(DjMessage::MacroNameChanged(name)))
-        .style(theme::text_input_style())
-        .width(Length::Fixed(NAME_FIELD_WIDTH))
-        .into()
+    field::text_field(
+        TextField::MacroName,
+        text_input("Transition name...", macros.macro_name_input())
+            .on_input(|name| Message::Dj(DjMessage::MacroNameChanged(name)))
+            .style(theme::text_input_style())
+            .width(Length::Fixed(NAME_FIELD_WIDTH)),
+    )
 }
 
 /// The chip that names the strip.

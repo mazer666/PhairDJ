@@ -32,7 +32,8 @@ use iced::{Alignment, Element, Length};
 
 use phairdj_core::config::keymap::{Intent, KeySpec, Keymap};
 
-use crate::app::{AppState, Message, ShortcutsFilter};
+use crate::app::{AppState, Message, ShortcutsFilter, TextField};
+use crate::panels::field;
 use crate::theme::{self, TOKENS};
 
 mod summary;
@@ -219,13 +220,16 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
 /// The search narrows the reference down; the reset releases the
 /// changes of the user and brings the shipped bindings back.
 fn search_row(state: &AppState) -> Element<'_, Message> {
-    let search = text_input(
-        "Search key, action, intent or unbound",
-        state.shortcuts_search.as_str(),
-    )
-    .on_input(Message::ShortcutsSearchChanged)
-    .style(theme::text_input_style())
-    .width(Length::Fill);
+    let search = field::text_field(
+        TextField::ShortcutsSearch,
+        text_input(
+            "Search key, action, intent or unbound",
+            state.shortcuts_search.as_str(),
+        )
+        .on_input(Message::ShortcutsSearchChanged)
+        .style(theme::text_input_style())
+        .width(Length::Fill),
+    );
 
     let clear = button("Clear")
         .on_press(Message::ClearShortcutsSearch)

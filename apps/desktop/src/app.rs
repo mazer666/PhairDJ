@@ -75,6 +75,7 @@ pub use paths::locate_config_file;
 pub use report::{diagnostic_report, status_summary, write_diagnostic_dump};
 pub use shortcuts::{ShortcutConflict, ShortcutsFilter};
 pub use stems_model::StemsModelUpdate;
+pub use typing::id_of;
 pub use typing::window_event_message as typing_window_event_message;
 pub use typing::TextField;
 pub use update::update;

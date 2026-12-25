@@ -33,6 +33,40 @@
 //! window cannot ask it.  The window therefore knows the field from the
 //! message of the field itself, which is the honest answer to the
 //! question "does the DJ type at the moment?".
+//!
+//! # The constraint of iced 0.13
+//!
+//! `iced` 0.13 keeps the focus of a text field in the state of the
+//! widget: [`iced::widget::text_input::State::is_focused`] is the only
+//! answer to the question "does this field have the focus?".  That
+//! state lives in the tree of the widgets, and the tree is the tree of
+//! the runtime:
+//!
+//!   * `iced::application` (the builder the shell uses) hands the
+//!     window no tree at all — the application sees a state and a
+//!     message, and nothing else;
+//!   * `iced::advanced::Application` would hand over the tree, but it
+//!     is a different application type with its own life cycle, its own
+//!     subscription handling and its own `run`;
+//!   * `text_input` has no builder that takes a state from outside
+//!     (`TextInput::state` does not exist in 0.13), so the shell cannot
+//!     keep the state of a field in its own state;
+//!   * and there is no task that answers the question: `iced` offers
+//!     `widget::focus_next` and `widget::focus_previous`, but nothing
+//!     that reports the focus of a widget.
+//!
+//! The window therefore cannot ask "has this field the focus?" and
+//! cannot be told the answer by a task.  What it can do is the next
+//! best thing, and it does it in two parts:
+//!
+//!   1. every field carries a stable identity
+//!      ([`id_of`]), so that the tree of `iced` knows one field from
+//!      another and a future version of the shell can ask for the focus
+//!      of a field by its identity;
+//!   2. every field reports the click of the DJ (see
+//!      `crate::panels::field`), and the click arms the guard right
+//!      away — before the first character is typed.  The guard stands
+//!      from the click on, not from the first letter on.
 
 use super::{AppState, Panel};
 
@@ -66,6 +100,36 @@ pub enum TextField {
     MusicRoot,
     /// The search field of the reference of the keyboard shortcuts.
     ShortcutsSearch,
+}
+
+// The name of the field in the tree of the widgets.
+//
+// The name is the identity of the field: two fields with the same name
+// are one widget.  The name of a field of a hot cue carries the deck,
+// so that the two decks carry two fields.
+impl TextField {
+    /// The stable name of the field.
+    pub fn name(&self) -> String {
+        match self {
+            TextField::QuickLibrarySearch => String::from("quick_library_search"),
+            TextField::LibrarySearch => String::from("library_search"),
+            TextField::ManualCrateName => String::from("manual_crate_name"),
+            TextField::MacroName => String::from("macro_name"),
+            TextField::HotCueLabel { deck } => format!("hot_cue_label.deck_{deck}"),
+            TextField::BpmMin => String::from("bpm_min"),
+            TextField::BpmMax => String::from("bpm_max"),
+            TextField::MusicRoot => String::from("music_root"),
+            TextField::ShortcutsSearch => String::from("shortcuts_search"),
+        }
+    }
+}
+
+/// The identity of the widget of a field.
+///
+/// Every text field of the shell carries this identity, so that the tree
+/// of `iced` knows one field from another.
+pub fn id_of(field: TextField) -> iced::widget::text_input::Id {
+    iced::widget::text_input::Id::new(field.name())
 }
 
 /// The keyboard belongs to the field from now on.

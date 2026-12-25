@@ -15,11 +15,12 @@ use iced::{Alignment, Element, Length};
 
 use phairdj_core::config::CrossfaderCurve;
 
-use crate::app::{AppState, Message};
+use crate::app::{AppState, Message, TextField};
 use crate::dj::{
     configured_cue_device, configured_output_device, curve_name, engine_curve, AudioPreset,
     DjMessage, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
+use crate::panels::field;
 use crate::theme::{self, StatusBadge, TOKENS};
 
 mod auto_gain;
@@ -56,10 +57,13 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     let editor = container(
         row![
             text("Music folder").size(12).color(TOKENS.text_muted),
-            text_input("~/Music", state.music_root_input.as_str())
-                .on_input(Message::MusicRootChanged)
-                .style(theme::text_input_style())
-                .width(Length::Fill),
+            field::text_field(
+                TextField::MusicRoot,
+                text_input("~/Music", state.music_root_input.as_str())
+                    .on_input(Message::MusicRootChanged)
+                    .style(theme::text_input_style())
+                    .width(Length::Fill),
+            ),
             button(text("Save").size(13))
                 .on_press(Message::SaveSettings)
                 .style(theme::primary_button_style()),

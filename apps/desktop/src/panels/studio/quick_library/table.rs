@@ -21,10 +21,11 @@ use iced::{Alignment, Element, Length};
 
 use phairdj_library::Track;
 
-use crate::app::{AppState, Message};
+use crate::app::{AppState, Message, TextField};
 use crate::camelot;
 use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
 use crate::model;
+use crate::panels::field;
 use crate::panels::labels::{label_padding, one_line};
 use crate::theme::{self, TOKENS};
 
@@ -68,11 +69,13 @@ const PAD_COLUMN_WIDTH: f32 = 110.0;
 pub(super) fn track_search_row(state: &AppState) -> Element<'_, Message> {
     let mut widgets: Vec<Element<'_, Message>> = vec![
         text("Search").size(11).color(TOKENS.text_muted).into(),
-        text_input("Title, artist or album", state.filter_text.as_str())
-            .on_input(Message::FilterChanged)
-            .style(theme::text_input_style())
-            .width(Length::Fill)
-            .into(),
+        field::text_field(
+            TextField::QuickLibrarySearch,
+            text_input("Title, artist or album", state.filter_text.as_str())
+                .on_input(Message::FilterChanged)
+                .style(theme::text_input_style())
+                .width(Length::Fill),
+        ),
     ];
 
     if !state.filter_text.is_empty() {

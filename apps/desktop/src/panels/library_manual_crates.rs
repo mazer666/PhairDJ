@@ -16,7 +16,8 @@ use iced::{Alignment, Element, Length};
 
 use phairdj_library::ManualCrate;
 
-use crate::app::{AppState, Message};
+use crate::app::{AppState, Message, TextField};
+use crate::panels::field;
 use crate::theme::{self, TOKENS};
 
 /// The width of the delete button of a crate.
@@ -103,13 +104,16 @@ fn delete_button(id: i64) -> Element<'static, Message> {
 
 /// The field and the button that write a new crate.
 fn new_crate_field(state: &AppState) -> Element<'_, Message> {
-    let field = text_input(
-        "Name of the new crate",
-        state.manual_crate_name_input.as_str(),
-    )
-    .on_input(Message::ManualCrateNameChanged)
-    .style(theme::text_input_style())
-    .width(Length::Fixed(NAME_WIDTH));
+    let field = field::text_field(
+        TextField::ManualCrateName,
+        text_input(
+            "Name of the new crate",
+            state.manual_crate_name_input.as_str(),
+        )
+        .on_input(Message::ManualCrateNameChanged)
+        .style(theme::text_input_style())
+        .width(Length::Fixed(NAME_WIDTH)),
+    );
 
     let write = button(text("+ New Crate").size(11))
         .on_press(Message::CreateManualCrate)

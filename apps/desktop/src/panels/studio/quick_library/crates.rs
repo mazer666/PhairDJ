@@ -16,7 +16,8 @@
 use iced::widget::{button, column, container, row, text, text_input};
 use iced::{Alignment, Element, Length};
 
-use crate::app::{AppState, Message};
+use crate::app::{AppState, Message, TextField};
+use crate::panels::field;
 use crate::panels::labels::{label_padding, one_line};
 use crate::theme::{self, TOKENS};
 
@@ -172,13 +173,16 @@ fn section_label(caption: &str) -> Element<'static, Message> {
 
 /// The field and the button that write a new manual crate.
 fn new_crate_field(state: &AppState) -> Element<'_, Message> {
-    let field = text_input(
-        "Name of the new crate",
-        state.manual_crate_name_input.as_str(),
-    )
-    .on_input(Message::ManualCrateNameChanged)
-    .style(theme::text_input_style())
-    .width(Length::Fill);
+    let field = field::text_field(
+        TextField::ManualCrateName,
+        text_input(
+            "Name of the new crate",
+            state.manual_crate_name_input.as_str(),
+        )
+        .on_input(Message::ManualCrateNameChanged)
+        .style(theme::text_input_style())
+        .width(Length::Fill),
+    );
 
     let write = button(one_line("+ Crate").size(10))
         .on_press(Message::CreateManualCrate)

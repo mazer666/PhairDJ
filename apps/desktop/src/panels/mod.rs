@@ -8,6 +8,7 @@
 //! application module.
 
 pub mod diagnostics;
+pub mod field;
 pub mod labels;
 pub mod library;
 pub mod library_manual_crates;

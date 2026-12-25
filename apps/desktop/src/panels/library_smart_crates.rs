@@ -18,7 +18,8 @@ use iced::{Alignment, Element, Length};
 
 use phairdj_library::SmartCrate;
 
-use crate::app::{AppState, Message};
+use crate::app::{AppState, Message, TextField};
+use crate::panels::field;
 use crate::theme::{self, TOKENS};
 
 /// The width of the delete button of a crate.
@@ -94,15 +95,21 @@ fn save_button() -> Element<'static, Message> {
 /// field that is empty means "no bound"; a field that is not a number
 /// is ignored, so a typo never empties the list without an answer.
 pub fn tempo_inputs(state: &AppState) -> Element<'_, Message> {
-    let lower = text_input("min", state.bpm_min_input.as_str())
-        .on_input(Message::BpmMinChanged)
-        .style(theme::text_input_style())
-        .width(Length::Fixed(64.0));
+    let lower = field::text_field(
+        TextField::BpmMin,
+        text_input("min", state.bpm_min_input.as_str())
+            .on_input(Message::BpmMinChanged)
+            .style(theme::text_input_style())
+            .width(Length::Fixed(64.0)),
+    );
 
-    let upper = text_input("max", state.bpm_max_input.as_str())
-        .on_input(Message::BpmMaxChanged)
-        .style(theme::text_input_style())
-        .width(Length::Fixed(64.0));
+    let upper = field::text_field(
+        TextField::BpmMax,
+        text_input("max", state.bpm_max_input.as_str())
+            .on_input(Message::BpmMaxChanged)
+            .style(theme::text_input_style())
+            .width(Length::Fixed(64.0)),
+    );
 
     row![
         text("BPM").size(11).color(TOKENS.text_muted),
