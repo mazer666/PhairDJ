@@ -19,14 +19,16 @@
 //! (`CODE-001`): this file holds the tests of the mixer, `helpers.rs` the
 //! shared measurements, `crossfader_blend.rs` the blend of two decks,
 //! `loop_region.rs` the test of the loop region, `priming.rs` the
-//! deterministic priming and `slip_and_roll.rs` and
-//! `stereo_metering.rs` the tests of the slip and the metering.
+//! deterministic priming, `slip_and_roll.rs` and
+//! `stereo_metering.rs` the tests of the slip and the metering and
+//! `split_cue.rs` the test of the split cue of the headphones.
 
 mod crossfader_blend;
 mod helpers;
 mod loop_region;
 mod priming;
 mod slip_and_roll;
+mod split_cue;
 mod stereo_metering;
 
 use std::time::Duration;

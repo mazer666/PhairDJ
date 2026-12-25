@@ -170,6 +170,15 @@ changed as well)
   level and Deck B a tone of another frequency, so the two contributions are
   told apart in the render.  The measured values are written down in
   `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §12.7
+- `engines/phairdj-audio/tests/dsp_acceptance/split_cue.rs` — the offline
+  measurement of the split cue of the headphone bus (MIXER-010): a cued deck
+  with a closed fader and a second deck on the master bus are rendered
+  through `Engine::render_cue_block()`, and with the split engaged the left
+  channel must carry the mono sum of the cue bus (0.1875) and the right
+  channel the mono sum of the master bus (0.5), without a cross-leakage
+  between the two.  Releasing the split brings the normal stereo blend back.
+  The measured values are written down in
+  `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §12.8
 - `engines/phairdj-audio/tests/dsp_acceptance/priming.rs` — the deterministic
   priming of the offline render: a block is rendered only when every deck has
   delivered all of it, and the wait ends after a deadline, so that a

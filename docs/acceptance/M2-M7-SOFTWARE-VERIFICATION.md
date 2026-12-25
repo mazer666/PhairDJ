@@ -783,10 +783,10 @@ everywhere, no lint warning, no format diff, no licence warning.
 | The preview of a track on the cue bus (LIB-010) | `engines/phairdj-audio/tests/preview.rs` (4), `engines/phairdj-audio/native/tests/preview_test.cpp` (8), `apps/desktop/src/dj/preview_tests.rs` (5) |
 | The modulated effects of a deck (the flanger and the phaser) | `engines/phairdj-audio/native/tests/fx_modulation_test.cpp` (8), `apps/desktop/src/dj/fx_modulation_tests.rs` (12), `apps/desktop/src/dj/fx_tests.rs` (15), `engines/phairdj-audio/native/tests/fx_test.cpp` (11) |
 | The harmonic relation between the two decks and the badge of the studio (no requirement ID of its own yet) | `apps/desktop/src/dj/harmonic.rs` (`apps/desktop/src/dj/harmonic_tests.rs`, 9), `apps/desktop/src/panels/studio/harmonic_badge.rs` (the badge in the centre of the studio, `apps/desktop/src/panels/studio/layout_tests.rs` — 1 of its 6), the harmonic filter of the library (`apps/desktop/src/app/library_filter_tests.rs`, 11) |
-| `MIXER-010` | `apps/desktop/src/dj/cue_split_tests.rs` (the toggle, the forwarding to the engine, the read-back and the restore after the reopening), `apps/desktop/src/midi/cue_split_tests.rs` (the dispatch, the learn from a note and the missing soft takeover), `engines/phairdj-audio/tests/cue_split.rs`, `engines/phairdj-audio/native/tests/cue_output_test.cpp` (the split on the left and the right channel of the headphones), `apps/desktop/src/app/keymap_tests.rs` (`the_split_cue_is_bound_to_a_key_of_the_mixer`) and `config/keymap.toml` (`Ctrl+Shift+M`) |
+| `MIXER-010` | `apps/desktop/src/dj/cue_split_tests.rs` (the toggle, the forwarding to the engine, the read-back and the restore after the reopening), `apps/desktop/src/midi/cue_split_tests.rs` (the dispatch, the learn from a note and the missing soft takeover), `engines/phairdj-audio/tests/cue_split.rs`, `engines/phairdj-audio/native/tests/cue_output_test.cpp` (the split on the left and the right channel of the headphones), `apps/desktop/src/app/keymap_tests.rs` (`the_split_cue_is_bound_to_a_key_of_the_mixer`) and `config/keymap.toml` (`Ctrl+Shift+M`); the **offline** measurement of the two channels of the headphones — the levels, the fold to mono and the absence of a cross-leakage — `engines/phairdj-audio/tests/dsp_acceptance/split_cue.rs` (§12.8) |
 | `MIXER-011` | `apps/desktop/src/app/mixer_session_tests.rs` (the controls of the settings file are the controls of the session, the controls the user chooses are written into the settings file, the steps of a fader are written once after the window, the tick of the studio writes the fader that waited, the switch of the split cue is written right away, **the fader that waits is written when the application ends**, **the session that waits for nothing writes nothing at its end**, **the flush of the session writes the file once and ends the wait**), `core/phairdj-core/src/config/tests/mixer.rs` (the defaults of the mixer, the shipped defaults file, the user file and the round trip of the section `[mixer]`), `core/phairdj-core/src/config/tests.rs` (the atomic write and the permissions of the file of the user) |
 
-## 12. The offline DSP acceptance suite (MIXER-003, MIXER-005, MIXER-006, DECK-004, the stereo metering)
+## 12. The offline DSP acceptance suite (MIXER-003, MIXER-005, MIXER-006, MIXER-010, DECK-004, the stereo metering)
 
 `engines/phairdj-audio/tests/dsp_acceptance/` (the directory of the suite) renders the real native
 engine offline and measures the result.  The signals are synthetic (a
@@ -1035,6 +1035,76 @@ asserts this as well.
 This is an **offline render of the DSP chain**, not a measurement of an
 audio device; the blend that is heard on the speakers stays *pending
 hardware verification*.
+
+### 12.8 MIXER-010 — the split cue of the headphone bus
+
+The module `engines/phairdj-audio/tests/dsp_acceptance/split_cue.rs`
+(`the_split_cue_separates_the_cue_bus_from_the_master_bus`) measures the
+**two channels of the cue bus** in an offline render of the real engine
+(`Engine::render_cue_block()`); the native library is linked dynamically,
+so the numbers come from the real DSP and not from a mock.
+
+Two decks play at the same time:
+
+* **Deck A** is cued and its channel fader is closed — it is only audible
+  in the headphones.  Its file carries **0.25** in the left and **0.125** in
+  the right channel, so the *mono fold* of the split cue (0.1875) can be
+  told apart from the two channels themselves (0.25 and 0.125).
+* **Deck B** is not cued, its fader is open and the crossfader sits on it
+  (position 1.0), so it reaches the master bus alone.  Its file carries
+  **0.5** in both channels, so its mono sum is **0.5**.
+
+The cue gain is **1.0** and the cue blend is **0.5**.  Every block of the
+measurement is rendered only when both decks delivered every frame
+(`render_cue_full_block()`), so a block without material can never be
+mistaken for a routing that is wrong.  The ramps of the mixer settle over
+twelve blocks (28 time constants of the ramp time of ten milliseconds)
+before the measurement, so the residue of a ramp cannot be mistaken for a
+leakage.
+
+With the **split engaged**:
+
+| Channel | Measured | Expected | Largest deviation of a block |
+|---|---|---|---|
+| Left (the cue bus) | 0.187498 | 0.187500 | 0.00000246 |
+| Right (the master bus) | 0.499987 | 0.500000 | 0.00001311 |
+
+The **cross-leakage** is the deviation of a channel from its own source,
+relative to the level of the source that must not be there:
+
+| Leakage | Measured |
+|---|---|
+| Deck B (the master bus) into the left channel | **−106.17 dB** |
+| Deck A (the cue bus) into the right channel | **−83.11 dB** |
+
+The distance between the two channels of the headphones is **8.52 dB**.
+The left channel is the mono sum of the cued deck and not one of its two
+channels (0.1875 against 0.25 and 0.125), so the fold to mono of the split
+cue is measured, not assumed.
+
+With the **split released** — the same cue gain, the same cue blend, only
+the switch of the split changed — both channels carry the blend of the cue
+signal and the master signal again:
+
+| Channel | Measured | Expected | Largest deviation of a block |
+|---|---|---|---|
+| Left | 0.374990 | 0.375000 | 0.00000983 |
+| Right | 0.312490 | 0.312500 | 0.00000980 |
+
+The distance between the two channels is **−1.58 dB** — the stereo image
+of the blend is back, and the two channels carry the cue signal and the
+master signal mixed with the cue blend (0.5) instead of the two mixes
+apart.
+
+The deviations of the measured levels are between 1.0e-6 and 1.4e-5 of
+full scale, below one least significant bit of the 16-bit test file
+(3.05e-5); the tolerance of the test is 0.002 of full scale, so the
+measurement stays more than 140 times inside it.
+
+This is an **offline render of the DSP chain**, not a measurement of an
+audio device: the split cue *heard by ear* — the cue bus in the left ear
+and the master bus in the right ear of the headphones — stays *pending
+hardware verification* (§9.1, the row of MIXER-010 C1 and C2).
 
 ---
 

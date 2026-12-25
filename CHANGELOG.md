@@ -7,6 +7,24 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the offline DSP acceptance of the split cue (MIXER-010)
+
+- `engines/phairdj-audio/tests/dsp_acceptance/split_cue.rs` (registered in
+  `engines/phairdj-audio/tests/dsp_acceptance/main.rs`) — the offline
+  measurement of the two channels of the cue bus of the engine: a cued deck
+  with a closed fader (0.25 in the left and 0.125 in the right channel of its
+  file) and a second deck on the master bus (0.5 in both channels) are
+  rendered through `Engine::render_cue_block()` on blocks in which both decks
+  delivered every frame.  With the split engaged the left channel measures
+  **0.187498** (the mono sum of the cue bus, expected 0.187500) and the right
+  channel **0.499987** (the mono sum of the master bus, expected 0.500000);
+  the leakage of the master bus into the left channel measures **−106.17 dB**
+  and the leakage of the cue bus into the right channel **−83.11 dB**.
+  Releasing the split brings the normal stereo blend back (left 0.374990,
+  right 0.312490).  The measured values are written down in
+  `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §12.8; the split cue heard
+  by ear stays *pending hardware verification*.
+
 ### Added — explicit `WindowClosed` session flush
 
 - `apps/desktop/src/main.rs`, `app/message.rs`, `app/update.rs`, and `app/mixer_session_tests.rs` subscribe to `iced::window::close_requests()` / `Message::WindowClosed` and flush any pending debounced mixer session edit deterministically when the window closes (keeping `impl Drop for AppState` as fallback).
