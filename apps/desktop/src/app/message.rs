@@ -177,6 +177,22 @@ pub enum Message {
     ScanMusicFolder,
     /// The scan finished.
     ScanFinished(Result<ScanReport, String>),
+    /// The DJ wants to pick a music folder.
+    ///
+    /// The dialog of the system stands open and waits for the answer of
+    /// the DJ (Wave 51).
+    ChooseMusicFolder,
+    /// The dialog of the system answered.
+    ///
+    /// The answer carries the folder that was chosen, or nothing when
+    /// the DJ closed the dialog.  A dialog that failed carries the
+    /// reason of the failure.
+    MusicFolderChosen(Result<Option<PathBuf>, String>),
+    /// The DJ takes a music folder out of the library.
+    ///
+    /// The tracks of the folder stay in the library; only the folder is
+    /// taken out of the list of the folders that are scanned.
+    RemoveMusicFolder(PathBuf),
     /// The music root field changed.
     MusicRootChanged(String),
     /// The sample rate of the audio stream was chosen.

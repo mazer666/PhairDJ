@@ -165,6 +165,11 @@ jog_bend_max = 1.5
 # A leading tilde is expanded to the home directory of the user.
 music_root = "~/Music"
 
+# The other music folders of the library.
+# The DJ adds them with the native folder dialog of the shell; every
+# folder of the list is scanned like the root above.
+music_roots = []
+
 # Root directory of the stem and analysis cache.
 # Empty = the platform cache directory; the diagnostics view shows the
 # resolved path.  Set it to move the cache onto another drive.

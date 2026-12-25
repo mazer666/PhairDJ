@@ -105,6 +105,9 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             Task::none()
         }
         Message::ScanMusicFolder => library::scan_music_folder(state),
+        Message::ChooseMusicFolder => library::choose_music_folder(state),
+        Message::MusicFolderChosen(answer) => library::music_folder_chosen(state, answer),
+        Message::RemoveMusicFolder(path) => library::remove_music_folder(state, path),
         Message::ScanFinished(Ok(report)) => library::scan_finished(state, report),
         Message::ScanFinished(Err(error)) => {
             state.busy = false;

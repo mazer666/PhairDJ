@@ -228,6 +228,25 @@ impl Settings {
         expand_home(&self.library.music_root)
     }
 
+    /// Every music folder of the library, with the home directory expanded.
+    ///
+    /// The folders are listed in the order of the settings: the music
+    /// root first, the folders of the list after it.  A folder that
+    /// points at the same place after the expansion is listed once.
+    pub fn resolved_music_roots(&self) -> Result<Vec<PathBuf>> {
+        let mut roots: Vec<PathBuf> = Vec::new();
+
+        for root in self.library.all_music_roots() {
+            let resolved = expand_home(&root.to_string_lossy())?;
+            if roots.iter().any(|known| known == &resolved) {
+                continue;
+            }
+            roots.push(resolved);
+        }
+
+        Ok(roots)
+    }
+
     /// The cache root with the home directory expanded.
     ///
     /// The empty value means the platform cache directory, so the platform

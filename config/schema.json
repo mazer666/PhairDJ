@@ -32,6 +32,7 @@
       "additionalProperties": false,
       "properties": {
         "music_root":      { "type": "string" },
+        "music_roots":     { "type": "array", "items": { "type": "string" } },
         "cache_root":      { "type": "string" },
         "follow_symlinks": { "type": "boolean" },
         "ignore_files":    { "type": "array", "items": { "type": "string" } },

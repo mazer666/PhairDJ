@@ -10,17 +10,16 @@
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
 
-use iced::widget::{button, column, container, horizontal_space, row, text, text_input};
+use iced::widget::{button, column, container, horizontal_space, row, text};
 use iced::{Alignment, Element, Length};
 
 use phairdj_core::config::CrossfaderCurve;
 
-use crate::app::{AppState, Message, TextField};
+use crate::app::{AppState, Message};
 use crate::dj::{
     configured_cue_device, configured_output_device, curve_name, engine_curve, AudioPreset,
     DjMessage, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
-use crate::panels::field;
 use crate::theme::{self, StatusBadge, TOKENS};
 
 mod auto_gain;
@@ -28,6 +27,7 @@ mod cache;
 mod mcp;
 mod meters;
 mod midi;
+mod music_folders;
 mod platter;
 mod stems;
 
@@ -54,26 +54,7 @@ fn supported_values(values: &[u32]) -> String {
 
 /// The settings panel.
 pub fn view(state: &AppState) -> Element<'_, Message> {
-    let editor = container(
-        row![
-            text("Music folder").size(12).color(TOKENS.text_muted),
-            field::text_field(
-                TextField::MusicRoot,
-                text_input("~/Music", state.music_root_input.as_str())
-                    .on_input(Message::MusicRootChanged)
-                    .style(theme::text_input_style())
-                    .width(Length::Fill),
-            ),
-            button(text("Save").size(13))
-                .on_press(Message::SaveSettings)
-                .style(theme::primary_button_style()),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center),
-    )
-    .padding(10)
-    .style(theme::toolbar_style())
-    .width(Length::Fill);
+    let editor = music_folders::editor(state);
 
     let paths = column![
         path_row(
@@ -114,7 +95,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
             .size(15)
             .color(TOKENS.text_bright)
             .into(),
-        editor.into(),
+        editor,
         text("Audio").size(15).color(TOKENS.text_bright).into(),
         audio_section(state),
         text("Metering & Clip Latch")

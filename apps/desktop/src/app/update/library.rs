@@ -172,14 +172,18 @@ pub fn take_tracks(state: &mut AppState, loaded: crate::app::LoadedTracks) -> Ta
     state.recompute_visible().unwrap_or_else(Task::none)
 }
 
-/// The music folder was scanned.
+/// The music folders were scanned.
+///
+/// Every folder of the library is scanned: the music root and the
+/// folders the DJ added with the native dialog (Wave 51).
 pub fn scan_music_folder(state: &mut AppState) -> Task<Message> {
-    let root = state.music_root.clone();
-    if !root.exists() {
-        state.last_error = Some(format!(
-            "The music folder {} does not exist.",
-            root.display()
-        ));
+    let roots = state
+        .settings
+        .resolved_music_roots()
+        .unwrap_or_else(|_| state.music_folders());
+
+    if roots.is_empty() {
+        state.last_error = Some("No music folder is configured.".to_string());
         return Task::none();
     }
 
@@ -187,9 +191,88 @@ pub fn scan_music_folder(state: &mut AppState) -> Task<Message> {
     let path = state.library_path.clone();
     state.busy = true;
     Task::perform(
-        async move { crate::app::scan_music_folder(&path, &root, &options) },
+        async move { crate::app::scan_music_folders(&path, &roots, &options) },
         Message::ScanFinished,
     )
+}
+
+/// The DJ wants to pick a music folder.
+///
+/// The dialog of the system stands open and waits for the answer of the
+/// DJ; the window stays alive while it is open.
+pub fn choose_music_folder(state: &mut AppState) -> Task<Message> {
+    let _ = state;
+    crate::app::folder_picker::choose_music_folder()
+}
+
+/// The dialog of the system answered.
+///
+/// A folder that was chosen joins the library: the folder is written
+/// into the file of the user and the library is scanned right away, so
+/// that the DJ sees his tracks without a second click.
+pub fn music_folder_chosen(
+    state: &mut AppState,
+    answer: Result<Option<std::path::PathBuf>, String>,
+) -> Task<Message> {
+    match answer {
+        Ok(Some(path)) => add_music_folder(state, path),
+        Ok(None) => {
+            // The DJ closed the dialog: that is his choice, not a
+            // failure of the application.
+            state.last_error = None;
+            Task::none()
+        }
+        Err(error) => {
+            state.last_error = Some(error);
+            Task::none()
+        }
+    }
+}
+
+/// Add a music folder to the library.
+///
+/// The folder joins the list of the other folders; it becomes the
+/// music root when the DJ has no root yet.  A folder that is already
+/// part of the library is not added a second time.
+fn add_music_folder(state: &mut AppState, path: std::path::PathBuf) -> Task<Message> {
+    // The field of the settings shows the root of the library; the
+    // folder the DJ picked joins the folders of the library.
+    state.settings.library.music_root = state.music_root_input.trim().to_string();
+
+    if !state.settings.library.add_music_root(&path) {
+        state.last_error = Some(format!(
+            "The folder {} is already part of the library.",
+            path.display()
+        ));
+        return Task::none();
+    }
+
+    state.music_root_input = state.settings.library.music_root.trim().to_string();
+    state.resolve_music_root();
+    state.last_error = None;
+
+    // The file of the user keeps the new folder, and the library is
+    // scanned right away: the DJ sees his tracks.
+    Task::batch([
+        crate::app::settings_writer::persist(state),
+        scan_music_folder(state),
+    ])
+}
+
+/// A music folder is taken out of the library.
+///
+/// The tracks of the folder stay in the database of the user; only the
+/// folder is taken out of the list of the folders that are scanned.
+pub fn remove_music_folder(state: &mut AppState, path: std::path::PathBuf) -> Task<Message> {
+    if !state.settings.library.remove_music_root(&path) {
+        return Task::none();
+    }
+
+    state.music_root_input = state.settings.library.music_root.trim().to_string();
+    state.resolve_music_root();
+    state.last_error = None;
+
+    crate::app::settings_writer::persist(state)
 }
 
 /// The scan finished.

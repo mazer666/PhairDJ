@@ -69,7 +69,7 @@ pub(super) fn actions_row(state: &AppState) -> Element<'_, Message> {
             .padding(6)
             .into()
     } else {
-        button(text("Scan music folder").size(13))
+        button(text("Rescan").size(13))
             .on_press(Message::ScanMusicFolder)
             .style(theme::primary_button_style())
             .into()

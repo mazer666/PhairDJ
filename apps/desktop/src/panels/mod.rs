@@ -14,6 +14,7 @@ pub mod library;
 pub mod library_manual_crates;
 pub mod library_smart_crates;
 pub mod lyrics;
+pub mod music_folders;
 pub mod sampler_pads;
 pub mod settings;
 pub mod shortcuts;

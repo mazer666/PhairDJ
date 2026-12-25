@@ -40,6 +40,7 @@ mod crossfader;
 mod double_click;
 mod drawer_state;
 mod drop;
+mod folder_picker;
 mod hotkeys;
 mod io;
 mod keymap;
@@ -75,7 +76,7 @@ pub use double_click::DoubleClick;
 pub use hotkeys::key_press_message;
 #[cfg(test)]
 pub use io::save_settings;
-pub use io::{load_tracks, scan_music_folder};
+pub use io::{load_tracks, scan_music_folders};
 pub use message::{Message, SavedSettings};
 pub use midi::MidiMappingAction;
 pub use midi::{pending_takeovers, PendingTakeover};
@@ -471,6 +472,16 @@ impl AppState {
             .count()
     }
 
+    /// The music folders of the library, without duplicates.
+    ///
+    /// The list is the music root of the settings and the folders the
+    /// DJ added with the native dialog (Wave 51).  The paths are the
+    /// ones of the settings, so that a folder can be taken out of the
+    /// library again.
+    pub fn music_folders(&self) -> Vec<PathBuf> {
+        self.settings.library.all_music_roots()
+    }
+
     /// The music root the scanner uses, resolved again after a change.
     pub fn resolve_music_root(&mut self) {
         self.music_root = self
@@ -536,6 +547,8 @@ mod drawer_state_tests;
 #[cfg(test)]
 mod drop_tests;
 #[cfg(test)]
+mod folder_picker_tests;
+#[cfg(test)]
 mod hotkeys_tests;
 #[cfg(test)]
 mod keymap_tests;
@@ -545,6 +558,8 @@ mod library_drag_tests;
 mod library_filter_tests;
 #[cfg(test)]
 mod library_navigation_tests;
+#[cfg(test)]
+mod library_scan_tests;
 #[cfg(test)]
 mod library_scroll_tests;
 #[cfg(test)]
@@ -557,6 +572,8 @@ mod meter_tests;
 mod midi_tests;
 #[cfg(test)]
 mod mixer_session_tests;
+#[cfg(test)]
+mod music_folder_tests;
 #[cfg(test)]
 mod phase_zoom_tests;
 #[cfg(test)]

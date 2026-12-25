@@ -195,8 +195,12 @@ fn a_scan_of_a_music_folder_reports_the_real_numbers() {
     std::fs::write(music.join("two.wav"), b"RIFFfake2").unwrap();
     std::fs::write(music.join("notes.txt"), b"not audio").unwrap();
 
-    let report = scan_music_folder(&paths.library_db, &music, &ScanOptions::default())
-        .expect("the scan runs");
+    let report = scan_music_folders(
+        &paths.library_db,
+        std::slice::from_ref(&music),
+        &ScanOptions::default(),
+    )
+    .expect("the scan runs");
     assert_eq!(report.scanned_files, 3);
     assert_eq!(report.imported, 2);
     assert_eq!(report.skipped, 1);
@@ -212,9 +216,19 @@ fn a_second_scan_reports_the_files_as_duplicates() {
     std::fs::create_dir_all(&music).unwrap();
     std::fs::write(music.join("one.wav"), b"RIFFfake").unwrap();
 
-    let first = scan_music_folder(&paths.library_db, &music, &ScanOptions::default()).unwrap();
+    let first = scan_music_folders(
+        &paths.library_db,
+        std::slice::from_ref(&music),
+        &ScanOptions::default(),
+    )
+    .unwrap();
     assert_eq!(first.imported, 1);
-    let second = scan_music_folder(&paths.library_db, &music, &ScanOptions::default()).unwrap();
+    let second = scan_music_folders(
+        &paths.library_db,
+        std::slice::from_ref(&music),
+        &ScanOptions::default(),
+    )
+    .unwrap();
     assert_eq!(second.duplicates, 1);
     assert_eq!(second.imported, 0);
 }
@@ -224,7 +238,7 @@ fn a_scan_of_a_missing_folder_reports_the_reason() {
     let directory = tempfile::tempdir().unwrap();
     let paths = temp_paths(directory.path());
     let missing = directory.path().join("nowhere");
-    let error = scan_music_folder(&paths.library_db, &missing, &ScanOptions::default())
+    let error = scan_music_folders(&paths.library_db, &[missing], &ScanOptions::default())
         .expect_err("the scan fails");
     assert!(error.contains("nowhere"), "{error}");
 }

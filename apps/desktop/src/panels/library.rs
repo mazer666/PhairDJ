@@ -42,6 +42,10 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
 
     let report = actions::scan_report(state);
 
+    // The music folders of the library: the DJ adds a folder with the
+    // native dialog of the system and takes a folder out again.
+    let folders = crate::panels::music_folders::folders_row(state);
+
     // The manual crates of the user come first: they are the crates the
     // user filled by hand.  The smart crates follow.
     let mut crate_column = column![
@@ -77,7 +81,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
             .into()
     };
 
-    column![search, crates, action_row, harmonic, report, table]
+    column![search, crates, action_row, folders, harmonic, report, table]
         .spacing(10)
         .width(Length::Fill)
         .height(Length::Fill)

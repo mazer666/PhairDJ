@@ -6,7 +6,7 @@
 //! Every function here talks to the real library or to the real settings
 //! file. The shell never fabricates a result.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use phairdj_core::config::Settings;
 use phairdj_core::TrackId;
@@ -136,16 +136,59 @@ pub fn remove_track_from_manual_crate(
         .map_err(|error| error.to_string())
 }
 
-/// Scan the music folder and import every supported audio file.
-pub fn scan_music_folder(
+/// Scan every music folder of the library and import the audio files.
+///
+/// The library of a DJ can have more than one folder (Wave 51): the
+/// folders are scanned one after the other and their results are added
+/// up into one report.  A folder that does not exist is reported as a
+/// failure of the scan and does not stop the other folders.
+///
+/// The answer is an error when none of the folders exists: there is
+/// nothing to scan then.
+pub fn scan_music_folders(
     library_path: &Path,
-    root: &Path,
+    roots: &[PathBuf],
     options: &ScanOptions,
 ) -> Result<ScanReport, String> {
     let library = Library::open(library_path).map_err(|error| error.to_string())?;
-    library
-        .scan_folder(root, options)
-        .map_err(|error| error.to_string())
+    let mut report = ScanReport::default();
+    let mut scanned = 0usize;
+
+    for root in roots {
+        if !root.exists() {
+            report
+                .failed
+                .push((root.clone(), "the folder does not exist".to_string()));
+            continue;
+        }
+
+        match library.scan_folder(root, options) {
+            Ok(one) => {
+                add_report(&mut report, one);
+                scanned += 1;
+            }
+            Err(error) => report.failed.push((root.clone(), error.to_string())),
+        }
+    }
+
+    if scanned == 0 {
+        let first = roots
+            .first()
+            .map(|root| root.display().to_string())
+            .unwrap_or_else(|| "of the library".to_string());
+        return Err(format!("The music folder {first} does not exist."));
+    }
+
+    Ok(report)
+}
+
+/// Add the result of one folder to the result of the whole scan.
+fn add_report(report: &mut ScanReport, one: ScanReport) {
+    report.scanned_files += one.scanned_files;
+    report.imported += one.imported;
+    report.skipped += one.skipped;
+    report.duplicates += one.duplicates;
+    report.failed.extend(one.failed);
 }
 
 /// Write the settings to the user settings file.

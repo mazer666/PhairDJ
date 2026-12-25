@@ -13,6 +13,7 @@ mod keymap_revert;
 mod keymap_swap;
 mod merge;
 mod mixer;
+mod music_roots;
 mod paths;
 mod platter;
 mod quick_library;

@@ -7,6 +7,63 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 51: the native folder dialog and more than one music folder
+
+- `core/phairdj-core/src/config/sections.rs` — `LibrarySettings` holds the
+  music folders of the library: the music root (`music_root`, the first
+  folder, unchanged and backwards compatible) and the other folders
+  (`music_roots`, a list of paths that is empty in a fresh installation).
+  The helpers `all_music_roots()` (every folder, without duplicates),
+  `add_music_root()` (a folder joins the list; it becomes the root when
+  the DJ has no root yet) and `remove_music_root()` keep the list clean.
+- `core/phairdj-core/src/config.rs` — `Settings::resolved_music_roots()`
+  expands the home directory of every folder of the library, so that the
+  scanner reads the real paths.
+- `config/defaults.toml`, `config/schema.json` — the new key
+  `library.music_roots` (a list of paths); the schema accepts it and the
+  shipped defaults name it.
+- `core/phairdj-core/src/config/tests/music_roots.rs` — the tests of the
+  music folders: the list of the folders, the addition of a folder, the
+  removal of a folder, the round trip through the file of the user and
+  the validation against the shipped schema.
+- `apps/desktop/src/app/folder_picker.rs` — the native dialog of the
+  system that picks a music folder: `/usr/bin/osascript` on macOS,
+  `zenity` or `kdialog` on Linux.  **No new dependency**: the shell stays
+  free of a dialog library.  The dialog blocks until the DJ answers it,
+  so it runs in a thread of its own and the window keeps painting.
+- `apps/desktop/src/app/message.rs` — the new messages
+  `ChooseMusicFolder`, `MusicFolderChosen(Result<Option<PathBuf>, String>)`
+  and `RemoveMusicFolder(PathBuf)`.
+- `apps/desktop/src/app/update/library.rs` — the answers of the dialog: a
+  folder that was chosen joins the library, is written into the file of
+  the user and is scanned right away, so that the DJ sees his tracks
+  without a second click.  A folder that is already part of the library
+  is not added twice, a closed dialog is not a failure, and a folder can
+  be taken out again (its tracks stay in the database of the user).
+  **Rescan** and the scan of the library now read **every** music folder
+  of the library, not only the first one.
+- `apps/desktop/src/app/io.rs` — `scan_music_folders()` scans every folder
+  of the library and adds the results up into one report; a folder that
+  does not exist is reported as a failure and does not stop the other
+  folders.
+- `apps/desktop/src/panels/music_folders.rs` — the pills of the music
+  folders: the button **+ Add Folder** and one pill per folder, with the
+  button that takes the folder out of the library again.
+- `apps/desktop/src/panels/library.rs`,
+  `apps/desktop/src/panels/library/actions.rs` — the library panel shows
+  the pills of the folders and scans them with **Rescan**.
+- `apps/desktop/src/panels/studio/quick_library/table.rs` — an empty
+  library offers the one click that fills it: the button
+  **+ Add Music Folder** stands beside the notice, so that a DJ who
+  starts PhairDJ for the first time picks his folder in the studio.
+- `apps/desktop/src/panels/settings.rs`,
+  `apps/desktop/src/panels/settings/music_folders.rs` — the settings panel
+  carries the button **Browse ...** next to the field of the music root
+  and the list of the other folders with their remove buttons.
+- `apps/desktop/src/app/folder_picker_tests.rs`,
+  `apps/desktop/src/app/music_folder_tests.rs` — the tests of the dialog
+  and of the folders of the library.
+
 ### Fixed — Wave 50: three visual regressions of the studio on macOS
 
 - `apps/desktop/src/platter.rs` — the wheel of a deck is **one canvas**

@@ -180,15 +180,7 @@ fn expand_pill(state: &AppState) -> Element<'_, Message> {
 /// The table of the tracks of the quick library.
 pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
     if state.visible_tracks.is_empty() {
-        return container(
-            text(model::empty_library_notice())
-                .size(12)
-                .color(TOKENS.text_muted),
-        )
-        .padding(16)
-        .style(theme::toolbar_style())
-        .width(Length::Fill)
-        .into();
+        return empty_table(state);
     }
 
     let mut rows: Vec<Element<'_, Message>> = vec![table_header()];
@@ -209,6 +201,41 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
     .style(theme::toolbar_style())
     .width(Length::Fill)
     .into()
+}
+
+/// The table of a library that has no track yet.
+///
+/// The table does not only say that the library is empty: it offers the
+/// one click that fills it.  A DJ who starts PhairDJ for the first
+/// time picks his music folder here, in the studio, and the library is
+/// scanned right away (Wave 51).
+///
+/// A filter that hides every track is another matter: the library has
+/// its tracks, and the button would send the DJ on a wrong errand.
+fn empty_table(state: &AppState) -> Element<'_, Message> {
+    let notice = if state.tracks.is_empty() {
+        model::empty_library_notice()
+    } else {
+        model::empty_filter_notice()
+    };
+
+    let mut widgets: Vec<Element<'_, Message>> =
+        vec![text(notice).size(12).color(TOKENS.text_muted).into()];
+
+    if state.tracks.is_empty() {
+        widgets.push(
+            button(text("+ Add Music Folder").size(12))
+                .on_press(Message::ChooseMusicFolder)
+                .style(theme::primary_button_style())
+                .into(),
+        );
+    }
+
+    container(row(widgets).spacing(10).align_y(Alignment::Center))
+        .padding(16)
+        .style(theme::toolbar_style())
+        .width(Length::Fill)
+        .into()
 }
 
 /// The head of the table of the quick library.

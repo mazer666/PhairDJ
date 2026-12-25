@@ -52,6 +52,13 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   `PlatterSettings`, `StemsSettings`, `LyricsSettings`, `UiSettings`,
   `NetworkSettings`) and the default of every section; the module is
   re-exported by `config.rs`, so the public API is the same from both places.
+  `LibrarySettings` holds the music folders of the library: the music
+  root (`music_root`, the first folder) and the other folders
+  (`music_roots`, a list of paths, empty in a fresh installation,
+  Wave 51).  The helpers `all_music_roots()` (the folders without
+  duplicates), `add_music_root()` and `remove_music_root()` keep the
+  list clean; `Settings::resolved_music_roots()` expands the home
+  directory of every folder
   `UiSettings` holds the state of the quick library of the studio
   (`quick_library_expanded`), which the window reads at the start and
   writes when the pill of the quick library turns around, and the state
@@ -101,6 +108,22 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   macro crate alone (the schema has no `macros` section yet); this module
   is the only place where they are named
 - `apps/desktop/src/panels/settings.rs` — the presentation of the settings
+- `apps/desktop/src/panels/settings/music_folders.rs` — the editor of the
+  music folders of the library: the field of the music root, the button
+  that opens the native dialog of the system (`Browse ...`) and the list
+  of the other folders with their remove buttons (Wave 51)
+- `apps/desktop/src/panels/music_folders.rs` — the pills of the music
+  folders: the button that opens the native dialog of the system
+  (**+ Add Folder**) and one pill per folder, with the button that
+  takes the folder out of the library again (Wave 51)
+- `apps/desktop/src/app/folder_picker.rs` — the native dialog of the
+  system that picks a music folder (Wave 51): `/usr/bin/osascript` on
+  macOS, `zenity` or `kdialog` on Linux.  The dialog blocks, so it runs
+  in a thread of its own; the shell keeps no dialog dependency
+- `apps/desktop/src/app/music_folder_tests.rs` — the tests of the music
+  folders of the library: a picked folder joins the library and the
+  file of the user, a folder that is already there is not added twice,
+  a folder can be taken out again, and a closed dialog is not a failure
 - `apps/desktop/src/panels/settings/meters.rs` — the metering and clip
   latch section of the settings panel: the floor of the scale, the
   threshold of the limiter, the time of the peak hold and the time of
@@ -402,13 +425,15 @@ a latency measurement on the reference machine
   carry the shared height of a row of a track
   (`LIBRARY_ROW_HEIGHT`), so that the scroll of the list is exact
 - `apps/desktop/src/panels/library/actions.rs` — the tools above the table:
-  the search field, the actions of the library, the filter of the keys and
+  the search field, the actions of the library (**Rescan** scans every
+  music folder of the library, Wave 51), the filter of the keys and
   the report of the last scan
 - `apps/desktop/src/panels/studio/deck/filter.rs` — the filter of a deck and
   its resonance: the sweep with its readout, the `RES` row with the slider of
   the resonance (0.5 … 10.0) and the readout `Q 0.71`
 - `apps/desktop/src/panels/settings.rs` — the resolved paths and the music
-  root editor
+  root editor (the editor itself lives in
+  `apps/desktop/src/panels/settings/music_folders.rs`)
 - `apps/desktop/src/panels/diagnostics.rs` — the state of the application
   and the section *Live Audio Telemetry*: the truth of the engine that the
   tick read last

@@ -12,6 +12,8 @@
 //! Every default value comes from the constants of the configuration
 //! (`config/`), so that a value exists in exactly one place.
 
+use std::path::{Path, PathBuf};
+
 use serde::{Deserialize, Serialize};
 
 use super::auto_gain::{AUTO_GAIN_DEFAULT_HEADROOM_DBFS, AUTO_GAIN_DEFAULT_TARGET_LUFS};
@@ -159,7 +161,18 @@ impl Default for AudioSettings {
 #[serde(default)]
 pub struct LibrarySettings {
     /// Root folder the importer reads the music from.
+    ///
+    /// The setting stays what it always was: the first folder of the
+    /// library.  A DJ who has more than one folder adds the others to
+    /// [`Self::music_roots`].
     pub music_root: String,
+    /// The other music folders of the library.
+    ///
+    /// The DJ adds a folder with the native dialog of the shell (Wave
+    /// 51); the folder joins the list and is scanned like the first
+    /// one.  The list is empty in a fresh installation.
+    #[serde(default)]
+    pub music_roots: Vec<PathBuf>,
     /// Root directory of the stem and analysis cache.
     ///
     /// The empty value means the platform cache directory, which the
@@ -180,12 +193,82 @@ impl Default for LibrarySettings {
     fn default() -> Self {
         Self {
             music_root: String::from("~/Music"),
+            music_roots: Vec::new(),
             cache_root: String::new(),
             follow_symlinks: false,
             ignore_files: vec!["*.tmp".into(), "*.part".into()],
             backup_count: 7,
             stem_cache_gb: 50.0,
         }
+    }
+}
+
+impl LibrarySettings {
+    /// Every music folder of the library, without duplicates.
+    ///
+    /// The music root of the setting comes first; the folders of the
+    /// list follow.  A folder that is named twice is listed once, and a
+    /// name that is empty is skipped.
+    pub fn all_music_roots(&self) -> Vec<PathBuf> {
+        let mut roots: Vec<PathBuf> = Vec::new();
+
+        let primary = self.music_root.trim();
+        if !primary.is_empty() {
+            roots.push(PathBuf::from(primary));
+        }
+
+        for root in &self.music_roots {
+            if root.as_os_str().is_empty() {
+                continue;
+            }
+            if roots.iter().any(|known| known == root) {
+                continue;
+            }
+            roots.push(root.clone());
+        }
+
+        roots
+    }
+
+    /// Add a music folder to the library.
+    ///
+    /// The folder becomes the music root when no root is set yet;
+    /// otherwise it joins the list of the other folders.  A folder that
+    /// is already part of the library is not added a second time.
+    ///
+    /// The answer tells the caller whether the folder was added.
+    pub fn add_music_root(&mut self, path: &Path) -> bool {
+        if path.as_os_str().is_empty() {
+            return false;
+        }
+
+        if self.all_music_roots().iter().any(|known| known == path) {
+            return false;
+        }
+
+        if self.music_root.trim().is_empty() {
+            self.music_root = path.to_string_lossy().into_owned();
+        } else {
+            self.music_roots.push(path.to_path_buf());
+        }
+
+        true
+    }
+
+    /// Remove a music folder from the library.
+    ///
+    /// The answer tells the caller whether a folder was removed.
+    pub fn remove_music_root(&mut self, path: &Path) -> bool {
+        let mut removed = false;
+
+        if Path::new(self.music_root.trim()) == path {
+            self.music_root.clear();
+            removed = true;
+        }
+
+        let before = self.music_roots.len();
+        self.music_roots.retain(|root| root != path);
+        removed || self.music_roots.len() != before
     }
 }
 
