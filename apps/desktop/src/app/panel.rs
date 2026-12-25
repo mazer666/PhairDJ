@@ -29,15 +29,19 @@ pub enum Panel {
 }
 
 impl Panel {
-    /// The label of the panel button.
-    pub fn label(self) -> &'static str {
+    /// The short label of the panel button.
+    ///
+    /// The labels are short on purpose: the buttons of the switcher of
+    /// the top bar stand next to each other, and a long label would make
+    /// the switcher wider than the window.
+    pub fn short_label(self) -> &'static str {
         match self {
-            Panel::Studio => "Studio",
-            Panel::Library => "Library",
-            Panel::Lyrics => "Lyrics",
-            Panel::Settings => "Settings",
-            Panel::Diagnostics => "Diagnostics",
-            Panel::Shortcuts => "Shortcuts",
+            Panel::Studio => "STUDIO",
+            Panel::Library => "LIBRARY",
+            Panel::Lyrics => "LYRICS",
+            Panel::Settings => "SETTINGS",
+            Panel::Diagnostics => "DIAG",
+            Panel::Shortcuts => "KEYS",
         }
     }
 

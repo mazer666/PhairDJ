@@ -3,22 +3,23 @@
 //
 //! panels/studio/deck.rs — one deck of the studio.
 //!
-//! The deck carries the track, the transport, the tempo, the waveform,
-//! the hot cue pads, the auto loop, the effect rack, the mixer strip,
-//! the filter and the fader.  Every control sends a message of the
-//! `dj` module; the view never holds state and never talks to the
-//! engine.
+//! A deck is the mirror image of the other one: the tempo strip stands at
+//! the outer edge, the platter in the middle and the channel strip next
+//! to the mixer.  Below the transport the tabs of the drawer wait, and
+//! the drawer opens the secondary tools of the deck (the hot cue pads,
+//! the effect rack, the loops, the beatgrid editor and the stems) when
+//! the DJ asks for them.
+//!
+//! The deck does not scroll: everything that belongs to the performance
+//! stands on one screen, and the tools that do not are one click away.
+//!
+//! Every control sends a message of the `dj` module; the view never
+//! holds state and never talks to the engine.
 //!
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
-//!
-//! The deck is split into parts: the hot cue pads, the auto loop, the
-//! effect rack and the mixer strip live in their own files, so that
-//! every file of the studio stays readable.
 
-use iced::widget::{
-    button, canvas, column, container, horizontal_space, row, scrollable, slider, text, Space,
-};
+use iced::widget::{button, canvas, column, container, horizontal_space, row, text, Space};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
@@ -29,7 +30,8 @@ use crate::theme::{self, TOKENS};
 use crate::waveform::WaveformProgram;
 
 mod beat_roll;
-mod filter;
+pub(crate) mod channel;
+mod drawer;
 mod fx;
 mod grid_edit;
 mod header;
@@ -38,42 +40,15 @@ mod level_meters;
 mod loops;
 mod mixer;
 mod phrases;
+pub(crate) mod tempo;
 
 #[cfg(test)]
 mod mixer_tests;
 
-use beat_roll::beat_roll_row;
-use filter::{filter_row, resonance_row};
-use fx::fx_rack;
-use grid_edit::grid_edit_row;
 use header::{beat_and_time_row, deck_header};
-use hot_cues::hot_cue_row;
-use level_meters::channel_meters;
-use loops::loop_size_row;
-use mixer::mixer_controls;
-use phrases::phrase_row;
 
 /// The height of the waveform of a deck.
-const WAVEFORM_HEIGHT: f32 = 116.0;
-
-/// The height of the scrolling column of a deck.
-///
-/// The column of a deck carries more controls than the window shows at
-/// its smallest size (1024 x 700): the transport, the tempo, the effect
-/// rack, the equaliser, the filter and the fader do not fit on one
-/// screen.  The column therefore scrolls inside its own frame, so that
-/// every control of the deck stays reachable and operable instead of
-/// being clipped away at the bottom (S1).
-pub(super) const DECK_COLUMN_HEIGHT: f32 = 520.0;
-
-/// The height of the scrolling column of a deck.
-///
-/// The value is the one of [`DECK_COLUMN_HEIGHT`]; the function exists
-/// so that the layout of the deck can be asked for without naming the
-/// constant in every place.
-pub(super) fn deck_column_height() -> f32 {
-    DECK_COLUMN_HEIGHT
-}
+const WAVEFORM_HEIGHT: f32 = 84.0;
 
 /// One deck of the studio.
 pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
@@ -83,46 +58,40 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
     // DJ sees the target before the file is let go of.
     let drop_target = state.drop_hover_deck == Some(index as usize);
 
+    // The three parts of a deck.  Deck B shows them in the other order,
+    // so that the two decks are the mirror image of each other.
+    let tempo = tempo::tempo_strip(state, index);
+    let channel = channel::channel_strip(state, index);
+    let platter = column![
+        track_line(state, index),
+        platter_view(state, index),
+        transport_row(state, index),
+    ]
+    .spacing(6)
+    .width(Length::Fill);
+
+    let performance = if index == DECK_A {
+        row![tempo, platter, channel]
+    } else {
+        row![channel, platter, tempo]
+    }
+    .spacing(8)
+    .align_y(Alignment::Start)
+    .width(Length::Fill);
+
     let body = column![
         drop_target_banner(state, index),
         deck_header(state, index),
         beat_and_time_row(state, index),
-        row![
-            platter_view(state, index),
-            column![track_line(state, index), transport_row(state, index),]
-                .spacing(8)
-                .width(Length::Fill),
-        ]
-        .spacing(10)
-        .align_y(Alignment::Start)
-        .width(Length::Fill),
-        hot_cue_row(state, index),
-        loop_size_row(state, index),
-        beat_roll_row(state, index),
-        beat_jump_row(index),
-        tempo_row(state, index),
-        grid_edit_row(index),
-        reset_row(index),
-        fx_rack(state, index),
+        performance,
         waveform_view(state, index),
-        phrase_row(state, index),
-        mixer_controls(state, index),
-        filter_row(state, index),
-        resonance_row(state, index),
-        fader_row(state, index),
+        drawer::drawer_tabs(state, index),
+        drawer::drawer_body(state, index),
     ]
-    .spacing(8)
+    .spacing(6)
     .width(Length::Fill);
 
-    // The column scrolls: the controls below the fold of the column
-    // (the equaliser, the filter, the resonance and the fader) are
-    // reachable with the scrollbar of the column.
-    let scroll = scrollable(body)
-        .width(Length::Fill)
-        .height(Length::Fixed(deck_column_height()))
-        .style(theme::scrollable_style());
-
-    let card = container(scroll).padding(12).width(Length::Fill);
+    let card = container(body).padding(8).width(Length::Fill);
 
     if drop_target {
         card.style(theme::deck_drop_target_style(accent)).into()
@@ -262,137 +231,12 @@ fn transport_row(state: &AppState, index: u32) -> Element<'_, Message> {
         .into()
 }
 
-/// The row with the tempo of the deck, the sync button and the nudges.
-fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
-    let deck = state.dj.deck(index);
-    let accent = deck_accent(index);
-
-    let bpm = if deck.bpm > 0.0 {
-        format!("{:.1} BPM", deck.bpm)
-    } else {
-        "BPM unknown".to_string()
-    };
-
-    let percentage = format!("{:.1} %", deck.tempo_ratio * 100.0);
-
-    // The tempo fader covers the pitch range of the deck: a narrow
-    // range gives the fine beatmatching, a wide range reaches the
-    // tracks that are far apart in tempo.
-    let (fader_min, fader_max) = deck.fader_bounds();
-
-    let halve = button(text("½×").size(10))
-        .on_press(Message::Dj(DjMessage::HalveBpm { deck: index }))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(30.0));
-
-    let double = button(text("2×").size(10))
-        .on_press(Message::Dj(DjMessage::DoubleBpm { deck: index }))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(30.0));
-
-    // The tap tempo: the user taps the beat of the track and the studio
-    // reads the tempo out of the gaps between the taps.
-    let tap = button(text("TAP").size(10))
-        .on_press(Message::Dj(DjMessage::TapBpm(index as usize)))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(40.0));
-
-    // The sync of the deck: the button latches while the deck follows
-    // the other deck, so the DJ sees at a glance that the two decks
-    // are locked (DECK-005).
-    let sync = button(text("SYNC").size(10).color(if deck.sync_locked {
-        TOKENS.background
-    } else {
-        accent
-    }))
-    .on_press(Message::Dj(DjMessage::SyncDeck(index as usize)))
-    .style(theme::toggle_button_style(deck.sync_locked, accent))
-    .width(Length::Fixed(56.0));
-
-    // The key lock (master tempo): with the lock engaged the tempo
-    // fader changes the tempo of the track without changing its musical
-    // key (DECK-006).  The button stays latched in the colour of the
-    // deck while the lock is engaged.
-    let key_lock = button(text("KEY LOCK").size(10).color(if deck.key_lock {
-        TOKENS.background
-    } else {
-        accent
-    }))
-    .on_press(Message::Dj(DjMessage::ToggleKeyLock(index as usize)))
-    .style(theme::toggle_button_style(deck.key_lock, accent))
-    .width(Length::Fixed(70.0));
-
-    // The button that switches the range of the tempo fader.
-    let range = button(
-        text(format!("±{:.0}%", deck.pitch_range_pct))
-            .size(10)
-            .color(accent),
-    )
-    .on_press(Message::Dj(DjMessage::CyclePitchRange { deck: index }))
-    .style(theme::secondary_button_style())
-    .width(Length::Fixed(52.0));
-
-    let slider_widget = slider(fader_min..=fader_max, deck.fader_position(), move |ratio| {
-        Message::Dj(DjMessage::SetTempo { deck: index, ratio })
-    })
-    .step(0.001_f32)
-    .style(theme::slider_style(accent))
-    .width(Length::Fill);
-
-    let nudge_down = button(text("-").size(12))
-        .on_press(Message::Dj(DjMessage::NudgeTempo {
-            deck: index,
-            delta: -crate::dj::TEMPO_NUDGE,
-        }))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(28.0));
-
-    let nudge_up = button(text("+").size(12))
-        .on_press(Message::Dj(DjMessage::NudgeTempo {
-            deck: index,
-            delta: crate::dj::TEMPO_NUDGE,
-        }))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(28.0));
-
-    // A speed outside of the pitch range is shown at the end of the
-    // fader; the label says so, so the position is never a surprise.
-    let beyond: Element<'_, Message> = if deck.is_outside_pitch_range() {
-        text(format!("beyond ±{:.0}%", deck.pitch_range_pct))
-            .size(9)
-            .color(TOKENS.warning)
-            .into()
-    } else {
-        text("").size(9).color(TOKENS.text_subtle).into()
-    };
-
-    column![
-        row![
-            text(bpm).size(11).color(TOKENS.text),
-            tap,
-            halve,
-            double,
-            sync,
-            range,
-            key_lock,
-            horizontal_space(),
-            text(percentage).size(11).color(TOKENS.text_muted),
-        ]
-        .spacing(8),
-        row![nudge_down, slider_widget, nudge_up].spacing(6),
-        beyond,
-    ]
-    .spacing(4)
-    .width(Length::Fill)
-    .into()
-}
-
 /// The row with the beat jumps of a deck.
 ///
 /// The four buttons move the deck by four, one, one and four beats of
 /// the beatgrid of the track, so the deck always lands on a beat of the
 /// grid (DECK-002, BPM-007).
-fn beat_jump_row(index: u32) -> Element<'static, Message> {
+pub(super) fn beat_jump_row(index: u32) -> Element<'static, Message> {
     let mut buttons: Vec<Element<'static, Message>> = Vec::with_capacity(BEAT_JUMP_BEATS.len());
 
     for beats in BEAT_JUMP_BEATS {
@@ -425,7 +269,7 @@ fn beat_jump_row(index: u32) -> Element<'static, Message> {
 /// The three buttons are the way back from a mistake during a set:
 /// the tempo, the filter and the equaliser of the deck are the
 /// controls that are moved most often.
-fn reset_row(index: u32) -> Element<'static, Message> {
+pub(super) fn reset_row(index: u32) -> Element<'static, Message> {
     let tempo = button(text("RESET TEMPO").size(9))
         .on_press(Message::Dj(DjMessage::ResetTempo(index as usize)))
         .style(theme::secondary_button_style())
@@ -499,42 +343,6 @@ fn waveform_view(state: &AppState, index: u32) -> Element<'_, Message> {
     )
     .padding(2)
     .style(theme::meter_style())
-    .width(Length::Fill)
-    .into()
-}
-
-/// The channel fader, the level bars of the channel and the LED of its clip.
-///
-/// The meter stands right next to the fader: the fader is what the DJ
-/// moves, the meter is what tells him why.  The LED of the clip burns
-/// while a peak of the channel reached the full scale, and a click
-/// acknowledges the clip.
-fn fader_row(state: &AppState, index: u32) -> Element<'_, Message> {
-    let deck = state.dj.deck(index);
-    let accent = deck_accent(index);
-
-    let fader = slider(0.0..=1.0, deck.fader, move |value| {
-        Message::Dj(DjMessage::SetFader { deck: index, value })
-    })
-    .step(0.01_f32)
-    .style(theme::slider_style(accent))
-    .width(Length::Fill);
-
-    column![
-        row![
-            text("FADER").size(10).color(TOKENS.text_muted),
-            horizontal_space(),
-            text(format!("{:.0} %", deck.fader * 100.0))
-                .size(10)
-                .color(TOKENS.text_muted),
-        ]
-        .spacing(6),
-        row![fader, channel_meters(state, index)]
-            .spacing(8)
-            .align_y(Alignment::Center)
-            .width(Length::Fill),
-    ]
-    .spacing(4)
     .width(Length::Fill)
     .into()
 }

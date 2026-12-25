@@ -618,5 +618,26 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             }
             Task::none()
         }
+        Message::ToggleDeckDrawer { deck, drawer } => {
+            // The drawer opens and closes with the same click: a drawer
+            // that stands open is closed again, and a drawer that stands
+            // closed takes the place of the one that stood open.
+            if let Some(open) = state.deck_drawer.get_mut(deck) {
+                *open = if *open == Some(drawer) {
+                    None
+                } else {
+                    Some(drawer)
+                };
+            }
+            Task::none()
+        }
+        Message::ToggleStudioDrawer(drawer) => {
+            state.studio_drawer = if state.studio_drawer == Some(drawer) {
+                None
+            } else {
+                Some(drawer)
+            };
+            Task::none()
+        }
     }
 }

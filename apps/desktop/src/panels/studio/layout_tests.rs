@@ -3,17 +3,38 @@
 //
 //! The tests of the layout of the studio.
 //!
-//! They cover the scrolling of the panel and of the deck columns: at
-//! the smallest size of the window the controls of a deck must stay
-//! reachable, so the column of a deck carries its own scrollbar and
-//! the body of the panel scrolls as well (S1).
+//! They cover the rules of the new layout of the studio: the window
+//! gives its whole width to the panel, the decks stand side by side with
+//! the mixer in the middle, and the deck carries no scrollbar of its
+//! own — the secondary tools of a deck wait in the drawer (S1).
 
-use super::deck::deck_column_height;
 use super::view;
 use crate::app::{bootstrap_with, AppState, BootstrapPaths};
+use crate::drawers::DeckDrawer;
 
 /// The smallest size of the window of the application.
-const MINIMUM_WINDOW_HEIGHT: f32 = 700.0;
+const MINIMUM_WINDOW_WIDTH: f32 = 1024.0;
+
+/// The width the window takes for its own frame.
+const WINDOW_PADDINGS: f32 = 16.0;
+
+/// The padding of the panel of the studio.
+const PANEL_PADDINGS: f32 = 20.0;
+
+/// The width of the mixer between the two decks.
+const MIXER_WIDTH: f32 = 190.0;
+
+/// The space between the two decks and the mixer.
+const DECK_SPACING: f32 = 24.0;
+
+/// The width of the platter, the one part of a deck that never shrinks.
+const PLATTER_WIDTH: f32 = 132.0;
+
+/// The space the parts of a deck take from each other.
+const DECK_SPACING_INNER: f32 = 16.0;
+
+/// The padding of the card of a deck.
+const DECK_PADDINGS: f32 = 16.0;
 
 /// A state of the application in a temporary directory.
 ///
@@ -35,12 +56,11 @@ fn studio() -> AppState {
 }
 
 #[test]
-fn the_studio_panel_builds_its_scrolling_body() {
+fn the_studio_panel_builds_its_body() {
     let state = studio();
 
-    // The panel builds: the scrolling body is built from the same
-    // parts as before, and the build does not panic on an empty
-    // library.
+    // The panel builds: the body is built from the same parts as
+    // before, and the build does not panic on an empty library.
     let _panel = view(&state);
 }
 
@@ -63,38 +83,76 @@ fn the_phase_strip_stands_beside_its_zoom_buttons() {
 }
 
 #[test]
-fn the_column_of_a_deck_scrolls_inside_its_own_frame() {
+fn both_decks_build_without_a_column_of_their_own() {
     let state = studio();
 
-    // Both decks build their column, the scrolling one included.
+    // Both decks build their column, the drawer of the deck included.
     let _deck_a = super::deck::deck_view(&state, crate::dj::DECK_A);
     let _deck_b = super::deck::deck_view(&state, crate::dj::DECK_B);
 }
 
 #[test]
-fn the_column_of_a_deck_is_smaller_than_the_smallest_window() {
-    let height = deck_column_height();
+fn a_deck_keeps_room_for_the_platter_at_the_smallest_window() {
+    let deck_width =
+        (MINIMUM_WINDOW_WIDTH - WINDOW_PADDINGS - PANEL_PADDINGS - MIXER_WIDTH - DECK_SPACING)
+            / 2.0;
 
-    assert!(height > 0.0, "the column of a deck has a height");
+    let needed = PLATTER_WIDTH
+        + DECK_SPACING_INNER
+        + DECK_PADDINGS
+        + super::deck::tempo::TEMPO_STRIP_WIDTH
+        + super::deck::channel::CHANNEL_STRIP_WIDTH;
+
     assert!(
-        height < MINIMUM_WINDOW_HEIGHT,
-        "the column of a deck ({height} px) is shorter than the smallest window \
-         ({MINIMUM_WINDOW_HEIGHT} px), so the controls below the fold stay reachable"
+        deck_width >= needed,
+        "a deck is {deck_width} px wide at the smallest window, but it needs {needed} px \
+         for the platter, the tempo strip and the channel strip"
     );
 }
 
 #[test]
-fn the_column_of_a_deck_leaves_room_for_the_mixer() {
-    // The deck and the mixer stand side by side in the studio: the
-    // mixer is 210 px wide, and the two decks share the rest of the
-    // width of the window.
-    let mixer_width = 210.0;
-    let minimum_width = 1024.0;
-    let side_bar_and_paddings = 196.0 + 4.0 * 16.0;
-    let deck_width = (minimum_width - side_bar_and_paddings - mixer_width) / 2.0;
+fn the_top_bar_keeps_the_room_of_the_studio() {
+    // The bar of the window is slim: the studio below it needs the
+    // room for the decks, the mixer and the quick library.
+    let height = crate::view::toolbar_height();
 
     assert!(
-        deck_width > 240.0,
-        "a deck is {deck_width} px wide, which is enough for the rows of its controls"
+        height <= 48.0,
+        "the top bar of the window is {height} px high, so the studio keeps the room"
     );
+}
+
+#[test]
+fn the_window_gives_its_width_to_the_studio() {
+    // The sidebar of the earlier versions took 196 px of the width of
+    // the window away from the studio; the panel now stands in the whole
+    // window.
+    const {
+        assert!(WINDOW_PADDINGS < 196.0);
+    }
+}
+
+#[test]
+fn the_drawers_of_a_deck_start_closed() {
+    let state = studio();
+
+    assert!(
+        state.deck_drawer.iter().all(|drawer| drawer.is_none()),
+        "the decks show only what a DJ plays with when the studio opens"
+    );
+    assert!(
+        state.studio_drawer.is_none(),
+        "the sampler and the macros wait in their tab when the studio opens"
+    );
+}
+
+#[test]
+fn a_drawer_of_a_deck_opens_and_closes_again() {
+    let mut state = studio();
+
+    state.deck_drawer[0] = Some(DeckDrawer::Cues);
+    assert_eq!(state.deck_drawer[0], Some(DeckDrawer::Cues));
+
+    state.deck_drawer[0] = None;
+    assert_eq!(state.deck_drawer[0], None);
 }

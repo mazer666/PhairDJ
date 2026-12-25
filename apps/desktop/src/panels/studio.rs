@@ -16,12 +16,13 @@
 use std::path::Path;
 
 use iced::widget::{
-    button, canvas, column, container, horizontal_space, row, scrollable, slider, text,
+    button, canvas, column, container, horizontal_space, row, scrollable, slider, text, Space,
 };
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::dj::{DjMessage, DECK_A, DECK_B};
+use crate::drawers::StudioDrawer;
 use crate::phase_waveform::{zoom, PhaseDeck, PhaseWaveformProgram, PHASE_WINDOW_SECONDS};
 use crate::theme::{self, TOKENS};
 
@@ -69,10 +70,10 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     let body = column![
         recording_row(state),
         phase_strip_view(state),
-        engine_notice(state),
+        engine_notice_row(state),
         decks,
-        macro_strip(state),
-        sampler_strip(state),
+        studio_drawer_bar(state),
+        studio_drawer_body(state),
         quick_library(state)
     ]
     .spacing(12)
@@ -83,6 +84,60 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         .height(Length::Fill)
         .style(theme::scrollable_style())
         .into()
+}
+
+/// The notice of the engine, but only when there is something to say.
+///
+/// A banner that stands empty takes the room of the decks without
+/// telling the DJ anything; the studio shows it when the engine has a
+/// problem or when a recording runs.
+fn engine_notice_row(state: &AppState) -> Element<'_, Message> {
+    if state.dj.last_error().is_some() || state.dj.recording().active {
+        return engine_notice(state);
+    }
+
+    Space::with_height(0.0).into()
+}
+
+/// The tabs of the drawer of the studio.
+///
+/// The sampler and the macros of the studio wait in their tab: the DJ
+/// opens the one he needs, and the tab closes it again.
+fn studio_drawer_bar(state: &AppState) -> Element<'_, Message> {
+    let mut tabs: Vec<Element<'_, Message>> = Vec::with_capacity(StudioDrawer::ALL.len());
+
+    for drawer in StudioDrawer::ALL {
+        let active = state.studio_drawer == Some(drawer);
+
+        let tab = button(text(drawer.label()).size(9).color(if active {
+            TOKENS.background
+        } else {
+            TOKENS.text_muted
+        }))
+        .on_press(Message::ToggleStudioDrawer(drawer))
+        .style(theme::chip_button_style(active))
+        .width(Length::Fixed(84.0));
+
+        tabs.push(tab.into());
+    }
+
+    row![row(tabs).spacing(4)]
+        .spacing(6)
+        .align_y(Alignment::Center)
+        .width(Length::Fill)
+        .into()
+}
+
+/// The body of the drawer of the studio.
+///
+/// The body is empty when no drawer stands open: the studio shows only
+/// the decks, the mixer and the quick library.
+fn studio_drawer_body(state: &AppState) -> Element<'_, Message> {
+    match state.studio_drawer {
+        Some(StudioDrawer::Sampler) => sampler_strip(state),
+        Some(StudioDrawer::Macros) => macro_strip(state),
+        None => Space::with_height(0.0).into(),
+    }
 }
 
 /// The row of the master mix recorder.
@@ -107,6 +162,12 @@ fn recording_row(state: &AppState) -> Element<'_, Message> {
     .on_press(Message::Dj(DjMessage::ToggleRecording))
     .style(theme::danger_button_style(active))
     .width(Length::Fixed(104.0));
+
+    // The state of the library stands beside the recorder: the DJ sees
+    // how big his collection is and when it was read the last time.
+    let status = text(crate::app::status_summary(state))
+        .size(10)
+        .color(TOKENS.text_subtle);
 
     let info = if active {
         let name = recording
@@ -133,7 +194,7 @@ fn recording_row(state: &AppState) -> Element<'_, Message> {
         }
     };
 
-    row![button, info]
+    row![button, info, status]
         .spacing(10)
         .align_y(Alignment::Center)
         .into()
@@ -305,7 +366,7 @@ fn mixer_view(state: &AppState) -> Element<'_, Message> {
         panic_button(state),
     ]
     .spacing(10)
-    .width(Length::Fixed(210.0));
+    .width(Length::Fixed(190.0));
 
     container(body)
         .padding(12)

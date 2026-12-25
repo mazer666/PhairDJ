@@ -21,6 +21,7 @@ use crate::app::shortcuts::ShortcutsFilter;
 use crate::app::stems_model::StemsModelUpdate;
 use crate::app::{AutoGainChange, LoadedTracks, MidiMappingAction};
 use crate::dj::DjMessage;
+use crate::drawers::{DeckDrawer, StudioDrawer};
 use crate::midi::{MidiCommand, MidiUpdate};
 use crate::model::SortKey;
 
@@ -354,4 +355,20 @@ pub enum Message {
     /// state of the window writes the same file when it goes away
     /// (see `impl Drop for AppState`).
     WindowClosed,
+    /// A drawer of a deck was opened or closed.
+    ///
+    /// The deck is the place of the deck in the studio: 0 = deck A,
+    /// 1 = deck B.  The drawer opens when it stands closed and closes
+    /// when it is the drawer that already stands open.
+    ToggleDeckDrawer {
+        /// The place of the deck in the studio.
+        deck: usize,
+        /// The drawer the DJ clicked.
+        drawer: DeckDrawer,
+    },
+    /// A drawer of the studio was opened or closed.
+    ///
+    /// The drawer opens when it stands closed and closes when it is the
+    /// drawer that already stands open.
+    ToggleStudioDrawer(StudioDrawer),
 }

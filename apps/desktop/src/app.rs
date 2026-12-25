@@ -254,6 +254,19 @@ pub struct AppState {
     pub hovered_track: Option<TrackId>,
     /// The DJ studio: two decks, the mixer and the audio engine.
     pub dj: DjState,
+    /// The drawer that stands open on a deck.
+    ///
+    /// The value is `None` when no drawer of the deck stands open: a deck
+    /// shows only what a DJ plays with, and the secondary tools are one
+    /// click away.  The first entry belongs to deck A, the second to deck
+    /// B.
+    pub deck_drawer: [Option<crate::drawers::DeckDrawer>; 2],
+    /// The drawer that stands open in the studio.
+    ///
+    /// The value is `None` when no drawer of the studio stands open: the
+    /// sampler and the macros wait in their tab until the DJ asks for
+    /// them.
+    pub studio_drawer: Option<crate::drawers::StudioDrawer>,
     /// The tracks that wait for their analysis.
     pub analysis_queue: Vec<PendingAnalysis>,
     /// True while a track of the library is analysed.

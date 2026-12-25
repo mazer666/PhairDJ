@@ -178,42 +178,6 @@ pub fn cue_split_button_style(enabled: bool) -> ButtonStyle {
 /// The panel that is open keeps the accent colour and a filled
 /// background; the other panels stay quiet.  The colour of the text
 /// follows the state of the button, so the open panel is the one that
-/// reads first.
-pub fn sidebar_button_style(
-    active: bool,
-) -> impl Fn(&Theme, button::Status) -> button::Style + 'static {
-    move |_theme, status| {
-        let (background, text_color, border_color) = if active {
-            let background = match status {
-                button::Status::Active => TOKENS.surface_raised,
-                button::Status::Hovered => TOKENS.surface_hover,
-                button::Status::Pressed => TOKENS.surface_pressed,
-                button::Status::Disabled => TOKENS.surface,
-            };
-            (background, TOKENS.text_bright, TOKENS.accent)
-        } else {
-            let background = match status {
-                button::Status::Active => TOKENS.surface,
-                button::Status::Hovered => TOKENS.surface_raised,
-                button::Status::Pressed => TOKENS.surface_pressed,
-                button::Status::Disabled => TOKENS.surface,
-            };
-            (background, TOKENS.text_muted, TOKENS.border)
-        };
-
-        button::Style {
-            background: Some(Background::Color(background)),
-            text_color,
-            border: Border {
-                color: border_color,
-                width: if active { 1.0 } else { 0.0 },
-                radius: iced::border::radius(6.0),
-            },
-            shadow: Shadow::default(),
-        }
-    }
-}
-
 /// The style of a small button that chooses a sort column.
 pub fn chip_button_style(
     selected: bool,
@@ -236,7 +200,7 @@ pub fn chip_button_style(
             text_color,
             border: Border {
                 color: border_color,
-                width: 1.0,
+                width: if selected { 1.5 } else { 1.0 },
                 radius: iced::border::radius(12.0),
             },
             shadow: Shadow::default(),

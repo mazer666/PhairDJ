@@ -10,7 +10,7 @@
 use phairdj_audio::{DeckMixerState, StereoLevels};
 
 use super::readback::{DeckTelemetry, EngineSnapshot};
-use super::{DjState, DEFAULT_FILTER_RESONANCE};
+use super::{filter::DEFAULT_FILTER_RESONANCE, DjState};
 
 /// The sample rate the tests of the read-back use.
 pub const RATE: u32 = 44_100;

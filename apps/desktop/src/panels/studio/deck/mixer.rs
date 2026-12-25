@@ -20,8 +20,8 @@ use iced::{Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::dj::{
-    eq_gain_label, trim_label, DeckState, DjMessage, MixerMode, MAX_TRIM, MIN_TRIM,
-    NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
+    trim_label, DeckState, DjMessage, MixerMode, MAX_TRIM, MIN_TRIM, NO_STEMS_NOTICE, STEM_COUNT,
+    STEM_NAMES,
 };
 use crate::theme::{self, TOKENS};
 
@@ -38,32 +38,12 @@ pub(super) fn stems_are_live(deck: &DeckState) -> bool {
 }
 
 /// The mixer strip of a deck.
-pub(super) fn mixer_controls(state: &AppState, index: u32) -> Element<'_, Message> {
-    let deck = state.dj.deck(index);
-
-    let body = match deck.mixer_mode {
-        MixerMode::Eq => column![equaliser_row(state, index)].spacing(4),
-        MixerMode::Stems => column![stems_row(state, index)].spacing(4),
-    };
-
-    column![
-        trim_row(state, index),
-        loudness_line(state, index),
-        mode_row(state, index),
-        cue_row(state, index),
-        body
-    ]
-    .spacing(6)
-    .width(Length::Fill)
-    .into()
-}
-
 /// The channel trim of the deck: the gain in front of the fader.
 ///
 /// The row shows the trim as a decibel value and offers the way back
 /// to 0 dB with one click, so the DJ can hear the room again after a
 /// loud track.
-fn trim_row(state: &AppState, index: u32) -> Element<'_, Message> {
+pub(super) fn trim_row(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
     let accent = deck_accent(index);
     let trim = deck.trim;
@@ -114,7 +94,7 @@ fn trim_row(state: &AppState, index: u32) -> Element<'_, Message> {
 ///
 /// The line is empty when the track was never measured: the interface
 /// never shows a level that was not measured.
-fn loudness_line(state: &AppState, index: u32) -> Element<'_, Message> {
+pub(super) fn loudness_line(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
     let label = deck.loudness.label();
 
@@ -132,7 +112,7 @@ fn loudness_line(state: &AppState, index: u32) -> Element<'_, Message> {
 /// The button is a toggle: a cued deck is heard in the headphones
 /// before its channel fader, so the DJ can search for the next track
 /// without the room hearing it.
-fn cue_row(state: &AppState, index: u32) -> Element<'_, Message> {
+pub(super) fn cue_row(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
     let accent = deck_accent(index);
 
@@ -161,7 +141,7 @@ fn cue_row(state: &AppState, index: u32) -> Element<'_, Message> {
 }
 
 /// The row that switches the mixer strip between equaliser and stems.
-fn mode_row(state: &AppState, index: u32) -> Element<'_, Message> {
+pub(super) fn mode_row(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
     let accent = deck_accent(index);
 
@@ -236,7 +216,7 @@ fn mode_row(state: &AppState, index: u32) -> Element<'_, Message> {
 /// second separation of the same track would only cost time.  A deck
 /// without a track has nothing to separate, so its button stays quiet
 /// as well.
-fn separation_button(state: &AppState, index: u32) -> Element<'_, Message> {
+pub(super) fn separation_button(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
 
     if deck.stems_separating {
@@ -264,7 +244,7 @@ fn separation_button(state: &AppState, index: u32) -> Element<'_, Message> {
 ///
 /// The badge shows the reason of a failed separation when there is one;
 /// otherwise it says that the deck has no stems yet.
-fn stems_notice_badge(deck: &DeckState) -> Element<'_, Message> {
+pub(super) fn stems_notice_badge(deck: &DeckState) -> Element<'_, Message> {
     let (label, color) = match deck.stems_notice.as_deref() {
         Some(notice) => (notice, TOKENS.warning),
         None => (NO_STEMS_NOTICE, TOKENS.text_muted),
@@ -281,58 +261,12 @@ fn stems_notice_badge(deck: &DeckState) -> Element<'_, Message> {
 /// The value under a band is the lift of the band in decibels: the
 /// engine builds the bands from a linear gain and turns it into
 /// decibels, so the interface speaks the unit the booth knows.
-fn equaliser_row(state: &AppState, index: u32) -> Element<'_, Message> {
-    let deck = state.dj.deck(index);
-    let accent = deck_accent(index);
-
-    let names = ["LOW", "MID", "HIGH"];
-    let mut columns: Vec<Element<'_, Message>> = Vec::new();
-
-    for band in 0..3u32 {
-        let gain = deck.eq_gain(band);
-        let killed = deck.eq_kill[band as usize];
-
-        let band_slider = slider(0.0..=2.0, gain, move |value| {
-            Message::Dj(DjMessage::SetEq {
-                deck: index,
-                band,
-                gain: value,
-            })
-        })
-        .step(0.01_f32)
-        .style(theme::slider_style(accent))
-        .width(Length::Fill);
-
-        let kill = button(text(names[band as usize]).size(9).color(if killed {
-            TOKENS.background
-        } else {
-            TOKENS.text_muted
-        }))
-        .on_press(Message::Dj(DjMessage::ToggleEqKill { deck: index, band }))
-        .style(theme::toggle_button_style(killed, accent))
-        .width(Length::Fill);
-
-        columns.push(
-            column![
-                kill,
-                band_slider,
-                text(eq_gain_label(gain)).size(9).color(TOKENS.text_muted),
-            ]
-            .spacing(3)
-            .width(Length::Fill)
-            .into(),
-        );
-    }
-
-    row(columns).spacing(6).width(Length::Fill).into()
-}
-
 /// The four separated stems with their faders and their mutes.
 ///
 /// A stem that the engine does not hold gets no fader at all: a fader
 /// that cannot change the sound would be a promise the interface cannot
 /// keep.
-fn stems_row(state: &AppState, index: u32) -> Element<'_, Message> {
+pub(super) fn stems_row(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
     let live = stems_are_live(deck);
 

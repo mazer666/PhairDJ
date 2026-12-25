@@ -482,6 +482,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // user.
         mixer_session_dirty_at: None,
         mixer_session_writes: 0,
+        // The decks start without a drawer: the studio shows what a DJ
+        // plays with, and the secondary tools wait in their tab.
+        deck_drawer: [None, None],
+        studio_drawer: None,
     };
 
     // The studio reads and writes the beatgrids of the library.

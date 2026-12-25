@@ -132,8 +132,8 @@ fn the_primary_button_keeps_its_contrast_in_every_state() {
 
 #[test]
 fn the_open_panel_stands_out_from_the_closed_ones() {
-    let active = sidebar_button_style(true)(&theme(), button::Status::Active);
-    let inactive = sidebar_button_style(false)(&theme(), button::Status::Active);
+    let active = chip_button_style(true)(&theme(), button::Status::Active);
+    let inactive = chip_button_style(false)(&theme(), button::Status::Active);
 
     assert_ne!(active.text_color, inactive.text_color);
     assert_ne!(active.border.color, inactive.border.color);

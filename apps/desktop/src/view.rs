@@ -3,9 +3,12 @@
 //
 //! view.rs — the layout of the window.
 //!
-//! The window has three parts: a header with the status line, a sidebar
-//! that switches between the panels and the panel itself.  Every panel
-//! lives in its own module under `panels/`.
+//! The window has two parts: a slim top bar and the panel itself.  The
+//! sidebar of the earlier versions is gone: it took 196 pixels of the
+//! width of the window away from the studio, and the studio is the place
+//! where the DJ works.  The panels now stand in a segmented switcher in
+//! the top bar, so the window gives every pixel to the panel that is
+//! open.
 //!
 //! All colours and all widget styles come from the token set of the
 //! `theme` module; this file never names a colour of its own.
@@ -13,104 +16,105 @@
 use iced::widget::{button, column, container, horizontal_space, row, text};
 use iced::{Alignment, Element, Length};
 
-use crate::app::{status_summary, AppState, Message, Panel};
+use crate::app::{AppState, Message, Panel};
+use crate::dj::DjMessage;
 use crate::panels;
 use crate::theme::{self, TOKENS};
 
+/// The height of the top bar of the window.
+///
+/// The bar carries one row of controls; it stays slim, so that the panel
+/// below it gets the room.
+const TOOLBAR_HEIGHT: f32 = 44.0;
+
 /// The whole window.
 pub fn view(state: &AppState) -> Element<'_, Message> {
-    let header = container(header_row(state))
-        .padding(14)
+    let toolbar = container(top_toolbar(state))
+        .padding(iced::padding::Padding::new(12.0).top(7.0).bottom(7.0))
         .style(theme::header_style())
-        .width(Length::Fill);
-
-    let sidebar = container(sidebar_column(state))
-        .padding(10)
-        .style(theme::card_style())
-        .width(Length::Fixed(196.0));
+        .width(Length::Fill)
+        .height(Length::Fixed(TOOLBAR_HEIGHT));
 
     let content = container(panel_content(state))
-        .padding(16)
+        .padding(10)
         .style(theme::card_style())
         .width(Length::Fill)
         .height(Length::Fill);
 
-    container(
-        column![header, row![sidebar, content].spacing(16)]
-            .spacing(16)
-            .padding(16),
-    )
-    .width(Length::Fill)
-    .height(Length::Fill)
-    .into()
+    container(column![toolbar, content].spacing(8))
+        .padding(8)
+        .width(Length::Fill)
+        .height(Length::Fill)
+        .into()
 }
 
-/// The header of the window: the name, the decks and the status line.
-fn header_row(state: &AppState) -> Element<'_, Message> {
-    let title = column![
-        text("PhairDJ").size(24).color(TOKENS.text_bright),
-        text("DJ studio").size(11).color(TOKENS.text_muted),
-    ]
-    .spacing(2);
-
-    let decks = row![
-        deck_chip("DECK A", TOKENS.deck_a),
-        deck_chip("DECK B", TOKENS.deck_b),
-    ]
-    .spacing(6)
-    .align_y(Alignment::Center);
-
-    let status = status_line(state);
-
+/// The top bar of the window.
+///
+/// The bar has three parts: the state of the session on the left, the
+/// name of the application in the middle and the switcher of the panels
+/// on the right.
+fn top_toolbar(state: &AppState) -> Element<'_, Message> {
     row![
-        title,
+        session_group(state),
         horizontal_space(),
-        decks,
-        midi_badge(state),
-        recording_badge(state),
+        title(),
         horizontal_space(),
-        shortcuts_button(state),
-        status
+        panel_group(state),
     ]
-    .spacing(16)
+    .spacing(10)
     .align_y(Alignment::Center)
     .into()
 }
 
-/// The button that opens the reference of the keyboard shortcuts.
-///
-/// The button is lit while the reference is open, so that the DJ sees
-/// that the keys he presses belong to another panel.
-fn shortcuts_button(state: &AppState) -> Element<'_, Message> {
-    let open = state.panel.is_shortcuts();
+/// The name of the application.
+fn title() -> Element<'static, Message> {
+    text("PhairDJ").size(18).color(TOKENS.text_bright).into()
+}
 
-    button(text("KEYS").size(11))
-        .on_press(Message::ToggleShortcuts)
-        .style(theme::chip_button_style(open))
-        .width(Length::Fixed(64.0))
+/// The state of the session on the left of the top bar.
+///
+/// The group carries the recorder, the quantize of the deck that has the
+/// focus, the MIDI controller and the deck that has the focus.
+fn session_group(state: &AppState) -> Element<'_, Message> {
+    row![
+        recording_pill(state),
+        quantize_pill(state),
+        midi_badge(state),
+        deck_focus(state),
+    ]
+    .spacing(6)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// The pill that starts and stops the recording of the master mix.
+///
+/// The pill is lit while a recording runs, so that the state of the
+/// recorder is visible in every panel.
+fn recording_pill(state: &AppState) -> Element<'_, Message> {
+    let recording = state.dj.recording();
+    let label = if recording.active { "STOP REC" } else { "REC" };
+
+    button(text(label).size(10))
+        .on_press(Message::Dj(DjMessage::ToggleRecording))
+        .style(theme::danger_button_style(recording.active))
+        .width(Length::Fixed(72.0))
         .into()
 }
 
-/// The badge that names the master mix recorder.
+/// The pill that switches the quantize of the deck that has the focus.
 ///
-/// The badge appears while a recording runs: it carries the running
-/// time of the recording, so that the state of the recorder is visible
-/// in every panel.
-fn recording_badge(state: &AppState) -> Element<'_, Message> {
-    let recording = state.dj.recording();
+/// The quantize belongs to the deck the DJ works with, so the pill in the
+/// top bar always speaks for the deck that has the focus.
+fn quantize_pill(state: &AppState) -> Element<'_, Message> {
+    let deck = state.dj.focused_deck() as u32;
+    let active = state.dj.deck(deck).quantize_enabled;
 
-    if !recording.active {
-        return text("").size(10).into();
-    }
-
-    container(
-        text(crate::dj::recording_button_label(recording))
-            .size(10)
-            .color(TOKENS.danger),
-    )
-    .padding(4)
-    .style(theme::badge_style(theme::StatusBadge::Danger))
-    .into()
+    button(text("Q").size(11))
+        .on_press(Message::Dj(DjMessage::ToggleQuantize { deck }))
+        .style(theme::chip_button_style(active))
+        .width(Length::Fixed(28.0))
+        .into()
 }
 
 /// The badge that names the MIDI controller of the session.
@@ -125,7 +129,7 @@ fn midi_badge(state: &AppState) -> Element<'_, Message> {
             theme::StatusBadge::Success,
         ),
         (None, Some(error)) => (format!("MIDI: {error}"), theme::StatusBadge::Danger),
-        (None, None) => ("MIDI: no device".to_string(), theme::StatusBadge::Neutral),
+        (None, None) => ("MIDI: none".to_string(), theme::StatusBadge::Neutral),
     };
 
     container(text(label).size(10).color(badge.color()))
@@ -134,75 +138,94 @@ fn midi_badge(state: &AppState) -> Element<'_, Message> {
         .into()
 }
 
-/// The status line of the header.
-fn status_line(state: &AppState) -> Element<'_, Message> {
-    let summary = text(status_summary(state))
-        .size(11)
-        .color(TOKENS.text_muted);
+/// The indicator of the deck that has the focus.
+///
+/// The two chips carry the colour of their deck; the deck that has the
+/// focus is lit.  The chips also move the focus, so the DJ can reach the
+/// deck he works with without the keyboard.
+fn deck_focus(state: &AppState) -> Element<'_, Message> {
+    let focused = state.dj.focused_deck();
 
-    match state.last_error.as_ref() {
-        Some(error) => row![
-            summary,
-            container(text("error").size(11).color(TOKENS.danger))
-                .padding(4)
-                .style(theme::badge_style(theme::StatusBadge::Danger)),
-            text(error.as_str()).size(11).color(TOKENS.text_muted),
-        ]
-        .spacing(8)
-        .align_y(Alignment::Center)
-        .into(),
-        None => summary.into(),
-    }
-}
-
-/// The chip that names a deck and carries the colour of that deck.
-fn deck_chip(label: &'static str, color: iced::Color) -> Element<'static, Message> {
-    container(text(label).size(10).color(color))
-        .padding(4)
-        .style(theme::deck_chip_style(color))
-        .into()
-}
-
-/// The sidebar with the panel buttons.
-fn sidebar_column(state: &AppState) -> Element<'_, Message> {
-    column![
-        text("Panels").size(11).color(TOKENS.text_muted),
-        panel_button(state, Panel::Studio),
-        panel_button(state, Panel::Library),
-        panel_button(state, Panel::Lyrics),
-        panel_button(state, Panel::Settings),
-        panel_button(state, Panel::Diagnostics),
+    row![
+        focus_chip("A", TOKENS.deck_a, focused == 0),
+        focus_chip("B", TOKENS.deck_b, focused == 1),
     ]
-    .spacing(8)
-    .width(Length::Fill)
+    .spacing(4)
     .into()
 }
 
-/// A button that switches to a panel.
+/// A chip of the focus indicator.
+fn focus_chip(label: &'static str, color: iced::Color, active: bool) -> Element<'static, Message> {
+    let deck = if label == "A" { 0 } else { 1 };
+
+    button(
+        text(label)
+            .size(11)
+            .color(if active { color } else { TOKENS.text_muted }),
+    )
+    .on_press(Message::Dj(DjMessage::SetFocusedDeck(deck)))
+    .style(theme::chip_button_style(active))
+    .width(Length::Fixed(26.0))
+    .into()
+}
+
+/// The switcher of the panels on the right of the top bar.
 ///
-/// The panel that is open is marked with the accent bar and the accent
-/// border; the other panels stay quiet.
-fn panel_button(state: &AppState, panel: Panel) -> Element<'_, Message> {
+/// The switcher is a row of pills; the panel that is open is lit.  The
+/// reference of the shortcuts is not a panel of its own: its pill opens
+/// the reference over the panel the DJ works in and closes it again.
+fn panel_group(state: &AppState) -> Element<'_, Message> {
+    row![
+        panel_pill(state, Panel::Studio),
+        panel_pill(state, Panel::Library),
+        panel_pill(state, Panel::Lyrics),
+        panel_pill(state, Panel::Settings),
+        shortcuts_pill(state),
+        panel_pill(state, Panel::Diagnostics),
+        track_count(state),
+    ]
+    .spacing(5)
+    .align_y(Alignment::Center)
+    .into()
+}
+
+/// A pill of the switcher of the panels.
+fn panel_pill<'a>(state: &'a AppState, panel: Panel) -> Element<'a, Message> {
     let active = state.panel == panel;
 
-    let button = button(text(panel.label()).size(13))
+    button(text(panel.short_label()).size(10))
         .on_press(Message::SelectPanel(panel))
-        .style(theme::sidebar_button_style(active))
-        .width(Length::Fill);
+        .style(theme::chip_button_style(active))
+        .width(Length::Fixed(72.0))
+        .into()
+}
 
-    if !active {
-        return button.into();
-    }
+/// The pill of the reference of the keyboard shortcuts.
+///
+/// The pill is lit while the reference is open, so that the DJ sees that
+/// the keys he presses belong to another panel.
+fn shortcuts_pill(state: &AppState) -> Element<'_, Message> {
+    let open = state.panel.is_shortcuts();
 
-    row![
-        container("")
-            .width(Length::Fixed(3.0))
-            .height(Length::Fixed(22.0))
-            .style(theme::accent_bar_style(TOKENS.accent)),
-        button,
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center)
+    button(text("KEYS").size(10))
+        .on_press(Message::ToggleShortcuts)
+        .style(theme::chip_button_style(open))
+        .width(Length::Fixed(60.0))
+        .into()
+}
+
+/// The number of tracks the library holds.
+///
+/// The number is the one of the database, not the one of the list that is
+/// filtered: it tells the DJ how big his collection is.
+fn track_count(state: &AppState) -> Element<'_, Message> {
+    container(
+        text(format!("{} TRACKS", state.track_count))
+            .size(10)
+            .color(TOKENS.text_muted),
+    )
+    .padding(4)
+    .style(theme::badge_style(theme::StatusBadge::Neutral))
     .into()
 }
 
@@ -216,4 +239,14 @@ fn panel_content(state: &AppState) -> Element<'_, Message> {
         Panel::Diagnostics => panels::diagnostics::view(state),
         Panel::Shortcuts => panels::shortcuts::view(state),
     }
+}
+
+/// The height the top bar takes from the window.
+///
+/// The panels use the value to work out how much room they have; the
+/// height is a constant, so that the panels and the bar cannot drift
+/// apart.
+#[cfg(test)]
+pub const fn toolbar_height() -> f32 {
+    TOOLBAR_HEIGHT
 }

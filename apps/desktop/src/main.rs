@@ -18,6 +18,7 @@ mod analysis;
 mod app;
 mod camelot;
 mod dj;
+mod drawers;
 mod drop;
 mod mcp;
 mod midi;
