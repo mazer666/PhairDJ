@@ -7,6 +7,38 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the deck filter and the equaliser read in the unit of the booth
+
+The filter of a deck showed a raw bipolar number (`-0.25`) that means
+nothing at the booth, and the equaliser showed a linear gain (`1.41`).
+Both controls now speak the unit the DJ knows:
+
+- **The filter**
+  - `apps/desktop/src/dj/filter_readout.rs` — the new module.  It
+    repeats the mapping of the engine: a sweep to the left is a low-pass
+    that runs from 20 kHz down to 50 Hz, a sweep to the right is a
+    high-pass that runs from 20 Hz up to 20 kHz, and the middle of the
+    knob is bypassed.  The readout says `FLAT`, `LPF 1.0kHz` or
+    `HPF 632 Hz`.  The engine has no tilt filter, so the readout names
+    no tilt.
+  - `apps/desktop/src/panels/studio/deck.rs` — the row of the filter
+    shows the readout and a compact `RST` button that bypasses the
+    filter with one click.
+- **The equaliser**
+  - `apps/desktop/src/dj/eq_readout.rs` — the new module.  It turns the
+    linear gain of a band into the decibels the engine builds the band
+    with; the readout says `+0.0 dB` or `-∞ dB`.
+  - `apps/desktop/src/panels/studio/deck/mixer.rs` — the value under
+    every band reads in decibels.
+
+### Changed — the tests of the diagnostic report live in their own file
+
+`apps/desktop/src/app/tests.rs` grew past the limit of 600 lines
+(`CODE-001`).  The tests of the report, of the exported dump and of the
+live telemetry moved to `apps/desktop/src/app/report_tests.rs`, which
+`apps/desktop/src/app.rs` registers under `#[cfg(test)]`.  Every file of
+the workspace stays within the limit again.
+
 ### Added — the live telemetry of the engine in the diagnostics and in the bug report
 
 A bug report that names only the configuration cannot explain why the deck

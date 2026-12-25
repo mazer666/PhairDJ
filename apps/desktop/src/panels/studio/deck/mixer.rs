@@ -20,8 +20,8 @@ use iced::{Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::dj::{
-    trim_label, DeckState, DjMessage, MixerMode, MAX_TRIM, MIN_TRIM, NO_STEMS_NOTICE, STEM_COUNT,
-    STEM_NAMES,
+    eq_gain_label, trim_label, DeckState, DjMessage, MixerMode, MAX_TRIM, MIN_TRIM,
+    NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
 };
 use crate::theme::{self, TOKENS};
 
@@ -277,6 +277,10 @@ fn stems_notice_badge(deck: &DeckState) -> Element<'_, Message> {
 }
 
 /// The three bands of the equaliser and their kill buttons.
+///
+/// The value under a band is the lift of the band in decibels: the
+/// engine builds the bands from a linear gain and turns it into
+/// decibels, so the interface speaks the unit the booth knows.
 fn equaliser_row(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
     let accent = deck_accent(index);
@@ -312,9 +316,7 @@ fn equaliser_row(state: &AppState, index: u32) -> Element<'_, Message> {
             column![
                 kill,
                 band_slider,
-                text(format!("{:.2}", gain))
-                    .size(9)
-                    .color(TOKENS.text_muted),
+                text(eq_gain_label(gain)).size(9).color(TOKENS.text_muted),
             ]
             .spacing(3)
             .width(Length::Fill)

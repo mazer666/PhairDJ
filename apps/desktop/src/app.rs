@@ -342,6 +342,8 @@ mod meter_tests;
 #[cfg(test)]
 mod midi_tests;
 #[cfg(test)]
+mod report_tests;
+#[cfg(test)]
 mod smart_crates_tests;
 #[cfg(test)]
 mod tests;
