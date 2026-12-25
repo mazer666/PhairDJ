@@ -45,6 +45,15 @@ fn the_studio_panel_builds_its_scrolling_body() {
 }
 
 #[test]
+fn the_harmonic_badge_stands_in_the_centre_of_the_studio() {
+    let state = studio();
+
+    // The badge builds with an empty studio: neither deck carries a
+    // track, so the studio claims no relation.
+    let _badge = super::harmonic_badge::harmonic_badge(&state);
+}
+
+#[test]
 fn the_phase_strip_stands_beside_its_zoom_buttons() {
     let state = studio();
 

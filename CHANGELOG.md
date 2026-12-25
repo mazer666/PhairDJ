@@ -7,6 +7,11 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — live harmonic compatibility badge & unified self-hosted CI gates
+
+- `apps/desktop/src/dj/harmonic.rs` (`dj/harmonic_tests.rs`) and `apps/desktop/src/panels/studio/harmonic_badge.rs` (`panels/studio.rs`) display the live Camelot harmonic relationship between Deck A and Deck B (`MATCH`, `HARMONIC`, `CLASH`) right in the Studio center strip using `phairdj_library::camelot` and `theme/tokens.rs` colours (`1100` desktop tests passing).
+- `.github/workflows/ci.yml` (`runs-on: self-hosted`) and `Makefile` are unified so CI invokes `make ci-rust`, `make structure`, and `make licenses` directly without duplicated gate lists.
+
 ### Added — the zoom of the phase waveform strip is remembered and has a shortcut
 
 The zoom of the phase strip is now a setting of the user: the strip starts

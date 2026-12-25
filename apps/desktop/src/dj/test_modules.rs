@@ -41,6 +41,8 @@ mod filter_tests;
 #[cfg(test)]
 mod focus_tests;
 #[cfg(test)]
+mod harmonic_tests;
+#[cfg(test)]
 mod fx_mix_tests;
 #[cfg(test)]
 mod fx_modulation_tests;

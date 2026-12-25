@@ -28,6 +28,7 @@ use crate::theme::{self, TOKENS};
 mod crossfader;
 mod deck;
 mod ending_alert;
+mod harmonic_badge;
 mod level_bars;
 mod macros;
 mod master_meter;
@@ -293,6 +294,7 @@ fn mixer_view(state: &AppState) -> Element<'_, Message> {
         container(text("MIXER").size(12).color(TOKENS.accent))
             .padding(4)
             .style(theme::deck_chip_style(TOKENS.accent)),
+        harmonic_badge::harmonic_badge(state),
         ending_alerts(state),
         master_meter(state),
         crossfader_row(state),

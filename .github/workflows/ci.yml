@@ -10,6 +10,9 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# The pipeline is triggered by the pushes and by the pull requests; it
+# never runs on a schedule.  A gate that runs on a timer produces
+# findings nobody asked for and burns the machine of the owner.
 on:
   push:
     branches: [main]
@@ -26,35 +29,34 @@ env:
   LD_LIBRARY_PATH: ${{ github.workspace }}/engines/phairdj-audio/native/build
   DYLD_LIBRARY_PATH: ${{ github.workspace }}/engines/phairdj-audio/native/build
 
+# Every job runs on the self-hosted runner of the owner: the pipeline
+# never spends a minute of the hosted runners, and the machine that runs
+# the gate is the machine that develops the code.  The job calls the
+# targets of the `Makefile`, so that the gate of the pipeline and the
+# gate of the developer are one and the same gate.
+
 jobs:
   # ---------------------------------------------------------------------------
   # Structure — topology, licences, headers, file length, version
   # ---------------------------------------------------------------------------
   structure:
     name: Structure
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 10
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
 
       - name: Run the structural gate
-        run: bash scripts/validate-repo.sh
+        run: make structure
 
   # ---------------------------------------------------------------------------
   # Rust — format, lint, test
   # ---------------------------------------------------------------------------
   rust:
-    # The GitHub-hosted runners are used on purpose: the self-hosted runner
-    # of this account is not always online, and a pipeline that waits for an
-    # offline runner never produces a verdict.
-    name: Rust (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    name: Rust
+    runs-on: self-hosted
+    timeout-minutes: 120
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
@@ -62,7 +64,7 @@ jobs:
       - name: Install the Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools-preview
 
       - name: Cache the Cargo registry
         uses: Swatinem/rust-cache@v2
@@ -88,34 +90,27 @@ jobs:
           brew install cmake portaudio libsndfile pkg-config
 
       - name: Build the native audio engine
-        run: |
-          cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build engines/phairdj-audio/native/build --parallel
+        run: make native
 
       - name: Check the formatting
-        run: cargo fmt --all -- --check
+        run: make fmt-check
 
       - name: Lint (warnings are errors)
-        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+        run: make lint
 
       - name: Run the test suite
-        run: cargo test --workspace --all-features
+        run: make test
 
       - name: Build the API documentation
-        run: cargo doc --workspace --no-deps
+        run: make docs
 
       - name: Measure the test coverage
-        if: runner.os == 'Linux'
         uses: taiki-e/install-action@cargo-llvm-cov
 
       - name: Generate the coverage report
-        if: runner.os == 'Linux'
-        run: |
-          cargo llvm-cov --workspace --all-features --lcov --output-path lcov.info
+        run: make coverage
 
       - name: Upload the coverage report
-        if: runner.os == 'Linux'
         uses: codecov/codecov-action@v4
         with:
           files: lcov.info
@@ -125,13 +120,9 @@ jobs:
   # Native audio engine — real build, real tests
   # ---------------------------------------------------------------------------
   native:
-    name: Native engine (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    name: Native engine
+    runs-on: self-hosted
+    timeout-minutes: 60
     steps:
       - name: Checkout the repository
         uses: actions/checkout@v4
@@ -139,9 +130,6 @@ jobs:
       - name: Install the system dependencies (Ubuntu)
         if: runner.os == 'Linux'
         run: |
-          # The runner image carries additional package sources that are
-          # sometimes unreachable (a 403 from packages.microsoft.com). That
-          # must not fail the job, as long as the distribution sources work.
           sudo apt-get update -o Acquire::Retries=3 || true
           sudo apt-get install -y --no-install-recommends \
             cmake \
@@ -157,18 +145,14 @@ jobs:
           brew install cmake portaudio libsndfile pkg-config
 
       - name: Build and test the native engine
-        run: |
-          cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build engines/phairdj-audio/native/build --parallel
-          cd engines/phairdj-audio/native/build && ctest --output-on-failure
+        run: make test-native
 
   # ---------------------------------------------------------------------------
   # Licences — dependency licence compatibility with AGPL-3.0-or-later
   # ---------------------------------------------------------------------------
   licenses:
     name: Licences
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 25
     steps:
       - name: Checkout the repository
@@ -184,14 +168,14 @@ jobs:
         run: cargo install --locked cargo-deny --version 0.20.2
 
       - name: Check the dependency licences
-        run: cargo deny check licenses
+        run: make licenses
 
   # ---------------------------------------------------------------------------
   # Security — known vulnerabilities in the dependency set
   # ---------------------------------------------------------------------------
   security:
     name: Security audit
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 25
     steps:
       - name: Checkout the repository
@@ -207,4 +191,4 @@ jobs:
         run: cargo install --locked cargo-audit
 
       - name: Audit the dependency set
-        run: cargo audit
+        run: make audit

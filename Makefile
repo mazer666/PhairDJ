@@ -1,38 +1,57 @@
-# PhairDJ — local developer entry points.
+# PhairDJ — local developer entry points and the single definition of
+# the CI gate.
 #
-# Every target mirrors what the CI runs, so a developer can reproduce the
-# gate locally before pushing.
+# Every target of this file is what the CI pipeline runs: the workflow
+# calls these targets and never repeats a command of its own.  A
+# developer can therefore reproduce the gate locally before pushing, and
+# the two gates cannot drift apart.
+#
+# The steps of a gate run one after the other and not as parallel
+# prerequisites: two cargo processes in the same workspace wait for the
+# package-cache lock of each other.
 
-.PHONY: ci ci-rust fmt lint test test-native structure licenses audit docs build run package-macos clean
+.PHONY: ci ci-rust rust-gate fmt lint test native test-native ctest-native structure licenses audit coverage docs build run package-macos clean
 
 export PHAIRDJ_AUDIO_LIB_DIR := $(CURDIR)/engines/phairdj-audio/native/build
 export LD_LIBRARY_PATH := $(CURDIR)/engines/phairdj-audio/native/build
 export DYLD_LIBRARY_PATH := $(CURDIR)/engines/phairdj-audio/native/build
 export DEVELOPER_DIR := /Applications/Xcode.app/Contents/Developer
 
-# Full gate, identical to the CI pipeline.
-# The steps run one after the other, so that two cargo processes never
-# compete for the package-cache lock of the workspace.
+# Whether CMake fetches GoogleTest at configure time.
+# The sandbox has no network access; the release machine has it.  The
+# Rust workspace build does not need GoogleTest.
+PHAIRDJ_FETCH_GTEST ?= ON
+
+# Full gate: the whole release path.
+#
+# The vulnerability audit is a job of its own in the pipeline, because
+# it needs a different tool (cargo-audit); the other gates are here.
 ci:
 	$(MAKE) structure
-	$(MAKE) fmt-check
-	$(MAKE) lint
-	$(MAKE) test
-	$(MAKE) test-native
+	$(MAKE) native
+	$(MAKE) rust-gate
+	$(MAKE) ctest-native
 	$(MAKE) licenses
 
 # Rust-only gate for environments without the native audio toolchain.
 #
-# The steps run one after the other and not as parallel prerequisites:
-# two cargo processes in the same workspace wait for the package-cache
-# lock of each other.  The licence gate belongs to this gate as well —
-# a dependency whose licence does not fit with AGPL-3.0-or-later must
-# not reach a release through the short path.
+# The licence gate belongs to this gate as well — a dependency whose
+# licence does not fit with AGPL-3.0-or-later must not reach a release
+# through the short path.
 ci-rust:
 	$(MAKE) structure
 	$(MAKE) fmt-check
 	$(MAKE) lint
 	$(MAKE) licenses
+	$(MAKE) test
+
+# The Rust gate: format, lint, test.
+#
+# The native engine must be built before the test suite runs: the
+# desktop crate links against it.
+rust-gate:
+	$(MAKE) fmt-check
+	$(MAKE) lint
 	$(MAKE) test
 
 # Format all sources.
@@ -51,10 +70,22 @@ lint:
 test:
 	cargo test --workspace --all-features
 
+# Build the native audio engine.
+native:
+	cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DPHAIRDJ_FETCH_GTEST=$(PHAIRDJ_FETCH_GTEST)
+	cmake --build engines/phairdj-audio/native/build --parallel 2
+
 # Build and test the native audio engine.
 test-native:
-	cmake -B engines/phairdj-audio/native/build engines/phairdj-audio/native -DCMAKE_BUILD_TYPE=Release
-	cmake --build engines/phairdj-audio/native/build --parallel
+	$(MAKE) native
+	$(MAKE) ctest-native
+
+# Run the test suite of the native audio engine.
+#
+# The engine must be built before: the target `native` does that.
+ctest-native:
 	cd engines/phairdj-audio/native/build && ctest --output-on-failure
 
 # Structural gate: topology, licences, headers, file length, version.
@@ -70,6 +101,10 @@ licenses:
 # Vulnerability audit (requires cargo-audit).
 audit:
 	cargo audit
+
+# Measure the test coverage (requires cargo-llvm-cov).
+coverage:
+	cargo llvm-cov --workspace --all-features --lcov --output-path lcov.info
 
 # Build the API documentation.
 docs:

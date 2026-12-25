@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! panels/studio/harmonic_badge.rs — the harmonic badge between the decks.
+//!
+//! The badge sits in the centre of the studio, between deck A and deck
+//! B, and names the relation of the two keys: "8A ↔ 9A HARMONIC" when
+//! the tracks fit together, "8A ↔ 2B CLASH" when they do not.
+//!
+//! A deck without a known key shows no badge at all: the studio never
+//! claims a relation it cannot know.
+//!
+//! The badge is also the switch of the harmonic filter of the library:
+//! a click filters the library by the keys on the decks.
+
+use iced::widget::{button, column, container, text};
+use iced::{Alignment, Color, Element, Length};
+
+use crate::app::{AppState, Message};
+use crate::dj::HarmonicRelation;
+use crate::theme::{self, TOKENS};
+
+/// The badge of the harmonic relation between the two decks.
+///
+/// The badge is empty when one of the decks has no track with a known
+/// key.
+pub fn harmonic_badge(state: &AppState) -> Element<'_, Message> {
+    let Some(badge) = state.dj.harmonic_badge() else {
+        return container(text("").size(10)).into();
+    };
+
+    let color = relation_color(badge.relation);
+
+    let label = button(text(badge.label()).size(10).color(color))
+        .on_press(Message::ToggleHarmonicFilter)
+        .style(theme::chip_button_style(state.harmonic_filter))
+        .width(Length::Fill);
+
+    let hint = text(hint_of(state)).size(9).color(TOKENS.text_muted);
+
+    container(column![label, hint].spacing(3).align_x(Alignment::Center))
+        .padding(4)
+        .width(Length::Fill)
+        .into()
+}
+
+/// The colour of a relation.
+///
+/// The colours come from the token set: a relation that fits wears the
+/// colour of a good state, a contrast wears the colour of a state that
+/// needs attention.
+fn relation_color(relation: HarmonicRelation) -> Color {
+    if relation.is_compatible() {
+        TOKENS.success
+    } else {
+        TOKENS.warning
+    }
+}
+
+/// The hint under the badge.
+///
+/// The hint names the effect of the click: the badge filters the library
+/// by the keys on the decks.
+fn hint_of(state: &AppState) -> &'static str {
+    if state.harmonic_filter {
+        "library filtered by key"
+    } else {
+        "filter library by key"
+    }
+}

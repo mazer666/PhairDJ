@@ -51,6 +51,7 @@ pub use fx_modulation::{
     FxParameter, MODULATION_DEPTH_MAX, MODULATION_FEEDBACK_MAX, MODULATION_RATE_MAX_HZ,
     MODULATION_RATE_MIN_HZ,
 };
+pub use harmonic::HarmonicRelation;
 pub use loaded_track::LoadedTrack;
 pub use loudness::LoudnessMeasurement;
 pub use lyrics::active_line_index;
@@ -532,6 +533,7 @@ mod focus;
 mod fx;
 mod fx_modulation;
 mod handles;
+mod harmonic;
 mod hot_cue_state;
 mod hot_cue_store;
 mod hot_cues;
