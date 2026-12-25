@@ -142,6 +142,14 @@ pub enum Intent {
         /// The number of beats, negative for backwards.
         beats: i32,
     },
+    /// The vinyl brake of a deck was released.
+    ///
+    /// The brake brings a deck to a stop and pauses it; the length of
+    /// the ramp is a setting of the product.
+    VinylBrake {
+        /// The deck.
+        deck: Deck,
+    },
     /// The panic mute was engaged or released.
     TogglePanicMute,
     /// The crossfader was put back to the centre.
@@ -170,6 +178,7 @@ impl Intent {
                     "loop_toggle" => Some(Intent::ToggleLoop { deck }),
                     "slip_toggle" => Some(Intent::ToggleSlip { deck }),
                     "quantize_toggle" => Some(Intent::ToggleQuantize { deck }),
+                    "vinyl_brake" => Some(Intent::VinylBrake { deck }),
                     _ => None,
                 }
             }
@@ -221,6 +230,7 @@ impl Intent {
             Intent::BeatJump { deck, beats } => {
                 format!("deck.{}.beat_jump.{}", deck.letter(), beats)
             }
+            Intent::VinylBrake { deck } => format!("deck.{}.vinyl_brake", deck.letter()),
             Intent::TogglePanicMute => String::from("master.panic_toggle"),
             Intent::ResetCrossfader => String::from("mixer.crossfader.center"),
             Intent::ToggleFocusedDeck => String::from("view.focus_deck_toggle"),
@@ -242,6 +252,7 @@ impl Intent {
             intents.push(Intent::ToggleLoop { deck });
             intents.push(Intent::ToggleSlip { deck });
             intents.push(Intent::ToggleQuantize { deck });
+            intents.push(Intent::VinylBrake { deck });
             for slot in 0..HOT_CUE_SLOT_COUNT as u32 {
                 intents.push(Intent::HotCue { deck, slot });
             }

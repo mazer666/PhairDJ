@@ -52,6 +52,8 @@ mod fx_tests;
 #[cfg(test)]
 mod learn_tests;
 #[cfg(test)]
+mod platter_tests;
+#[cfg(test)]
 mod profile_tests;
 #[cfg(test)]
 mod quantize_tests;
@@ -317,6 +319,16 @@ pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Opti
         // The focus moves to the other deck: the button of the
         // controller does not carry a value.
         MidiTarget::FocusDeckToggle => Some(DjMessage::ToggleFocusedDeck),
+        // The jog bend: the value is the position of the platter of the
+        // controller, the studio maps it onto the range of the bend the
+        // DJ chose in the settings.
+        MidiTarget::JogBend { deck } => Some(DjMessage::SetJogBend {
+            deck: *deck as u32,
+            bend_ratio: studio.platter().jog_bend_from_normalized(value),
+        }),
+        // The vinyl brake: the button of the controller carries no
+        // value, the length of the ramp is a setting of the product.
+        MidiTarget::VinylBrake { deck } => Some(DjMessage::VinylBrake(*deck as u32)),
     }
 }
 
@@ -360,6 +372,12 @@ pub fn takeover_targets_for(message: &DjMessage) -> Vec<MidiTarget> {
             _ => Vec::new(),
         },
         DjMessage::SetCrossfader { .. } => vec![MidiTarget::Crossfader],
+        // The software bent the deck by hand: the platter of the
+        // controller has to reach the bend before it drives the deck
+        // again, so that the two hands do not fight.
+        DjMessage::SetJogBend { deck, .. } => vec![MidiTarget::JogBend {
+            deck: *deck as usize,
+        }],
         DjMessage::SetMasterGain { .. } => vec![MidiTarget::MasterGain],
         DjMessage::SetCueMix(_) => vec![MidiTarget::CueMix],
         DjMessage::SetCueGain(_) => vec![MidiTarget::CueGain],

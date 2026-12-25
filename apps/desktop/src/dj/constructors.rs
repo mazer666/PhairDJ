@@ -26,6 +26,7 @@ use super::engine_status::EngineStatus;
 use super::mixer_state::{MixerState, DEFAULT_CUE_GAIN, DEFAULT_CUE_MIX};
 use super::types::DeckState;
 use super::{DjState, DECK_A, DECK_B};
+use phairdj_core::config::PlatterSettings;
 
 impl DjState {
     /// Build the studio and try to start the engine.
@@ -118,6 +119,7 @@ impl DjState {
             // The curve of the crossfader is the one of the engine until
             // the application hands over the curve of the settings.
             crossfader_curve: CrossfaderCurve::default(),
+            platter: PlatterSettings::default(),
             sampler: super::sampler::SamplerState::default(),
             // The kit of the performance sampler is written into the
             // configuration directory of the platform; the application
@@ -230,6 +232,7 @@ impl DjState {
             // The curve of the crossfader is the one of the engine until
             // the application hands over the curve of the settings.
             crossfader_curve: CrossfaderCurve::default(),
+            platter: PlatterSettings::default(),
             sampler: super::sampler::SamplerState::default(),
             // The kit of the performance sampler is written into the
             // configuration directory of the platform; the application

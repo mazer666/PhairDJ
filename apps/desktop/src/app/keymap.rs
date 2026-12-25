@@ -161,6 +161,7 @@ pub fn intent_message(intent: Intent) -> DjMessage {
             deck: deck.index() as usize,
             beats,
         },
+        Intent::VinylBrake { deck } => DjMessage::VinylBrake(deck.index()),
         Intent::TogglePanicMute => DjMessage::TogglePanicMute,
         Intent::ResetCrossfader => DjMessage::ResetCrossfader,
         Intent::ToggleFocusedDeck => DjMessage::ToggleFocusedDeck,

@@ -15,22 +15,13 @@
 //! leave a deck bent forever.
 //!
 //! The thresholds of the two controls live here, in one place, so that
-//! no module holds a second copy of them.
+//! no module holds a second copy of them.  The values themselves are
+//! settings of the product: they come from `config/defaults.toml` and
+//! are read through `phairdj_core::config`.
 
 use super::commands::EngineCommand;
 use super::{DjState, DECK_COUNT};
-
-/// The slowest speed the jog bend may bend a deck to.
-pub const JOG_BEND_MIN: f32 = 0.5;
-
-/// The fastest speed the jog bend may bend a deck to.
-pub const JOG_BEND_MAX: f32 = 1.5;
-
-/// The length of the ramp of the vinyl brake, in milliseconds.
-///
-/// The ramp is long enough to hear the deceleration and short enough to
-/// be over before the DJ reaches for the next track.
-pub const VINYL_BRAKE_MS: u32 = 600;
+use phairdj_core::config::PlatterSettings;
 
 /// The number of ticks the bend of a deck is held after the last message.
 ///
@@ -46,12 +37,41 @@ const NEUTRAL_BEND: f32 = 1.0;
 /// The difference below which two bends are the same bend.
 const BEND_EPSILON: f32 = 1.0e-4;
 
+impl DjState {
+    /// The settings of the platter and the vinyl brake.
+    ///
+    /// They come from the settings of the user; the studio keeps them
+    /// so that the platter always works with the limits the DJ chose.
+    pub fn platter(&self) -> &PlatterSettings {
+        &self.platter
+    }
+
+    /// Take the settings of the platter over.
+    ///
+    /// The studio calls the function when the settings of the user are
+    /// loaded or saved; the next brake and the next bend use them.
+    pub fn set_platter_settings(&mut self, platter: PlatterSettings) {
+        self.platter = platter;
+    }
+
+    /// The length of the ramp of the vinyl brake, in milliseconds.
+    pub fn vinyl_brake_duration_ms(&self) -> u32 {
+        self.platter.vinyl_brake_duration_ms()
+    }
+
+    /// The range the jog bend may bend a deck to.
+    pub fn jog_bend_range(&self) -> (f32, f32) {
+        self.platter.jog_bend_range()
+    }
+}
+
 /// Set the jog bend of a deck.
 ///
-/// The bend is clamped to the range the engine accepts: the studio
-/// never sends a value the engine would refuse.
+/// The bend is clamped to the range the DJ chose in the settings: the
+/// studio never sends a value the engine would refuse.
 pub fn apply_jog_bend(state: &mut DjState, deck: u32, bend_ratio: f32) {
-    let bend_ratio = bend_ratio.clamp(JOG_BEND_MIN, JOG_BEND_MAX);
+    let (minimum, maximum) = state.jog_bend_range();
+    let bend_ratio = bend_ratio.clamp(minimum, maximum);
 
     if let Some(engine) = state.engine.clone() {
         match engine.set_jog_bend(deck, bend_ratio) {
@@ -86,12 +106,13 @@ pub fn apply_jog_bend(state: &mut DjState, deck: u32, bend_ratio: f32) {
 /// nothing to brake: the engine refuses the request and the studio says
 /// why.
 pub fn apply_vinyl_brake(state: &mut DjState, deck: u32) {
+    let duration_ms = state.vinyl_brake_duration_ms();
+
     if let Some(engine) = state.engine.clone() {
-        match engine.vinyl_brake(deck, VINYL_BRAKE_MS) {
-            Ok(()) => state.dispatched.push(EngineCommand::VinylBrake {
-                deck,
-                duration_ms: VINYL_BRAKE_MS,
-            }),
+        match engine.vinyl_brake(deck, duration_ms) {
+            Ok(()) => state
+                .dispatched
+                .push(EngineCommand::VinylBrake { deck, duration_ms }),
             Err(error) => {
                 state
                     .errors

@@ -7,6 +7,48 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the settings of the platter and the vinyl brake
+
+The two controls of the hand are settings of the product now, not
+constants of a module.  The new `[platter]` section of
+`config/defaults.toml` names the length of the ramp of the vinyl brake
+(600 ms as it is shipped, 50 … 4000 ms accepted) and the range of the jog
+bend (`jog_bend_min` 0.5 and `jog_bend_max` 1.5 as they are shipped, 0.25
+… 0.95 and 1.05 … 2.0 accepted).  The normal speed always lies between
+the two limits of the bend, so that the bend can be pushed in both
+directions.
+
+The Settings panel carries a new section, **Platter & Vinyl Brake**, with
+the three lengths a DJ chooses a brake with: 300 ms, 600 ms and 1200 ms.
+The chosen ramp is applied at once — the next brake of a deck uses it —
+and Save writes it into the user settings file.
+
+The values are read through `phairdj_core::config` (`PlatterSettings`); the
+studio, the MIDI map and the panel never name a second copy of them.  The
+engine is still the truth about what a deck does: the studio clamps the
+bend to the range of the settings before it sends it, so the engine never
+receives a value it would refuse.
+
+### Added — the jog bend and the vinyl brake are MIDI targets
+
+A controller can now drive the hand of the DJ.  **Jog bend** is a
+continuous target: a knob that stands from zero to one bends the deck, and
+the middle of the knob is the normal speed — the range it reaches is the
+one the DJ chose in the settings.  **Vinyl brake** is a trigger: the
+button brings the deck to a stop over the ramp of the settings.
+
+Both targets are part of the mapping table of the Settings panel and can
+be learned like every other target.  The bend needs the soft takeover
+like every other knob, so that a fader of the controller does not fight
+with the hand on the platter.
+
+### Added — the vinyl brake is bound to the keyboard
+
+The keyboard map carries a new intent, `deck.A.vinyl_brake` and
+`deck.B.vinyl_brake`; they are bound to `Ctrl+Alt+A` and `Ctrl+Alt+B` in
+the shipped map.  The intent is part of the vocabulary of the core, so a
+binding that names it is never dead.
+
 ### Added — the jog bend and the vinyl brake of a deck
 
 The hand that turns the platter of a deck has two controls in the engine

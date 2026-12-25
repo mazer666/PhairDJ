@@ -553,6 +553,7 @@ fn every_target_of_the_studio_is_in_the_list() {
     // deck to the other.  The quantize mode of both decks is part of
     // the list, and so is the resonance of the filter of both decks.
     // The wet mix of the flanger and of the phaser of both decks
-    // belong to the list as well.
-    assert_eq!(all.len(), 78);
+    // belong to the list as well.  The jog bend and the vinyl brake
+    // of both decks are part of it too.
+    assert_eq!(all.len(), 82);
 }

@@ -229,6 +229,13 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             );
             Task::none()
         }
+        Message::VinylBrakeDurationSelected(milliseconds) => {
+            settings_apply::apply_platter_change(
+                state,
+                settings_apply::PlatterChange::VinylBrakeDuration(milliseconds),
+            );
+            Task::none()
+        }
         Message::ExportDiagnosticDump => {
             let report = diagnostic_report(state);
             // The telemetry is read now and not later: the report has to

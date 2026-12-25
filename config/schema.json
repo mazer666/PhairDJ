@@ -39,6 +39,15 @@
         "stem_cache_gb":   { "type": "number", "minimum": 1 }
       }
     },
+    "platter": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "vinyl_brake_duration_ms": { "type": "integer", "minimum": 50, "maximum": 4000 },
+        "jog_bend_min":            { "type": "number", "minimum": 0.25, "maximum": 0.95 },
+        "jog_bend_max":            { "type": "number", "minimum": 1.05, "maximum": 2.0 }
+      }
+    },
     "stems": {
       "type": "object",
       "additionalProperties": false,

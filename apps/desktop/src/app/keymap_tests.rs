@@ -92,6 +92,21 @@ fn a_key_press_finds_the_binding_of_the_key() {
 }
 
 #[test]
+fn the_vinyl_brake_is_bound_for_both_decks() {
+    let keymap = shipped_map();
+    let control_and_alt = Modifiers::CTRL.union(Modifiers::ALT);
+
+    assert_eq!(
+        keymap.resolve(Key::Character("a".into()), control_and_alt),
+        Some(Intent::VinylBrake { deck: Deck::A })
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("b".into()), control_and_alt),
+        Some(Intent::VinylBrake { deck: Deck::B })
+    );
+}
+
+#[test]
 fn a_character_key_without_a_modifier_is_not_bound() {
     let keymap = shipped_map();
 

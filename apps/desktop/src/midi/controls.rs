@@ -227,6 +227,26 @@ pub enum MidiTarget {
     /// the button of the controller is pressed, so that the library and
     /// the deck agree on the deck the DJ works with.
     FocusDeckToggle,
+    /// The jog bend of a deck.
+    ///
+    /// The target is the platter of the controller: a knob that stands
+    /// from zero to one bends the deck, and the middle of the knob is
+    /// the normal speed.  The range the bend reaches is a setting of
+    /// the product, so the target carries the position of the knob and
+    /// the studio maps it onto the range the DJ chose.
+    JogBend {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The vinyl brake of a deck.
+    ///
+    /// The target brings the deck to a stop and pauses it.  The length
+    /// of the ramp is a setting of the product, so the target carries no
+    /// value: the button of the controller is a trigger.
+    VinylBrake {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
 }
 
 impl MidiTarget {
@@ -276,6 +296,8 @@ impl MidiTarget {
             MidiTarget::CueGain => "Cue gain".to_string(),
             MidiTarget::SamplerPad { slot } => format!("Sampler pad {}", *slot as usize + 1),
             MidiTarget::FocusDeckToggle => "Focus deck".to_string(),
+            MidiTarget::JogBend { deck } => format!("Jog bend {}", deck_label(*deck)),
+            MidiTarget::VinylBrake { deck } => format!("Vinyl brake {}", deck_label(*deck)),
         }
     }
 
@@ -299,6 +321,7 @@ impl MidiTarget {
                 | MidiTarget::MasterGain
                 | MidiTarget::CueMix
                 | MidiTarget::CueGain
+                | MidiTarget::JogBend { .. }
         )
     }
 
@@ -337,6 +360,7 @@ impl MidiTarget {
             | MidiTarget::FxMix { deck }
             | MidiTarget::FxFlangerWet { deck }
             | MidiTarget::FxPhaserWet { deck } => Some(*deck),
+            MidiTarget::JogBend { deck } | MidiTarget::VinylBrake { deck } => Some(*deck),
             MidiTarget::Crossfader
             | MidiTarget::CrossfaderCurveCycle
             | MidiTarget::MasterGain
@@ -435,6 +459,8 @@ impl MidiTarget {
             targets.push(MidiTarget::FxMix { deck });
             targets.push(MidiTarget::FxFlangerWet { deck });
             targets.push(MidiTarget::FxPhaserWet { deck });
+            targets.push(MidiTarget::JogBend { deck });
+            targets.push(MidiTarget::VinylBrake { deck });
         }
 
         for slot in 0..crate::dj::SAMPLER_SLOT_COUNT {
@@ -470,6 +496,10 @@ impl MidiTarget {
             | MidiTarget::FxPhaserWet { .. } => (0.0, 1.0),
             MidiTarget::CueMix => (0.0, 1.0),
             MidiTarget::CueGain => (0.0, crate::dj::MAX_CUE_GAIN),
+            // The jog bend carries the position of the platter of the
+            // controller, not the bend itself: the studio maps the
+            // position onto the range the DJ chose in the settings.
+            MidiTarget::JogBend { .. } => (0.0, 1.0),
             _ => (0.0, 1.0),
         }
     }

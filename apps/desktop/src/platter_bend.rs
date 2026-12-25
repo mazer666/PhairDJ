@@ -16,7 +16,7 @@ use std::f32::consts::{PI, TAU};
 
 use iced::Point;
 
-use crate::dj::{JOG_BEND_MAX, JOG_BEND_MIN};
+use crate::dj::{JOG_BEND_MAX_DEFAULT, JOG_BEND_MIN_DEFAULT};
 
 /// The speed change a full turn of the platter is worth.
 ///
@@ -72,12 +72,14 @@ pub fn angle_delta(from: f32, to: f32) -> f32 {
 
 /// The bend of a deck for a turn of the platter, in radians.
 ///
-/// The value never leaves the range the engine accepts, so that the
-/// studio never asks the engine for a bend it would refuse.
+/// The value never leaves the range of the engine, so that the studio
+/// never asks the engine for a bend it would refuse.  The limits the
+/// DJ chose in the settings are applied on top of it, when the studio
+/// sends the bend to the deck.
 pub fn bend_ratio(total_angle: f32) -> f32 {
     let bend = 1.0 + (total_angle / TAU) * BEND_FULL_TURN;
 
-    bend.clamp(JOG_BEND_MIN, JOG_BEND_MAX)
+    bend.clamp(JOG_BEND_MIN_DEFAULT, JOG_BEND_MAX_DEFAULT)
 }
 
 /// True when a turn of the platter is a drag and not a click.
@@ -138,8 +140,8 @@ mod tests {
 
     #[test]
     fn the_bend_never_leaves_the_range_of_the_engine() {
-        assert!((bend_ratio(TAU * 4.0) - JOG_BEND_MAX).abs() < 1e-4);
-        assert!((bend_ratio(-TAU * 4.0) - JOG_BEND_MIN).abs() < 1e-4);
+        assert!((bend_ratio(TAU * 4.0) - JOG_BEND_MAX_DEFAULT).abs() < 1e-4);
+        assert!((bend_ratio(-TAU * 4.0) - JOG_BEND_MIN_DEFAULT).abs() < 1e-4);
         assert!((bend_ratio(0.0) - 1.0).abs() < 1e-4);
     }
 

@@ -144,6 +144,12 @@ pub enum Message {
     /// The value takes effect at once: the studio takes the new time of
     /// the clip latch over without a restart.
     ClipLatchSelected(f32),
+    /// The length of the ramp of the vinyl brake was chosen, in
+    /// milliseconds.
+    ///
+    /// The value takes effect at once: the studio takes the new length
+    /// of the ramp over without a restart.
+    VinylBrakeDurationSelected(u32),
     /// Write the settings to the user settings file.
     SaveSettings,
     /// The settings were written.

@@ -66,8 +66,8 @@ pub use phairdj_core::config::{
     next_pitch_range, sanitize_pitch_range, DEFAULT_PITCH_RANGE_PCT, MAX_PITCH_RANGE_PCT,
     MIN_PITCH_RANGE_PCT, PITCH_RANGE_OPTIONS,
 };
+pub use phairdj_core::config::{PlatterSettings, JOG_BEND_MAX_DEFAULT, JOG_BEND_MIN_DEFAULT};
 pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
-pub use platter_control::{JOG_BEND_MAX, JOG_BEND_MIN};
 pub use readback::EngineSnapshot;
 pub use recorder::{recording_button_label, RecordingState};
 pub use reopen::ReopenOutcome;
@@ -151,6 +151,12 @@ pub struct DjState {
     /// The curve belongs to the session of the user: it comes from the
     /// settings and is sent to the engine when the streams open again.
     crossfader_curve: CrossfaderCurve,
+    /// The settings of the platter and the vinyl brake.
+    ///
+    /// The length of the ramp of the brake and the range of the jog
+    /// bend come from the settings of the user; the studio keeps them
+    /// so that the platter always works with the limits the DJ chose.
+    platter: PlatterSettings,
     /// The performance sampler: four pads of short samples.
     sampler: SamplerState,
     /// The file the kit of the performance sampler is written to.

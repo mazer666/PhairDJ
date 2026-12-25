@@ -28,6 +28,7 @@ pub mod keymap;
 pub mod meters;
 pub mod paths;
 pub mod pitch_range;
+pub mod platter;
 pub mod schema;
 pub mod time_display;
 
@@ -70,6 +71,12 @@ pub use pitch_range::{
     next_pitch_range, sanitize_pitch_range, DEFAULT_PITCH_RANGE_PCT, MAX_PITCH_RANGE_PCT,
     MIN_PITCH_RANGE_PCT, PITCH_RANGE_OPTIONS,
 };
+pub use platter::{
+    clamp_jog_bend_max, clamp_jog_bend_min, clamp_vinyl_brake_duration_ms, PlatterSettings,
+    JOG_BEND_MAX_DEFAULT, JOG_BEND_MAX_FLOOR, JOG_BEND_MAX_LIMIT, JOG_BEND_MIN_CEILING,
+    JOG_BEND_MIN_DEFAULT, JOG_BEND_MIN_LIMIT, JOG_BEND_NEUTRAL, VINYL_BRAKE_DURATION_MS_DEFAULT,
+    VINYL_BRAKE_DURATION_MS_MAX, VINYL_BRAKE_DURATION_MS_MIN, VINYL_BRAKE_DURATION_OPTIONS,
+};
 pub use schema::{Schema, SchemaViolation, ValidationMode};
 pub use time_display::{
     clamp_ending_soon_seconds, ENDING_SOON_SECONDS_DEFAULT, ENDING_SOON_SECONDS_MAX,
@@ -96,6 +103,7 @@ pub struct Settings {
     pub schema_version: u32,
     pub audio: AudioSettings,
     pub library: LibrarySettings,
+    pub platter: PlatterSettings,
     pub stems: StemsSettings,
     pub lyrics: LyricsSettings,
     pub ui: UiSettings,
@@ -114,6 +122,7 @@ impl Default for Settings {
             schema_version: CURRENT_SCHEMA_VERSION,
             audio: AudioSettings::default(),
             library: LibrarySettings::default(),
+            platter: PlatterSettings::default(),
             stems: StemsSettings::default(),
             lyrics: LyricsSettings::default(),
             ui: UiSettings::default(),

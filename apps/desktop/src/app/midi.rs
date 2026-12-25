@@ -176,6 +176,12 @@ fn software_value(studio: &DjState, target: &MidiTarget) -> f32 {
         MidiTarget::MasterGain => studio.mixer().master_gain,
         MidiTarget::CueMix => studio.mixer().cue_mix,
         MidiTarget::CueGain => studio.mixer().cue_gain,
+        // The jog bend carries the position of the platter of the
+        // controller; the studio shows it as the bend of the deck,
+        // counted from the position the controller sent.
+        MidiTarget::JogBend { deck } => studio
+            .platter()
+            .normalized_from_jog_bend(studio.deck(*deck as u32).jog_bend),
         // A trigger carries no value.
         _ => 0.0,
     }

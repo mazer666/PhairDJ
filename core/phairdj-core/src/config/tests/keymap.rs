@@ -71,6 +71,22 @@ fn the_hot_cue_pads_are_counted_from_one() {
 }
 
 #[test]
+fn the_vinyl_brake_is_bound_for_both_decks() {
+    assert_eq!(
+        Intent::parse("deck.A.vinyl_brake"),
+        Some(Intent::VinylBrake { deck: Deck::A })
+    );
+    assert_eq!(
+        Intent::parse("deck.B.vinyl_brake"),
+        Some(Intent::VinylBrake { deck: Deck::B })
+    );
+    assert_eq!(
+        Intent::VinylBrake { deck: Deck::A }.as_string(),
+        "deck.A.vinyl_brake"
+    );
+}
+
+#[test]
 fn a_binding_with_an_unknown_intent_is_refused() {
     let error = Keymap::parse("[keymap]\n\"F1\" = \"deck.A.does_not_exist\"\n")
         .expect_err("the file must be refused");

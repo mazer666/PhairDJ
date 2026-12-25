@@ -286,6 +286,23 @@ fn the_engine_is_opened_with_the_sample_rate_of_the_settings() {
 }
 
 #[test]
+fn the_length_of_the_vinyl_brake_is_chosen_in_the_panel_and_written_to_the_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let mut state = bootstrap_with(&paths);
+
+    let _ = update(&mut state, Message::VinylBrakeDurationSelected(1200));
+
+    assert_eq!(state.settings.platter.vinyl_brake_duration_ms, 1200);
+    // The studio takes the new ramp over at once.
+    assert_eq!(state.dj.vinyl_brake_duration_ms(), 1200);
+
+    save_settings(&state.settings, &paths.settings_file).expect("the settings are written");
+    let text = std::fs::read_to_string(&paths.settings_file).unwrap();
+    assert!(text.contains("vinyl_brake_duration_ms = 1200"), "{text}");
+}
+
+#[test]
 fn the_decks_start_with_the_pitch_range_of_the_settings() {
     let directory = tempfile::tempdir().unwrap();
     let paths = temp_paths(directory.path());

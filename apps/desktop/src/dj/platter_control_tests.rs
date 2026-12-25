@@ -8,7 +8,8 @@
 //! user, and it is gone when the hand leaves the wheel.
 
 use super::platter_control::{apply_jog_bend, apply_vinyl_brake, tick_jog_hold, JOG_HOLD_TICKS};
-use super::{update, DjMessage, DjState, DECK_A, JOG_BEND_MAX, JOG_BEND_MIN};
+use super::{update, DjMessage, DjState, DECK_A, JOG_BEND_MAX_DEFAULT, JOG_BEND_MIN_DEFAULT};
+use phairdj_core::config::PlatterSettings;
 
 /// A studio without an engine.
 fn headless() -> DjState {
@@ -44,10 +45,10 @@ fn the_bend_never_leaves_the_range_of_the_engine() {
     let mut state = headless();
 
     apply_jog_bend(&mut state, DECK_A, 9.0);
-    assert!((state.deck(DECK_A).jog_bend - JOG_BEND_MAX).abs() < 1e-5);
+    assert!((state.deck(DECK_A).jog_bend - JOG_BEND_MAX_DEFAULT).abs() < 1e-5);
 
     apply_jog_bend(&mut state, DECK_A, 0.01);
-    assert!((state.deck(DECK_A).jog_bend - JOG_BEND_MIN).abs() < 1e-5);
+    assert!((state.deck(DECK_A).jog_bend - JOG_BEND_MIN_DEFAULT).abs() < 1e-5);
 }
 
 #[test]
@@ -106,4 +107,32 @@ fn the_brake_of_a_deck_is_shown_while_the_ramp_runs() {
     apply_vinyl_brake(&mut state, DECK_A);
 
     assert!(state.deck(DECK_A).vinyl_braking);
+}
+
+#[test]
+fn the_brake_uses_the_length_of_the_ramp_of_the_settings() {
+    let mut state = headless();
+    state.set_platter_settings(PlatterSettings {
+        vinyl_brake_duration_ms: 1200,
+        jog_bend_min: JOG_BEND_MIN_DEFAULT,
+        jog_bend_max: JOG_BEND_MAX_DEFAULT,
+    });
+
+    assert_eq!(state.vinyl_brake_duration_ms(), 1200);
+}
+
+#[test]
+fn the_bend_stays_inside_the_range_of_the_settings() {
+    let mut state = headless();
+    state.set_platter_settings(PlatterSettings {
+        vinyl_brake_duration_ms: 600,
+        jog_bend_min: 0.75,
+        jog_bend_max: 1.25,
+    });
+
+    apply_jog_bend(&mut state, DECK_A, 9.0);
+    assert!((state.deck(DECK_A).jog_bend - 1.25).abs() < 1e-5);
+
+    apply_jog_bend(&mut state, DECK_A, 0.01);
+    assert!((state.deck(DECK_A).jog_bend - 0.75).abs() < 1e-5);
 }

@@ -317,6 +317,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // time of the peak hold and the time of the clip latch.
     dj.set_meter_settings(settings.audio.meter());
 
+    // The platter takes the settings of the user as well: the length of
+    // the ramp of the vinyl brake and the range of the jog bend.
+    dj.set_platter_settings(settings.platter.clone());
+
     // The warning about the end of a track takes the threshold of the
     // settings of the user: the readout of the deck and the alert of the
     // mixer share it.

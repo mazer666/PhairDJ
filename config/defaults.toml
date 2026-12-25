@@ -93,6 +93,28 @@ peak_hold_seconds = 1.0
 clip_latch_seconds = 10.0
 
 # ---------------------------------------------------------------------------
+# Platter and vinyl brake
+# ---------------------------------------------------------------------------
+[platter]
+
+# The length of the ramp of the vinyl brake, in milliseconds.
+# The brake brings a deck to a stop and pauses it; 600 ms feels like a
+# turntable, 300 ms stops a deck quickly, 1200 ms fades it out slowly.
+# The Settings panel offers 300, 600 and 1200 ms.
+# Accepted range: 50 .. 4000 milliseconds.
+vinyl_brake_duration_ms = 600
+
+# The slowest speed the jog bend may bend a deck to.
+# The normal speed (1.0) lies between the two limits, so that the bend
+# can be pushed in both directions.
+# Accepted range: 0.25 .. 0.95.
+jog_bend_min = 0.5
+
+# The fastest speed the jog bend may bend a deck to.
+# Accepted range: 1.05 .. 2.0.
+jog_bend_max = 1.5
+
+# ---------------------------------------------------------------------------
 # Library
 # ---------------------------------------------------------------------------
 [library]

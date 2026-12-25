@@ -9,6 +9,7 @@ mod crossfader_curve;
 mod fallback_bpm;
 mod keymap;
 mod paths;
+mod platter;
 mod time_display;
 mod version;
 

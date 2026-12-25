@@ -27,6 +27,7 @@ mod cache;
 mod mcp;
 mod meters;
 mod midi;
+mod platter;
 mod stems;
 
 /// The sample rates the user can choose for the audio stream.
@@ -119,6 +120,11 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         meters::view(state),
         text("Auto gain").size(15).color(TOKENS.text_bright).into(),
         auto_gain::view(state),
+        text("Platter & Vinyl Brake")
+            .size(15)
+            .color(TOKENS.text_bright)
+            .into(),
+        platter::view(state),
         text("Cache & Analysis")
             .size(15)
             .color(TOKENS.text_bright)

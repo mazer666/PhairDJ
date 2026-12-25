@@ -70,6 +70,47 @@ fn meter_notice(change: MeterChange) -> String {
     )
 }
 
+/// Take a change of the settings of the platter over and apply it.
+///
+/// The length of the ramp of the vinyl brake and the range of the jog
+/// bend are settings of the user: the studio takes them over at once,
+/// so that the next brake and the next bend use them.  Save writes the
+/// value into the settings file.
+pub fn apply_platter_change(state: &mut AppState, change: PlatterChange) {
+    match change {
+        PlatterChange::VinylBrakeDuration(milliseconds) => {
+            state.settings.platter.vinyl_brake_duration_ms = milliseconds
+        }
+    }
+
+    // The studio takes the clamped values over: a hand-edited settings
+    // file cannot ask for a ramp or a bend the engine refuses.
+    state
+        .dj
+        .set_platter_settings(state.settings.platter.clone());
+    state.settings_notice = Some(platter_notice(change));
+}
+
+/// A change of the settings of the platter.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PlatterChange {
+    /// The length of the ramp of the vinyl brake, in milliseconds.
+    VinylBrakeDuration(u32),
+}
+
+/// The message that tells the user what a change of the platter did.
+fn platter_notice(change: PlatterChange) -> String {
+    let value = match change {
+        PlatterChange::VinylBrakeDuration(milliseconds) => {
+            format!("the vinyl brake ramps over {milliseconds} ms")
+        }
+    };
+
+    format!(
+        "Applied live: {value}. The next brake of a deck uses the new ramp; Save writes it into the settings file."
+    )
+}
+
 /// Take the written settings over and apply what has to be applied.
 ///
 /// The audio streams are opened again when one of their values changed;
@@ -98,6 +139,13 @@ pub fn apply_saved_settings(state: &mut AppState, settings: Settings) {
     // the floor of the scale, the threshold of the limiter and the
     // times of the meter follow the file without a restart.
     state.dj.set_meter_settings(state.settings.audio.meter());
+
+    // The platter takes the new settings over as well: the length of
+    // the ramp of the vinyl brake and the range of the jog bend follow
+    // the file without a restart.
+    state
+        .dj
+        .set_platter_settings(state.settings.platter.clone());
 
     let after = stream_settings(&state.settings);
 

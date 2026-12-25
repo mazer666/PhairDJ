@@ -46,9 +46,9 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
 - `config/defaults.toml` — the shipped, read-only defaults
 - `config/schema.json` — the JSON schema that describes the settings file
 - `core/phairdj-core/src/config.rs` — the typed settings model
-  (`Settings`, `AudioSettings`, `LibrarySettings`, `StemsSettings`,
-  `LyricsSettings`, `UiSettings`, `NetworkSettings`) and the merge of
-  user overrides
+  (`Settings`, `AudioSettings`, `LibrarySettings`, `PlatterSettings`,
+  `StemsSettings`, `LyricsSettings`, `UiSettings`, `NetworkSettings`) and
+  the merge of user overrides
 - `core/phairdj-core/src/config/` — the directory lookup and the
   diagnostics of the resolved paths
 - `core/phairdj-core/src/config/time_display.rs` — the settings of the
@@ -61,6 +61,10 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   meter of the master: the floor of the scale, the threshold of the
   limiter, the time of the peak hold and the time of the clip latch
   (`MeterSettings`), plus the points of the scale the meter names
+- `core/phairdj-core/src/config/platter.rs` — the settings of the
+  platter and the vinyl brake: the length of the ramp of the brake and
+  the range of the jog bend (`PlatterSettings`), plus the mapping of the
+  position of a control onto the bend
 - `core/phairdj-macros/src/config.rs` — the thresholds that belong to the
   macro crate alone (the schema has no `macros` section yet); this module
   is the only place where they are named
@@ -69,6 +73,9 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   latch section of the settings panel: the floor of the scale, the
   threshold of the limiter, the time of the peak hold and the time of
   the clip latch
+- `apps/desktop/src/panels/settings/platter.rs` — the platter and vinyl
+  brake section of the settings panel: the length of the ramp of the
+  brake
 - `apps/desktop/src/app/settings_apply.rs` — the settings that take effect
   without a restart of the shell
 - `apps/desktop/src/app/boot.rs` — the start-up that resolves the settings
@@ -638,6 +645,14 @@ walkthrough with a real audio device and a second pair of ears
 - `engines/phairdj-audio/native/tests/platter_test.cpp` — the tests of the
   native engine
 - `engines/phairdj-audio/tests/platter.rs` — the tests of the Rust façade
+- `config/defaults.toml` and `config/schema.json` — the `[platter]`
+  section: the length of the ramp of the brake and the range of the bend
+- `core/phairdj-core/src/config/platter.rs` — the settings of the platter
+  (`PlatterSettings`) and the mapping of the position of a control onto
+  the bend
+- `apps/desktop/src/dj/platter_control.rs` — the studio side: the bend is
+  clamped to the range of the settings, and the brake uses the length of
+  the ramp of the settings
 
 **Mandatory steps**
 
@@ -652,6 +667,10 @@ walkthrough with a real audio device and a second pair of ears
    pause that follows it cannot click.
 4. The deck plays at the exact speed of its tempo slider again when the
    bend goes back to 1.0.
+5. The length of the ramp and the range of the bend are settings of the
+   user: they live in `config/defaults.toml` and are read through
+   `phairdj_core::config`. A module that names one of them a second time
+   is a defect.
 
 **Gates**
 
@@ -1134,8 +1153,10 @@ in the same change
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
   and the takeover behaviour (among them `FocusDeckToggle`, the target that
-  moves the focus to the other deck, and `FilterResonance`, the continuous
-  target that drives the resonance of the filter of a deck)
+  moves the focus to the other deck, `FilterResonance`, the continuous
+  target that drives the resonance of the filter of a deck, `JogBend`, the
+  continuous target that bends a deck, and `VinylBrake`, the trigger that
+  brakes a deck)
 - `apps/desktop/src/midi/control_map.rs` — the binding of the notes and the
   continuous controls of a controller to those targets
 - `apps/desktop/src/midi/hub.rs` — the hub: the device session, the
