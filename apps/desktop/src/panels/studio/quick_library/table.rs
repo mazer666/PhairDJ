@@ -21,6 +21,7 @@ use iced::{Alignment, Element, Length};
 
 use phairdj_library::Track;
 
+use crate::app::library_scroll::{self, ListViewport, TrackList};
 use crate::app::{AppState, Message, TextField};
 use crate::camelot;
 use crate::dj::{DjMessage, DECK_A, DECK_B};
@@ -28,9 +29,6 @@ use crate::model;
 use crate::panels::field;
 use crate::panels::labels::{label_padding, one_line};
 use crate::theme::{self, TOKENS};
-
-/// How many tracks the quick library of the studio shows.
-const QUICK_TRACK_LIMIT: usize = 60;
 
 /// The height of the table of the tracks.
 const TABLE_HEIGHT: f32 = 180.0;
@@ -123,11 +121,18 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
         rows.push(quick_track_row(state, track));
     }
 
-    container(scrollable(column(rows).spacing(2)).height(Length::Fixed(TABLE_HEIGHT)))
-        .padding(8)
-        .style(theme::toolbar_style())
-        .width(Length::Fill)
-        .into()
+    container(
+        scrollable(column(rows).spacing(2))
+            .id(library_scroll::quick_library_id())
+            .on_scroll(|viewport| {
+                Message::TrackListViewport(TrackList::QuickLibrary, ListViewport::of(&viewport))
+            })
+            .height(Length::Fixed(TABLE_HEIGHT)),
+    )
+    .padding(8)
+    .style(theme::toolbar_style())
+    .width(Length::Fill)
+    .into()
 }
 
 /// The head of the table of the quick library.
@@ -168,8 +173,16 @@ fn header_cell(caption: &str, width: Length) -> Element<'static, Message> {
 /// The list is the filtered list of the library: the quick library
 /// shows the same tracks as the library panel, so a filter that is
 /// switched on in the studio narrows the quick library down as well.
+///
+/// The number of tracks is the limit of the settings of the user: the
+/// quick library is the list next to the decks, and the panel of the
+/// library shows every track.
 pub(crate) fn shown_tracks(state: &AppState) -> &[Track] {
-    let limit = state.visible_tracks.len().min(QUICK_TRACK_LIMIT);
+    let limit = state
+        .visible_tracks
+        .len()
+        .min(state.settings.ui.quick_library_limit());
+
     &state.visible_tracks[..limit]
 }
 

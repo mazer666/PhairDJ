@@ -21,6 +21,7 @@
 use iced::widget::{column, container, scrollable};
 use iced::{Element, Length};
 
+use crate::app::library_scroll::{self, ListViewport, TrackList};
 use crate::app::{AppState, Message};
 use crate::panels::library_manual_crates;
 use crate::panels::library_smart_crates;
@@ -67,6 +68,10 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         rows::empty_notice(state)
     } else {
         scrollable(rows::track_table(state))
+            .id(library_scroll::library_id())
+            .on_scroll(|viewport| {
+                Message::TrackListViewport(TrackList::Library, ListViewport::of(&viewport))
+            })
             .height(Length::Fill)
             .style(theme::scrollable_style())
             .into()

@@ -62,7 +62,7 @@
 
 use phairdj_core::config::MeterSettings;
 
-use super::{DjState, DECK_COUNT, TICK_INTERVAL};
+use super::{DjState, DECK_COUNT};
 
 pub use phairdj_core::config::{
     CLIP_THRESHOLD_DBFS, METER_AMBER_DBFS, METER_RED_DBFS, METER_SCALE_LABELS,
@@ -90,8 +90,33 @@ pub enum MeterZone {
 /// The tick interval is the one the studio runs on; the decay of the
 /// peak hold and the latch of a clip are measured with it, so that the
 /// meter falls at the same speed whatever the machine does.
-pub fn tick_seconds() -> f32 {
-    TICK_INTERVAL.as_secs_f32()
+///
+/// The interval comes from the settings of the user: a studio that
+/// ticks slower falls slower, and the meter never disagrees with the
+/// clock that drives it.
+pub fn tick_seconds(interval: std::time::Duration) -> f32 {
+    interval.as_secs_f32()
+}
+
+impl DjState {
+    /// The length of one tick of the studio, in seconds.
+    pub(super) fn tick_seconds(&self) -> f32 {
+        tick_seconds(self.tick_interval)
+    }
+
+    /// The interval of the tick of the studio.
+    pub fn tick_interval(&self) -> std::time::Duration {
+        self.tick_interval
+    }
+
+    /// Take the interval of the tick of the studio.
+    ///
+    /// The start-up of the application calls this with the setting of
+    /// the user, so that the clock of the studio and the decay of the
+    /// meters run on the same pace.
+    pub fn set_tick_interval(&mut self, interval: std::time::Duration) {
+        self.tick_interval = interval;
+    }
 }
 
 /// The level of a linear amplitude in dBFS.
@@ -362,7 +387,7 @@ impl DjState {
                 self.mixer.master_peak_hold[channel],
                 self.mixer.master_peak_hold_age[channel],
                 channels[channel],
-                tick_seconds(),
+                self.tick_seconds(),
                 hold_seconds,
             );
 
@@ -385,7 +410,7 @@ impl DjState {
     /// strips of the decks can never disagree about what a clip is.
     pub(super) fn refresh_clip_latch(&mut self) {
         let meter = self.mixer.meter;
-        let elapsed = tick_seconds();
+        let elapsed = self.tick_seconds();
         let peaks = [
             self.mixer.master_levels.left,
             self.mixer.master_levels.right,
@@ -466,7 +491,7 @@ impl DjState {
                     self.mixer.channel_peak_hold[index][channel],
                     self.mixer.channel_peak_hold_age[index][channel],
                     channels[channel],
-                    tick_seconds(),
+                    self.tick_seconds(),
                     hold_seconds,
                 );
 
@@ -493,7 +518,7 @@ impl DjState {
     /// about what a clip is.
     pub(super) fn refresh_channel_clip_latch(&mut self) {
         let meter = self.mixer.meter;
-        let elapsed = tick_seconds();
+        let elapsed = self.tick_seconds();
 
         for index in 0..DECK_COUNT {
             let levels = self.decks[index].levels;

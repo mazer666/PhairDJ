@@ -94,11 +94,14 @@ fn main() -> iced::Result {
         // The window opens big enough for the whole studio and never
         // becomes smaller than the size where the panels fit.
         .window(window_settings())
-        // The clock of the studio: every 33 ms the playhead and the
-        // level meters are read from the engine.
-        .subscription(|_state| {
+        // The clock of the studio: the playhead and the level meters
+        // are read from the engine.  The interval comes from the
+        // settings of the user, so that a slow machine can give the
+        // studio more room.
+        .subscription(|state| {
             iced::Subscription::batch([
-                every(dj::TICK_INTERVAL).map(|_| app::Message::Dj(dj::DjMessage::Tick)),
+                every(state.settings.ui.studio_tick_interval())
+                    .map(|_| app::Message::Dj(dj::DjMessage::Tick)),
                 // The shortcuts of the studio.  The key press comes
                 // into the window as a message: the window knows the
                 // map that is in force and it knows whether the keys

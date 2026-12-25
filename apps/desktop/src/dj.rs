@@ -93,13 +93,6 @@ pub use waveform::WaveformRequest;
 /// shared vocabulary; the studio names its decks the same way.
 pub use phairdj_core::{DECK_A, DECK_B, DECK_COUNT};
 
-/// The interval of the tick of the studio.
-///
-/// The tick reads the engine, moves the macros forward and lets the
-/// meters fall.  The clock of the studio is the one place that knows
-/// how often that happens.
-pub const TICK_INTERVAL: Duration = Duration::from_millis(33);
-
 /// The number of waveform bins that are computed for a deck.
 ///
 /// The number is a compromise between the resolution of the drawn
@@ -297,6 +290,12 @@ pub struct DjState {
     /// plays, so the studio asks the user before it replaces the track
     /// of a deck that is heard in the room.
     pending_clone: Option<usize>,
+    /// The interval of the tick of the studio.
+    ///
+    /// The tick reads the engine, moves the macros forward and lets the
+    /// meters fall.  The interval comes from the settings of the user:
+    /// the studio works with the pace the DJ chose.
+    tick_interval: Duration,
 }
 
 impl DjState {

@@ -177,6 +177,11 @@ impl DjState {
             played_tracks: HashSet::new(),
             // No clone waits for a confirmation.
             pending_clone: None,
+            // The tick of the studio works with the shipped pace until
+            // the application hands over the setting of the user.
+            tick_interval: phairdj_core::config::studio_tick_interval(
+                phairdj_core::config::STUDIO_TICK_MS_DEFAULT,
+            ),
         }
     }
 
@@ -281,6 +286,11 @@ impl DjState {
             played_tracks: HashSet::new(),
             // No clone waits for a confirmation.
             pending_clone: None,
+            // The tick of the studio works with the shipped pace until
+            // the application hands over the setting of the user.
+            tick_interval: phairdj_core::config::studio_tick_interval(
+                phairdj_core::config::STUDIO_TICK_MS_DEFAULT,
+            ),
         }
     }
 }

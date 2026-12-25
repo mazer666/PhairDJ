@@ -16,6 +16,7 @@ use phairdj_core::TrackId;
 use phairdj_library::{ManualCrate, ScanReport, SmartCrate};
 
 use crate::analysis::AnalysisOutcome;
+use crate::app::library_scroll::{ListViewport, TrackList};
 use crate::app::panel::Panel;
 use crate::app::shortcuts::ShortcutsFilter;
 use crate::app::stems_model::StemsModelUpdate;
@@ -399,4 +400,11 @@ pub enum Message {
     /// the keyboard of the DJ from the click on, not only from the
     /// first character on (see `app/typing.rs`).
     TextFieldClicked(TextField),
+    /// A list of tracks reported its measurements.
+    ///
+    /// The message carries the list and the size of the area that shows
+    /// the rows and of the content behind them.  The shell needs both
+    /// to know where a list has to scroll to when the keyboard moves
+    /// the selection (see `app/library_scroll.rs`).
+    TrackListViewport(TrackList, ListViewport),
 }

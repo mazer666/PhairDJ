@@ -18,6 +18,7 @@ use phairdj_library::{Library, ManualCrate, Query, SmartCrate, Track};
 
 use super::{locate_config_file, AppState, Panel, TRACK_LIST_LIMIT};
 use crate::app::keymap::Keymap;
+use crate::app::library_scroll;
 use crate::dj::{audio_configuration, engine_curve, DjState, MixerSession};
 use crate::model::SortKey;
 
@@ -319,6 +320,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // time of the peak hold and the time of the clip latch.
     dj.set_meter_settings(settings.audio.meter());
 
+    // The clock of the studio takes the settings of the user as well:
+    // the interval of the tick decides how often the engine is read and
+    // how fast the meters fall.
+    dj.set_tick_interval(settings.ui.studio_tick_interval());
+
     // The platter takes the settings of the user as well: the length of
     // the ramp of the vinyl brake and the range of the jog bend.
     dj.set_platter_settings(settings.platter.clone());
@@ -454,6 +460,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // No track is selected when the window opens: the DJ selects
         // the first track himself.
         selected_track: None,
+        // The lists of tracks have not been measured yet; the shell
+        // learns their size from the panels.
+        library_scroll: library_scroll::ListScroll::new(),
+        quick_library_scroll: library_scroll::ListScroll::new(),
         // The studio starts its own engine; a machine without an audio
         // device gets a studio without sound, never a crash.  The
         // engine uses the audio configuration of the settings.

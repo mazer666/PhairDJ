@@ -16,6 +16,9 @@ use phairdj_core::config::keymap::{Deck, Intent};
 use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, StemsState, Track};
 
+use super::library_scroll::{
+    library_id, quick_library_id, ListScroll, ListViewport, ASSUMED_ROW_HEIGHT, HEAD_ROWS,
+};
 use super::*;
 
 /// A track of the library.
@@ -275,7 +278,6 @@ fn the_enter_key_loads_nothing_without_a_selection() {
 // ---------------------------------------------------------------------------
 // The keyboard of the DJ
 // ---------------------------------------------------------------------------
-
 #[test]
 fn the_arrow_keys_wait_while_the_dj_types() {
     // The keys belong to the field of the DJ: the selection does not
@@ -334,4 +336,186 @@ fn the_arrow_keys_with_a_modifier_belong_to_the_studio() {
     );
 
     assert_eq!(state.selected_track, None);
+}
+
+// ---------------------------------------------------------------------------
+// The filter and the selection
+// ---------------------------------------------------------------------------
+
+/// Search for a title and let the filter run.
+fn search(state: &mut AppState, text: &str) {
+    let _ = update(state, Message::FilterChanged(text.to_string()));
+}
+
+#[test]
+fn the_selection_stays_when_the_filter_keeps_the_track() {
+    // A filter that still shows the selected track does not move the
+    // selection of the DJ.
+    let tracks = three_tracks();
+    let mut state = state_with(tracks.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[1].id));
+    search(&mut state, "Second");
+
+    assert_eq!(state.selected_track, Some(tracks[1].id));
+}
+
+#[test]
+fn the_selection_falls_back_to_the_first_visible_track_when_the_filter_hides_it() {
+    // The filter hides the selected track: the selection points at a
+    // row that is not on the screen any more, so it moves to the first
+    // track of the list.
+    let tracks = three_tracks();
+    let mut state = state_with(tracks.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[2].id));
+    search(&mut state, "First");
+
+    assert_eq!(
+        state.selected_track,
+        Some(tracks[0].id),
+        "the selection follows the list"
+    );
+}
+
+#[test]
+fn the_selection_goes_away_when_the_filter_hides_every_track() {
+    let tracks = three_tracks();
+    let mut state = state_with(tracks.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[1].id));
+    search(&mut state, "nothing matches this");
+
+    assert_eq!(state.selected_track, None);
+}
+
+#[test]
+fn the_selection_stays_when_the_crates_are_taken_away() {
+    // The entry "All Tracks" takes the crate filters away; a selection
+    // that is still in the list stays where it is.
+    let tracks = three_tracks();
+    let mut state = state_with(tracks.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[1].id));
+    let _ = update(&mut state, Message::SelectAllTracks);
+
+    assert_eq!(state.selected_track, Some(tracks[1].id));
+}
+
+#[test]
+fn the_selection_survives_the_scan_of_the_library() {
+    // The library is read again after a scan: a track that is still in
+    // the list keeps the selection.
+    let tracks = three_tracks();
+    let mut state = state_with(tracks.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(tracks[1].id));
+    state.tracks = tracks.clone();
+    state.recompute_visible();
+
+    assert_eq!(state.selected_track, Some(tracks[1].id));
+}
+
+// ---------------------------------------------------------------------------
+// The scroll of the list
+// ---------------------------------------------------------------------------
+
+/// A scroll that knows the size of its list.
+///
+/// The list of three tracks and a head: four rows of twenty pixels, so
+/// that the arithmetic of the scroll can be checked by hand.
+fn measured_scroll() -> ListScroll {
+    let mut scroll = ListScroll::new();
+    scroll.viewport(ListViewport {
+        height: 60.0,
+        content_height: 80.0,
+        offset: 0.0,
+    });
+    scroll.rows(4);
+    scroll
+}
+
+#[test]
+fn the_height_of_a_row_is_the_content_divided_by_the_rows() {
+    let scroll = measured_scroll();
+
+    assert_eq!(scroll.row_height(), 20.0);
+}
+
+#[test]
+fn a_list_that_was_not_measured_is_measured_with_the_assumed_row_height() {
+    let scroll = ListScroll::new();
+
+    assert_eq!(scroll.row_height(), ASSUMED_ROW_HEIGHT);
+}
+
+#[test]
+fn the_offset_of_a_row_that_is_in_view_does_not_move_the_list() {
+    let scroll = measured_scroll();
+
+    // The head and the first track are in view: the list stays where it
+    // is.
+    assert_eq!(scroll.offset_for(0), 0.0);
+    assert_eq!(scroll.offset_for(1), 0.0);
+}
+
+#[test]
+fn the_offset_of_a_row_below_the_view_scrolls_the_list_to_the_row() {
+    let scroll = measured_scroll();
+
+    // The fourth row lies below the area that shows the rows: the list
+    // scrolls until the row is in view.
+    assert_eq!(scroll.offset_for(3), 40.0);
+}
+
+#[test]
+fn the_offset_of_a_row_above_the_view_scrolls_the_list_to_the_row() {
+    let mut scroll = measured_scroll();
+    scroll.viewport(ListViewport {
+        height: 60.0,
+        content_height: 80.0,
+        offset: 40.0,
+    });
+
+    // The first track lies above the area: the list scrolls back up.
+    assert_eq!(scroll.offset_for(0), 20.0);
+}
+
+#[test]
+fn a_list_that_was_not_measured_puts_the_row_at_the_top() {
+    let mut scroll = ListScroll::new();
+    scroll.rows(4);
+
+    // The height of the area is not known yet: the row goes to the top
+    // of the list, which keeps it in view whatever the height is.
+    assert_eq!(
+        scroll.offset_for(2),
+        (2 + HEAD_ROWS) as f32 * ASSUMED_ROW_HEIGHT
+    );
+}
+
+#[test]
+fn a_row_that_is_in_view_does_not_scroll_the_list() {
+    let mut scroll = measured_scroll();
+
+    assert_eq!(scroll.scroll_target(0), None);
+    assert_eq!(scroll.scroll_target(1), None);
+}
+
+#[test]
+fn a_row_below_the_view_scrolls_the_list() {
+    let mut scroll = measured_scroll();
+
+    assert_eq!(scroll.scroll_target(3), Some(40.0));
+    // The list moved: the same row does not move it a second time.
+    assert_eq!(scroll.scroll_target(3), None);
+}
+
+#[test]
+fn the_names_of_the_lists_are_stable() {
+    // The shell scrolls a list by its name: a name that changes would
+    // leave the list behind.
+    assert_eq!(quick_library_id(), quick_library_id());
+    assert_eq!(library_id(), library_id());
+    assert_ne!(quick_library_id(), library_id());
 }

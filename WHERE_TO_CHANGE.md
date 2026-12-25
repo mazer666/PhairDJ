@@ -70,9 +70,11 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   and their bounds; the studio reads the defaults from here, so that a
   value exists in exactly one place
 - `core/phairdj-core/src/config/timing.rs` — the timing thresholds of
-  the shell: the window of the double click (`ui.double_click_ms`) and
-  the wait of the faders before the file of the user is written
-  (`mixer.save_debounce_ms`), their defaults, their bounds and the
+  the shell: the window of the double click (`ui.double_click_ms`), the
+  wait of the faders before the file of the user is written
+  (`mixer.save_debounce_ms`), the interval of the tick of the studio
+  (`ui.studio_tick_ms`) and the limit of the quick library
+  (`ui.quick_library_limit`), their defaults, their bounds and the
   helpers that turn a millisecond value into a duration.  A threshold of
   the shell belongs here and not in a module of the shell, so that the
   shell reads it from `phairdj_core::config` (AGENTS.md, rule 1.5)
@@ -282,6 +284,10 @@ a latency measurement on the reference machine
   selected: a click on a row selects it, the arrow keys move the
   selection through the tracks the panel shows, and the enter key loads
   the selected track onto the deck that has the focus),
+  `apps/desktop/src/app/library_scroll.rs` (the scroll of the two lists
+  of tracks: the stable names of the scrollables, the measurements the
+  lists report, and the offset that brings the selected row into
+  view),
   `apps/desktop/src/app/drop.rs` (a dropped file),
   `apps/desktop/src/app/midi.rs` (the events of the controller),
   `apps/desktop/src/app/library_filter.rs` (the filters of the list: the

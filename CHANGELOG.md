@@ -7,6 +7,53 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 40: the list follows the selection, and the numbers of the shell live in the settings
+
+- `core/phairdj-core/src/config/timing.rs` — two new numbers of the
+  shell: the interval of the tick of the studio
+  (`STUDIO_TICK_MS_DEFAULT` 33 ms, 16 … 200 ms) and the limit of the
+  quick library (`QUICK_LIBRARY_LIMIT_DEFAULT` 60 tracks,
+  10 … 500 tracks), with their clamps and the helper that turns the
+  interval into a duration.
+- `core/phairdj-core/src/config/sections.rs` — the two new fields
+  `UiSettings::studio_tick_ms` and `UiSettings::quick_library_limit`,
+  with their defaults and their ranges.
+- `config/defaults.toml` and `config/schema.json` — the two new keys
+  (`ui.studio_tick_ms`, `ui.quick_library_limit`) with their bounds.
+- `core/phairdj-core/src/config/tests/shell.rs` — the tests of the two
+  numbers: the default of the shipped file, the range the loader
+  accepts, the round trip through the writer, the backward
+  compatibility with the files of the older builds and the agreement
+  between the ranges of the schema and of the core.
+- `apps/desktop/src/dj.rs`, `apps/desktop/src/dj/constructors.rs`,
+  `apps/desktop/src/dj/meters.rs` and `apps/desktop/src/app/boot.rs` —
+  the tick of the studio works on the interval of the user: the decay
+  of the peak hold and the latch of a clip are measured with the same
+  pace the clock of the studio runs on.
+- `apps/desktop/src/main.rs` — the clock of the window reads
+  `ui.studio_tick_ms` instead of a constant of the shell.
+- `apps/desktop/src/panels/studio/quick_library/table.rs` — the quick
+  library shows as many tracks as `ui.quick_library_limit` names.
+- `apps/desktop/src/app/library_scroll.rs` — the new module that owns
+  the scroll of the two lists of tracks: the stable names of the
+  scrollables, the measurements the lists report on every redraw, and
+  the offset that brings the selected row into view.
+- `apps/desktop/src/panels/library.rs` and
+  `apps/desktop/src/panels/studio/quick_library/table.rs` — both lists
+  carry a stable `scrollable::Id` and report their size, so that the
+  keyboard can scroll them.
+- `apps/desktop/src/app/library_selection.rs` — the selection follows
+  the list: a filter that hides the selected track moves the selection
+  to the first visible track (and away when the list is empty), and
+  the arrow keys scroll the list, so that the selected row stays on
+  the screen.
+- `apps/desktop/src/app/library_filter.rs` — every filter of the list
+  re-syncs the selection with the list it shows.
+- `apps/desktop/src/app/library_selection_tests.rs` — the tests of the
+  new behaviour: the fallback of the selection when the filter hides
+  the track, the selection that stays when the filter keeps it, and
+  the arithmetic of the scroll offset.
+
 ### Added — Wave 39: the timing thresholds of the shell in the settings, and a list the keyboard can walk
 
 - `core/phairdj-core/src/config/timing.rs` — the new module that owns

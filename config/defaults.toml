@@ -259,6 +259,19 @@ phase_zoom_factor = 1.0
 # Accepted range: 150 .. 1000 milliseconds.
 double_click_ms = 400
 
+# The interval of the tick of the studio, in milliseconds.
+# The tick reads the engine, moves the macros forward and lets the meters
+# fall.  33 ms is about thirty frames a second.  Raise the value on a
+# slow machine, so that the CPU has room for the mixing.
+# Accepted range: 16 .. 200 milliseconds.
+studio_tick_ms = 33
+
+# The number of tracks the quick library of the studio shows.
+# The quick library is the list next to the decks; the panel of the
+# library shows every track of the collection.
+# Accepted range: 10 .. 500 tracks.
+quick_library_limit = 60
+
 # ---------------------------------------------------------------------------
 # Network and privacy
 # ---------------------------------------------------------------------------

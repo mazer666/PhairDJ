@@ -99,9 +99,11 @@ pub use time_display::{
     ENDING_SOON_SECONDS_MIN, TIME_REMAINING_BY_DEFAULT,
 };
 pub use timing::{
-    clamp_double_click_ms, clamp_save_debounce_ms, double_click_window, save_debounce,
-    DOUBLE_CLICK_MS_DEFAULT, DOUBLE_CLICK_MS_MAX, DOUBLE_CLICK_MS_MIN, SAVE_DEBOUNCE_MS_DEFAULT,
-    SAVE_DEBOUNCE_MS_MAX, SAVE_DEBOUNCE_MS_MIN,
+    clamp_double_click_ms, clamp_quick_library_limit, clamp_save_debounce_ms, clamp_studio_tick_ms,
+    double_click_window, save_debounce, studio_tick_interval, DOUBLE_CLICK_MS_DEFAULT,
+    DOUBLE_CLICK_MS_MAX, DOUBLE_CLICK_MS_MIN, QUICK_LIBRARY_LIMIT_DEFAULT, QUICK_LIBRARY_LIMIT_MAX,
+    QUICK_LIBRARY_LIMIT_MIN, SAVE_DEBOUNCE_MS_DEFAULT, SAVE_DEBOUNCE_MS_MAX, SAVE_DEBOUNCE_MS_MIN,
+    STUDIO_TICK_MS_DEFAULT, STUDIO_TICK_MS_MAX, STUDIO_TICK_MS_MIN,
 };
 
 // ---------------------------------------------------------------------------

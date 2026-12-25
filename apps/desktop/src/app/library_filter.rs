@@ -109,4 +109,9 @@ pub fn recompute_visible(state: &mut AppState) {
 
     model::sort_tracks(&mut visible, state.sort_key);
     state.visible_tracks = visible;
+
+    // The filter may have hidden the track the DJ had selected: the
+    // selection follows the list, so that it never points at a row
+    // that is not on the screen.
+    super::library_selection::resync(state);
 }

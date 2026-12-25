@@ -26,7 +26,7 @@ use iced::Task;
 use phairdj_core::TrackId;
 use phairdj_library::Track;
 
-use super::{AppState, Message, Panel};
+use super::{library_scroll, AppState, Message, Panel};
 
 /// Whether the list of the library answers the keys.
 ///
@@ -51,11 +51,62 @@ pub enum SelectionStep {
 /// The studio shows the quick library, the library panel shows the
 /// table of the tracks; both show the filtered list of the library, and
 /// the quick library shows the first rows of it.
-fn listed_tracks(state: &AppState) -> &[Track] {
+pub fn listed_tracks(state: &AppState) -> &[Track] {
     match state.panel {
         Panel::Studio => crate::panels::studio::quick_library::table::shown_tracks(state),
         _ => &state.visible_tracks,
     }
+}
+
+/// Bring the selection back into the list.
+///
+/// A filter that hides the selected track leaves the selection on a row
+/// that is not on the screen any more.  The selection then moves to the
+/// first track of the list, and it goes away when the list is empty.
+/// A selection that still points at a track of the list stays where it
+/// is: the filter does not move the selection of the DJ.
+pub fn resync(state: &mut AppState) {
+    let Some(selected) = state.selected_track else {
+        return;
+    };
+
+    let tracks = listed_tracks(state);
+
+    if tracks.iter().any(|track| track.id == selected) {
+        return;
+    }
+
+    state.selected_track = tracks.first().map(|track| track.id);
+}
+
+/// Scroll the list of the panel so that the selected row stays visible.
+///
+/// The list follows the selection: a row that would leave the screen
+/// moves the list, and a row that is already in view leaves the list
+/// where it is.
+fn scroll_to_selection(state: &mut AppState, index: usize) -> Option<Task<Message>> {
+    let rows = match state.panel {
+        Panel::Studio => crate::panels::studio::quick_library::table::shown_tracks(state).len(),
+        _ => state.visible_tracks.len(),
+    };
+
+    let (list, scroll) = match state.panel {
+        Panel::Studio => (
+            library_scroll::TrackList::QuickLibrary,
+            &mut state.quick_library_scroll,
+        ),
+        Panel::Library => (
+            library_scroll::TrackList::Library,
+            &mut state.library_scroll,
+        ),
+        _ => return None,
+    };
+
+    scroll.rows(rows + library_scroll::HEAD_ROWS);
+
+    let offset = scroll.scroll_target(index)?;
+
+    Some(library_scroll::ListScroll::scroll_task(list, offset))
 }
 
 /// Move the selection by one step through the tracks the panel shows.
@@ -63,12 +114,15 @@ fn listed_tracks(state: &AppState) -> &[Track] {
 /// The selection stays inside the list: a step beyond the first row
 /// keeps the first row, a step beyond the last row keeps the last one.
 /// A list without a track has no selection at all.
-pub fn move_selection(state: &mut AppState, step: SelectionStep) {
+///
+/// The task that comes with the answer scrolls the list, so that the
+/// selected row stays on the screen.
+pub fn move_selection(state: &mut AppState, step: SelectionStep) -> Option<Task<Message>> {
     let tracks = listed_tracks(state);
 
     if tracks.is_empty() {
         state.selected_track = None;
-        return;
+        return None;
     }
 
     let current = state
@@ -83,6 +137,8 @@ pub fn move_selection(state: &mut AppState, step: SelectionStep) {
     };
 
     state.selected_track = Some(tracks[next].id);
+
+    scroll_to_selection(state, next)
 }
 
 /// Select a track of the library.
@@ -120,12 +176,12 @@ pub fn handle_key(state: &mut AppState, key: &Key, modifiers: Modifiers) -> Opti
 
     match key {
         Key::Named(Named::ArrowDown) => {
-            move_selection(state, SelectionStep::Down);
-            Some(Task::none())
+            let scroll = move_selection(state, SelectionStep::Down);
+            Some(scroll.unwrap_or_else(Task::none))
         }
         Key::Named(Named::ArrowUp) => {
-            move_selection(state, SelectionStep::Up);
-            Some(Task::none())
+            let scroll = move_selection(state, SelectionStep::Up);
+            Some(scroll.unwrap_or_else(Task::none))
         }
         Key::Named(Named::Enter) => Some(load_selected(state)),
         _ => None,

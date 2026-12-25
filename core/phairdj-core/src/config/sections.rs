@@ -29,7 +29,10 @@ use super::phase_zoom::PHASE_ZOOM_DEFAULT;
 use super::pitch_range::DEFAULT_PITCH_RANGE_PCT;
 use super::platter::PlatterSettings;
 use super::time_display::{ENDING_SOON_SECONDS_DEFAULT, TIME_REMAINING_BY_DEFAULT};
-use super::timing::{DOUBLE_CLICK_MS_DEFAULT, SAVE_DEBOUNCE_MS_DEFAULT};
+use super::timing::{
+    DOUBLE_CLICK_MS_DEFAULT, QUICK_LIBRARY_LIMIT_DEFAULT, SAVE_DEBOUNCE_MS_DEFAULT,
+    STUDIO_TICK_MS_DEFAULT,
+};
 
 /// Top-level settings for PhairDJ.
 ///
@@ -332,6 +335,17 @@ pub struct UiSettings {
     /// The window is the time the two clicks of a double click may lie
     /// apart.  A click that lies outside the window is a single click.
     pub double_click_ms: u32,
+    /// The interval of the tick of the studio, in milliseconds.
+    ///
+    /// The tick reads the engine, moves the macros forward and lets the
+    /// meters fall.  A DJ on a slow machine can give the studio a
+    /// longer tick, so that the CPU has room for the mixing.
+    pub studio_tick_ms: u32,
+    /// The number of tracks the quick library of the studio shows.
+    ///
+    /// The quick library is the list next to the decks; the panel of
+    /// the library shows every track of the collection.
+    pub quick_library_limit: usize,
 }
 
 impl Default for UiSettings {
@@ -343,6 +357,8 @@ impl Default for UiSettings {
             time_remaining_mode: TIME_REMAINING_BY_DEFAULT,
             phase_zoom_factor: PHASE_ZOOM_DEFAULT,
             double_click_ms: DOUBLE_CLICK_MS_DEFAULT,
+            studio_tick_ms: STUDIO_TICK_MS_DEFAULT,
+            quick_library_limit: QUICK_LIBRARY_LIMIT_DEFAULT,
         }
     }
 }
@@ -355,6 +371,8 @@ impl UiSettings {
     pub fn sanitized(self) -> Self {
         Self {
             double_click_ms: super::timing::clamp_double_click_ms(self.double_click_ms),
+            studio_tick_ms: super::timing::clamp_studio_tick_ms(self.studio_tick_ms),
+            quick_library_limit: super::timing::clamp_quick_library_limit(self.quick_library_limit),
             ..self
         }
     }

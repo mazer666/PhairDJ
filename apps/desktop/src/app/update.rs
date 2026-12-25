@@ -13,7 +13,7 @@
 //! the window therefore stays short enough to be read in one go.
 
 use super::*;
-use crate::app::{library_drag, typing};
+use crate::app::{library_drag, library_scroll, typing};
 
 pub(crate) mod library;
 mod settings;
@@ -228,6 +228,13 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // keyboard of the DJ from now on, even before the first
             // character is typed (see `app/typing.rs`).
             typing::field_clicked(state, field);
+            Task::none()
+        }
+        Message::TrackListViewport(list, viewport) => {
+            // A list of tracks reported its size: the shell needs it to
+            // know where the list has to scroll to when the keyboard
+            // moves the selection (see `app/library_scroll.rs`).
+            library_scroll::take_viewport(state, list, viewport);
             Task::none()
         }
     }

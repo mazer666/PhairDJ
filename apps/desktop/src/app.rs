@@ -44,6 +44,7 @@ mod io;
 mod keymap;
 pub(crate) mod library_drag;
 mod library_filter;
+pub(crate) mod library_scroll;
 mod library_selection;
 mod manual_crates;
 mod mcp;
@@ -277,6 +278,14 @@ pub struct AppState {
     /// through the list and the enter key loads the track onto the deck
     /// that has the focus (see `app/library_selection.rs`).
     pub selected_track: Option<TrackId>,
+    /// The scroll of the table of the library panel.
+    ///
+    /// The scroll belongs to the window: the keyboard moves the
+    /// selection through the list, and the list follows so that the
+    /// selected row stays on the screen (see `app/library_scroll.rs`).
+    pub library_scroll: library_scroll::ListScroll,
+    /// The scroll of the quick library of the studio.
+    pub quick_library_scroll: library_scroll::ListScroll,
     /// The DJ studio: two decks, the mixer and the audio engine.
     pub dj: DjState,
     /// The drawer that stands open on a deck.
