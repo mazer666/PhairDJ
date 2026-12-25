@@ -10,7 +10,8 @@
 PhairDJ has three configuration artefacts and one settings loader:
 
 * `config/defaults.toml` — the shipped defaults, read-only at runtime:
-  `[audio]`, `[library]`, `[stems]`, `[lyrics]`, `[ui]`, `[network]`.
+  `[audio]`, `[platter]`, `[library]`, `[stems]`, `[lyrics]`, `[ui]`,
+  `[network]`.
 * `config/schema.json` — a JSON Schema (draft-07) describing the same
   shape, including enumerations for `sample_rate`, `buffer_size`,
   `stem_count`, `target_fps` and `default_mode`, and numeric bounds for
@@ -55,7 +56,11 @@ of `buffer_size`?".
 2. **The Rust `Settings` struct mirrors `config/defaults.toml` field for
    field**, and a test in `phairdj-core` asserts that every field of the
    struct exists in `defaults.toml` with the same value. The struct is the
-   typed view; the TOML file is the authoritative content.
+   typed view; the TOML file is the authoritative content. A section that
+   was added after this decision was written follows the same rule: the
+   `[platter]` section with the length of the ramp of the vinyl brake and
+   the range of the jog bend lives in the struct, in the defaults file and
+   in the schema, and a section that misses one of the three is a defect.
 3. **The merge order is fixed and total:** built-in `Default` →
    `config/defaults.toml` → the user's `settings.toml`. Later layers win,
    keys absent from a layer keep the value of the previous layer. The

@@ -81,6 +81,11 @@ pub fn apply_platter_change(state: &mut AppState, change: PlatterChange) {
         PlatterChange::VinylBrakeDuration(milliseconds) => {
             state.settings.platter.vinyl_brake_duration_ms = milliseconds
         }
+        PlatterChange::JogBendRange(preset) => {
+            let (minimum, maximum) = preset.bounds();
+            state.settings.platter.jog_bend_min = minimum;
+            state.settings.platter.jog_bend_max = maximum;
+        }
     }
 
     // The studio takes the clamped values over: a hand-edited settings
@@ -96,19 +101,28 @@ pub fn apply_platter_change(state: &mut AppState, change: PlatterChange) {
 pub enum PlatterChange {
     /// The length of the ramp of the vinyl brake, in milliseconds.
     VinylBrakeDuration(u32),
+    /// The range of the jog bend.
+    JogBendRange(crate::jog_bend_presets::JogBendPreset),
 }
 
 /// The message that tells the user what a change of the platter did.
 fn platter_notice(change: PlatterChange) -> String {
-    let value = match change {
-        PlatterChange::VinylBrakeDuration(milliseconds) => {
-            format!("the vinyl brake ramps over {milliseconds} ms")
+    let (value, effect) = match change {
+        PlatterChange::VinylBrakeDuration(milliseconds) => (
+            format!("the vinyl brake ramps over {milliseconds} ms"),
+            "the next brake of a deck uses the new ramp",
+        ),
+        PlatterChange::JogBendRange(preset) => {
+            let (minimum, maximum) = preset.bounds();
+
+            (
+                format!("the jog bend runs from {minimum:.2} to {maximum:.2} times the speed"),
+                "the next bend of a deck uses the new range",
+            )
         }
     };
 
-    format!(
-        "Applied live: {value}. The next brake of a deck uses the new ramp; Save writes it into the settings file."
-    )
+    format!("Applied live: {value}. {effect}; Save writes it into the settings file.")
 }
 
 /// Take the written settings over and apply what has to be applied.

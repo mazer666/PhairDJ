@@ -7,6 +7,57 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the ranges of the jog bend are chosen in the Settings panel
+
+The *Platter & Vinyl Brake* section of the Settings panel carries a chip row
+with the three ranges a DJ bends a deck with: **±25 %** (0.75 … 1.25),
+**±50 %** (0.50 … 1.50) and **±75 %** (0.25 … 1.75).  The chip of the range
+the studio works with is marked, and the panel shows the limits of the range
+as they are in use, so that a hand-edited settings file stays readable.
+
+A click on a chip takes the new range over at once: the studio bends the
+next deck within it, without a restart of the shell.  Save writes the range
+into the `[platter]` section of the user settings file, like every other
+setting of the user.
+
+The ranges are a choice of the interface, not a threshold of the engine: the
+limits they may not cross live in `phairdj_core::config` (`PlatterSettings`),
+and every range lies inside them.  The table of the ranges moves into the
+core together with the next wave of the settings.
+
+### Added — the effect rack of a deck is a MIDI target
+
+The rack of a deck is reachable from the controller now.
+
+**FX slot** is a trigger: the button walks through the four effects of the
+rack — the echo, the reverb, the flanger and the phaser — and the effect in
+front of the deck follows.
+
+The values of the rack are continuous targets, for every deck: **FX flanger
+rate**, **FX flanger depth**, **FX flanger feedback**, **FX phaser rate**,
+**FX phaser depth**, **FX phaser feedback**, **FX echo feedback** and **FX
+reverb decay**.  A knob of the controller moves them, each on the range the
+engine accepts for that value, and each of them needs the soft takeover like
+every other knob, so that a fader of the controller does not fight with the
+hand on the knob of the interface.
+
+All of them are part of the mapping table of the Settings panel and can be
+learned like every other target.
+
+### Changed — the parameters of the modulated effects need a takeover
+
+The rate, the depth and the feedback of the flanger and of the phaser had no
+takeover, because no control of a controller could move them.  With the new
+targets they are continuous controls, and the software arms their takeover
+like it does for every other knob.
+
+### Changed — ADR-0008 knows the `[platter]` section
+
+The decision on the configuration named six sections of
+`config/defaults.toml`; the `[platter]` section, which was added later, is
+in the list now and follows the same rule — a field in the struct, a value
+in the defaults file and a property in the schema.
+
 ### Added — the settings of the platter and the vinyl brake
 
 The two controls of the hand are settings of the product now, not

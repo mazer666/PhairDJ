@@ -197,6 +197,88 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// The slot of the effect rack of a deck.
+    ///
+    /// The target walks through the four effects of the rack: the echo,
+    /// the reverb, the flanger and the phaser.  It is a trigger, so it
+    /// needs a note and no soft takeover.
+    FxSlotCycle {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The rate of the modulation of the flanger of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the rate of the low frequency oscillator that sweeps the
+    /// delay line of the flanger, so it needs the soft takeover
+    /// (MIDI-007).
+    FxFlangerRate {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The depth of the modulation of the flanger of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the depth of the modulation of the flanger, so it needs
+    /// the soft takeover (MIDI-007).
+    FxFlangerDepth {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The feedback of the delay line of the flanger of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the feedback of the flanger, so it needs the soft
+    /// takeover (MIDI-007).
+    FxFlangerFeedback {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The rate of the modulation of the phaser of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the rate of the low frequency oscillator that sweeps the
+    /// cascade of the phaser, so it needs the soft takeover (MIDI-007).
+    FxPhaserRate {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The depth of the modulation of the phaser of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the depth of the modulation of the phaser, so it needs
+    /// the soft takeover (MIDI-007).
+    FxPhaserDepth {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The feedback of the cascade of the phaser of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the feedback of the phaser, so it needs the soft takeover
+    /// (MIDI-007).
+    FxPhaserFeedback {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The feedback of the echo of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the feedback of the stereo echo, so it needs the soft
+    /// takeover (MIDI-007).
+    FxEchoFeedback {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
+    /// The decay of the reverb of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the decay of the stereo reverb, so it needs the soft
+    /// takeover (MIDI-007).
+    FxReverbDecay {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
     /// The crossfader of the mixer.
     Crossfader,
     /// The cycle of the curve of the crossfader.
@@ -289,6 +371,31 @@ impl MidiTarget {
                 format!("FX flanger wet {}", deck_label(*deck))
             }
             MidiTarget::FxPhaserWet { deck } => format!("FX phaser wet {}", deck_label(*deck)),
+            MidiTarget::FxSlotCycle { deck } => format!("FX slot {}", deck_label(*deck)),
+            MidiTarget::FxFlangerRate { deck } => {
+                format!("FX flanger rate {}", deck_label(*deck))
+            }
+            MidiTarget::FxFlangerDepth { deck } => {
+                format!("FX flanger depth {}", deck_label(*deck))
+            }
+            MidiTarget::FxFlangerFeedback { deck } => {
+                format!("FX flanger feedback {}", deck_label(*deck))
+            }
+            MidiTarget::FxPhaserRate { deck } => {
+                format!("FX phaser rate {}", deck_label(*deck))
+            }
+            MidiTarget::FxPhaserDepth { deck } => {
+                format!("FX phaser depth {}", deck_label(*deck))
+            }
+            MidiTarget::FxPhaserFeedback { deck } => {
+                format!("FX phaser feedback {}", deck_label(*deck))
+            }
+            MidiTarget::FxEchoFeedback { deck } => {
+                format!("FX echo feedback {}", deck_label(*deck))
+            }
+            MidiTarget::FxReverbDecay { deck } => {
+                format!("FX reverb decay {}", deck_label(*deck))
+            }
             MidiTarget::Crossfader => "Crossfader".to_string(),
             MidiTarget::CrossfaderCurveCycle => "Crossfader curve".to_string(),
             MidiTarget::MasterGain => "Master gain".to_string(),
@@ -317,6 +424,14 @@ impl MidiTarget {
                 | MidiTarget::FxMix { .. }
                 | MidiTarget::FxFlangerWet { .. }
                 | MidiTarget::FxPhaserWet { .. }
+                | MidiTarget::FxFlangerRate { .. }
+                | MidiTarget::FxFlangerDepth { .. }
+                | MidiTarget::FxFlangerFeedback { .. }
+                | MidiTarget::FxPhaserRate { .. }
+                | MidiTarget::FxPhaserDepth { .. }
+                | MidiTarget::FxPhaserFeedback { .. }
+                | MidiTarget::FxEchoFeedback { .. }
+                | MidiTarget::FxReverbDecay { .. }
                 | MidiTarget::Crossfader
                 | MidiTarget::MasterGain
                 | MidiTarget::CueMix
@@ -359,7 +474,16 @@ impl MidiTarget {
             | MidiTarget::BeatRoll { deck, .. }
             | MidiTarget::FxMix { deck }
             | MidiTarget::FxFlangerWet { deck }
-            | MidiTarget::FxPhaserWet { deck } => Some(*deck),
+            | MidiTarget::FxPhaserWet { deck }
+            | MidiTarget::FxSlotCycle { deck }
+            | MidiTarget::FxFlangerRate { deck }
+            | MidiTarget::FxFlangerDepth { deck }
+            | MidiTarget::FxFlangerFeedback { deck }
+            | MidiTarget::FxPhaserRate { deck }
+            | MidiTarget::FxPhaserDepth { deck }
+            | MidiTarget::FxPhaserFeedback { deck }
+            | MidiTarget::FxEchoFeedback { deck }
+            | MidiTarget::FxReverbDecay { deck } => Some(*deck),
             MidiTarget::JogBend { deck } | MidiTarget::VinylBrake { deck } => Some(*deck),
             MidiTarget::Crossfader
             | MidiTarget::CrossfaderCurveCycle
@@ -395,7 +519,16 @@ impl MidiTarget {
             | MidiTarget::BeatRoll { .. }
             | MidiTarget::FxMix { .. }
             | MidiTarget::FxFlangerWet { .. }
-            | MidiTarget::FxPhaserWet { .. } => TargetGroup::CuesAndFx,
+            | MidiTarget::FxPhaserWet { .. }
+            | MidiTarget::FxSlotCycle { .. }
+            | MidiTarget::FxFlangerRate { .. }
+            | MidiTarget::FxFlangerDepth { .. }
+            | MidiTarget::FxFlangerFeedback { .. }
+            | MidiTarget::FxPhaserRate { .. }
+            | MidiTarget::FxPhaserDepth { .. }
+            | MidiTarget::FxPhaserFeedback { .. }
+            | MidiTarget::FxEchoFeedback { .. }
+            | MidiTarget::FxReverbDecay { .. } => TargetGroup::CuesAndFx,
             MidiTarget::SamplerPad { .. } => TargetGroup::Sampler,
             _ => match self.deck() {
                 Some(0) => TargetGroup::DeckA,
@@ -459,6 +592,19 @@ impl MidiTarget {
             targets.push(MidiTarget::FxMix { deck });
             targets.push(MidiTarget::FxFlangerWet { deck });
             targets.push(MidiTarget::FxPhaserWet { deck });
+            // The rack of the deck offers every value of its effects to
+            // the controller: the slot that is in front, the modulation
+            // of the flanger and of the phaser, the feedback of the
+            // echo and the decay of the reverb.
+            targets.push(MidiTarget::FxSlotCycle { deck });
+            targets.push(MidiTarget::FxFlangerRate { deck });
+            targets.push(MidiTarget::FxFlangerDepth { deck });
+            targets.push(MidiTarget::FxFlangerFeedback { deck });
+            targets.push(MidiTarget::FxPhaserRate { deck });
+            targets.push(MidiTarget::FxPhaserDepth { deck });
+            targets.push(MidiTarget::FxPhaserFeedback { deck });
+            targets.push(MidiTarget::FxEchoFeedback { deck });
+            targets.push(MidiTarget::FxReverbDecay { deck });
             targets.push(MidiTarget::JogBend { deck });
             targets.push(MidiTarget::VinylBrake { deck });
         }
@@ -494,6 +640,22 @@ impl MidiTarget {
             MidiTarget::FxMix { .. }
             | MidiTarget::FxFlangerWet { .. }
             | MidiTarget::FxPhaserWet { .. } => (0.0, 1.0),
+            // The rate of the modulation is a frequency: the range is
+            // the one the engine accepts.
+            MidiTarget::FxFlangerRate { .. } | MidiTarget::FxPhaserRate { .. } => (
+                crate::dj::MODULATION_RATE_MIN_HZ,
+                crate::dj::MODULATION_RATE_MAX_HZ,
+            ),
+            MidiTarget::FxFlangerDepth { .. } | MidiTarget::FxPhaserDepth { .. } => {
+                (0.0, crate::dj::MODULATION_DEPTH_MAX)
+            }
+            MidiTarget::FxFlangerFeedback { .. } | MidiTarget::FxPhaserFeedback { .. } => {
+                (0.0, crate::dj::MODULATION_FEEDBACK_MAX)
+            }
+            // The feedback of the echo and the decay of the reverb have
+            // their own limits in the engine.
+            MidiTarget::FxEchoFeedback { .. } => (0.0, crate::dj::ECHO_FEEDBACK_MAX),
+            MidiTarget::FxReverbDecay { .. } => (0.0, crate::dj::REVERB_DECAY_MAX),
             MidiTarget::CueMix => (0.0, 1.0),
             MidiTarget::CueGain => (0.0, crate::dj::MAX_CUE_GAIN),
             // The jog bend carries the position of the platter of the

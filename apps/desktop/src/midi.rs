@@ -305,6 +305,53 @@ pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Opti
             parameter: FxParameter::PhaserWet,
             value,
         }),
+        // The slot cycle walks through the four effects of the rack:
+        // the echo, the reverb, the flanger and the phaser.
+        MidiTarget::FxSlotCycle { deck } => Some(DjMessage::SelectFxSlot {
+            deck: *deck as u32,
+            slot: studio.deck(*deck as u32).selected_fx_slot.next(),
+        }),
+        MidiTarget::FxFlangerRate { deck } => Some(DjMessage::SetFxParameter {
+            deck: *deck as u32,
+            parameter: FxParameter::FlangerRate,
+            value,
+        }),
+        MidiTarget::FxFlangerDepth { deck } => Some(DjMessage::SetFxParameter {
+            deck: *deck as u32,
+            parameter: FxParameter::FlangerDepth,
+            value,
+        }),
+        MidiTarget::FxFlangerFeedback { deck } => Some(DjMessage::SetFxParameter {
+            deck: *deck as u32,
+            parameter: FxParameter::FlangerFeedback,
+            value,
+        }),
+        MidiTarget::FxPhaserRate { deck } => Some(DjMessage::SetFxParameter {
+            deck: *deck as u32,
+            parameter: FxParameter::PhaserRate,
+            value,
+        }),
+        MidiTarget::FxPhaserDepth { deck } => Some(DjMessage::SetFxParameter {
+            deck: *deck as u32,
+            parameter: FxParameter::PhaserDepth,
+            value,
+        }),
+        MidiTarget::FxPhaserFeedback { deck } => Some(DjMessage::SetFxParameter {
+            deck: *deck as u32,
+            parameter: FxParameter::PhaserFeedback,
+            value,
+        }),
+        // The feedback of the echo and the decay of the reverb have
+        // their own messages: they are not parameters of the modulated
+        // effects.
+        MidiTarget::FxEchoFeedback { deck } => Some(DjMessage::SetFxEchoFeedback {
+            deck: *deck as u32,
+            value,
+        }),
+        MidiTarget::FxReverbDecay { deck } => Some(DjMessage::SetFxReverbDecay {
+            deck: *deck as u32,
+            value,
+        }),
         MidiTarget::Crossfader => Some(DjMessage::SetCrossfader { value }),
         // The cycle walks through the curves of the mixer: the
         // equal-power curve, the linear blend, the scratch cut and back
@@ -358,8 +405,9 @@ pub fn takeover_targets_for(message: &DjMessage) -> Vec<MidiTarget> {
         DjMessage::SetFxMix { deck, .. } => vec![MidiTarget::FxMix {
             deck: *deck as usize,
         }],
-        // Only the wet mixes of the modulated effects have a knob on a
-        // controller; their other values do not need a takeover.
+        // Every value of the effect rack that a controller can move
+        // needs a takeover: the hardware has to reach the value of the
+        // software before it drives the parameter again.
         DjMessage::SetFxParameter {
             deck, parameter, ..
         } => match parameter {
@@ -369,8 +417,31 @@ pub fn takeover_targets_for(message: &DjMessage) -> Vec<MidiTarget> {
             FxParameter::PhaserWet => vec![MidiTarget::FxPhaserWet {
                 deck: *deck as usize,
             }],
-            _ => Vec::new(),
+            FxParameter::FlangerRate => vec![MidiTarget::FxFlangerRate {
+                deck: *deck as usize,
+            }],
+            FxParameter::FlangerDepth => vec![MidiTarget::FxFlangerDepth {
+                deck: *deck as usize,
+            }],
+            FxParameter::FlangerFeedback => vec![MidiTarget::FxFlangerFeedback {
+                deck: *deck as usize,
+            }],
+            FxParameter::PhaserRate => vec![MidiTarget::FxPhaserRate {
+                deck: *deck as usize,
+            }],
+            FxParameter::PhaserDepth => vec![MidiTarget::FxPhaserDepth {
+                deck: *deck as usize,
+            }],
+            FxParameter::PhaserFeedback => vec![MidiTarget::FxPhaserFeedback {
+                deck: *deck as usize,
+            }],
         },
+        DjMessage::SetFxEchoFeedback { deck, .. } => vec![MidiTarget::FxEchoFeedback {
+            deck: *deck as usize,
+        }],
+        DjMessage::SetFxReverbDecay { deck, .. } => vec![MidiTarget::FxReverbDecay {
+            deck: *deck as usize,
+        }],
         DjMessage::SetCrossfader { .. } => vec![MidiTarget::Crossfader],
         // The software bent the deck by hand: the platter of the
         // controller has to reach the bend before it drives the deck

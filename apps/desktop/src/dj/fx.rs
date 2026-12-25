@@ -110,6 +110,21 @@ impl FxSlot {
             FxSlot::Phaser,
         ]
     }
+
+    /// The slot that follows this one.
+    ///
+    /// The rack cycles through its four effects: the echo, the reverb,
+    /// the flanger and the phaser; after the phaser the echo follows
+    /// again.  The button that cycles through the slots is the way a DJ
+    /// reaches the values of an effect that is not in front.
+    pub fn next(self) -> FxSlot {
+        match self {
+            FxSlot::Echo => FxSlot::Reverb,
+            FxSlot::Reverb => FxSlot::Flanger,
+            FxSlot::Flanger => FxSlot::Phaser,
+            FxSlot::Phaser => FxSlot::Echo,
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

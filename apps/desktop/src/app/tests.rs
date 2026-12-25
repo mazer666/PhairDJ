@@ -14,6 +14,8 @@ use phairdj_core::config::keymap::{Deck, Intent};
 use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, Library, StemsState};
 
+use crate::jog_bend_presets::JogBendPreset;
+
 /// The paths of a start-up in a temporary directory.
 pub(crate) fn temp_paths(directory: &Path) -> BootstrapPaths {
     BootstrapPaths {
@@ -300,6 +302,44 @@ fn the_length_of_the_vinyl_brake_is_chosen_in_the_panel_and_written_to_the_file(
     save_settings(&state.settings, &paths.settings_file).expect("the settings are written");
     let text = std::fs::read_to_string(&paths.settings_file).unwrap();
     assert!(text.contains("vinyl_brake_duration_ms = 1200"), "{text}");
+}
+
+#[test]
+fn the_range_of_the_jog_bend_is_chosen_in_the_panel_and_written_to_the_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let mut state = bootstrap_with(&paths);
+
+    let _ = update(
+        &mut state,
+        Message::JogBendPresetSelected(JogBendPreset::Wide),
+    );
+
+    assert_eq!(state.settings.platter.jog_bend_min, 0.25);
+    assert_eq!(state.settings.platter.jog_bend_max, 1.75);
+    // The studio takes the new range over at once.
+    assert_eq!(state.dj.jog_bend_range(), (0.25, 1.75));
+
+    save_settings(&state.settings, &paths.settings_file).expect("the settings are written");
+    let text = std::fs::read_to_string(&paths.settings_file).unwrap();
+    assert!(text.contains("jog_bend_min = 0.25"), "{text}");
+    assert!(text.contains("jog_bend_max = 1.75"), "{text}");
+}
+
+#[test]
+fn the_range_of_the_jog_bend_is_read_from_the_file_of_the_user() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
+    std::fs::write(
+        &paths.settings_file,
+        "[platter]\njog_bend_min = 0.75\njog_bend_max = 1.25\n",
+    )
+    .unwrap();
+
+    let state = bootstrap_with(&paths);
+
+    assert_eq!(state.dj.jog_bend_range(), (0.75, 1.25));
 }
 
 #[test]

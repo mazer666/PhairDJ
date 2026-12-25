@@ -468,6 +468,76 @@ fn every_performance_target_is_in_the_list() {
     assert!(all.contains(&MidiTarget::FxMix { deck: 0 }));
 }
 
+// ---------------------------------------------------------------------------
+// The targets of the effect rack
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_slot_of_the_effect_rack_is_learned_from_a_key() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::FxSlotCycle { deck: 0 };
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&note_on(2, 70));
+
+    assert_eq!(
+        learned,
+        Some((
+            target,
+            MidiBinding::Note {
+                channel: 2,
+                note: 70
+            }
+        ))
+    );
+}
+
+#[test]
+fn the_values_of_the_effect_rack_are_learned_from_a_knob() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::FxFlangerRate { deck: 1 };
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&control_change(3, 24, 64));
+
+    assert_eq!(
+        learned,
+        Some((target, MidiBinding::ControlChange { channel: 3, cc: 24 }))
+    );
+}
+
+#[test]
+fn the_values_of_the_effect_rack_ignore_a_key() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::FxEchoFeedback { deck: 0 };
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&note_on(1, 36));
+
+    assert_eq!(learned, None);
+    // The learn waits still: the user may try again.
+    assert_eq!(map.armed_target(), Some(target));
+    assert!(map
+        .notice()
+        .is_some_and(|notice| notice.contains("FX echo feedback A")));
+}
+
+#[test]
+fn every_value_of_the_effect_rack_is_in_the_list() {
+    let all = MidiTarget::all();
+
+    assert!(all.contains(&MidiTarget::FxSlotCycle { deck: 0 }));
+    assert!(all.contains(&MidiTarget::FxSlotCycle { deck: 1 }));
+    assert!(all.contains(&MidiTarget::FxFlangerRate { deck: 0 }));
+    assert!(all.contains(&MidiTarget::FxFlangerDepth { deck: 0 }));
+    assert!(all.contains(&MidiTarget::FxFlangerFeedback { deck: 0 }));
+    assert!(all.contains(&MidiTarget::FxPhaserRate { deck: 1 }));
+    assert!(all.contains(&MidiTarget::FxPhaserDepth { deck: 1 }));
+    assert!(all.contains(&MidiTarget::FxPhaserFeedback { deck: 1 }));
+    assert!(all.contains(&MidiTarget::FxEchoFeedback { deck: 0 }));
+    assert!(all.contains(&MidiTarget::FxReverbDecay { deck: 1 }));
+}
+
 #[test]
 fn the_slip_mode_of_a_deck_is_learned_from_a_note() {
     let mut map = MidiMap::shipped_defaults();
@@ -555,5 +625,10 @@ fn every_target_of_the_studio_is_in_the_list() {
     // The wet mix of the flanger and of the phaser of both decks
     // belong to the list as well.  The jog bend and the vinyl brake
     // of both decks are part of it too.
-    assert_eq!(all.len(), 82);
+    //
+    // The values of the effect rack are part of the list as well: the
+    // slot that is in front of the deck, the rate, the depth and the
+    // feedback of the flanger and of the phaser, the feedback of the
+    // echo and the decay of the reverb — nine targets for every deck.
+    assert_eq!(all.len(), 100);
 }

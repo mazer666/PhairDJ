@@ -236,6 +236,13 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             );
             Task::none()
         }
+        Message::JogBendPresetSelected(preset) => {
+            settings_apply::apply_platter_change(
+                state,
+                settings_apply::PlatterChange::JogBendRange(preset),
+            );
+            Task::none()
+        }
         Message::ExportDiagnosticDump => {
             let report = diagnostic_report(state);
             // The telemetry is read now and not later: the report has to

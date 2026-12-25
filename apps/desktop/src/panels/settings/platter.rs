@@ -12,8 +12,10 @@
 //!
 //! A click on a chip changes the length of the ramp at once: the studio
 //! takes the new value over, so that the next brake of a deck uses it
-//! without a restart.  The value is written into the settings file with
-//! Save, like every other setting of the user.
+//! without a restart.  The same holds for the three ranges of the jog
+//! bend: the chip of the range that is in front is marked, and a click
+//! on another one takes the new range over.  The values are written into
+//! the settings file with Save, like every other setting of the user.
 //!
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
@@ -24,6 +26,7 @@ use iced::{Alignment, Element, Length};
 use phairdj_core::config::VINYL_BRAKE_DURATION_OPTIONS;
 
 use crate::app::{AppState, Message};
+use crate::jog_bend_presets::JogBendPreset;
 use crate::theme::TOKENS;
 
 use super::chip_row;
@@ -58,26 +61,46 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
     .spacing(8)
     .align_y(Alignment::Center);
 
-    // The range of the bend is read from the file; the panel shows it,
-    // so that the DJ knows how far the platter bends a deck.
+    // The range of the bend is a setting of the user: the panel shows
+    // the three ranges a DJ chooses from and the one the studio works
+    // with.  A click on a chip takes the new range over at once.
     let (minimum, maximum) = state.dj.jog_bend_range();
     let bend = row![
         text("Jog bend range").size(12).color(TOKENS.text_muted),
         horizontal_space(),
-        text(format!("{minimum:.2} … {maximum:.2} × speed"))
-            .size(11)
-            .color(TOKENS.text),
+        chip_row(
+            JogBendPreset::all()
+                .iter()
+                .map(|preset| {
+                    (
+                        preset.label().to_string(),
+                        preset.matches(minimum, maximum),
+                        Message::JogBendPresetSelected(*preset),
+                    )
+                })
+                .collect(),
+            CHIP_WIDTH,
+        ),
     ]
     .spacing(8)
     .align_y(Alignment::Center);
 
+    // The range that is not one of the presets — a hand-edited settings
+    // file, for example — is shown as it is, so that the DJ knows what
+    // the studio really runs with.
+    let current = text(format!(
+        "The studio runs with {minimum:.2} … {maximum:.2} × speed"
+    ))
+    .size(11)
+    .color(TOKENS.text);
+
     let hint = text(
-        "The vinyl brake is applied at once: the next brake of a deck ramps over the chosen time. The range of the jog bend is read from the settings file; Save writes it.",
+        "The vinyl brake is applied at once: the next brake of a deck ramps over the chosen time. The range of the jog bend is applied at once as well; Save writes it into the settings file.",
     )
     .size(11)
     .color(TOKENS.text_muted);
 
-    column![brake, bend, hint]
+    column![brake, bend, current, hint]
         .spacing(8)
         .width(Length::Fill)
         .into()

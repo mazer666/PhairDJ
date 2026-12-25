@@ -75,7 +75,10 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   the clip latch
 - `apps/desktop/src/panels/settings/platter.rs` — the platter and vinyl
   brake section of the settings panel: the length of the ramp of the
-  brake
+  brake and the ranges of the jog bend
+- `apps/desktop/src/jog_bend_presets.rs` — the ranges of the jog bend the
+  panel offers (±25 %, ±50 %, ±75 %); the limits they may not cross live
+  in `core/phairdj-core/src/config/platter.rs`
 - `apps/desktop/src/app/settings_apply.rs` — the settings that take effect
   without a restart of the shell
 - `apps/desktop/src/app/boot.rs` — the start-up that resolves the settings
@@ -1155,8 +1158,12 @@ in the same change
   and the takeover behaviour (among them `FocusDeckToggle`, the target that
   moves the focus to the other deck, `FilterResonance`, the continuous
   target that drives the resonance of the filter of a deck, `JogBend`, the
-  continuous target that bends a deck, and `VinylBrake`, the trigger that
-  brakes a deck)
+  continuous target that bends a deck, `VinylBrake`, the trigger that
+  brakes a deck, and the targets of the effect rack: `FxSlotCycle`, the
+  trigger that walks through the echo, the reverb, the flanger and the
+  phaser, and the continuous targets `FxFlangerRate`, `FxFlangerDepth`,
+  `FxFlangerFeedback`, `FxPhaserRate`, `FxPhaserDepth`,
+  `FxPhaserFeedback`, `FxEchoFeedback` and `FxReverbDecay`)
 - `apps/desktop/src/midi/control_map.rs` — the binding of the notes and the
   continuous controls of a controller to those targets
 - `apps/desktop/src/midi/hub.rs` — the hub: the device session, the

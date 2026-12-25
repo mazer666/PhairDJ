@@ -46,8 +46,11 @@ pub use filter::{
     filter_resonance_label, DEFAULT_FILTER_RESONANCE, MAX_FILTER_RESONANCE, MIN_FILTER_RESONANCE,
 };
 pub use filter_readout::{filter_is_flat, filter_readout};
-pub use fx::{EchoDivision, FxSlot, ECHO_DIVISIONS};
-pub use fx_modulation::FxParameter;
+pub use fx::{EchoDivision, FxSlot, ECHO_DIVISIONS, ECHO_FEEDBACK_MAX, REVERB_DECAY_MAX};
+pub use fx_modulation::{
+    FxParameter, MODULATION_DEPTH_MAX, MODULATION_FEEDBACK_MAX, MODULATION_RATE_MAX_HZ,
+    MODULATION_RATE_MIN_HZ,
+};
 pub use loaded_track::LoadedTrack;
 pub use loudness::LoudnessMeasurement;
 pub use lyrics::active_line_index;

@@ -19,6 +19,7 @@ mod app;
 mod camelot;
 mod dj;
 mod drop;
+mod jog_bend_presets;
 mod mcp;
 mod midi;
 mod model;
