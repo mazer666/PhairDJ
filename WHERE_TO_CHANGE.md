@@ -157,6 +157,14 @@ changed as well)
   side.  The measured values (deck A left 0.98853 / right 0.00000, master
   left 0.91994 / right 0.00000) are written down in
   `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §12.5
+- `engines/phairdj-audio/tests/dsp_acceptance/crossfader_blend.rs` — the
+  measurement of the audible blend of two decks: both decks play at the same
+  time, both faders are open and the crossfader sits at the quarter point,
+  and the render must carry the analytic sum of the two decks for every
+  curve (constant power, linear, scratch cut).  Deck A carries a constant
+  level and Deck B a tone of another frequency, so the two contributions are
+  told apart in the render.  The measured values are written down in
+  `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §12.7
 - `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
   studio
 - `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
@@ -184,6 +192,8 @@ changed as well)
 **Gates**
 
 `make test-native` (CMake build plus `ctest`) · `make ci-rust` ·
+`make dsp-verify` (the offline render-and-analyse suite of the engine and
+the test of the crossfader curves, one after the other) ·
 `bash scripts/check-rt-safety.sh` (the audit of the realtime paths) ·
 a latency measurement on the reference machine
 
@@ -1410,8 +1420,8 @@ milestone
 
 1. `VERSION` and the workspace version must be identical; the structural
    gate checks it.
-2. All CI jobs are green: Structure, Rust, Native engine, Licences, Security
-   audit.
+2. All CI jobs are green: Structure, Rust, Native engine, DSP gate, Licences,
+   Security audit.
 3. The milestone acceptance record exists, is signed by the roles of
    `QUALITY.md` section 12, and lists the known limitations.
 4. No open S3 or S4 finding in the released scope.

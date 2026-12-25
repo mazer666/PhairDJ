@@ -10,7 +10,7 @@
 # prerequisites: two cargo processes in the same workspace wait for the
 # package-cache lock of each other.
 
-.PHONY: ci ci-rust rust-gate fmt lint test native test-native ctest-native structure licenses audit coverage docs build run package-macos clean
+.PHONY: ci ci-rust rust-gate fmt lint test dsp-verify native test-native ctest-native structure licenses audit coverage docs build run package-macos clean
 
 export PHAIRDJ_AUDIO_LIB_DIR := $(CURDIR)/engines/phairdj-audio/native/build
 export LD_LIBRARY_PATH := $(CURDIR)/engines/phairdj-audio/native/build
@@ -69,6 +69,27 @@ lint:
 # Run the Rust test suite.
 test:
 	cargo test --workspace --all-features
+
+# The DSP gate: the offline render-and-analyse suite of the audio engine.
+#
+# The two targets of the gate are the offline acceptance suite of the
+# engine (`tests/dsp_acceptance`) and the test of the crossfader curves
+# (`tests/m5_xfader_curve`).  They run one after the other and not as
+# parallel prerequisites: two cargo processes in the same workspace wait
+# for the package-cache lock of each other, and the tests measure the
+# material of the decks in the temporary directory of the test signals.
+#
+# Both targets run with a single test thread: the offline render takes
+# the frames of a deck out of its ring buffer, and a second thread would
+# take the frames of the other test out of the same buffer.
+#
+# The native library must be built before (the target `native` does
+# that): `PHAIRDJ_AUDIO_LIB_DIR` and `DYLD_LIBRARY_PATH` are exported at
+# the top of this file, and the Rust facade links against the library
+# they point to.
+dsp-verify:
+	cargo test -p phairdj-audio --test dsp_acceptance -- --test-threads=1 --nocapture
+	cargo test -p phairdj-audio --test m5_xfader_curve -- --test-threads=1 --nocapture
 
 # Build the native audio engine.
 native:

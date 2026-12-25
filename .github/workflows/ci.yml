@@ -148,6 +148,46 @@ jobs:
         run: make test-native
 
   # ---------------------------------------------------------------------------
+  # DSP — the offline render-and-analyse gate of the audio engine
+  # ---------------------------------------------------------------------------
+  dsp:
+    name: DSP gate
+    runs-on: self-hosted
+    timeout-minutes: 60
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v4
+
+      - name: Install the Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache the Cargo registry
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install the system dependencies (Ubuntu)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -o Acquire::Retries=3 || true
+          sudo apt-get install -y --no-install-recommends \
+            cmake \
+            clang \
+            pkg-config \
+            libasound2-dev \
+            portaudio19-dev \
+            libsndfile1-dev
+
+      - name: Install the system dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install cmake portaudio libsndfile pkg-config
+
+      - name: Build the native audio engine
+        run: make native
+
+      - name: Run the DSP gate
+        run: make dsp-verify
+
+  # ---------------------------------------------------------------------------
   # Licences — dependency licence compatibility with AGPL-3.0-or-later
   # ---------------------------------------------------------------------------
   licenses:

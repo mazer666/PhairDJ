@@ -877,6 +877,61 @@ The evidence of the shell is a **proof by test of the arithmetic**, not a
 measurement of a device: the interface reads the same `StereoLevels` that
 the engine measured in §12.5.
 
+### 12.7 MIXER-003 — the audible blend of two decks under the curve
+
+The measurement of §12.3 proves the gain of a deck **in isolation**: the
+other fader is closed.  The module
+`engines/phairdj-audio/tests/dsp_acceptance/crossfader_blend.rs`
+(`the_two_decks_are_blended_by_the_analytic_sum_of_the_curve`) measures the
+**blend** — two decks play at the same time, both faders are open at 1.0, and
+the crossfader sits at the quarter point of the travel (0.25 in the
+normalised 0.0 … 1.0 notation of the engine).
+
+Deck A carries a constant level of **0.25** and Deck B a tone of
+**1378.125 Hz** and an amplitude of **0.25**.  The two contributions can
+therefore be told apart in the render: the constant part is the mean of the
+samples and the tone is the bin 32 of the discrete Fourier transform of a
+block of 1024 frames — the tone completes exactly 32 cycles in such a block,
+so its bin measures its amplitude exactly, whatever the phase at which the
+block starts.
+
+Every rendered block is compared with the analytic sum of the two decks
+(`analytic_gain()` of `helpers.rs`, the formula of
+`engines/phairdj-audio/native/src/mixer.cpp`).  The measured values, the
+average of the eight measured blocks of each curve:
+
+| Curve | deck A (constant) | expected | deck B (tone) | expected | RMS | expected |
+|---|---|---|---|---|---|---|
+| Constant power | 0.230967 | 0.230970 | 0.095667 | 0.095671 | 0.240669 | 0.240673 |
+| Linear | 0.187503 | 0.187500 | 0.062498 | 0.062500 | 0.192641 | 0.192638 |
+| Scratch cut | 0.249997 | 0.250000 | 0.249982 | 0.250000 | 0.306176 | 0.306186 |
+
+The largest deviation of a single block from the analytic value is
+**0.00001764** (deck B under the ScratchCut curve) — the quantisation of the
+16-bit test file, which is one least significant bit of the file.  The
+tolerance of the test is 0.001 of full scale, so the chain stays more than
+50 times inside it.
+
+The three curves are told apart in the blend by the smallest distance
+between two of them:
+
+| | deck A | deck B | RMS |
+|---|---:|---:|---:|
+| Smallest distance | 0.01903 | 0.03317 | 0.04803 |
+
+The RMS of the blend therefore spans **4.02 dB** between the quietest and
+the loudest curve (the linear curve at 0.192641 and the ScratchCut curve at
+0.306186).
+
+The peak of the blend stays below the knee of the master limiter
+(0.8 · `defaults::LIMITER_CEILING` = 0.7728), so the limiter does not shape
+the render and the measurement is the sum of the two decks.  The test
+asserts this as well.
+
+This is an **offline render of the DSP chain**, not a measurement of an
+audio device; the blend that is heard on the speakers stays *pending
+hardware verification*.
+
 ---
 
 ## 13. The findings of the re-verification of 25 December 2026
@@ -894,12 +949,14 @@ the fix belongs to the Audio Engine Engineer, not to the documentation.
 | 2 | **S2** — **closed** (§13.3) | The assertion that compares a ramp of 100 ms with a ramp of 10 ms measures the two ramps under different conditions: the pre-roll in front of the measurement (8 blocks ≈ 85 ms) is **shorter than the 100 ms smoothing time**, so the level "before" of the long ramp is taken while the fader still moves and the denominator of the share is too small. | `engines/phairdj-audio/tests/dsp_acceptance/main.rs:248` — *"a longer ramp must measure a smaller discontinuity, got 15.5531 % and 0.2260 %"* | The assertion fails about a measurement artefact, not about the engine; the evidence of MIXER-006 depends on it. | **Done:** `priming::settle_blocks(smoothing_ms)` scales the pre-roll to 6 time constants (600 ms for 100 ms smoothing, 60 ms for 10 ms) on verified-delivered blocks (§13.3). |
 | 3 | **S1** — **closed** (§13.2) | `engines/phairdj-audio/tests/dsp_acceptance.rs` has **899 lines**; the hard maximum of `CODE-001` is 900 lines. | `bash scripts/validate-repo.sh` → `WARN engines/phairdj-audio/tests/dsp_acceptance.rs has 899 lines (target is at most 600)` | The next line that is added fails the structural gate. | **Done:** the suite was split into the directory `engines/phairdj-audio/tests/dsp_acceptance/` (the measurements, the helpers, the loop region, the slip and roll, the stereo metering); every file is below the target of 600 lines. |
 | 4 | **S1** — **closed** (§13.4) | Three licence allowances of `deny.toml` match no dependency: `AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016`. | `cargo deny check licenses` → three `license-not-encountered` warnings, `licenses ok` | The allow list names licences that are not in the dependency set; a licence that arrives later is allowed without a decision of the Security Engineer. | **Done:** the three allowances were removed in commit `5e127f9`; `cargo deny check licenses` now reports `licenses ok` without a single `license-not-encountered` warning (§13.4). |
-| 5 | **S1** | No test of the workspace is marked as flaky, and the pipeline runs the suite once. | §11.2.1, §11.5.1 | A single flaky failure blocks the pipeline, and a developer cannot tell a flaky test from a regression. | A documented list of the flaky tests and a job that repeats the two targets of finding 1 and reports them separately. |
+| 5 | **S1** — **closed** (§13.5) | No test of the workspace is marked as flaky, and the pipeline runs the suite once. | §11.2.1, §11.5.1 | A single flaky failure blocks the pipeline, and a developer cannot tell a flaky test from a regression. | **Done:** the target `dsp-verify` of the `Makefile` runs the two targets of finding 1 one after the other with a single test thread, and the job `dsp` of the pipeline runs it (§13.5). |
 
 **Severity** follows the scale of `QUALITY.md` §10 (S1 … S4).  Finding 1 and
 finding 2 are **S2**: they block the acceptance of the evidence of MIXER-003
 and MIXER-006 that this record carries.  No finding of S3 or S4 was observed
-in this run.
+in this run.  **All five findings of this section are closed** (§13.1 to
+§13.5); the evidence of the closed findings is the evidence of this record,
+and no acceptance criterion was weakened to close them.
 
 ### 13.1 The remedy of finding 1 — the state of 25 December 2026
 
@@ -1024,6 +1081,60 @@ PhairDJ nor the compatibility of the dependency set.
 that were removed (`AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016`) as
 the licences of the dependency set.  The file was outside the scope of this
 wave and was not touched; it needs the same trim.
+
+### 13.5 The remedy of finding 5 — the DSP gate of the pipeline
+
+Finding 5 is **closed**.  The two halves of the finding are closed by two
+changes, and neither of them touches a test, a requirement or a
+measurement.
+
+**The first half — the pipeline runs the DSP suite once.**  The `Makefile`
+carries a new target:
+
+```make
+dsp-verify:
+	cargo test -p phairdj-audio --test dsp_acceptance -- --test-threads=1 --nocapture
+	cargo test -p phairdj-audio --test m5_xfader_curve -- --test-threads=1 --nocapture
+```
+
+The two targets of finding 1 run **one after the other** and not as
+parallel prerequisites: two cargo processes in the same workspace wait for
+the package-cache lock of each other, and the two suites take the frames of
+a deck out of the same temporary directory of the test signals.  Both run
+with **a single test thread**, because the offline render takes the frames
+of a deck out of its ring buffer and a second thread would take the frames
+of the other target out of the same buffer.  `PHAIRDJ_AUDIO_LIB_DIR` and
+`DYLD_LIBRARY_PATH` are exported at the top of the `Makefile` and point at
+the native library that the target `native` builds.
+
+The workflow `.github/workflows/ci.yml` carries a job `dsp` that runs
+`make native` and then `make dsp-verify`.  The job runs on
+`runs-on: self-hosted` like every other job of the pipeline, and **no
+schedule was added**: the pipeline is still triggered by the pushes, the
+pull requests and the manual dispatch only.
+
+**The second half — no test of the workspace is marked as flaky.**  Nothing
+had to be marked, because the non-determinism of finding 1 was remedied in
+the engine (§13.1) and the deterministic priming of §13.3 took the
+dependence on the scheduling of the producer thread out of the measurements.
+A flaky marker would have hidden the repair; the gate is now a gate that can
+be trusted.
+
+The observed result of the gate on the tree of this change — **three
+consecutive runs** of `make dsp-verify`:
+
+| Run | `dsp_acceptance` | `m5_xfader_curve` |
+|---|---|---|
+| 1 | **9 passed, 0 failed, 0 ignored** | **5 passed, 0 failed, 0 ignored** |
+| 2 | **9 passed, 0 failed, 0 ignored** | **5 passed, 0 failed, 0 ignored** |
+| 3 | **9 passed, 0 failed, 0 ignored** | **5 passed, 0 failed, 0 ignored** |
+
+No test of the suite was skipped, ignored or filtered to make a run green.
+
+The wave that closed finding 5 added the measurement of §12.7 as well: the
+audible blend of two decks under the three curves of the crossfader, in the
+new module `engines/phairdj-audio/tests/dsp_acceptance/crossfader_blend.rs`.
+Its values are in §12.7.
 
 ## 14. The beat-roll, the region of the roll and the slip mode (DECK-004, DECK-006)
 

@@ -15,10 +15,14 @@
 //! measurement of an audio device: the criteria that need a device stay
 //! pending hardware verification (see the acceptance record).
 //!
-//! The suite is split over three files, so that every file stays short
+//! The suite is split over several files, so that every file stays short
 //! (`CODE-001`): this file holds the tests of the mixer, `helpers.rs` the
-//! shared measurements and `loop_region.rs` the test of the loop region.
+//! shared measurements, `crossfader_blend.rs` the blend of two decks,
+//! `loop_region.rs` the test of the loop region, `priming.rs` the
+//! deterministic priming and `slip_and_roll.rs` and
+//! `stereo_metering.rs` the tests of the slip and the metering.
 
+mod crossfader_blend;
 mod helpers;
 mod loop_region;
 mod priming;

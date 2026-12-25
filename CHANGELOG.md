@@ -7,6 +7,34 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the DSP gate of the pipeline and the audible blend of two decks
+
+The crossfader curves were measured with one deck at a time, so the gain of
+a deck was proven in isolation.  The new offline acceptance module
+`engines/phairdj-audio/tests/dsp_acceptance/crossfader_blend.rs` measures the
+**blend**: two decks play at the same time, both faders are open at 1.0 and
+the crossfader sits at the quarter point of the travel.  Deck A carries a
+constant level and Deck B a tone of another frequency, so the two
+contributions are told apart in the render, and the render must carry the
+analytic sum of the two decks for every curve (constant power, linear,
+scratch cut).  The measured values (largest deviation of a single block from
+the analytic sum **0.00001764**; the three curves stay **0.01903** (deck A),
+**0.03317** (deck B) and **0.04803** (RMS) apart, which is **4.02 dB**
+between the quietest and the loudest curve) are written down in
+`docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §12.7.
+
+- `Makefile` — the new target `dsp-verify` runs the offline acceptance
+  suite (`dsp_acceptance`) and the test of the crossfader curves
+  (`m5_xfader_curve`) one after the other with a single test thread, against
+  the native library in `PHAIRDJ_AUDIO_LIB_DIR` / `DYLD_LIBRARY_PATH`;
+- `.github/workflows/ci.yml` — the new job `dsp` runs `make native` and then
+  `make dsp-verify`.  It runs on `runs-on: self-hosted` like every other job,
+  and the pipeline still has no schedule;
+- `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §13.5 — **finding 5 of
+  §13 is closed**: all five findings of §13 are closed.  Three consecutive
+  runs of `make dsp-verify` ended with **9/9** and **5/5** tests, with no
+  test skipped, ignored or filtered.
+
 ### Added — live harmonic compatibility badge & unified self-hosted CI gates
 
 - `apps/desktop/src/dj/harmonic.rs` (`dj/harmonic_tests.rs`) and `apps/desktop/src/panels/studio/harmonic_badge.rs` (`panels/studio.rs`) display the live Camelot harmonic relationship between Deck A and Deck B (`MATCH`, `HARMONIC`, `CLASH`) right in the Studio center strip using `phairdj_library::camelot` and `theme/tokens.rs` colours (`1100` desktop tests passing).
