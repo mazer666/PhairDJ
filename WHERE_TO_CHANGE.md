@@ -364,6 +364,9 @@ a latency measurement on the reference machine
   (`apps/desktop/src/dj/macro_controls.rs`), the bridge of the agents
   (`platform/phairdj-plugins/src/mcp/`) and the schema of the tool
   `create_macro` read the table from there
+- `core/phairdj-core/src/macro_channels_tests.rs` — the tests of that
+  table; they live in their own file so that the vocabulary stays short
+  and readable (CODE-001)
 - `config/keymap.toml` — the keyboard and controller bindings
 - `config/defaults.toml` → `[ui]` — display-related defaults, the
   threshold of the warning about the end of a track
@@ -564,8 +567,13 @@ walkthrough with a real audio device and a second pair of ears
   position of a macro is counted in samples of the engine, not in beats of
   the interface
 - `core/phairdj-macros/src/transition.rs` — the transition presets
-  (*Cut*, *Echo Out*, *Filter Sweep*), the mode of a transition and the
-  names of the channels they drive
+  (*Smooth Blend*, *EQ Bass Swap*, *Echo Out*) and the mode of a
+  transition.  The
+  names of the channels they drive are **not** written here: they come from
+  the curated set of `core/phairdj-core/src/macro_channels.rs`, and the
+  helpers `CHANNEL_CROSSFADER`, `eq_low_channel()` and `echo_wet_channel()`
+  are only the names of the crate of the macros for the studio and the
+  bridge of the agents
 - `core/phairdj-macros/src/replay.rs` — the beat-anchored replay
 - `core/phairdj-macros/src/document.rs` — the JSON document of a macro
 - `core/phairdj-macros/src/store.rs` — the portable store of the macros

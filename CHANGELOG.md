@@ -7,6 +7,27 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — the last copy of the channel names is gone
+
+The built-in transitions of the macro crate still wrote the names of the
+channels themselves: `crossfader`, `deck.N.eq.low` and
+`deck.N.fx.echo.wet` were hardcoded in
+`core/phairdj-macros/src/transition.rs`.  The names now come from the
+curated set of `core/phairdj-core/src/macro_channels.rs`, so that a
+transition, a recorded macro and a macro an agent writes cannot disagree
+about a channel name (MACRO-008, PLUG-007).
+
+- `core/phairdj-core/src/macro_channels.rs` — the places of the bands of
+  the equaliser are constants of the vocabulary now
+  (`EQ_BAND_LOW`, `EQ_BAND_MID`, `EQ_BAND_HIGH`), and `eq_low()` names the
+  low band of a deck the way the transition *EQ Bass Swap* drives it.
+- `core/phairdj-macros/src/transition.rs` — `CHANNEL_CROSSFADER`,
+  `eq_low_channel()` and `echo_wet_channel()` keep their names and their
+  behaviour, but read the vocabulary of the core crate.
+- `core/phairdj-core/src/macro_channels_tests.rs` — the tests of the
+  vocabulary moved into their own file, so that the module stays below the
+  limit of 600 lines (CODE-001).
+
 ### Changed — the channels of the macros have one home
 
 The names of the channels a transition macro may drive lived in two

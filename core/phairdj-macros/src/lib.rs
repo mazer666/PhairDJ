@@ -257,7 +257,7 @@ impl Macro {
 pub struct MacroEvent {
     /// The time of the event in bars from the anchor.
     pub t_bar: f32,
-    /// The semantic channel name, for example `deck.A.fader`.
+    /// The semantic channel name, for example `deck.0.fader`.
     pub channel: String,
     /// The value the control was set to.
     pub value: f32,

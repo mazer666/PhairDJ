@@ -26,6 +26,7 @@
 //! B), and the values of the events use that range, so that a built-in
 //! transition drives the very control the DJ drives by hand.
 
+use phairdj_core::macro_channels;
 use phairdj_core::types::Deck;
 use phairdj_core::TrackId;
 
@@ -40,26 +41,28 @@ pub type TransitionMacro = Macro;
 
 /// The name of the channel of the crossfader of the mixer.
 ///
-/// The name is the one the curated channel set of the plugin bridge
-/// uses, so that a transition and a recorded macro drive the same
-/// control (MACRO-008).
-pub const CHANNEL_CROSSFADER: &str = "crossfader";
+/// The name comes from the curated channel set of the core crate, so
+/// that a transition, a recorded macro and a macro an agent writes all
+/// drive the same control (MACRO-008).
+pub const CHANNEL_CROSSFADER: &str = macro_channels::CROSSFADER;
 
 /// The name of the channel of the low band of the equaliser of a deck.
 ///
 /// The deck is named by its place in the studio: 0 = deck A, 1 = deck
-/// B.  The name is the one the curated channel set of the plugin
-/// bridge uses for the band 0 (MACRO-008).
+/// B.  The name comes from the curated channel set of the core crate, so
+/// that the transition drives the same control as a macro an agent
+/// writes (MACRO-008).
 pub fn eq_low_channel(deck: u8) -> String {
-    format!("deck.{deck}.eq.low")
+    macro_channels::eq_low(u32::from(deck))
 }
 
 /// The name of the channel of the wet mix of the echo of a deck.
 ///
-/// The echo of a deck belongs to the studio alone: the bridge of the
-/// agents knows nothing about it, so the name lives here.
+/// The name comes from the curated channel set of the core crate, so
+/// that the transition drives the same control as a macro an agent
+/// writes (MACRO-008).
 pub fn echo_wet_channel(deck: u8) -> String {
-    format!("deck.{deck}.fx.echo.wet")
+    macro_channels::echo_wet(u32::from(deck))
 }
 
 /// A built-in transition.
@@ -432,6 +435,30 @@ mod tests {
             assert!(!mode.label().is_empty());
             assert!(!mode.id().is_empty());
             assert!(mode.beats() > 0);
+        }
+    }
+
+    #[test]
+    fn the_channels_of_a_transition_are_the_curated_ones() {
+        // The names of the channels of a transition come from the curated
+        // set of the core crate, so that a transition drives the very
+        // control a macro an agent writes drives (MACRO-008).
+        assert_eq!(CHANNEL_CROSSFADER, macro_channels::CROSSFADER);
+        assert_eq!(eq_low_channel(0), macro_channels::eq_low(0));
+        assert_eq!(eq_low_channel(1), macro_channels::eq_low(1));
+        assert_eq!(echo_wet_channel(0), macro_channels::echo_wet(0));
+        assert_eq!(echo_wet_channel(1), macro_channels::echo_wet(1));
+
+        for mode in TransitionMode::all() {
+            for target in 0..=1u8 {
+                let macro_ = build_transition_macro(mode, target);
+                for channel in macro_.channels() {
+                    assert!(
+                        macro_channels::is_curated(&channel),
+                        "{mode:?} drives the channel {channel}, which is not curated"
+                    );
+                }
+            }
         }
     }
 }
