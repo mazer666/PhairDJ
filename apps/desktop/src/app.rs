@@ -58,7 +58,7 @@ mod phase_zoom;
 mod quick_library;
 mod report;
 mod settings_apply;
-mod settings_writer;
+pub(crate) mod settings_writer;
 mod shortcuts;
 mod smart_crates;
 pub mod stems_model;
@@ -76,7 +76,7 @@ pub use hotkeys::key_press_message;
 #[cfg(test)]
 pub use io::save_settings;
 pub use io::{load_tracks, scan_music_folder};
-pub use message::Message;
+pub use message::{Message, SavedSettings};
 pub use midi::MidiMappingAction;
 pub use midi::{pending_takeovers, PendingTakeover};
 pub use panel::Panel;
@@ -209,6 +209,14 @@ pub struct AppState {
     pub warnings: Vec<String>,
     /// The result of the last settings write.
     pub settings_notice: Option<String>,
+    /// The number of the newest write of the settings the window took
+    /// over.
+    ///
+    /// The number orders the answers of the writes: an answer that
+    /// carries a smaller number than the one the window already holds
+    /// is an old answer, and it is dropped instead of taking the window
+    /// back to an older state (Wave 49).
+    pub latest_saved_sequence: u64,
     /// The panel the window shows.
     pub panel: Panel,
     /// The panel the window showed before the reference of the

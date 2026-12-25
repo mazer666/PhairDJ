@@ -119,7 +119,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::OutputDeviceSelected(device) => settings::set_output_device(state, device),
         Message::CueDeviceSelected(device) => settings::set_cue_device(state, device),
         Message::SaveSettings => settings::save_settings(state),
-        Message::SettingsSaved(Ok(settings)) => settings::settings_saved(state, *settings),
+        Message::SettingsSaved(Ok(saved)) => settings::settings_saved(state, *saved),
         Message::SettingsSaved(Err(error)) => settings::settings_failed(state, error),
         Message::ApplyAudioSettings => settings::apply_audio_settings(state),
         Message::MeterFloorSelected(value) => settings::set_meter_floor(state, value),

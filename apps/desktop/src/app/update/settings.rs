@@ -16,10 +16,10 @@ use iced::Task;
 
 use crate::app::{
     analysis, audio_devices, auto_gain, cache, mcp, settings_apply, settings_writer, stems_model,
-    typing, AppState, Message,
+    typing, AppState, Message, SavedSettings,
 };
 use crate::dj::AudioPreset;
-use phairdj_core::config::{JogBendPreset, Settings};
+use phairdj_core::config::JogBendPreset;
 
 /// The music root field changed.
 pub fn set_music_root(state: &mut AppState, text: String) -> Task<Message> {
@@ -75,12 +75,40 @@ pub fn save_settings(state: &mut AppState) -> Task<Message> {
 
 /// The settings were written.
 ///
-/// The settings that are in the file of the user are taken over by the
-/// window.  The values of the live session win over them, because they
-/// are newer: a change of the DJ is never lost by a write that was
-/// asked for earlier.
-pub fn settings_saved(state: &mut AppState, written: Settings) -> Task<Message> {
-    let written = settings_writer::current(&state.settings_path).unwrap_or(written);
+/// The write goes through the one writer of the settings file (see
+/// `app/settings_writer.rs`), so that the write of the "Save" button
+/// cannot overwrite a change of the window that is newer.
+///
+/// The answer carries the number of the write (Wave 49).  An answer
+/// that is older than the state the window already holds is dropped
+/// completely: the panel keeps its values and the audio streams are
+/// not opened again with the settings of an old write.
+pub fn settings_saved(state: &mut AppState, saved: SavedSettings) -> Task<Message> {
+    if saved.sequence < state.latest_saved_sequence {
+        // The window already took over a newer write: this answer is
+        // old and must not take the window back.
+        tracing::debug!(
+            sequence = saved.sequence,
+            latest = state.latest_saved_sequence,
+            "an old answer of a write of the settings was dropped"
+        );
+        return Task::none();
+    }
+
+    if saved.sequence < settings_writer::asked_sequence(&state.settings_path) {
+        // A newer write was asked for and brings its own answer: this
+        // one must not take the window back before the newer one
+        // arrives.
+        tracing::debug!(
+            sequence = saved.sequence,
+            "an answer of a write of the settings was dropped: a newer write waits"
+        );
+        return Task::none();
+    }
+
+    state.latest_saved_sequence = saved.sequence;
+
+    let written = settings_writer::current(&state.settings_path).unwrap_or(saved.settings);
     let settings = settings_writer::merge(state, written);
 
     settings_apply::apply_saved_settings(state, settings);

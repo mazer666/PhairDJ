@@ -120,6 +120,20 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   `write_task`, `write_now`, `flush`).  Every change of the window that
   is written into the settings file goes through this module, so that
   two writes cannot overwrite each other
+- `apps/desktop/src/app/settings_writer.rs` and
+  `apps/desktop/src/app/update/settings.rs` — the **order of the
+  answers** of the writes (Wave 49): the task of a write answers with
+  the number of the write it wrote and the settings it wrote
+  (`SavedSettings`), and the window drops an answer that is older than
+  the write it already took over (`AppState::latest_saved_sequence`) or
+  older than a write that was asked for and brings its own answer
+  (`settings_writer::asked_sequence`).  A dropped answer changes
+  nothing: the panel keeps its values and the audio streams are not
+  opened again with the settings of an old write
+- `apps/desktop/src/app/settings_writer_tests.rs` — the tests of the
+  writer and of the order of its answers: the newest answer opens the
+  audio streams again, a late answer changes nothing, and an answer
+  that is older than the one the window holds is dropped
 - `apps/desktop/src/app/boot.rs` — the start-up that resolves the settings
   and the directories
 
@@ -346,6 +360,11 @@ a latency measurement on the reference machine
   (the studio, the controller and the files that are dropped) carry the
   answers themselves.  A new message of the window gets its answer in the
   module that owns its topic
+- `apps/desktop/src/app/message.rs` — the messages of the window
+  themselves: a message names what the user did and carries what the
+  answer needs.  The answer of a write of the settings file carries the
+  number of the write (`SavedSettings`), so that the window can
+  recognise an answer that arrives late (Wave 49)
 - `apps/desktop/src/model.rs` — the pure part of the shell (the sorting and
   the formatting of the track list, and the hand-over of a track of the
   library to the studio)

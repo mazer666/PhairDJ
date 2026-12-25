@@ -442,6 +442,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         last_error: None,
         warnings,
         settings_notice: None,
+        // No write of the settings has been taken over yet: the first
+        // answer of the writer is the newest one.
+        latest_saved_sequence: 0,
         panel: Panel::Studio,
         // The reference of the shortcuts closes back to the studio when
         // it is opened from there.

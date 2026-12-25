@@ -26,6 +26,31 @@ use crate::drawers::{DeckDrawer, StudioDrawer};
 use crate::midi::{MidiCommand, MidiUpdate};
 use crate::model::SortKey;
 
+/// The settings that a write of the user carried.
+///
+/// The write carries the number of the moment it was asked for: the
+/// window uses the number to know whether the answer is newer than the
+/// state it already holds.  A write that answers late must not take
+/// the window back to an older state and must not open the audio
+/// streams again with older settings (Wave 49).
+#[derive(Debug, Clone)]
+pub struct SavedSettings {
+    /// The number of the write that carried the settings.
+    ///
+    /// The number orders the writes of the settings file: a bigger
+    /// number is a newer write.
+    pub sequence: u64,
+    /// The settings that were written.
+    pub settings: Settings,
+}
+
+impl SavedSettings {
+    /// The answer of a write of the settings file of the user.
+    pub fn new(sequence: u64, settings: Settings) -> Self {
+        Self { sequence, settings }
+    }
+}
+
 /// Everything the panels can tell the application.
 #[derive(Debug, Clone)]
 pub enum Message {
@@ -224,8 +249,10 @@ pub enum Message {
     /// The settings were written.
     ///
     /// The settings are boxed: they are much bigger than the other
-    /// variants of the message.
-    SettingsSaved(Result<Box<Settings>, String>),
+    /// variants of the message.  The answer carries the number of the
+    /// write, so that a write that answers late can be recognised as
+    /// an old one and dropped.
+    SettingsSaved(Result<Box<SavedSettings>, String>),
     /// Write the diagnostic dump to a file.
     ExportDiagnosticDump,
     /// The diagnostic dump was written.

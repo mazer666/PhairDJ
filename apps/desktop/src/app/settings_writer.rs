@@ -34,7 +34,7 @@ use phairdj_core::config::{DeckDrawerState, MixerSettings, Settings, StudioDrawe
 use crate::dj::config_curve;
 use crate::drawers::{DeckDrawer, StudioDrawer};
 
-use super::{AppState, Message};
+use super::{AppState, Message, SavedSettings};
 
 // ---------------------------------------------------------------------------
 // The snapshot of the window
@@ -278,15 +278,18 @@ pub fn request_snapshot(state: &AppState) -> SettingsWrite {
 ///
 /// The write happens in the background, so that the interface stays
 /// responsive; the answer of the task tells the window that the file of
-/// the user is current.
+/// the user is current.  The answer carries the number of the write and
+/// the settings that were written: the window needs the number to
+/// recognise an answer that arrives late (Wave 49).
 pub fn write_task(write: SettingsWrite) -> Task<Message> {
     let sequence = write.sequence();
+    let settings = write.settings().clone();
 
     Task::perform(
         async move {
             write.write()?;
             tracing::debug!(sequence, "the settings of the user were written");
-            Ok(Box::new(write.settings().clone()))
+            Ok(Box::new(SavedSettings::new(sequence, settings)))
         },
         Message::SettingsSaved,
     )
@@ -358,6 +361,20 @@ pub fn current(path: &Path) -> Option<Settings> {
     let writer = writer_of(path);
     let settings = lock(&writer).current.clone();
     settings
+}
+
+/// The number of the newest write that was asked for.
+///
+/// The number orders the writes of the file: a write that carries a
+/// smaller number than this one was replaced by a newer write.  The
+/// answer of such a write must not take the window back to an older
+/// state (Wave 49).
+///
+/// The answer is `0` when the file was never written by this writer.
+pub fn asked_sequence(path: &Path) -> u64 {
+    let writer = writer_of(path);
+    let sequence = lock(&writer).asked;
+    sequence
 }
 
 /// The number of the newest write that reached the file.

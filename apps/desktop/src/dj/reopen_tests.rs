@@ -388,9 +388,17 @@ fn saving_changed_audio_settings_opens_the_streams_again() {
     changed.audio.sample_rate = 48_000;
     changed.audio.buffer_size = 256;
 
+    let sequence = crate::app::settings_writer::request(
+        changed.clone(),
+        state.settings_path.clone(),
+    )
+    .sequence();
+
     let _ = crate::app::update(
         &mut state,
-        crate::app::Message::SettingsSaved(Ok(Box::new(changed))),
+        crate::app::Message::SettingsSaved(Ok(Box::new(crate::app::SavedSettings::new(
+            sequence, changed,
+        )))),
     );
 
     // The streams run with the new configuration.
@@ -431,9 +439,17 @@ fn saving_unchanged_audio_settings_leaves_the_streams_alone() {
 
     let unchanged = state.settings.clone();
 
+    let sequence = crate::app::settings_writer::request(
+        unchanged.clone(),
+        state.settings_path.clone(),
+    )
+    .sequence();
+
     let _ = crate::app::update(
         &mut state,
-        crate::app::Message::SettingsSaved(Ok(Box::new(unchanged))),
+        crate::app::Message::SettingsSaved(Ok(Box::new(crate::app::SavedSettings::new(
+            sequence, unchanged,
+        )))),
     );
 
     assert!(!commands(&state.dj)

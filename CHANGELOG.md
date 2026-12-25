@@ -7,6 +7,32 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 49: the answers of the writes keep their order
+
+- `apps/desktop/src/app/message.rs` — the answer of a write of the
+  settings file carries the number of the write again: the payload of
+  `Message::SettingsSaved` is now a `SavedSettings` (`sequence` and
+  `settings`) instead of the bare settings.
+- `apps/desktop/src/app/settings_writer.rs` — the task of a write
+  answers with the number of the write it wrote and the settings it
+  wrote (`SavedSettings`); the writer also tells how many writes were
+  asked for (`asked_sequence`).
+- `apps/desktop/src/app/update/settings.rs` — the answer of a write is
+  checked before it is applied: an answer that is older than the write
+  the window already took over, or older than a write that was asked
+  for and brings its own answer, is dropped completely.  The panel
+  keeps its values and the audio streams are **not** opened again with
+  the settings of an old write.
+- `apps/desktop/src/app.rs` — the window remembers the number of the
+  newest write it took over (`latest_saved_sequence`).
+- `apps/desktop/src/app/settings_writer_tests.rs` — the tests of the
+  order of the answers: the newest answer opens the audio streams
+  again, a late answer does not take the window back and does not open
+  the streams again, and an answer that is older than the one the
+  window holds is dropped.
+- `apps/desktop/src/dj/reopen_tests.rs` — the tests of the saving of
+  the settings carry the number of the write they answer.
+
 ### Added — Wave 48: one writer for the settings file
 
 - `apps/desktop/src/app/settings_writer.rs` — the new module: the one

@@ -17,7 +17,7 @@
 
 use std::path::Path;
 
-use phairdj_core::config::keymap::Intent;
+use phairdj_core::config::{keymap::Intent, Settings};
 
 use super::{bootstrap_with, settings_writer, update, AppState, BootstrapPaths, Message};
 use crate::dj::DjMessage;
@@ -237,4 +237,124 @@ fn the_file_of_the_user_stays_private() {
         0o600,
         "the settings file of the user belongs to the user alone"
     );
+}
+
+// ---------------------------------------------------------------------------
+// The answers of the writes
+// ---------------------------------------------------------------------------
+
+/// The answer of a write of the settings file of the user.
+///
+/// The answer carries the number of the write: the window uses it to
+/// recognise an answer that arrives late (Wave 49).
+fn saved(sequence: u64, settings: Settings) -> Message {
+    Message::SettingsSaved(Ok(Box::new(super::SavedSettings::new(sequence, settings))))
+}
+
+/// The number of the times the audio streams were opened again.
+fn reopenings(state: &AppState) -> usize {
+    state
+        .dj
+        .dispatched()
+        .iter()
+        .filter(|command| matches!(command, crate::dj::EngineCommand::ReopenAudio { .. }))
+        .count()
+}
+
+/// The settings of a stream that runs at another rate.
+fn faster_settings(state: &AppState) -> Settings {
+    let mut settings = state.settings.clone();
+    settings.audio.sample_rate = 48_000;
+    settings.audio.buffer_size = 256;
+    settings
+}
+
+#[test]
+fn the_newest_answer_of_a_write_opens_the_streams_again() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let mut state = temp_state(directory.path());
+
+    let changed = faster_settings(&state);
+
+    // The write was asked for: the answer carries its number.
+    let sequence =
+        settings_writer::request(changed.clone(), state.settings_path.clone()).sequence();
+
+    let _ = update(&mut state, saved(sequence, changed));
+
+    // The answer of the newest write is applied: the streams run with
+    // the new configuration.
+    assert_eq!(state.settings.audio.sample_rate, 48_000);
+    assert_eq!(state.dj.sample_rate(), 48_000);
+    assert_eq!(state.dj.buffer_size(), 256);
+    assert_eq!(state.latest_saved_sequence, sequence);
+    assert_eq!(reopenings(&state), 1);
+}
+
+#[test]
+fn a_late_answer_of_a_write_does_not_take_the_window_back() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let mut state = temp_state(directory.path());
+
+    // The DJ asks for two writes: the older one and the newer one.
+    let older = settings_writer::request_snapshot(&state);
+    let newer = settings_writer::request_snapshot(&state);
+
+    assert!(older.sequence() < newer.sequence());
+
+    let changed = faster_settings(&state);
+
+    // The answer of the newer write arrives first and is applied.
+    let _ = update(&mut state, saved(newer.sequence(), changed.clone()));
+
+    assert_eq!(state.settings.audio.sample_rate, 48_000);
+    assert_eq!(state.dj.sample_rate(), 48_000);
+    assert_eq!(reopenings(&state), 1);
+
+    // The answer of the older write arrives late: it is dropped.
+    let mut stale = state.settings.clone();
+    stale.audio.sample_rate = 44_100;
+    stale.audio.buffer_size = 128;
+
+    let _ = update(&mut state, saved(older.sequence(), stale));
+
+    // The window keeps the settings of the newer write ...
+    assert_eq!(state.settings.audio.sample_rate, 48_000);
+    assert_eq!(state.settings.audio.buffer_size, 256);
+    // ... the studio keeps the new configuration ...
+    assert_eq!(state.dj.sample_rate(), 48_000);
+    assert_eq!(state.dj.buffer_size(), 256);
+    // ... and the streams were not opened again.
+    assert_eq!(reopenings(&state), 1);
+    assert_eq!(state.latest_saved_sequence, newer.sequence());
+}
+
+#[test]
+fn an_answer_that_is_older_than_the_one_the_window_holds_is_dropped() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let mut state = temp_state(directory.path());
+
+    // One write was asked for: the writer knows the number one.
+    let _ = settings_writer::request_snapshot(&state);
+
+    // An answer that carries a bigger number is the newest one the
+    // window has seen.
+    let changed = faster_settings(&state);
+    let _ = update(&mut state, saved(5, changed));
+
+    assert_eq!(state.settings.audio.sample_rate, 48_000);
+    assert_eq!(state.latest_saved_sequence, 5);
+
+    // An answer that carries a number between the two is old: the
+    // window keeps what it holds.
+    let mut stale = state.settings.clone();
+    stale.audio.sample_rate = 44_100;
+    stale.audio.buffer_size = 128;
+
+    let _ = update(&mut state, saved(3, stale));
+
+    assert_eq!(state.settings.audio.sample_rate, 48_000);
+    assert_eq!(state.dj.sample_rate(), 48_000);
+    assert_eq!(reopenings(&state), 1);
+    assert_eq!(state.latest_saved_sequence, 5);
 }
