@@ -256,6 +256,20 @@ impl Engine {
         types::check_result(res)
     }
 
+    /// The active loop region of a deck.
+    ///
+    /// Returns the in-point and the out-point in output frames while the
+    /// deck holds an active loop, and `None` when no loop is active — which
+    /// is also the case right after the region was removed or released.
+    ///
+    /// A deck index that does not exist reports `None`.
+    pub fn loop_region(&self, deck: u32) -> Option<(u64, u64)> {
+        if check_deck(deck).is_err() {
+            return None;
+        }
+        ffi::get_loop(self.handle, deck)
+    }
+
     // ----- Diagnostics and offline rendering -----------------------------
 
     /// Number of times a deck could not deliver the requested audio because

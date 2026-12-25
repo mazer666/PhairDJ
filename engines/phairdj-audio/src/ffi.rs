@@ -181,6 +181,13 @@ extern "C" {
 
     pub fn phairdj_engine_clear_loop(engine: *mut PhairdjEngine, deck_index: u32) -> PhairdjResult;
 
+    pub fn phairdj_engine_get_loop(
+        engine: *mut PhairdjEngine,
+        deck_index: u32,
+        out_start: *mut u64,
+        out_end: *mut u64,
+    ) -> bool;
+
     // Diagnostics and offline rendering
     pub fn phairdj_engine_underrun_count(engine: *mut PhairdjEngine) -> u64;
 
@@ -466,6 +473,27 @@ pub(crate) fn set_loop(
 pub(crate) fn clear_loop(engine: *mut PhairdjEngine, deck: u32) -> PhairdjResult {
     // SAFETY: handle non-null.
     unsafe { phairdj_engine_clear_loop(engine, deck) }
+}
+
+/// Read the active loop region of a deck.
+///
+/// Returns the in-point and the out-point, or `None` when the deck holds no
+/// active loop.
+pub(crate) fn get_loop(engine: *mut PhairdjEngine, deck: u32) -> Option<(u64, u64)> {
+    let mut start: u64 = 0;
+    let mut end: u64 = 0;
+
+    // SAFETY: handle non-null; both output pointers are valid for the call
+    // and the engine writes to them only when it reports an active loop.
+    let active = unsafe {
+        phairdj_engine_get_loop(engine, deck, &mut start as *mut u64, &mut end as *mut u64)
+    };
+
+    if active {
+        Some((start, end))
+    } else {
+        None
+    }
 }
 
 pub(crate) fn underrun_count(engine: *mut PhairdjEngine) -> u64 {

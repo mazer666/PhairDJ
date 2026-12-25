@@ -356,6 +356,23 @@ PhairdjResult phairdj_engine_set_loop(PhairdjEngine* engine,
 PhairdjResult phairdj_engine_clear_loop(PhairdjEngine* engine,
                                          uint32_t   deck_index);
 
+/**
+ * Read the loop region of a deck.
+ *
+ * Returns true when the deck currently holds an active loop region and
+ * writes the in-point and the out-point into `out_start` and `out_end`.
+ * The values are read from atomics without a lock, so the call is safe to
+ * make while the audio callback is running.
+ *
+ * Returns false when no loop is active on the deck, when the deck index
+ * does not exist or when an output pointer is null.  The output pointers
+ * are then left untouched.
+ */
+bool phairdj_engine_get_loop(PhairdjEngine* engine,
+                             uint32_t   deck_index,
+                             uint64_t*  out_start,
+                             uint64_t*  out_end);
+
 /* -------------------------------------------------------------------------
    Slip mode  (slip loop and beat-roll)
 ------------------------------------------------------------------------- */

@@ -118,6 +118,7 @@ if(PHAIRDJ_FETCH_GTEST)
       tests/waveform_file_test.cpp
       tests/sampler_test.cpp
       tests/recorder_test.cpp
+      tests/loop_region_test.cpp
   )
 
   target_include_directories(phairdj_audio_tests PRIVATE

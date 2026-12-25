@@ -309,6 +309,22 @@ PhairdjResult phairdj_engine_clear_loop(PhairdjEngine* engine, uint32_t deck_ind
     return PhairdjResult_Ok;
 }
 
+bool phairdj_engine_get_loop(PhairdjEngine* engine,
+                             uint32_t   deck_index,
+                             uint64_t*  out_start,
+                             uint64_t*  out_end) {
+    if (!valid_deck(engine, deck_index)) return false;
+    if (!out_start || !out_end) return false;
+
+    // The deck holds the region in three atomics; the read needs no lock,
+    // so it is safe to call from the audio thread as well.
+    if (!engine->decks[deck_index]->loop_enabled()) return false;
+
+    *out_start = engine->decks[deck_index]->loop_start();
+    *out_end   = engine->decks[deck_index]->loop_end();
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // Slip mode  (slip loop and beat-roll)
 // ---------------------------------------------------------------------------

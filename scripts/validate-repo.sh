@@ -199,6 +199,19 @@ else
   ok "version consistent: $version_file"
 fi
 
+# ---------------------------------------------------------------------------
+# 9. Real-time safety of the audio callback
+# ---------------------------------------------------------------------------
+# The audio callback of the native engine runs under a real-time deadline:
+# it may not allocate, may not take a lock and may not block.  The audit
+# lives in its own script, because it has to parse the C++ sources and
+# follow the braces of the realtime functions.
+if bash scripts/check-rt-safety.sh; then
+  ok "the audio callback paths are free of realtime-unsafe primitives"
+else
+  fail "the audio callback paths contain a realtime-unsafe primitive"
+fi
+
 if [[ "$failures" -gt 0 ]]; then
   printf '\n%s structural check(s) failed.\n' "$failures" >&2
   exit 1
