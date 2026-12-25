@@ -178,6 +178,17 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         &optional_path(state.mcp.audit_log_path()),
     ));
 
+    // The live telemetry of the engine: what the engine said the last
+    // time it was read.  The rows are the same ones the exported report
+    // carries, so a bug report and the panel never disagree.
+    let mut telemetry: Vec<Element<'static, Message>> = vec![text("Live Audio Telemetry")
+        .size(15)
+        .color(TOKENS.text_bright)
+        .into()];
+    for (label, value) in &state.dj.engine_telemetry_rows() {
+        telemetry.push(info_row(label, value));
+    }
+
     let export = row![
         button(text("Export diagnostic report").size(13))
             .on_press(Message::ExportDiagnosticDump)
@@ -203,6 +214,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         column(midi).spacing(4),
         column(agent).spacing(4),
         column(library).spacing(4),
+        column(telemetry).spacing(4),
         export
     ]
     .spacing(14)

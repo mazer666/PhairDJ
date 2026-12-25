@@ -55,12 +55,14 @@ pub use meters::{
 pub use mixer_state::{MixerMode, MixerState, MAX_CUE_GAIN};
 pub use nudge::BEATGRID_NUDGE_MS;
 pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
+pub use readback::EngineSnapshot;
 pub use recorder::{recording_button_label, RecordingState};
 pub use reopen::ReopenOutcome;
 pub use sampler::{
     SamplerPadState, SamplerState, MAX_SAMPLE_GAIN, MIN_SAMPLE_GAIN, SAMPLER_SLOT_COUNT,
 };
 pub use slip::BEAT_ROLL_BEATS;
+pub use telemetry::TelemetryRow;
 pub use time_display::time_label;
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
@@ -173,6 +175,12 @@ pub struct DjState {
     notice: Option<String>,
     /// The number of underruns the engine counted.
     underruns: u64,
+    /// The truth of the engine as the tick of the studio read it last.
+    ///
+    /// The snapshot is kept as it was read, so that the diagnostics panel
+    /// and the exported report can show what the engine really said — not
+    /// what the interface believes about it (DECK-001, DOC-004).
+    latest_snapshot: EngineSnapshot,
     /// The output device the engine plays through.
     ///
     /// `None` means the device of the system.
@@ -512,6 +520,7 @@ mod state_debug;
 mod stems;
 mod sync;
 mod tap;
+mod telemetry;
 mod time_display;
 mod trim;
 mod types;

@@ -124,6 +124,12 @@ changed as well)
 - `engines/phairdj-audio/src/fx.rs` — the effect controls of the façade
 - `engines/phairdj-audio/src/cue.rs` — the cue bus
 - `engines/phairdj-audio/benches/latency.rs` — the benchmark harness
+- `engines/phairdj-audio/tests/dsp_acceptance/slip_and_roll.rs` — the
+  offline acceptance of the beat-roll and of the slip mode: the region of
+  the roll holds the deck and keeps the output continuous, the hidden
+  playhead runs over the region, and the release of the slip mode snaps
+  the playhead forward to the track.  The measured values are written down
+  in `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §14
 - `engines/phairdj-audio/tests/dsp_acceptance/stereo_metering.rs` — the
   measurement that proves that the meters of the engine separate the two
   channels: a file with a signal in the left channel and silence in the
@@ -226,6 +232,15 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/settings.rs` — the resolved paths and the music
   root editor
 - `apps/desktop/src/panels/diagnostics.rs` — the state of the application
+  and the section *Live Audio Telemetry*: the truth of the engine that the
+  tick read last
+- `apps/desktop/src/dj/telemetry.rs` — the rows of the live telemetry of
+  the engine (status, underruns, peaks, clips, transport, playhead, loop,
+  slip mode, recorder, sampler).  The rows are read by the diagnostics
+  panel and by the exported report, so the panel and the bug report never
+  disagree
+- `apps/desktop/src/app/report.rs` — the diagnostic report and the export
+  with its section *live audio telemetry*
 - `apps/desktop/src/panels/mod.rs` — the list of the panels
 - `apps/desktop/src/panels/studio.rs` — the DJ studio panel
 - `apps/desktop/src/panels/studio/deck.rs` — one deck of the studio

@@ -161,6 +161,15 @@ fn deck_telemetry(engine: &Engine, deck: u32) -> DeckTelemetry {
     }
 }
 impl DjState {
+    /// The truth of the engine as the tick of the studio read it last.
+    ///
+    /// A studio that has not read the engine yet holds the truth of a
+    /// studio without an engine: there is nothing to show, and the
+    /// diagnostics say so instead of inventing a state.
+    pub fn latest_snapshot(&self) -> &EngineSnapshot {
+        &self.latest_snapshot
+    }
+
     /// Read the engine and apply its truth to the studio.
     ///
     /// The tick of the studio calls this every 33 ms.  The engine is
@@ -185,7 +194,16 @@ impl DjState {
     /// A studio without an engine keeps the state it holds: there is
     /// nothing to read back, so nothing is invented.  The master falls
     /// back to silence and the pads of the sampler are quiet.
-    pub(super) fn sync_from_engine_snapshot(&mut self, snapshot: &EngineSnapshot) {
+    ///
+    /// The method is public so that a test can hand over a truth that was
+    /// written by hand: the studio can be checked without an audio
+    /// device.
+    pub fn sync_from_engine_snapshot(&mut self, snapshot: &EngineSnapshot) {
+        // The snapshot is kept as it was read: the diagnostics panel and
+        // the exported report show the truth of the engine, not the truth
+        // of the interface about the engine.
+        self.latest_snapshot = snapshot.clone();
+
         if !snapshot.engine_present {
             self.apply_silence_without_engine(snapshot);
             return;

@@ -223,9 +223,13 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         }
         Message::ExportDiagnosticDump => {
             let report = diagnostic_report(state);
+            // The telemetry is read now and not later: the report has to
+            // show the state of the engine at the moment the user asked
+            // for it.
+            let telemetry = state.dj.engine_telemetry_rows();
             let target = state.cache_root.join("diagnostics");
             Task::perform(
-                async move { write_diagnostic_dump(&report, &target) },
+                async move { write_diagnostic_dump(&report, &telemetry, &target) },
                 Message::DiagnosticDumpExported,
             )
         }

@@ -21,6 +21,7 @@
 
 mod helpers;
 mod loop_region;
+mod slip_and_roll;
 mod stereo_metering;
 
 use std::time::Duration;

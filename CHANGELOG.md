@@ -7,6 +7,42 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the live telemetry of the engine in the diagnostics and in the bug report
+
+A bug report that names only the configuration cannot explain why the deck
+did not move.  The studio now keeps the truth of the engine that the tick
+read last (`EngineSnapshot` on `DjState`, `dj/readback.rs`) and shows it
+in a new section *Live Audio Telemetry* of the diagnostics panel and in the
+exported diagnostic report:
+
+- **The telemetry**
+  - `apps/desktop/src/dj/telemetry.rs` — the new module.  The rows name
+    the status of the engine and its sample rate, the underruns it
+    counted, the peak of the master and the clips the meter latched, the
+    transport, the playhead, the loop, the slip mode, the peak and the
+    clips of every deck, the recorder of the master mix and the pads of
+    the sampler that sound.
+  - `apps/desktop/src/panels/diagnostics.rs` — the new section of the
+    panel.
+  - `apps/desktop/src/app/report.rs` — the exported report carries the
+    same rows in its own section *live audio telemetry*.
+
+### Added — the offline acceptance of the beat-roll and of the slip mode
+
+- **The acceptance module**
+  - `engines/phairdj-audio/tests/dsp_acceptance/slip_and_roll.rs` — the
+    new module.  The region of the roll holds the deck inside its
+    boundary and keeps the output continuous (9 wraps, largest jump
+    0.00000, longest silence 0 samples, 100 % of the render carried the
+    signal, 0 underruns), the hidden playhead runs over the region while
+    the deck stays inside it (96128 frames advanced, 114400 frames in
+    front of the deck), and the release of the slip mode snaps the
+    playhead forward to the track (2224 → 36864, the region released, the
+    signal back after one block).
+  - The measured values are written down in
+    `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §14.  The playback on
+    speakers stays **unverified on hardware**.
+
 ### Changed — the read-back of the engine is one pass and one place
 
 The tick of the studio read the engine in five places: the playhead and

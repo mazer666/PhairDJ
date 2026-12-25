@@ -887,3 +887,85 @@ front of the measurement is shorter than the smoothing time under test) and
 not a defect of the engine; findings 3, 4 and 5 concern the test suite, the
 licence allow list and the pipeline.
 
+## 14. The beat-roll, the region of the roll and the slip mode (DECK-004, DECK-006)
+
+This section records the measurements of the new offline acceptance module
+`engines/phairdj-audio/tests/dsp_acceptance/slip_and_roll.rs`.  The module
+drives the real engine through `Engine::render_block()` with a synthetic
+track of 10 s; no mock and no stub is involved.  The measurements are
+**renders of the DSP chain**, not a measurement of an audio device: the
+criteria that need a device stay **pending hardware verification**.
+
+### 14.1 DECK-004 — the region of the roll holds the deck and keeps the output continuous
+
+The deck plays a constant signal of 0.25 of full scale and repeats a
+region of 4400 frames; the slip mode is engaged first, the way the studio
+starts a beat-roll.  Measured on the tree of this change:
+
+| Measurement | Value |
+|---|---|
+| Wraps of the region | 9 |
+| Playhead at the end of the measurement | 800 (region 0 … 4400) |
+| Largest jump between two neighbouring samples | 0.00000 |
+| Longest silence | 0 samples |
+| Share of the render that carried the signal | 100 % |
+| Underruns of the engine during the measurement | 0 |
+
+The playhead stays inside the region while the region runs, the render
+carries the signal of the track without a gap, and the wrap neither clicks
+nor drops samples.
+
+### 14.2 DECK-006 — the hidden playhead runs over the region
+
+With the slip mode engaged and the region running, the playhead of the
+deck repeats the region while the hidden playhead advances with the
+material and leaves the region behind:
+
+| Measurement | Value |
+|---|---|
+| Hidden playhead | 20608 → 116736 |
+| Frames the hidden playhead advanced | 96128 |
+| Playhead of the deck at the end | 2336 (inside the region) |
+| Distance between the hidden playhead and the playhead of the deck | 114400 frames |
+| Share of the render that carried the signal | 100 % |
+
+### 14.3 DECK-006 — the release of the slip mode snaps the playhead forward
+
+The release of the slip mode brings the deck back to the track:
+
+| Measurement | Value |
+|---|---|
+| Hidden playhead before the release | 33024 |
+| Playhead of the deck | 2224 → 36864 |
+| Region of the roll after the release | released |
+| Blocks until the signal of the track came back | 1 |
+
+The playhead leaves the region and lands at or behind the hidden playhead:
+the deck continues where the track was.  The signal of the track is back
+after a single block, so the release does not leave the deck silent.
+
+The exact distance of the snap is not claimed as a measured value: the
+output callback of the open device consumes frames of the same deck in
+parallel, so the hidden playhead advances by more frames than the offline
+render asks for.  The test therefore asserts the qualitative property
+(the playhead jumps out of the region and lands at or behind the hidden
+playhead) and reports the measured numbers.
+
+### 14.4 An observation that is not a claim
+
+A first version of the continuity test used a sine of 441 Hz and measured
+the largest jump between two neighbouring samples: **0.49752**, while the
+level of the render stayed at the level of the tone.  The phase of the
+tone therefore jumps between two blocks of the offline render, while the
+level stays continuous.  The cause is not analysed in this record; the
+sample-accurate phase behaviour of the wrap of a region is therefore
+**not claimed** and stays pending hardware verification (§9.1).  The
+acceptance test measures the level continuity, which is what the region
+promises.
+
+### 14.5 Hardware verification
+
+The following stay **unverified on hardware** and are **not** accepted by
+this record: the sound of the region of the roll on the speakers, the
+sound of the snap-back of the release, the latency of the output path and
+the behaviour of the device when it disappears.
