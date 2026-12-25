@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use iced::Task;
-use phairdj_audio::{CrossfaderCurve, Engine, EqBand, StereoLevels};
+use phairdj_audio::{Engine, EqBand, StereoLevels};
 use phairdj_core::config::AutoGainSettings;
 use phairdj_core::{StemsSettings, TrackId};
 
@@ -149,11 +149,6 @@ pub struct DjState {
     waveform_requests: [waveform::WaveformCell; 2],
     /// The mixer.
     mixer: MixerState,
-    /// The curve the crossfader follows (MIXER-003).
-    ///
-    /// The curve belongs to the session of the user: it comes from the
-    /// settings and is sent to the engine when the streams open again.
-    crossfader_curve: CrossfaderCurve,
     /// The settings of the platter and the vinyl brake.
     ///
     /// The length of the ramp of the brake and the range of the jog

@@ -28,7 +28,7 @@
 //! is, the master falls back to silence and the pads of the sampler are
 //! quiet.
 
-use phairdj_audio::{DeckMixerState, Engine, StereoLevels};
+use phairdj_audio::{CrossfaderCurve, DeckMixerState, Engine, StereoLevels};
 
 use super::sampler::SAMPLER_SLOT_COUNT;
 use super::{DeckState, DjState, DECK_A, DECK_B, DECK_COUNT};
@@ -126,6 +126,14 @@ pub struct EngineSnapshot {
     /// `None` means that the engine could not report the position: the
     /// studio keeps the value it holds.
     pub crossfader: Option<f32>,
+    /// The curve the crossfader follows (MIXER-003).
+    ///
+    /// The curve belongs to the mixer of the engine: the studio shows
+    /// the curve that shapes the blend the engine really plays with.
+    ///
+    /// `None` means that the engine could not report the curve: the
+    /// studio keeps the curve it holds.
+    pub crossfader_curve: Option<CrossfaderCurve>,
     /// True while the engine previews a track on the cue bus.
     ///
     /// The engine owns the preview: it says whether one runs, so that
@@ -150,6 +158,7 @@ impl EngineSnapshot {
             recorded_frames: 0,
             sample_rate: 0,
             crossfader: None,
+            crossfader_curve: None,
             previewing: false,
         }
     }
@@ -180,6 +189,7 @@ impl EngineTelemetrySource for Engine {
             recorded_frames: self.recorded_frames(),
             sample_rate: self.sample_rate(),
             crossfader: self.crossfader().ok(),
+            crossfader_curve: Some(self.crossfader_curve()),
             previewing: self.is_previewing(),
         }
     }
@@ -330,6 +340,13 @@ impl DjState {
         // position the mixer really uses.
         if let Some(position) = snapshot.crossfader {
             self.mixer.crossfader = position;
+        }
+
+        // The curve of the crossfader belongs to the engine as well:
+        // the studio shows the curve that shapes the blend the engine
+        // really plays with (MIXER-003).
+        if let Some(curve) = snapshot.crossfader_curve {
+            self.mixer.crossfader_curve = curve;
         }
 
         self.mixer.master_levels = snapshot.master_levels;

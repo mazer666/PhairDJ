@@ -169,7 +169,7 @@ impl DjState {
 
         // The new engine starts with the equal-power curve; the curve of
         // the session is sent to it again (MIXER-003).
-        let curve = self.crossfader_curve;
+        let curve = mixer.crossfader_curve;
         match engine.set_crossfader_curve(curve) {
             Ok(()) => self.dispatched.push(EngineCommand::SetCrossfaderCurve {
                 curve: curve.code() as u8,

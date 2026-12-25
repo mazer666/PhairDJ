@@ -11,11 +11,79 @@
 //!
 //! The tests of the decks live in `readback_tests`.
 
-use phairdj_audio::StereoLevels;
+use phairdj_audio::{CrossfaderCurve, Engine, EngineConfig, StereoLevels};
 
 use super::readback::DeckTelemetry;
 use super::readback_support::{deck, headless, running, RATE};
 use super::*;
+
+// ---------------------------------------------------------------------------
+// The mixer
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_curve_of_the_crossfader_is_read_from_the_engine() {
+    let mut state = headless();
+    let mut snapshot = running();
+
+    snapshot.crossfader_curve = Some(CrossfaderCurve::ScratchCut);
+
+    state.sync_from_engine_snapshot(&snapshot);
+
+    assert_eq!(
+        state.mixer().crossfader_curve,
+        CrossfaderCurve::ScratchCut,
+        "the studio shows the curve the engine really plays with"
+    );
+    assert_eq!(state.crossfader_curve(), CrossfaderCurve::ScratchCut);
+}
+
+#[test]
+fn a_studio_without_a_curve_keeps_the_curve_it_holds() {
+    let mut state = headless();
+    let mut snapshot = running();
+
+    state.set_crossfader_curve(CrossfaderCurve::Linear);
+    snapshot.crossfader_curve = None;
+
+    state.sync_from_engine_snapshot(&snapshot);
+
+    assert_eq!(
+        state.mixer().crossfader_curve,
+        CrossfaderCurve::Linear,
+        "there is no curve to read back: the studio invents nothing"
+    );
+}
+
+#[test]
+fn the_curve_follows_the_engine_that_is_driven_directly() {
+    // The engine needs an audio device.  On a machine without one the
+    // studio must still start; the check below then proves that the
+    // degradation is graceful.
+    let Ok(engine) = Engine::new(EngineConfig::default()) else {
+        let state = headless();
+        assert!(!state.is_ready());
+        return;
+    };
+
+    let engine = Arc::new(engine);
+
+    // The curve is set on the engine itself, without the studio in
+    // between: the studio has to read it back.
+    engine
+        .set_crossfader_curve(CrossfaderCurve::ScratchCut)
+        .expect("the crossfader must accept the curve");
+
+    let mut state = headless();
+    state.engine = Some(engine);
+    state.sync_from_engine();
+
+    assert_eq!(
+        state.mixer().crossfader_curve,
+        CrossfaderCurve::ScratchCut,
+        "the curve of the engine is the curve of the mixer"
+    );
+}
 
 // ---------------------------------------------------------------------------
 // The meter

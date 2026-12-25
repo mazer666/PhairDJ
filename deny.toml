@@ -5,8 +5,10 @@
 # additional permission of linking from an AGPL work.
 
 [licenses]
+# The allowances list holds only the licences that the dependency set
+# really uses: an allowance that no crate needs is a hole in the review,
+# so it is removed as soon as cargo-deny reports it as unmatched.
 allow = [
-    "AGPL-3.0-or-later",
     "Apache-2.0",
     "Apache-2.0 WITH LLVM-exception",
     "BSD-2-Clause",
@@ -15,9 +17,7 @@ allow = [
     "MIT",
     "BSL-1.0",
     "Unicode-3.0",
-    "Unicode-DFS-2016",
     "CDLA-Permissive-2.0",
-    "CC0-1.0",
     "Zlib",
     "MPL-2.0",
 ]

@@ -8,7 +8,7 @@
 //! the type module of the studio stays readable in one go and the meter
 //! of the master has a home of its own.
 
-use phairdj_audio::StereoLevels;
+use phairdj_audio::{CrossfaderCurve, StereoLevels};
 use phairdj_core::config::MeterSettings;
 
 /// The blend of the cue bus the mixer starts with.
@@ -48,6 +48,13 @@ pub enum MixerMode {
 pub struct MixerState {
     /// The crossfader position, 0.0 = deck A, 1.0 = deck B.
     pub crossfader: f32,
+    /// The curve the crossfader follows (MIXER-003).
+    ///
+    /// The mixer owns the crossfader, so it owns the curve that shapes
+    /// its blend as well.  The value is the truth of the engine, read
+    /// back with the rest of the mixer; a studio without an engine keeps
+    /// the curve it holds.
+    pub crossfader_curve: CrossfaderCurve,
     /// The master gain, 0.0 … 1.0.
     pub master_gain: f32,
     /// True while the panic mute is engaged.
@@ -164,6 +171,9 @@ impl MixerState {
     pub(super) fn new() -> Self {
         Self {
             crossfader: 0.5,
+            // The curve of the crossfader starts as the one of the
+            // engine: the equal-power blend (MIXER-003).
+            crossfader_curve: CrossfaderCurve::default(),
             master_gain: 1.0,
             panic_mute: false,
             master_levels: StereoLevels::SILENT,

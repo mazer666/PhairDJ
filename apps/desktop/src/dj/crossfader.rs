@@ -84,7 +84,7 @@ impl DjState {
     /// The answer is the curve of the session, not the one of the engine:
     /// a studio without an engine still knows which curve the user chose.
     pub fn crossfader_curve(&self) -> CrossfaderCurve {
-        self.crossfader_curve
+        self.mixer.crossfader_curve
     }
 
     /// Select the curve the crossfader follows.
@@ -105,6 +105,6 @@ impl DjState {
             }
         }
 
-        self.crossfader_curve = curve;
+        self.mixer.crossfader_curve = curve;
     }
 }

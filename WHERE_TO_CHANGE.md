@@ -542,15 +542,16 @@ accessibility review
   `sync_from_engine_snapshot()` is the one place that applies it to the
   studio (the playhead and the transport of a deck, the loop that runs on
   it, the hidden playhead of the slip mode, the mixer strip of the deck,
-  the position of the crossfader, the level meters and their latches, the
+  the position of the crossfader and the curve it follows, the level
+  meters and their latches, the
   pads of the sampler, the underruns and the timer of the
   recorder).  The engine is the one that knows whether a loop runs, so
   the region that the interface shows is the region that runs (DECK-001)
 - `apps/desktop/src/dj/readback_support.rs` — the helpers that the tests
   of the read-back share
 - `apps/desktop/src/dj/readback_studio_tests.rs` — the tests of the
-  read-back of the studio: the meters, the sampler, the recorder and the
-  edge cases
+  read-back of the studio: the meters, the sampler, the recorder, the
+  curve of the crossfader and the edge cases
 - `apps/desktop/src/dj/readback_tests.rs` — the tests of the read-back: the
   truth of the engine reaches every deck at once, the decks keep their
   truth apart, a loop that the engine dropped is gone, a studio without an
@@ -572,7 +573,10 @@ accessibility review
   flanger and of the phaser
 - `apps/desktop/src/dj/crossfader.rs` — the curve the crossfader follows:
   the curve of the session, the curve of the engine and `next_curve()`,
-  the curve that follows a curve in the cycle of the mixer
+  the curve that follows a curve in the cycle of the mixer.  The curve of
+  the session lives in the mixer (`dj/mixer_state.rs`), because the mixer
+  owns the crossfader, and it is read back from the engine in
+  `dj/readback.rs`
 - `apps/desktop/src/dj/stems.rs` — the stem mixer of a deck
 - `apps/desktop/src/dj/sampler.rs` — the four pads of the performance
   sampler and the choke group that lives in the studio; the state of the
@@ -594,13 +598,14 @@ accessibility review
 - `engines/phairdj-audio/src/fx.rs` — the effect controls of the façade
 - `engines/phairdj-audio/src/cue.rs` — the cue bus of the engine
 - `engines/phairdj-audio/src/mixer.rs` — the mixer controls of the façade
-- `engines/phairdj-audio/src/mixer.rs` — `Engine::deck_mixer_state()` and
-  `Engine::crossfader()`: the read-back of the mixer chain of a deck (the
-  equaliser, the trim, the fader, the filter, the DJ effects) and the
-  effective position of the crossfader
+- `engines/phairdj-audio/src/mixer.rs` — `Engine::deck_mixer_state()`,
+  `Engine::crossfader()` and `Engine::crossfader_curve()`: the read-back
+  of the mixer chain of a deck (the equaliser, the trim, the fader, the
+  filter, the DJ effects), the effective position of the crossfader and
+  the curve it follows
 - `engines/phairdj-audio/native/include/phairdj_engine.h` — `PhairdjDeckMixerState`
-  and the two getters of the C ABI (`phairdj_engine_get_deck_mixer_state()`,
-  `phairdj_engine_get_crossfader()`)
+  and the getters of the C ABI (`phairdj_engine_get_deck_mixer_state()`,
+  `phairdj_engine_get_crossfader()`, `phairdj_engine_get_crossfader_curve()`)
 - `engines/phairdj-audio/native/src/mixer.cpp` — the implementation of the
   read-back; it reads the atomics of the deck chain and holds no lock
 - `engines/phairdj-audio/native/src/deck_chain.cpp` — the signal chain of
@@ -839,6 +844,9 @@ review by the Product & Requirements Steward and the QA Engineer ·
 2. A new dependency needs a licence check against the allow list of
    `deny.toml` before it may be added.
 3. Update the third-party list in the same change.
+4. An allowance that no dependency needs is removed: `cargo deny check
+   licenses` must report no `license-not-encountered` warning, because an
+   allowance nobody uses is a hole in the review and not a permission.
 
 **Gates**
 
@@ -1278,6 +1286,38 @@ malformed messages
 
 review by the Chief Architect and the Security Engineer · negative tests ·
 `make ci-rust`
+
+---
+
+## I want to verify a behaviour on real hardware
+
+**Where**
+
+- `scripts/verify-hardware.sh` — the pre-flight and the protocol of the
+  hardware acceptance: the offline gates first (the deterministic DSP
+  suites of the engine and the smoke suite of the desktop shell), then the
+  macOS bundle and its signature, then the devices of the machine, then
+  the protocol itself
+- `scripts/package-macos.sh` — the bundle `target/package/PhairDJ.app`
+  that the operator starts
+- `docs/acceptance/` — the record that carries the measured values
+- `engines/phairdj-audio/native/tests/` — the native suites that run
+  without a device
+
+**Mandatory steps**
+
+1. The offline gates run before the hardware: a hardware test on top of a
+   broken offline gate proves nothing.
+2. Every value of the protocol is read by a human on the real device and
+   written into the acceptance record.  The script measures nothing on
+   hardware and never reports a hardware pass.
+3. A value that was not measured stays "not measured" — an empty record
+   line is not a pass (`QUALITY.md`, section 1).
+
+**Gates**
+
+`bash scripts/verify-hardware.sh` followed by the acceptance record of the
+milestone
 
 ---
 

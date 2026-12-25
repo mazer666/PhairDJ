@@ -7,6 +7,50 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Fixed — the licence allow list holds no unused allowance (§13 finding 4 closed)
+
+`cargo deny check licenses` reported three allowances that no dependency of
+the workspace uses: `AGPL-3.0-or-later`, `CC0-1.0` and `Unicode-DFS-2016`.
+An allowance that nobody needs is a hole in the review and not a
+permission, so the three entries are removed from `deny.toml`.  The gate now
+passes without a single `license-not-encountered` warning.
+
+### Added — the curve of the crossfader is read back from the engine
+
+The engine already knew which curve the crossfader follows
+(`Engine::crossfader_curve()`), but the studio never asked: the curve of
+the session was the only truth the interface had.  Now
+
+- `apps/desktop/src/dj/readback.rs` — `EngineSnapshot` carries the curve as
+  `crossfader_curve: Option<CrossfaderCurve>`; the snapshot of the engine
+  reads it, and the one place that applies the truth of the engine writes
+  it into the mixer;
+- `apps/desktop/src/dj/mixer_state.rs` — the mixer owns the curve of its
+  crossfader (`MixerState::crossfader_curve`), because the mixer owns the
+  crossfader; the field moved out of the studio state, so the curve has
+  exactly one place;
+- `apps/desktop/src/dj/readback_studio_tests.rs` — three tests: the curve
+  of a snapshot reaches the mixer, a studio without a curve keeps the one it
+  holds, and the curve of an engine that is driven directly reaches the
+  studio.
+
+The audible difference between the three curves still needs a capture
+against a reference signal; it stays *pending hardware verification*.
+
+### Added — the script that verifies the behaviour on real hardware
+
+`scripts/verify-hardware.sh` runs the offline gates first (the
+deterministic DSP suites of the engine and the smoke suite of the desktop
+shell), then checks the bundle `target/package/PhairDJ.app` and its
+signature, then lists the audio devices and the USB MIDI controllers of the
+machine, and finally prints the protocol of the acceptance: the 38
+continuous controls of the DDJ-FLX4 with their soft takeover, the loopback
+latency, the vinyl brake and the cue bus.
+
+The script measures nothing on hardware and never reports a hardware pass:
+every value of the protocol has to be read by a human and written into the
+acceptance record, where it stays *not measured* until then.
+
 ### Fixed — deterministic offline DSP priming and settled ramp pre-roll (§13 findings 1 & 2 closed)
 
 - `engines/phairdj-audio/tests/dsp_acceptance/priming.rs` adds playhead-verified deck delivery (`settled_peak`, `render_full_blocks`, `render_window`) and 6-time-constant settling (`settle_blocks(smoothing_ms)` = 600 ms at 100 ms smoothing, 60 ms at 10 ms) for `MIXER-003`, `MIXER-005`, and `MIXER-006` (`engines/phairdj-audio/tests/dsp_acceptance/{main.rs,helpers.rs}`), closing §13 findings 1 & 2 in `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` across 3 consecutive `dsp_acceptance` runs (`8/8` passed per run).
