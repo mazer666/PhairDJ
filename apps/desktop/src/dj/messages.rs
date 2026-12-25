@@ -322,6 +322,12 @@ pub enum DjMessage {
     /// The gain of the cue bus was set; the value scales the cue bus:
     /// 0.0 = muted, 1.0 = unity.
     SetCueGain(f32),
+    /// The cue bus was split or released.
+    ///
+    /// Split: the left channel of the headphones carries the cue bus
+    /// and the right channel carries the master bus.  Released: both
+    /// channels carry the normal blend.
+    ToggleCueSplit,
     /// The wet mix of the stereo echo of a deck was set.
     SetFxEchoWet {
         /// The deck.

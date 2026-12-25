@@ -139,6 +139,15 @@ pub struct EngineSnapshot {
     /// The engine owns the preview: it says whether one runs, so that
     /// the studio clears its own state when the preview ends by itself.
     pub previewing: bool,
+    /// True while the cue bus of the engine is split.
+    ///
+    /// The engine owns the split: it says whether the left channel of
+    /// the headphones carries the cue bus and the right channel carries
+    /// the master bus.
+    ///
+    /// `None` means that the engine could not report the switch: the
+    /// studio keeps the value it holds.
+    pub cue_split_enabled: Option<bool>,
 }
 
 impl EngineSnapshot {
@@ -160,6 +169,7 @@ impl EngineSnapshot {
             crossfader: None,
             crossfader_curve: None,
             previewing: false,
+            cue_split_enabled: None,
         }
     }
 }
@@ -191,6 +201,7 @@ impl EngineTelemetrySource for Engine {
             crossfader: self.crossfader().ok(),
             crossfader_curve: Some(self.crossfader_curve()),
             previewing: self.is_previewing(),
+            cue_split_enabled: Some(self.is_cue_split()),
         }
     }
 }
@@ -347,6 +358,12 @@ impl DjState {
         // really plays with (MIXER-003).
         if let Some(curve) = snapshot.crossfader_curve {
             self.mixer.crossfader_curve = curve;
+        }
+
+        // The split of the cue bus belongs to the engine as well: the
+        // studio shows the switch the mixer really uses.
+        if let Some(enabled) = snapshot.cue_split_enabled {
+            self.mixer.cue_split_enabled = enabled;
         }
 
         self.mixer.master_levels = snapshot.master_levels;

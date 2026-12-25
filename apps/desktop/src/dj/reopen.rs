@@ -15,7 +15,8 @@
 //!
 //! The new engine knows nothing about the session, so the state of the
 //! mixer and of the decks is sent to it again: the crossfader, the curve
-//! of the crossfader, the master gain, the cue bus and the panic mute,
+//! of the crossfader, the master gain, the cue bus, the split of the cue
+//! bus and the panic mute,
 //! and — for every deck —
 //! the file, the position, the fader, the equaliser, the filter, the
 //! playback speed, the key lock, the effects, the cue points, the loop,
@@ -192,6 +193,13 @@ impl DjState {
         engine.set_cue_gain(mixer.cue_gain);
         self.dispatched.push(EngineCommand::SetCueGain {
             value: mixer.cue_gain,
+        });
+
+        // The split of the cue bus belongs to the session as well: the
+        // new engine starts with the normal blend in both channels.
+        engine.set_cue_split(mixer.cue_split_enabled);
+        self.dispatched.push(EngineCommand::SetCueSplit {
+            enabled: mixer.cue_split_enabled,
         });
 
         engine.set_panic_mute(mixer.panic_mute);

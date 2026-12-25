@@ -279,6 +279,12 @@ pub enum MidiTarget {
     CueMix,
     /// The gain of the cue bus of the mixer.
     CueGain,
+    /// The split of the cue bus of the mixer.
+    ///
+    /// The target engages the split and releases it again: while the
+    /// split runs the left channel of the headphones carries the cue bus
+    /// and the right channel carries the master bus.
+    CueSplitToggle,
     /// A pad of the performance sampler.
     ///
     /// The target plays the sample of the pad from the beginning.  A pad

@@ -87,6 +87,18 @@ pub struct MixerState {
     ///
     /// The value is the position of the "CUE GAIN" fader of the mixer.
     pub cue_gain: f32,
+    /// True while the cue bus is split.
+    ///
+    /// Released (the default): the headphones carry the normal blend of
+    /// the cue signal and the master signal on both channels.
+    ///
+    /// Engaged: the left channel of the headphones carries the cue bus
+    /// and the right channel carries the master bus, so that the DJ can
+    /// hear the cued deck and the room at the same time.
+    ///
+    /// The value is the truth of the engine, read back with the rest of
+    /// the mixer; a studio without an engine keeps the switch it holds.
+    pub cue_split_enabled: bool,
     /// The settings of the level meter of the master.
     ///
     /// They come from the settings of the user: the floor of the scale,
@@ -181,6 +193,10 @@ impl MixerState {
             master_peak_hold_age: [0.0; 2],
             cue_mix: DEFAULT_CUE_MIX,
             cue_gain: DEFAULT_CUE_GAIN,
+            // The cue bus is not split at the start: the headphones
+            // carry the normal blend of the cue signal and the master
+            // signal.
+            cue_split_enabled: false,
             meter: MeterSettings::default(),
             clip_latch_remaining: [0.0; 2],
             clip_events: [0; 2],

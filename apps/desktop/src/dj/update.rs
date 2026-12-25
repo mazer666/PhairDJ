@@ -217,6 +217,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.set_cue_gain(value);
             Task::none()
         }
+        DjMessage::ToggleCueSplit => {
+            state.toggle_cue_split();
+            Task::none()
+        }
         DjMessage::SetFxEchoWet { deck, value } => {
             state.set_fx_echo_wet(deck, value);
             Task::none()

@@ -45,6 +45,8 @@ use controls::MidiTarget;
 #[cfg(test)]
 mod beat_roll_tests;
 #[cfg(test)]
+mod cue_split_tests;
+#[cfg(test)]
 mod filter_tests;
 #[cfg(test)]
 mod focus_tests;
@@ -367,6 +369,9 @@ pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Opti
         MidiTarget::MasterGain => Some(DjMessage::SetMasterGain { value }),
         MidiTarget::CueMix => Some(DjMessage::SetCueMix(value)),
         MidiTarget::CueGain => Some(DjMessage::SetCueGain(value)),
+        // The split of the cue bus is a switch: the button of the
+        // controller carries no value.
+        MidiTarget::CueSplitToggle => Some(DjMessage::ToggleCueSplit),
         MidiTarget::SamplerPad { slot } => Some(DjMessage::TriggerSample { slot: *slot }),
         // The focus moves to the other deck: the button of the
         // controller does not carry a value.

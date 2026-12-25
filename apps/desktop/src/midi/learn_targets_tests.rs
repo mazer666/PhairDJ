@@ -288,6 +288,7 @@ fn every_target_of_the_studio_is_in_the_list() {
     assert!(all.contains(&MidiTarget::Fader { deck: 0 }));
     assert!(all.contains(&MidiTarget::Eq { deck: 1, band: 2 }));
     assert!(all.contains(&MidiTarget::CueGain));
+    assert!(all.contains(&MidiTarget::CueSplitToggle));
 
     // The beat-roll pads of both decks are part of the list.
     assert!(all.contains(&MidiTarget::BeatRoll {
@@ -318,5 +319,6 @@ fn every_target_of_the_studio_is_in_the_list() {
     // slot that is in front of the deck, the rate, the depth and the
     // feedback of the flanger and of the phaser, the feedback of the
     // echo and the decay of the reverb — nine targets for every deck.
-    assert_eq!(all.len(), 100);
+    // The split of the cue bus belongs to the list as well.
+    assert_eq!(all.len(), 101);
 }

@@ -491,6 +491,24 @@ impl DjState {
         self.mixer.cue_gain = value;
     }
 
+    /// Split the cue bus or release the split.
+    ///
+    /// Split: the left channel of the headphones carries the cue bus
+    /// and the right channel carries the master bus, so that the DJ hears
+    /// the cued deck and the room at the same time.  Released: both
+    /// channels carry the normal blend of the cue signal and the master
+    /// signal.
+    pub(super) fn toggle_cue_split(&mut self) {
+        let enabled = !self.mixer.cue_split_enabled;
+
+        if let Some(engine) = self.engine.clone() {
+            engine.set_cue_split(enabled);
+            self.dispatched.push(EngineCommand::SetCueSplit { enabled });
+        }
+
+        self.mixer.cue_split_enabled = enabled;
+    }
+
     /// Put the playback speed of a deck back to 1.00x.
     pub(super) fn reset_tempo(&mut self, index: usize) {
         if self.deck_at(index).is_none() {

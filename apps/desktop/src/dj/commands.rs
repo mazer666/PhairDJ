@@ -210,6 +210,13 @@ pub enum EngineCommand {
         /// The new gain, 0.0 … 1.5.
         value: f32,
     },
+    /// The cue bus was split or released.
+    SetCueSplit {
+        /// True when the cue bus is split: the left channel of the
+        /// headphones carries the cue bus and the right channel carries
+        /// the master bus.
+        enabled: bool,
+    },
     /// The stereo echo of a deck was changed.
     SetFxEcho {
         /// The deck whose echo changed.

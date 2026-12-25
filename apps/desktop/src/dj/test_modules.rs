@@ -33,6 +33,8 @@ mod crossfader_tests;
 #[cfg(test)]
 mod cue_tests;
 #[cfg(test)]
+mod cue_split_tests;
+#[cfg(test)]
 mod eq_readout_tests;
 #[cfg(test)]
 mod filter_readout_tests;

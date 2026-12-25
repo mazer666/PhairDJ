@@ -107,6 +107,7 @@ impl MidiTarget {
             MidiTarget::MasterGain => "Master gain".to_string(),
             MidiTarget::CueMix => "Cue mix".to_string(),
             MidiTarget::CueGain => "Cue gain".to_string(),
+            MidiTarget::CueSplitToggle => "Cue split".to_string(),
             MidiTarget::SamplerPad { slot } => format!("Sampler pad {}", *slot as usize + 1),
             MidiTarget::FocusDeckToggle => "Focus deck".to_string(),
             MidiTarget::JogBend { deck } => format!("Jog bend {}", deck_label(*deck)),
@@ -196,6 +197,7 @@ impl MidiTarget {
             | MidiTarget::MasterGain
             | MidiTarget::CueMix
             | MidiTarget::CueGain
+            | MidiTarget::CueSplitToggle
             | MidiTarget::SamplerPad { .. }
             | MidiTarget::FocusDeckToggle => None,
         }
@@ -213,6 +215,7 @@ impl MidiTarget {
             | MidiTarget::MasterGain
             | MidiTarget::CueMix
             | MidiTarget::CueGain
+            | MidiTarget::CueSplitToggle
             | MidiTarget::FocusDeckToggle => TargetGroup::Mixer,
             MidiTarget::JumpToCue { .. }
             | MidiTarget::PflCue { .. }
@@ -270,6 +273,7 @@ impl MidiTarget {
         targets.push(MidiTarget::MasterGain);
         targets.push(MidiTarget::CueMix);
         targets.push(MidiTarget::CueGain);
+        targets.push(MidiTarget::CueSplitToggle);
 
         for deck in 0..crate::dj::DECK_COUNT {
             targets.push(MidiTarget::JumpToCue { deck });

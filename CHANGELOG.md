@@ -11,6 +11,14 @@ marked `-alpha`, `-beta` or `-rc`.
 
 - `engines/phairdj-audio/native/src/mixer.{hpp,cpp}`, `engine_dsp.cpp`, `phairdj_engine.h`, and `src/cue.rs` add `phairdj_engine_set_cue_split` / `phairdj_engine_is_cue_split` (`Engine::set_cue_split` / `Engine::is_cue_split`), routing mono Cue Bus (incl. preview) to the left headphone channel and mono Master Bus to the right channel without allocations or locks (`218/218` C++ tests + `tests/cue_split.rs` passing).
 
+### Added — the Split Cue in the desktop shell
+
+- `apps/desktop/src/dj/mixer_state.rs` — `MixerState::cue_split_enabled` (off at the start); `apps/desktop/src/dj/messages.rs` — `DjMessage::ToggleCueSplit`; `apps/desktop/src/dj/commands.rs` — `EngineCommand::SetCueSplit { enabled }`; `apps/desktop/src/dj/handles.rs` — the switch reaches `Engine::set_cue_split` and the state of the studio follows it.
+- `apps/desktop/src/dj/readback.rs` — `EngineSnapshot::cue_split_enabled` reads `Engine::is_cue_split()` back, so the button cannot show a split the mixer does not have; `apps/desktop/src/dj/reopen.rs` restores the split of the session when the audio streams reopen.
+- `apps/desktop/src/panels/studio.rs` — the **SPLIT** button next to *CUE MIX* and *CUE GAIN*; the style of the button is built in `apps/desktop/src/theme.rs` (`theme::cue_split_button_style`), every colour comes from `apps/desktop/src/theme/tokens.rs`.
+- `apps/desktop/src/midi/target.rs`, `apps/desktop/src/midi/controls.rs`, `apps/desktop/src/midi.rs` — `MidiTarget::CueSplitToggle`, a trigger of the group *Mixer* that toggles the split of the cue bus.
+- Tests: `apps/desktop/src/dj/cue_split_tests.rs` (toggle, the forwarding to the engine, the read-back and the restore after the reopening) and `apps/desktop/src/midi/cue_split_tests.rs` (the dispatch, the learn from a note and the missing soft takeover).
+
 ### Changed — the acceptance record carries the counts of the full workspace run
 
 - `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §11.2.4 (new) — the run of

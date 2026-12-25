@@ -318,6 +318,11 @@ fn mixer_view(state: &AppState) -> Element<'_, Message> {
 /// The fader mixes what the headphones carry between the cued decks and
 /// the master output: at the left the headphones carry the cue signal
 /// only, at the right the master output only.
+///
+/// The button next to the fader splits the cue bus: the left channel of
+/// the headphones carries the cue signal and the right channel carries
+/// the master output, so that the DJ hears the cued deck and the room at
+/// the same time.
 fn cue_mix_row(state: &AppState) -> Element<'_, Message> {
     let mixer = state.dj.mixer();
 
@@ -330,17 +335,40 @@ fn cue_mix_row(state: &AppState) -> Element<'_, Message> {
 
     column![
         row![
-            text("CUE MIX (CUE ↔ MST)").size(9).color(TOKENS.text_muted),
+            text("CUE MIX").size(9).color(TOKENS.text_muted),
             horizontal_space(),
+            cue_split_button(state),
             text(format!("{:.0} %", mixer.cue_mix * 100.0))
                 .size(9)
                 .color(TOKENS.text_muted),
         ]
         .spacing(6),
         blend,
+        // The direction of the fader: at the left the headphones carry
+        // the cue signal only, at the right the master output only.
+        text("CUE ↔ MST").size(8).color(TOKENS.text_subtle),
     ]
     .spacing(4)
     .width(Length::Fill)
+    .into()
+}
+
+/// The button that splits the cue bus.
+///
+/// The button sits next to the fader of the cue blend: it is lit while
+/// the split runs and quiet while the headphones carry the normal blend
+/// of the cue signal and the master signal.
+fn cue_split_button(state: &AppState) -> Element<'_, Message> {
+    let enabled = state.dj.mixer().cue_split_enabled;
+
+    button(text("SPLIT").size(9).color(if enabled {
+        TOKENS.background
+    } else {
+        TOKENS.text_muted
+    }))
+    .on_press(Message::Dj(DjMessage::ToggleCueSplit))
+    .style(theme::cue_split_button_style(enabled))
+    .width(Length::Fixed(56.0))
     .into()
 }
 

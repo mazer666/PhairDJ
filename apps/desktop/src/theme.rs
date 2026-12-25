@@ -151,6 +151,28 @@ pub fn secondary_button_style() -> impl Fn(&Theme, button::Status) -> button::St
     }
 }
 
+/// The style of a button, as the widget takes it.
+///
+/// The style is boxed, so that the choice between two styles can be made
+/// at runtime.
+pub type ButtonStyle = Box<dyn Fn(&Theme, button::Status) -> button::Style + 'static>;
+
+/// The style of the button that splits the cue bus.
+///
+/// The button is lit while the split of the cue bus runs and quiet while
+/// the headphones carry the normal blend of the cue signal and the master
+/// signal.
+///
+/// The two styles are different types, so the choice is made here and
+/// handed to the panel as one.
+pub fn cue_split_button_style(enabled: bool) -> ButtonStyle {
+    if enabled {
+        Box::new(primary_button_style())
+    } else {
+        Box::new(secondary_button_style())
+    }
+}
+
 /// The style of a panel button in the sidebar.
 ///
 /// The panel that is open keeps the accent colour and a filled

@@ -288,6 +288,13 @@ a latency measurement on the reference machine
   with its section *live audio telemetry*
 - `apps/desktop/src/panels/mod.rs` — the list of the panels
 - `apps/desktop/src/panels/studio.rs` — the DJ studio panel
+- `apps/desktop/src/panels/studio.rs` — the mixer column of the studio:
+  the blend of the cue bus (*CUE MIX*), the gain of the cue bus (*CUE
+  GAIN*) and the **SPLIT** button next to them, the switch that sends the
+  cue bus to the left channel of the headphones and the master bus to the
+  right one; the state of the switch lives in
+  `apps/desktop/src/dj/mixer_state.rs`, the engine owns it and the studio
+  reads it back (`apps/desktop/src/dj/readback.rs`)
 - `apps/desktop/src/panels/studio/deck.rs` — one deck of the studio
 - `apps/desktop/src/panels/studio/deck/fx.rs` — the effect rack of a deck:
   the pills of the four effects, the controls of the effect in front and
@@ -1273,7 +1280,9 @@ in the same change
   (`TargetGroup`)
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
   and the takeover behaviour (among them `FocusDeckToggle`, the target that
-  moves the focus to the other deck, `FilterResonance`, the continuous
+  moves the focus to the other deck, `CueSplitToggle`, the trigger that
+  splits the cue bus of the mixer and releases the split again,
+  `FilterResonance`, the continuous
   target that drives the resonance of the filter of a deck, `JogBend`, the
   continuous target that bends a deck, `VinylBrake`, the trigger that
   brakes a deck, and the targets of the effect rack: `FxSlotCycle`, the
