@@ -54,9 +54,7 @@ pub enum DjMessage {
         result: TempoOutcome,
         /// The musical key of the track, when the engine found one.
         ///
-        /// The key is written onto the deck that still holds the track and
-        /// into the library, so that the badge of the Camelot wheel and the
-        /// harmonic filter know it.
+        /// The key is written onto the deck and into the library.
         key: Option<String>,
     },
     /// The lyrics of a track were resolved; the deck is only filled when
@@ -66,8 +64,7 @@ pub enum DjMessage {
         deck: u32,
         /// The track the lyrics belong to.
         ///
-        /// The value is the identifier the lyrics are stored under: the one
-        /// of the library, or the one derived from the content of the file.
+        /// The value is the identifier the lyrics are stored under.
         track_id: TrackId,
         /// The file the lyrics were resolved for.
         ///
@@ -346,6 +343,9 @@ pub enum DjMessage {
     /// The clip latch of the master output was reset: a click on the
     /// badge of the meter acknowledges a clip.
     ResetClipLatch,
+    /// The clip latch of a channel strip was reset: a click on the badge
+    /// of a deck acknowledges a clip of that channel.
+    ResetDeckClipLatch(usize),
     /// The cue source of a deck was switched.
     ///
     /// The deck is named by its place in the studio: 0 = deck A, 1 = deck B.

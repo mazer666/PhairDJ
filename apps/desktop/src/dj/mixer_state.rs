@@ -95,6 +95,22 @@ pub struct MixerState {
     /// The flag separates two clips that follow each other: the second
     /// one is only counted when the output was quiet in between.
     pub clip_active: bool,
+    /// The number of seconds the clip of a channel stays visible.
+    ///
+    /// The first entry belongs to deck A, the second one to deck B.  The
+    /// latch works like the latch of the master output: it keeps a clip
+    /// of the channel visible for the time the user configured.
+    pub channel_clip_latch: [f32; 2],
+    /// The number of clips each channel had since the last reset.
+    ///
+    /// One clip is one passage over full scale of that channel, not one
+    /// tick of the studio.
+    pub channel_clip_events: [u32; 2],
+    /// True while the channel of a deck is clipping right now.
+    ///
+    /// The flag separates two clips that follow each other on the same
+    /// channel, exactly like `clip_active` does for the master output.
+    pub channel_clip_active: [bool; 2],
 }
 
 impl MixerState {
@@ -116,6 +132,9 @@ impl MixerState {
             clip_latch_remaining: 0.0,
             clip_events: 0,
             clip_active: false,
+            channel_clip_latch: [0.0; 2],
+            channel_clip_events: [0; 2],
+            channel_clip_active: [false; 2],
         }
     }
 }

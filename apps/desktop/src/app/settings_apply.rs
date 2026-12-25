@@ -17,6 +17,59 @@ use crate::dj::{stream_settings, ReopenOutcome};
 
 use super::AppState;
 
+/// A change of the settings of the level meter.
+///
+/// The four numbers of the meter are the floor of the scale, the
+/// threshold of the limiter, the time of the peak hold and the time of
+/// the clip latch.  The enum names the one the user changed.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MeterChange {
+    /// The floor of the scale, in dBFS.
+    Floor(f32),
+    /// The threshold of the limiter, in dBFS.
+    LimiterThreshold(f32),
+    /// The time the peak hold keeps a peak, in seconds.
+    PeakHold(f32),
+    /// The time a clip stays visible, in seconds.
+    ClipLatch(f32),
+}
+
+/// Take a change of the meter over and apply it to the studio.
+///
+/// The value is written into the settings of the window and handed to
+/// the studio at once: the meter of the master, the peak hold and the
+/// clip latches of the master and of the channels follow the new value
+/// without a restart.  Save writes the value into the settings file.
+pub fn apply_meter_change(state: &mut AppState, change: MeterChange) {
+    match change {
+        MeterChange::Floor(value) => state.settings.audio.meter_floor_dbfs = value,
+        MeterChange::LimiterThreshold(value) => state.settings.audio.limiter_threshold_dbfs = value,
+        MeterChange::PeakHold(value) => state.settings.audio.peak_hold_seconds = value,
+        MeterChange::ClipLatch(value) => state.settings.audio.clip_latch_seconds = value,
+    }
+
+    // The studio takes the clamped values over: a value outside of the
+    // range the meter accepts is brought back into it.
+    state.dj.set_meter_settings(state.settings.audio.meter());
+    state.settings_notice = Some(meter_notice(change));
+}
+
+/// The message that tells the user what a change of the meter did.
+fn meter_notice(change: MeterChange) -> String {
+    let value = match change {
+        MeterChange::Floor(value) => format!("the floor of the scale is {value:.0} dBFS"),
+        MeterChange::LimiterThreshold(value) => {
+            format!("the limiter warns from {value:.1} dBFS")
+        }
+        MeterChange::PeakHold(value) => format!("the peak hold keeps a peak for {value:.1} s"),
+        MeterChange::ClipLatch(value) => format!("a clip stays visible for {value:.0} s"),
+    };
+
+    format!(
+        "Applied live: {value}. The meter of the master and the clip latches of the channels follow the new value; Save writes it into the settings file."
+    )
+}
+
 /// Take the written settings over and apply what has to be applied.
 ///
 /// The audio streams are opened again when one of their values changed;

@@ -204,6 +204,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.reset_clip_latch();
             Task::none()
         }
+        DjMessage::ResetDeckClipLatch(deck) => {
+            state.reset_deck_clip_latch(deck);
+            Task::none()
+        }
         DjMessage::ToggleDeckCue(index) => {
             state.toggle_deck_cue(index);
             Task::none()

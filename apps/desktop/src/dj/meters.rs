@@ -25,13 +25,18 @@
 //!     visible for a while, so a DJ does not miss it between two
 //!     tracks.
 //!
+//! Every channel of the studio has a latch of its own: the clip of a
+//! deck is counted and kept visible the same way as the clip of the
+//! master output, so the strip of a deck can show a peak that reached
+//! the full scale.
+//!
 //! The four numbers that describe this behaviour are settings of the
 //! user and live in [`phairdj_core::config::MeterSettings`]; the studio
 //! carries no second copy of them.
 
 use phairdj_core::config::MeterSettings;
 
-use super::{DjState, TICK_INTERVAL};
+use super::{DjState, DECK_COUNT, TICK_INTERVAL};
 
 pub use phairdj_core::config::{
     CLIP_THRESHOLD_DBFS, METER_AMBER_DBFS, METER_RED_DBFS, METER_SCALE_LABELS,
@@ -304,5 +309,70 @@ impl DjState {
         self.mixer.clip_latch_remaining = 0.0;
         self.mixer.clip_events = 0;
         self.mixer.clip_active = false;
+    }
+
+    /// Move the clip latch of the channel strips forward.
+    ///
+    /// Every channel of the studio has its own latch: a peak of a deck
+    /// that reaches the full scale is counted once per passage over full
+    /// scale and stays visible for the time the user configured, exactly
+    /// like the clip of the master output.
+    pub(super) fn refresh_channel_clip_latch(&mut self) {
+        let meter = self.mixer.meter;
+
+        for index in 0..DECK_COUNT {
+            let peak = self.decks[index].levels.peak();
+
+            if is_clipping(peak, &meter) {
+                if !self.mixer.channel_clip_active[index] {
+                    self.mixer.channel_clip_events[index] =
+                        self.mixer.channel_clip_events[index].saturating_add(1);
+                    self.mixer.channel_clip_active[index] = true;
+                }
+
+                self.mixer.channel_clip_latch[index] = meter.clip_latch_seconds;
+            } else {
+                self.mixer.channel_clip_active[index] = false;
+                self.mixer.channel_clip_latch[index] =
+                    (self.mixer.channel_clip_latch[index] - tick_seconds()).max(0.0);
+            }
+        }
+    }
+
+    /// Reset the clip latch of the channel strip of a deck.
+    ///
+    /// The DJ acknowledges a clip of a channel with a click on the badge
+    /// of the strip: the badge goes dark and the counter of the channel
+    /// starts at zero again.  A deck that does not exist is ignored.
+    pub fn reset_deck_clip_latch(&mut self, deck: usize) {
+        if deck >= DECK_COUNT {
+            return;
+        }
+
+        self.mixer.channel_clip_latch[deck] = 0.0;
+        self.mixer.channel_clip_events[deck] = 0;
+        self.mixer.channel_clip_active[deck] = false;
+    }
+
+    /// The number of seconds the clip of a channel stays visible.
+    ///
+    /// The value is zero when no clip of that channel is latched.
+    pub fn deck_clip_latch_remaining(&self, deck: usize) -> f32 {
+        self.mixer
+            .channel_clip_latch
+            .get(deck)
+            .copied()
+            .unwrap_or(0.0)
+    }
+
+    /// The number of clips a channel had since the last reset.
+    ///
+    /// One clip is one passage over full scale of that channel.
+    pub fn deck_clip_events(&self, deck: usize) -> u32 {
+        self.mixer
+            .channel_clip_events
+            .get(deck)
+            .copied()
+            .unwrap_or(0)
     }
 }

@@ -13,7 +13,7 @@ use std::path::Path;
 
 use phairdj_core::config::MeterSettings;
 
-use super::{bootstrap_with, settings_apply, BootstrapPaths};
+use super::{bootstrap_with, save_settings, settings_apply, update, BootstrapPaths, Message};
 
 /// The paths of a start-up in a temporary directory.
 fn temp_paths(directory: &Path) -> BootstrapPaths {
@@ -94,4 +94,85 @@ fn the_meter_takes_the_saved_settings_over_without_a_restart() {
 
     assert_eq!(state.dj.meter_settings().meter_floor_dbfs, -75.0);
     assert_eq!(state.dj.meter_settings().clip_latch_seconds, 25.0);
+}
+
+#[test]
+fn the_floor_the_user_chooses_reaches_the_studio_at_once() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let _ = update(&mut state, Message::MeterFloorSelected(-48.0));
+
+    assert_eq!(state.settings.audio.meter_floor_dbfs, -48.0);
+    assert_eq!(state.dj.meter_settings().meter_floor_dbfs, -48.0);
+}
+
+#[test]
+fn the_threshold_the_user_chooses_reaches_the_studio_at_once() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let _ = update(&mut state, Message::LimiterThresholdSelected(-2.0));
+
+    assert_eq!(state.settings.audio.limiter_threshold_dbfs, -2.0);
+    assert_eq!(state.dj.meter_settings().limiter_threshold_dbfs, -2.0);
+}
+
+#[test]
+fn the_peak_hold_the_user_chooses_reaches_the_studio_at_once() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let _ = update(&mut state, Message::PeakHoldSelected(0.5));
+
+    assert_eq!(state.settings.audio.peak_hold_seconds, 0.5);
+    assert_eq!(state.dj.meter_settings().peak_hold_seconds, 0.5);
+}
+
+#[test]
+fn the_clip_latch_the_user_chooses_reaches_the_studio_at_once() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let _ = update(&mut state, Message::ClipLatchSelected(20.0));
+
+    assert_eq!(state.settings.audio.clip_latch_seconds, 20.0);
+    assert_eq!(state.dj.meter_settings().clip_latch_seconds, 20.0);
+}
+
+#[test]
+fn a_change_of_the_meter_is_told_to_the_user() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let _ = update(&mut state, Message::ClipLatchSelected(5.0));
+
+    let notice = state.settings_notice.clone().unwrap_or_default();
+
+    assert!(notice.contains("Applied live"));
+    assert!(notice.contains("5 s"));
+}
+
+#[test]
+fn the_meter_the_user_chooses_is_written_into_the_settings_file() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = temp_paths(directory.path());
+    let mut state = bootstrap_with(&paths);
+
+    let _ = update(&mut state, Message::MeterFloorSelected(-36.0));
+    let _ = update(&mut state, Message::LimiterThresholdSelected(-1.0));
+    let _ = update(&mut state, Message::PeakHoldSelected(2.0));
+    let _ = update(&mut state, Message::ClipLatchSelected(5.0));
+
+    let mut settings = state.settings.clone();
+    settings.library.music_root = state.music_root_input.trim().to_string();
+    std::fs::create_dir_all(paths.settings_file.parent().unwrap()).unwrap();
+    save_settings(&settings, &paths.settings_file).unwrap();
+
+    let written = std::fs::read_to_string(&paths.settings_file).unwrap();
+
+    assert!(written.contains("meter_floor_dbfs = -36"));
+    assert!(written.contains("limiter_threshold_dbfs = -1"));
+    assert!(written.contains("peak_hold_seconds = 2"));
+    assert!(written.contains("clip_latch_seconds = 5"));
 }

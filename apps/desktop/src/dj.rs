@@ -125,9 +125,8 @@ pub struct DjState {
     focused_deck: usize,
     /// The musical phrases of the track on each deck (BPM-004).
     ///
-    /// The phrases are read again whenever the beatgrid or the
-    /// waveform of a deck arrives; a deck without one of them has no
-    /// phrases.
+    /// The phrases are read again whenever the beatgrid or the waveform
+    /// of a deck arrives; a deck without one of them has no phrases.
     phrases: [Vec<PhraseMarker>; 2],
     /// The waveform extraction each deck waits for.
     ///
@@ -140,8 +139,7 @@ pub struct DjState {
     /// The curve the crossfader follows (MIXER-003).
     ///
     /// The curve belongs to the session of the user: it comes from the
-    /// settings at the start of the application and is sent to the engine
-    /// again whenever the audio streams are opened anew.
+    /// settings and is sent to the engine when the streams open again.
     crossfader_curve: CrossfaderCurve,
     /// The performance sampler: four pads of short samples.
     sampler: SamplerState,
@@ -528,6 +526,8 @@ mod auto_gain_tests;
 mod beat_counter_tests;
 #[cfg(test)]
 mod beatgrid_tests;
+#[cfg(test)]
+mod channel_clip_tests;
 #[cfg(test)]
 mod content_id_tests;
 #[cfg(test)]

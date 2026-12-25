@@ -199,6 +199,28 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             settings_apply::apply_audio_settings(state);
             Task::none()
         }
+        Message::MeterFloorSelected(value) => {
+            settings_apply::apply_meter_change(state, settings_apply::MeterChange::Floor(value));
+            Task::none()
+        }
+        Message::LimiterThresholdSelected(value) => {
+            settings_apply::apply_meter_change(
+                state,
+                settings_apply::MeterChange::LimiterThreshold(value),
+            );
+            Task::none()
+        }
+        Message::PeakHoldSelected(value) => {
+            settings_apply::apply_meter_change(state, settings_apply::MeterChange::PeakHold(value));
+            Task::none()
+        }
+        Message::ClipLatchSelected(value) => {
+            settings_apply::apply_meter_change(
+                state,
+                settings_apply::MeterChange::ClipLatch(value),
+            );
+            Task::none()
+        }
         Message::ExportDiagnosticDump => {
             let report = diagnostic_report(state);
             let target = state.cache_root.join("diagnostics");

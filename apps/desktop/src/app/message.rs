@@ -124,6 +124,26 @@ pub enum Message {
     /// settings file; it is useful when a device was plugged in while
     /// PhairDJ runs.
     ApplyAudioSettings,
+    /// The floor of the scale of the level meter was chosen, in dBFS.
+    ///
+    /// The value takes effect at once: the studio takes the new floor
+    /// of the scale over without a restart.
+    MeterFloorSelected(f32),
+    /// The threshold of the limiter was chosen, in dBFS.
+    ///
+    /// The value takes effect at once: the studio takes the new
+    /// threshold over without a restart.
+    LimiterThresholdSelected(f32),
+    /// The time the peak hold keeps a peak was chosen, in seconds.
+    ///
+    /// The value takes effect at once: the studio takes the new time of
+    /// the peak hold over without a restart.
+    PeakHoldSelected(f32),
+    /// The time a clip stays visible was chosen, in seconds.
+    ///
+    /// The value takes effect at once: the studio takes the new time of
+    /// the clip latch over without a restart.
+    ClipLatchSelected(f32),
     /// Write the settings to the user settings file.
     SaveSettings,
     /// The settings were written.

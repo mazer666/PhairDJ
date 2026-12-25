@@ -25,6 +25,7 @@ use crate::theme::{self, StatusBadge, TOKENS};
 mod auto_gain;
 mod cache;
 mod mcp;
+mod meters;
 mod midi;
 mod stems;
 
@@ -111,6 +112,11 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         editor.into(),
         text("Audio").size(15).color(TOKENS.text_bright).into(),
         audio_section(state),
+        text("Metering & Clip Latch")
+            .size(15)
+            .color(TOKENS.text_bright)
+            .into(),
+        meters::view(state),
         text("Auto gain").size(15).color(TOKENS.text_bright).into(),
         auto_gain::view(state),
         text("Cache & Analysis")

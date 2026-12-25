@@ -10,6 +10,10 @@
 //!
 //! Every stem has its own fader and its own mute.  A muted stem is
 //! played with the gain zero, whatever its fader says.
+//!
+//! The strip also carries the badge of the clip of the channel: it
+//! burns while a peak of that channel reached the full scale, and a
+//! click acknowledges the clip.
 
 use iced::widget::{button, column, container, row, slider, text};
 use iced::{Element, Length};
@@ -47,6 +51,7 @@ pub(super) fn mixer_controls(state: &AppState, index: u32) -> Element<'_, Messag
         loudness_line(state, index),
         mode_row(state, index),
         cue_row(state, index),
+        clip_row(state, index),
         body
     ]
     .spacing(6)
@@ -153,6 +158,47 @@ fn cue_row(state: &AppState, index: u32) -> Element<'_, Message> {
         .spacing(6)
         .align_y(iced::Alignment::Center)
         .width(Length::Fill)
+        .into()
+}
+
+/// The row that shows the clip of the channel of the deck.
+///
+/// The badge of the row is the LED of the channel: it burns while a
+/// clip of that channel is latched and a click acknowledges the clip.
+fn clip_row(state: &AppState, index: u32) -> Element<'_, Message> {
+    row![clip_badge(state, index)]
+        .spacing(6)
+        .align_y(iced::Alignment::Center)
+        .width(Length::Fill)
+        .into()
+}
+
+/// The badge of the clip of the channel of the deck.
+///
+/// The badge is a button: a click acknowledges the clip of the channel,
+/// the badge goes dark and the counter starts at zero again.  While a
+/// clip is latched the badge names the number of the clips since the
+/// last reset.
+fn clip_badge(state: &AppState, index: u32) -> Element<'_, Message> {
+    let channel = index as usize;
+    let latched = state.dj.deck_clip_latch_remaining(channel) > 0.0;
+    let events = state.dj.deck_clip_events(channel);
+
+    let label = if events > 0 {
+        format!("CLIP ×{events}")
+    } else {
+        "CLIP".to_string()
+    };
+
+    let color = if latched {
+        TOKENS.background
+    } else {
+        TOKENS.text_subtle
+    };
+
+    button(text(label).size(8).color(color))
+        .on_press(Message::Dj(DjMessage::ResetDeckClipLatch(channel)))
+        .style(theme::meter_clip_button_style(latched))
         .into()
 }
 
