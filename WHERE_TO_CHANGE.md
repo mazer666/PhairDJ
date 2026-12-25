@@ -65,6 +65,10 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   macro crate alone (the schema has no `macros` section yet); this module
   is the only place where they are named
 - `apps/desktop/src/panels/settings.rs` — the presentation of the settings
+- `apps/desktop/src/panels/settings/meters.rs` — the metering and clip
+  latch section of the settings panel: the floor of the scale, the
+  threshold of the limiter, the time of the peak hold and the time of
+  the clip latch
 - `apps/desktop/src/app/settings_apply.rs` — the settings that take effect
   without a restart of the shell
 - `apps/desktop/src/app/boot.rs` — the start-up that resolves the settings
@@ -219,6 +223,13 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/studio/master_meter.rs` — the level meter of the
   master output: the bars, the scale with its numbers, the LEDs of the
   limiter and the badge of the clip
+- `apps/desktop/src/panels/studio/level_bars.rs` — the shared helper that
+  draws a level bar: the part of the scale a level fills, the colours of
+  the zones it crosses and the marker of the peak that was held; the
+  meter of the master and the meter of a channel are drawn by it
+- `apps/desktop/src/panels/studio/deck/level_meters.rs` — the meters of a
+  channel of a deck: the stereo level bars (left and right), the peak
+  that was held and the CLIP LED, next to the channel fader
 - `apps/desktop/src/panels/library.rs` — the load button of a track: it
   loads onto the deck that has the focus
 - `apps/desktop/src/panels/studio/macros.rs` — the strip of the transition
@@ -250,9 +261,12 @@ a latency measurement on the reference machine
 - `apps/desktop/src/dj/messages.rs` — the messages of the studio and the
   commands it sends
 - `apps/desktop/src/dj/meters.rs` — the arithmetic of the level meter of the
-  master: the decibel scale, the peak hold and the clip latch
+  master: the decibel scale, the peak hold and the clip latch, and the
+  same peak hold for every channel of a deck
+  (`refresh_channel_peak_hold()`)
 - `apps/desktop/src/dj/mixer_state.rs` — the state of the mixer, among them
-  the settings of the meter and the state of the clip latch
+  the settings of the meter, the state of the clip latch and the held
+  peak of every channel
 - `apps/desktop/src/dj/pitch.rs` — the range of the tempo fader of a deck
 - `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
 - `apps/desktop/src/dj/stems.rs` — the separated stems of a deck
@@ -352,11 +366,22 @@ accessibility review
 - `apps/desktop/src/dj/meters.rs` — the level meter of the master: the
   decibel scale, the peak hold, the limiter and the clip latch
   (`refresh_clip_latch()`, `reset_clip_latch()`)
+- `apps/desktop/src/dj/meters.rs` — the peak hold of every channel of a
+  deck: the same helper and the same time of the peak hold as the master
+  (`refresh_channel_peak_hold()`)
 - `apps/desktop/src/dj/mixer_state.rs` — the state of the mixer, among them
   `meter`, `clip_latch_remaining` and `clip_events`
+- `apps/desktop/src/dj/mixer_state.rs` — the state of the meters of the
+  channel strips, among them `channel_clip_latch`, `channel_clip_events`,
+  `channel_peak_hold` and `channel_peak_hold_age`
 - `apps/desktop/src/panels/studio/master_meter.rs` — the meter in the
   interface: the bars, the numbers of the scale, the LED of the limiter and
   the badge of the clip (`CLIP ×N`)
+- `apps/desktop/src/panels/studio/level_bars.rs` — the drawing of a level
+  bar that the meter of the master and the meter of a channel share
+- `apps/desktop/src/panels/studio/deck/level_meters.rs` — the per-deck
+  stereo level bars (left and right) with the peak hold, and the CLIP
+  LED of the channel next to them
 - `apps/desktop/src/dj/hot_cues.rs` — the eight hot cue pads of a deck, in
   two banks of four
 - `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes

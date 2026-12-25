@@ -30,6 +30,11 @@
 //! master output, so the strip of a deck can show a peak that reached
 //! the full scale.
 //!
+//! Every channel holds a peak of its own as well: the held peak of a
+//! deck uses the same helper and the same time of the peak hold as the
+//! master, so the meter of a channel and the meter of the master never
+//! disagree about how long a peak stays visible.
+//!
 //! The four numbers that describe this behaviour are settings of the
 //! user and live in [`phairdj_core::config::MeterSettings`]; the studio
 //! carries no second copy of them.
@@ -309,6 +314,33 @@ impl DjState {
         self.mixer.clip_latch_remaining = 0.0;
         self.mixer.clip_events = 0;
         self.mixer.clip_active = false;
+    }
+
+    /// Move the held peak of every channel forward.
+    ///
+    /// Every channel of the studio holds a peak of its own: the tick of
+    /// the studio calls this every 33 ms, and the held peak follows the
+    /// level of the channel and falls slowly when the level falls below
+    /// it.  The arithmetic is the one of the master output — the same
+    /// helper, the same decay and the same time of the peak hold from
+    /// the settings of the user — so a channel and the master can never
+    /// disagree about how a peak is held.
+    pub(super) fn refresh_channel_peak_hold(&mut self) {
+        let hold_seconds = self.mixer.meter.peak_hold_seconds;
+
+        for index in 0..DECK_COUNT {
+            let peak = self.decks[index].levels.peak();
+            let (hold, age) = peak_hold_next(
+                self.mixer.channel_peak_hold[index],
+                self.mixer.channel_peak_hold_age[index],
+                peak,
+                tick_seconds(),
+                hold_seconds,
+            );
+
+            self.mixer.channel_peak_hold[index] = hold;
+            self.mixer.channel_peak_hold_age[index] = age;
+        }
     }
 
     /// Move the clip latch of the channel strips forward.

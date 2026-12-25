@@ -27,9 +27,11 @@ use iced::{
 use crate::app::{AppState, Message};
 use crate::dj::{
     is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, scale_label, DjMessage,
-    MeterZone, MixerState, METER_AMBER_DBFS, METER_RED_DBFS, METER_SCALE_LABELS,
+    MeterZone, MixerState, METER_SCALE_LABELS,
 };
 use crate::theme::{self, TOKENS};
+
+use super::level_bars::{BarDirection, LevelBar};
 
 // The text of a canvas is the text of the graphics of the renderer; the
 // name of the widget of the same purpose would shadow it.
@@ -216,35 +218,23 @@ impl MasterMeterProgram {
     ///
     /// The bar is filled in the colours of the scale: green while there
     /// is headroom, amber when the level is high and red close to the
-    /// ceiling of the output.
+    /// ceiling of the output.  The drawing itself is the shared helper
+    /// of the studio, so the meter of the master and the meter of a
+    /// channel of a deck can never drift apart.
     fn draw_level(&self, frame: &mut canvas::Frame, top: f32, bar_width: f32, level: f32) {
-        let fraction = meter_fraction(linear_to_dbfs(level, &self.meter), &self.meter);
-        let amber = meter_fraction(METER_AMBER_DBFS, &self.meter);
-        let red = meter_fraction(METER_RED_DBFS, &self.meter);
-
-        let normal = fraction.min(amber);
-        frame.fill_rectangle(
+        let rect = Rectangle::new(
             Point::new(LABEL_GUTTER, top),
-            Size::new(normal * bar_width, BAR_HEIGHT),
-            TOKENS.success,
+            Size::new(bar_width, BAR_HEIGHT),
         );
 
-        let high = (fraction - amber).clamp(0.0, red - amber);
-        if high > 0.0 {
-            frame.fill_rectangle(
-                Point::new(LABEL_GUTTER + amber * bar_width, top),
-                Size::new(high * bar_width, BAR_HEIGHT),
-                TOKENS.warning,
-            );
-        }
+        self.bar().draw_level(frame, rect, level);
+    }
 
-        let critical = (fraction - red).max(0.0);
-        if critical > 0.0 {
-            frame.fill_rectangle(
-                Point::new(LABEL_GUTTER + red * bar_width, top),
-                Size::new(critical * bar_width, BAR_HEIGHT),
-                TOKENS.danger,
-            );
+    /// The helper that draws the bars of the meter.
+    fn bar(&self) -> LevelBar<'_> {
+        LevelBar {
+            meter: &self.meter,
+            direction: BarDirection::Horizontal,
         }
     }
 
@@ -292,17 +282,11 @@ impl MasterMeterProgram {
     /// The peak is one line for both channels, because the engine holds
     /// the louder of the two peaks of the master output.
     fn draw_peak_hold(&self, frame: &mut canvas::Frame, bar_width: f32) {
-        let fraction = meter_fraction(linear_to_dbfs(self.peak_hold, &self.meter), &self.meter);
-        if fraction <= 0.0 {
-            return;
-        }
-
-        let x = LABEL_GUTTER + fraction * bar_width;
-
-        frame.fill_rectangle(
-            Point::new(x - 1.0, 0.0),
-            Size::new(2.0, BAR_HEIGHT * 2.0 + BAR_GAP),
-            TOKENS.text_bright,
+        let rect = Rectangle::new(
+            Point::new(LABEL_GUTTER, 0.0),
+            Size::new(bar_width, BAR_HEIGHT * 2.0 + BAR_GAP),
         );
+
+        self.bar().draw_peak_hold(frame, rect, self.peak_hold);
     }
 }

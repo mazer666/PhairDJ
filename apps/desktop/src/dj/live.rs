@@ -28,6 +28,7 @@ impl DjState {
             // of a signal that is gone.
             self.mixer.master_levels = StereoLevels::SILENT;
             self.refresh_master_peak_hold();
+            self.refresh_channel_peak_hold();
             self.refresh_clip_latch();
             self.refresh_channel_clip_latch();
             return;
@@ -56,6 +57,11 @@ impl DjState {
         // Every channel has a clip latch of its own: a peak of a deck
         // that reaches the full scale is counted on that channel.
         self.refresh_channel_clip_latch();
+
+        // Every channel holds a peak of its own: the held peak of a
+        // deck follows the level of that deck and falls slowly when the
+        // level falls below it.
+        self.refresh_channel_peak_hold();
         self.underruns = engine.underrun_count();
 
         // The hidden playhead of the slip mode moves with the material;

@@ -527,7 +527,7 @@ mod beat_counter_tests;
 #[cfg(test)]
 mod beatgrid_tests;
 #[cfg(test)]
-mod channel_clip_tests;
+mod channel_meter_tests;
 #[cfg(test)]
 mod content_id_tests;
 #[cfg(test)]

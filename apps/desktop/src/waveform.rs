@@ -15,7 +15,7 @@ use iced::mouse;
 use iced::widget::canvas::{self, Path, Stroke};
 use iced::{alignment, Color, Font, Pixels, Point, Rectangle, Renderer, Size, Theme};
 
-use phairdj_audio::{StereoLevels, WaveformPeaks};
+use phairdj_audio::WaveformPeaks;
 
 use crate::app::Message;
 use crate::dj::{DjMessage, PhraseMarker, DECK_A, HOT_CUE_SLOTS};
@@ -350,48 +350,6 @@ impl WaveformProgram {
             vertical_alignment: alignment::Vertical::Center,
             shaping: Shaping::default(),
         });
-    }
-}
-
-/// The stereo peak meter of a channel of a deck.
-#[derive(Debug, Clone)]
-pub struct MeterProgram {
-    /// The peak levels of the two channels.
-    pub levels: StereoLevels,
-    /// The colour of the meter.
-    pub color: Color,
-}
-
-impl canvas::Program<Message> for MeterProgram {
-    type State = ();
-
-    fn draw(
-        &self,
-        _state: &(),
-        renderer: &Renderer,
-        _theme: &Theme,
-        bounds: Rectangle,
-        _cursor: mouse::Cursor,
-    ) -> Vec<canvas::Geometry> {
-        let mut frame = canvas::Frame::new(renderer, bounds.size());
-
-        frame.fill_rectangle(Point::ORIGIN, bounds.size(), TOKENS.background);
-
-        let gap = 2.0;
-        let bar_width = ((bounds.width - gap) / 2.0).max(1.0);
-
-        for (index, level) in [self.levels.left, self.levels.right].iter().enumerate() {
-            let x = index as f32 * (bar_width + gap);
-            let height = (level.clamp(0.0, 1.0)) * bounds.height;
-
-            frame.fill_rectangle(
-                Point::new(x, bounds.height - height),
-                Size::new(bar_width, height),
-                self.color,
-            );
-        }
-
-        vec![frame.into_geometry()]
     }
 }
 

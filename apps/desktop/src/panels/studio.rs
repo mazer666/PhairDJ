@@ -26,6 +26,7 @@ use crate::theme::{self, TOKENS};
 mod crossfader;
 mod deck;
 mod ending_alert;
+mod level_bars;
 mod macros;
 mod master_meter;
 mod quick_library;

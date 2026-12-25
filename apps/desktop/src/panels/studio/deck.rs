@@ -24,12 +24,13 @@ use crate::camelot;
 use crate::dj::{DjMessage, BEAT_JUMP_BEATS, DECK_A};
 use crate::platter::platter_view;
 use crate::theme::{self, TOKENS};
-use crate::waveform::{MeterProgram, WaveformProgram};
+use crate::waveform::WaveformProgram;
 
 mod beat_roll;
 mod fx;
 mod header;
 mod hot_cues;
+mod level_meters;
 mod loops;
 mod mixer;
 mod phrases;
@@ -41,15 +42,13 @@ use beat_roll::beat_roll_row;
 use fx::fx_rack;
 use header::{beat_and_time_row, deck_header};
 use hot_cues::hot_cue_row;
+use level_meters::channel_meters;
 use loops::loop_size_row;
 use mixer::mixer_controls;
 use phrases::phrase_row;
 
 /// The height of the waveform of a deck.
 const WAVEFORM_HEIGHT: f32 = 116.0;
-
-/// The height of the level meters.
-const METER_HEIGHT: f32 = 12.0;
 
 /// One deck of the studio.
 pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
@@ -492,7 +491,12 @@ fn filter_row(state: &AppState, index: u32) -> Element<'_, Message> {
     .into()
 }
 
-/// The channel fader and the level meter of a deck.
+/// The channel fader, the level bars of the channel and the LED of its clip.
+///
+/// The meter stands right next to the fader: the fader is what the DJ
+/// moves, the meter is what tells him why.  The LED of the clip burns
+/// while a peak of the channel reached the full scale, and a click
+/// acknowledges the clip.
 fn fader_row(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
     let accent = deck_accent(index);
@@ -504,18 +508,6 @@ fn fader_row(state: &AppState, index: u32) -> Element<'_, Message> {
     .style(theme::slider_style(accent))
     .width(Length::Fill);
 
-    let meter = container(
-        canvas(MeterProgram {
-            levels: deck.levels,
-            color: accent,
-        })
-        .width(Length::Fill)
-        .height(Length::Fixed(METER_HEIGHT)),
-    )
-    .padding(1)
-    .style(theme::meter_style())
-    .width(Length::Fill);
-
     column![
         row![
             text("FADER").size(10).color(TOKENS.text_muted),
@@ -525,8 +517,10 @@ fn fader_row(state: &AppState, index: u32) -> Element<'_, Message> {
                 .color(TOKENS.text_muted),
         ]
         .spacing(6),
-        fader,
-        meter,
+        row![fader, channel_meters(state, index)]
+            .spacing(8)
+            .align_y(Alignment::Center)
+            .width(Length::Fill),
     ]
     .spacing(4)
     .width(Length::Fill)

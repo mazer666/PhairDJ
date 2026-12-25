@@ -7,6 +7,80 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the metering settings, the CLIP LED of a channel and the stereo level bars of a deck
+
+The four numbers of the meter are now settings the DJ can change, every
+channel of the studio has a CLIP LED of its own, and every deck shows
+the level of its channel in stereo, with the peak that was held.
+
+- **The metering and clip latch settings in the interface**
+  - `apps/desktop/src/panels/settings/meters.rs` — the new section of
+    the settings panel: the floor of the scale, the threshold of the
+    limiter, the time of the peak hold and the time of the clip latch.
+    A click on a chip changes the value at once, the studio takes it
+    over without a restart of the shell.
+  - `apps/desktop/src/app/message.rs` — the four messages of the
+    section: `MeterFloorSelected`, `LimiterThresholdSelected`,
+    `PeakHoldSelected` and `ClipLatchSelected`.
+  - `apps/desktop/src/app/settings_apply.rs` — the change reaches the
+    meter of the studio and the clip latches of the channels without a
+    restart; `Save` writes it into the settings file of the user.
+
+- **The CLIP LED of a channel**
+  - `apps/desktop/src/dj/mixer_state.rs` — the state of the latch of
+    every channel: `channel_clip_latch`, `channel_clip_events` and
+    `channel_clip_active`, one entry per deck.
+  - `apps/desktop/src/dj/meters.rs` — `refresh_channel_clip_latch()`
+    counts a clip of a channel once per passage over full scale and
+    keeps it visible for the time the user configured;
+    `reset_deck_clip_latch()` acknowledges the clip of one channel and
+    leaves the other one alone.
+  - `apps/desktop/src/dj/live.rs` — the tick of the studio moves the
+    latch of every channel with the levels of the engine.
+  - `apps/desktop/src/dj/messages.rs` — the message
+    `ResetDeckClipLatch(usize)`.
+
+- **The stereo level bars of a deck**
+  - `apps/desktop/src/dj/mixer_state.rs` — the state of the held peak
+    of every channel: `channel_peak_hold` and `channel_peak_hold_age`,
+    one entry per deck.
+  - `apps/desktop/src/dj/meters.rs` — `refresh_channel_peak_hold()`
+    moves the held peak of every channel with the same helper and the
+    same time of the peak hold as the master output
+    (`peak_hold_next()`, `MeterSettings::peak_hold_seconds`), so a
+    channel and the master can never disagree about how long a peak
+    stays visible.
+  - `apps/desktop/src/dj/live.rs` — the tick of the studio moves the
+    held peak of every channel with the levels of the engine.
+  - `apps/desktop/src/panels/studio/level_bars.rs` — the new shared
+    helper that draws a level bar: the part of the scale a level fills,
+    the colours of the zones it crosses (`TOKENS.success`,
+    `TOKENS.warning`, `TOKENS.danger`) and the marker of the peak that
+    was held.  The meter of the master and the meter of a channel are
+    drawn by it, so the two cannot drift apart.
+  - `apps/desktop/src/panels/studio/master_meter.rs` — the meter of the
+    master uses the shared helper; the bars, the scale and the peak
+    hold look as before.
+  - `apps/desktop/src/panels/studio/deck/level_meters.rs` — the new
+    module of a deck: the two bars of the channel (left and right),
+    the peak that was held and its readout in dBFS.  They stand next to
+    the channel fader of the deck, next to the CLIP LED of the channel,
+    because that is where the DJ looks when a channel gets too loud.
+  - `apps/desktop/src/panels/studio/deck.rs` — the row of the fader
+    carries the meter of the channel and the LED of its clip.
+  - `apps/desktop/src/panels/studio/deck/mixer.rs` — the LED of the
+    clip moved from the mixer strip to the row of the fader, where the
+    meter of the channel stands.
+  - `apps/desktop/src/waveform.rs` — the plain stereo meter of the
+    deck is gone: the channel meter of the studio replaces it and
+    shows the peak hold and the zones of the scale as well.
+
+- **The tests**
+  - `apps/desktop/src/dj/channel_meter_tests.rs` — the tests of the
+    meters of the channel strips: the clip latch of every channel and
+    the held peak of every channel, which holds and falls on its own
+    deck and uses the time of the peak hold of the user.
+
 ### Added — the level meter of the master: the scale, the peak hold and the clip latch
 
 The meter of the master output now names its scale, latches a clip that
