@@ -181,6 +181,7 @@ fn a_rebinding_resolves_the_conflict_of_the_key() {
 
     let jump = state
         .keymap
+        .core_map()
         .bindings()
         .iter()
         .find(|binding| {
@@ -201,7 +202,7 @@ fn a_rebinding_resolves_the_conflict_of_the_key() {
 fn the_escape_key_cancels_the_rebinding() {
     let directory = tempfile::tempdir().unwrap();
     let mut state = state_in(directory.path());
-    let before = state.keymap.bindings().len();
+    let before = state.keymap.core_map().bindings().len();
 
     let _ = update(
         &mut state,
@@ -219,7 +220,7 @@ fn the_escape_key_cancels_the_rebinding() {
         "the rebinding must be cancelled"
     );
     assert_eq!(
-        state.keymap.bindings().len(),
+        state.keymap.core_map().bindings().len(),
         before,
         "the map must not have changed"
     );
@@ -233,7 +234,7 @@ fn the_escape_key_cancels_the_rebinding() {
 fn a_key_that_carries_text_without_a_modifier_is_refused() {
     let directory = tempfile::tempdir().unwrap();
     let mut state = state_in(directory.path());
-    let before = state.keymap.bindings().len();
+    let before = state.keymap.core_map().bindings().len();
 
     let _ = update(
         &mut state,
@@ -251,7 +252,7 @@ fn a_key_that_carries_text_without_a_modifier_is_refused() {
         "the action must wait for another key"
     );
     assert_eq!(
-        state.keymap.bindings().len(),
+        state.keymap.core_map().bindings().len(),
         before,
         "the map must not have changed"
     );
@@ -325,7 +326,11 @@ fn the_search_narrows_the_reference_down() {
         "the keyboard belongs to the search field"
     );
 
-    let groups = crate::panels::shortcuts::groups(state.keymap.bindings(), &state.shortcuts_search);
+    let groups = crate::panels::shortcuts::groups(
+        state.keymap.core_map(),
+        state.keymap.shipped_map(),
+        &state.shortcuts_search,
+    );
     let lines: Vec<&crate::panels::shortcuts::Shortcut> = groups
         .iter()
         .flat_map(|group| group.shortcuts.iter())
@@ -350,13 +355,21 @@ fn the_search_ignores_the_case() {
         &mut state,
         Message::ShortcutsSearchChanged("HOT CUE".to_string()),
     );
-    let upper = crate::panels::shortcuts::groups(state.keymap.bindings(), &state.shortcuts_search);
+    let upper = crate::panels::shortcuts::groups(
+        state.keymap.core_map(),
+        state.keymap.shipped_map(),
+        &state.shortcuts_search,
+    );
 
     let _ = update(
         &mut state,
         Message::ShortcutsSearchChanged("hot cue".to_string()),
     );
-    let lower = crate::panels::shortcuts::groups(state.keymap.bindings(), &state.shortcuts_search);
+    let lower = crate::panels::shortcuts::groups(
+        state.keymap.core_map(),
+        state.keymap.shipped_map(),
+        &state.shortcuts_search,
+    );
 
     assert_eq!(
         upper.len(),
@@ -407,8 +420,8 @@ fn the_map_of_the_window_is_the_live_map() {
     assert!(warnings.is_empty(), "{warnings:?}");
 
     assert_eq!(
-        map.bindings().len(),
-        state.keymap.bindings().len(),
+        map.core_map().bindings().len(),
+        state.keymap.core_map().bindings().len(),
         "the map of the window and the map of the file must agree"
     );
 }
@@ -423,4 +436,187 @@ fn the_reference_opens_and_closes_again() {
 
     shortcuts::toggle(&mut state);
     assert!(!state.panel.is_shortcuts());
+}
+
+// ---------------------------------------------------------------------------
+// The revert of one action
+// ---------------------------------------------------------------------------
+
+/// The modifiers of a key with the control key held down.
+fn control() -> Modifiers {
+    Modifiers::CTRL
+}
+
+/// Bind a key to an action of the window.
+fn bind(state: &mut AppState, intent: Intent, key: Key, modifiers: Modifiers) {
+    let _ = update(state, Message::ShortcutsRebindRequested(intent));
+    let _ = update(state, Message::KeyPressed(key, modifiers));
+}
+
+#[test]
+fn the_revert_brings_the_shipped_binding_of_one_action_back() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = state_in(directory.path());
+
+    // Two actions of the user: the play button and the jump to the cue
+    // point of deck A.
+    bind(
+        &mut state,
+        Intent::TogglePlay {
+            deck: phairdj_core::config::keymap::Deck::A,
+        },
+        Key::Character("z".into()),
+        control(),
+    );
+    bind(
+        &mut state,
+        Intent::JumpToCue {
+            deck: phairdj_core::config::keymap::Deck::A,
+        },
+        Key::Character("y".into()),
+        control(),
+    );
+
+    // Only the play button goes back to the shipped binding.
+    let _ = update(
+        &mut state,
+        Message::RevertShortcut(Intent::TogglePlay {
+            deck: phairdj_core::config::keymap::Deck::A,
+        }),
+    );
+
+    assert_eq!(
+        state
+            .keymap
+            .resolve(Key::Named(Named::F1), Modifiers::default()),
+        Some(Intent::TogglePlay {
+            deck: phairdj_core::config::keymap::Deck::A
+        }),
+        "the reverted action must carry the shipped key again"
+    );
+    assert_eq!(
+        state.keymap.resolve(Key::Character("y".into()), control()),
+        Some(Intent::JumpToCue {
+            deck: phairdj_core::config::keymap::Deck::A
+        }),
+        "the other change of the user must stay in place"
+    );
+    assert_eq!(
+        state.keymap.resolve(Key::Character("z".into()), control()),
+        None,
+        "the key of the reverted action must be free"
+    );
+}
+
+#[test]
+fn the_revert_is_written_into_the_file_of_the_user() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = state_in(directory.path());
+    let path = user_keymap(&state);
+
+    bind(
+        &mut state,
+        Intent::TogglePlay {
+            deck: phairdj_core::config::keymap::Deck::A,
+        },
+        Key::Character("z".into()),
+        control(),
+    );
+    bind(
+        &mut state,
+        Intent::JumpToCue {
+            deck: phairdj_core::config::keymap::Deck::A,
+        },
+        Key::Character("y".into()),
+        control(),
+    );
+
+    let _ = update(
+        &mut state,
+        Message::RevertShortcut(Intent::TogglePlay {
+            deck: phairdj_core::config::keymap::Deck::A,
+        }),
+    );
+
+    assert!(path.exists(), "the key map of the user must be written");
+    assert!(
+        !path.with_extension("toml.tmp").exists(),
+        "the temporary file must be gone"
+    );
+
+    let text = std::fs::read_to_string(&path).expect("the file must be readable");
+    assert!(
+        text.contains("deck.A.jump_to_cue"),
+        "the file must hold the change that stays: {text}"
+    );
+    assert!(
+        !text.contains("deck.A.toggle_play"),
+        "the file must not hold the reverted change: {text}"
+    );
+
+    // The next start reads the file of the user again.
+    let next = state_in(directory.path());
+    assert_eq!(
+        next.keymap
+            .resolve(Key::Named(Named::F1), Modifiers::default()),
+        Some(Intent::TogglePlay {
+            deck: phairdj_core::config::keymap::Deck::A
+        }),
+        "the shipped binding must be in force again"
+    );
+    assert_eq!(
+        next.keymap.resolve(Key::Character("y".into()), control()),
+        Some(Intent::JumpToCue {
+            deck: phairdj_core::config::keymap::Deck::A
+        }),
+        "the other change must survive the restart"
+    );
+}
+
+#[test]
+fn the_revert_takes_the_shipped_key_back_from_the_action_that_held_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = state_in(directory.path());
+
+    // The jump to the cue point of deck A takes the key of the play
+    // button of deck A: the play button has no key any more.
+    bind(
+        &mut state,
+        Intent::JumpToCue {
+            deck: phairdj_core::config::keymap::Deck::A,
+        },
+        Key::Named(Named::F1),
+        Modifiers::default(),
+    );
+
+    let _ = update(
+        &mut state,
+        Message::RevertShortcut(Intent::TogglePlay {
+            deck: phairdj_core::config::keymap::Deck::A,
+        }),
+    );
+
+    assert_eq!(
+        state
+            .keymap
+            .resolve(Key::Named(Named::F1), Modifiers::default()),
+        Some(Intent::TogglePlay {
+            deck: phairdj_core::config::keymap::Deck::A
+        }),
+        "the shipped key must belong to the reverted action again"
+    );
+    assert_eq!(
+        state.keymap.resolve(Key::Character("y".into()), control()),
+        None,
+        "the action that held the key must have no key any more"
+    );
+    assert!(
+        state
+            .shortcuts_notice
+            .as_deref()
+            .unwrap_or_default()
+            .contains("deck.A.jump_to_cue"),
+        "the DJ must learn that the other action lost its key: {:?}",
+        state.shortcuts_notice
+    );
 }

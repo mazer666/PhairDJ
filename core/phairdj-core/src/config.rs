@@ -25,6 +25,7 @@ pub mod crossfader_curve;
 pub mod diagnostics;
 pub mod fallback_bpm;
 pub mod keymap;
+mod keymap_intent;
 pub mod meters;
 pub mod mixer;
 pub mod paths;

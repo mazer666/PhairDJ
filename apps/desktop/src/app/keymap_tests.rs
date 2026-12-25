@@ -27,7 +27,7 @@ fn shipped_map() -> Keymap {
 fn every_binding_of_the_shipped_map_names_a_key_the_window_knows() {
     let keymap = shipped_map();
 
-    for binding in keymap.bindings() {
+    for binding in keymap.core_map().bindings() {
         assert!(
             key_of(&binding.key).is_some(),
             "the binding '{}' names a key the window does not know",
@@ -40,9 +40,12 @@ fn every_binding_of_the_shipped_map_names_a_key_the_window_knows() {
 fn every_binding_of_the_shipped_map_names_an_action() {
     let keymap = shipped_map();
 
-    assert!(!keymap.bindings().is_empty(), "the map must not be empty");
+    assert!(
+        !keymap.core_map().bindings().is_empty(),
+        "the map must not be empty"
+    );
 
-    for binding in keymap.bindings() {
+    for binding in keymap.core_map().bindings() {
         assert!(
             Intent::parse(&binding.intent_text).is_some(),
             "the intent '{}' is unknown to the build",
@@ -55,6 +58,7 @@ fn every_binding_of_the_shipped_map_names_an_action() {
 fn the_shipped_map_binds_every_action_of_the_vocabulary() {
     let keymap = shipped_map();
     let intents = keymap
+        .core_map()
         .bindings()
         .iter()
         .map(|binding| binding.intent)
@@ -174,7 +178,7 @@ fn a_character_key_without_a_modifier_is_not_bound() {
 
     // The search field of the library needs every character key, so no
     // binding may sit on one without a modifier.
-    for binding in keymap.bindings() {
+    for binding in keymap.core_map().bindings() {
         let is_character = binding.key.key.trim().chars().count() == 1;
         assert!(
             !is_character || binding.key.control || binding.key.command,
@@ -217,7 +221,7 @@ fn the_modifiers_of_a_binding_have_to_match_exactly() {
 fn every_action_carries_exactly_one_message_of_the_studio() {
     let keymap = shipped_map();
 
-    for binding in keymap.bindings() {
+    for binding in keymap.core_map().bindings() {
         match intent_message(binding.intent) {
             Some(message) => assert!(
                 !matches!(message, DjMessage::LoadTrack { .. }),

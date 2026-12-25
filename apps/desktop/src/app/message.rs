@@ -48,6 +48,12 @@ pub enum Message {
     ShortcutsRebindRequested(Intent),
     /// The rebinding of a binding was cancelled.
     ShortcutsRebindCancelled,
+    /// One action of the reference goes back to the shipped binding.
+    ///
+    /// The message carries the action the DJ reverts; the binding the
+    /// application ships with comes back and the change of the user is
+    /// released.
+    RevertShortcut(Intent),
     /// The bindings of the user were released.
     ///
     /// The bindings the application ships with come back.

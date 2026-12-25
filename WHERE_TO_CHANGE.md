@@ -313,19 +313,25 @@ a latency measurement on the reference machine
   and the section *Live Audio Telemetry*: the truth of the engine that the
   tick read last
 - `apps/desktop/src/panels/shortcuts.rs` — the reference of the keyboard
-  shortcuts: the live bindings of the map of the window (`state.keymap`),
-  grouped into deck A, deck B, sampler and mixer & view, with the name of
-  the action and the key combination of every binding.  The reference is
+  shortcuts: every action of the vocabulary (`Intent::all()`), grouped into
+  deck A, deck B, sampler and mixer & view, with the name of the action and
+  the key combination of every binding.  An action without a key stands in
+  the reference with the badge **UNBOUND**; a line that differs from the
+  shipped map carries the badge **CUSTOM** and the button **Revert**.  The
+  reference is
   opened by the `KEYS` button of the header (`apps/desktop/src/view.rs`)
   and by the shortcut `Ctrl+/`; the panel it opens is `Panel::Shortcuts`
   and it closes back to the panel the DJ came from
   (`apps/desktop/src/app/shortcuts.rs`).  The search field of the panel
-  narrows the reference down to the bindings that fit to the text (the
-  key combination, the name of the action or the intent string, read
-  without regard to the case); a group without a binding that fits is not
+  narrows the reference down to the lines that fit to the text (the
+  key combination, the name of the action, the intent string or the word
+  *unbound*, read without regard to the case); a group without a line
+  that fits is not
   shown.  The button **Rebind** of a line arms the action, the next key
   the DJ presses becomes its key and the copy of the user is written
   with it; **Cancel** (or the escape key) stops the waiting.  The button
+  **Revert** brings the shipped binding of that one line back and leaves
+  the other changes of the user in place.  The button
   **Reset all** releases the changes of the user and brings the shipped
   bindings back
 - `apps/desktop/src/dj/telemetry.rs` — the rows of the live telemetry of
@@ -1354,15 +1360,24 @@ in the same change
   `view.toggle_shortcuts`).  A binding
   on a character key always carries a modifier, and the modifiers of a
   binding have to match exactly
-- `core/phairdj-core/src/config/keymap.rs` — the intent vocabulary, the
-  reading of the file and the refusal of a binding that names an unknown
+- `core/phairdj-core/src/config/keymap_intent.rs` — the vocabulary of the
+  actions: the deck an action belongs to and the action itself, with the
+  intent string that names it in the file of the key map.  A new action
+  comes in here; the path of the type is
+  `phairdj_core::config::keymap::Intent`.
+- `core/phairdj-core/src/config/keymap.rs` — the reading of the file and
+  the refusal of a binding that names an unknown
   intent (the loader of the file; the file itself is the source of truth
   of the bindings).  The intent `mixer.toggle_cue_split` is the shortcut
   that splits the cue bus; the shipped binding is `Ctrl+Shift+M`.  The
   intent `view.toggle_shortcuts` is the one intent the window answers
   itself: it opens and closes the reference of the shortcuts and never
   reaches the studio.  The same module holds the rebinding of a key
-  (`Keymap::rebind`), the overrides of the user
+  (`Keymap::rebind`), the way back for a single action
+  (`Keymap::revert_intent` — the custom binding of the action is
+  released and the shipped key comes back), the questions the reference
+  asks (`Keymap::keys_of`, `Keymap::action_of_key`,
+  `Keymap::is_customized`), the overrides of the user
   (`Keymap::overrides_of`), the writing of the file of the user
   (`Keymap::save_to`, atomic and with the permissions of a private file)
   and the rule that a key that carries text needs a modifier
@@ -1382,12 +1397,16 @@ in the same change
   every intent stands for.  The map of the window is the live map: it
   holds the shipped bindings and the overrides of the user, and a key
   the DJ rebinds is in force at once (`rebind_and_save`,
-  `reset_and_save`).  The copy of the user lives next to the settings of
+  `reset_and_save`).  The reference of the shortcuts reads the map and
+  the shipped map (`core_map()`, `shipped_map()`) and writes the way
+  back for one line (`revert_and_save`).  The copy of the user lives next
+  to the settings of
   the user, in `keymap.toml` (`user_keymap_path`); a key in its list
   `released` has lost its shipped binding
 - `apps/desktop/src/app/shortcuts.rs` — the logic of the reference: the
   search, the rebinding that waits for a key, the escape key that
-  cancels it and the reset that brings the shipped bindings back
+  cancels it, the revert of a single action and the reset that brings
+  the shipped bindings back
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/target.rs` — the table of the targets a MIDI
   control can drive (`MidiTarget`) and the groups of the interface

@@ -14,7 +14,7 @@
 //! binding, and the copy of the user is written with it.
 
 use iced::keyboard::{key::Named, Key, Modifiers};
-use phairdj_core::config::keymap::Intent;
+use phairdj_core::config::keymap::{Intent, RevertOutcome};
 
 use super::keymap;
 use super::{AppState, Panel};
@@ -154,4 +154,51 @@ pub fn reset(state: &mut AppState) {
             state.last_error = Some(error);
         }
     }
+}
+
+/// Bring one action back to the binding the application ships with.
+///
+/// Only the one action changes: the other bindings of the user stay in
+/// place.  The copy of the user is written with the revert, so that the
+/// change survives the next start of the application.
+pub fn revert(state: &mut AppState, intent: Intent) {
+    let path = keymap::user_keymap_path(&state.settings_path);
+
+    match state.keymap.revert_and_save(intent, &path) {
+        Ok(outcome) => {
+            state.shortcuts_rebind = None;
+            state.shortcuts_notice = Some(describe_revert(&outcome));
+        }
+        Err(error) => {
+            state.shortcuts_notice = Some(format!("The key map was not written: {error}"));
+            state.last_error = Some(error);
+        }
+    }
+}
+
+/// The sentence that tells the DJ what the revert did.
+///
+/// The action that lost a key to the restored one is named: the DJ must
+/// learn that it has no key any more.
+fn describe_revert(outcome: &RevertOutcome) -> String {
+    let mut sentence = if outcome.restored_keys.is_empty() {
+        String::from("The action has no key: the application ships with no key for it.")
+    } else {
+        let keys: Vec<String> = outcome
+            .restored_keys
+            .iter()
+            .map(|key| key.as_string())
+            .collect();
+        format!("The action is bound to {} again.", keys.join(", "))
+    };
+
+    for (intent, key) in &outcome.displaced {
+        sentence.push_str(&format!(
+            " {} lost {} and has no key any more.",
+            intent.as_string(),
+            key.as_string()
+        ));
+    }
+
+    sentence
 }

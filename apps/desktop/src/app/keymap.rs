@@ -26,7 +26,6 @@ use std::sync::Arc;
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use phairdj_core::config::keymap as core_keymap;
-use phairdj_core::config::keymap::Binding;
 use phairdj_core::config::keymap::{Intent, KeySpec};
 
 use crate::dj::DjMessage;
@@ -106,13 +105,21 @@ impl Keymap {
         )
     }
 
-    /// The bindings of the map.
+    /// The map of the window, as the core holds it.
     ///
-    /// The list is the live map of the window: the reference of the
-    /// shortcuts shows exactly these bindings, the copy of the user
-    /// included.
-    pub fn bindings(&self) -> &[Binding] {
-        self.map.bindings()
+    /// The reference of the shortcuts reads the map through it: it needs
+    /// the bindings of every action and the keys of the shipped map, to
+    /// tell a change of the user from a shipped binding.
+    pub fn core_map(&self) -> &core_keymap::Keymap {
+        &self.map
+    }
+
+    /// The shipped bindings, without the changes of the user.
+    ///
+    /// The map is the yardstick of the reference: a line that differs
+    /// from it carries a change of the user.
+    pub fn shipped_map(&self) -> &core_keymap::Keymap {
+        &self.shipped
     }
 
     /// The action a key press stands for.
@@ -162,6 +169,30 @@ impl Keymap {
         self.map = self.shipped.clone();
 
         Ok(())
+    }
+
+    /// Bring one action back to the shipped binding and write the map of
+    /// the user.
+    ///
+    /// The map of the window changes only when the file of the user was
+    /// written: the live map and the file never disagree.  The answer
+    /// tells what the revert did, so that the window can report the
+    /// action that lost a key to the restored one.
+    pub fn revert_and_save(
+        &mut self,
+        intent: Intent,
+        path: &Path,
+    ) -> Result<core_keymap::RevertOutcome, String> {
+        let mut map = (*self.map).clone();
+        let outcome = map.revert_intent(&self.shipped, intent);
+
+        core_keymap::Keymap::overrides_of(&self.shipped, &map)
+            .save_to(path)
+            .map_err(|error| error.to_string())?;
+
+        self.map = Arc::new(map);
+
+        Ok(outcome)
     }
 }
 

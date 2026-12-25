@@ -418,6 +418,28 @@ pub fn badge_style(badge: StatusBadge) -> impl Fn(&Theme) -> container::Style + 
     }
 }
 
+/// The style of the badge that marks a change of the user.
+///
+/// The badge carries the accent of the interface: it marks a line that
+/// differs from the shipped state, without shouting about it.  Its
+/// colour comes from the token set.
+pub fn accent_badge_style() -> impl Fn(&Theme) -> container::Style + 'static {
+    let color = TOKENS.accent;
+
+    move |_theme| container::Style {
+        text_color: Some(color),
+        background: Some(Background::Color(Color::from_rgba(
+            color.r, color.g, color.b, 0.14,
+        ))),
+        border: Border {
+            color,
+            width: 1.0,
+            radius: iced::border::radius(10.0),
+        },
+        shadow: Shadow::default(),
+    }
+}
+
 /// The style of the badge that marks a track that played in this
 /// session.
 ///

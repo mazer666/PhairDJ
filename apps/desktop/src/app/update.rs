@@ -56,6 +56,10 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             shortcuts::cancel_rebind(state);
             Task::none()
         }
+        Message::RevertShortcut(intent) => {
+            shortcuts::revert(state, intent);
+            Task::none()
+        }
         Message::ResetShortcuts => {
             shortcuts::reset(state);
             Task::none()

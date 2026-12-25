@@ -3,17 +3,23 @@
 //
 //! panels/shortcuts.rs — the reference of the keyboard shortcuts.
 //!
-//! The panel shows every binding of the map the window read: the key
-//! on the left, the action on the right, grouped the way a DJ thinks
-//! — deck A, deck B, sampler, mixer and view.
+//! The panel shows every action of the vocabulary, not only the ones
+//! that carry a key: the key on the left, the name of the action on the
+//! right, grouped the way a DJ thinks — deck A, deck B, sampler, mixer
+//! and view.  An action without a key is marked **UNBOUND**, so that a
+//! binding the DJ lost is visible instead of missing.
 //!
 //! The map comes from the state of the window, so the reference always
-//! shows the bindings that are really in force: the copy of the user
-//! on top of the shipped map is part of it.
+//! shows the bindings that are really in force: the copy of the user on
+//! top of the shipped map is part of it.  A line whose binding differs
+//! from the shipped map carries the badge **CUSTOM** and the button
+//! **Revert**: the action goes back to the binding the application ships
+//! with, and only that one line changes.
 //!
-//! The search field narrows the reference down to the bindings that fit
-//! to the text: the key combination, the name of the action or the
-//! intent string.  A group without a binding that fits is not shown.
+//! The search field narrows the reference down to the lines that fit to
+//! the text: the key combination, the name of the action, the intent
+//! string or the word *unbound*.  A group without a line that fits is
+//! not shown.
 //!
 //! The button of a line rebinds the action: the next key the DJ presses
 //! becomes its key, and the copy of the user is written with it.
@@ -24,13 +30,19 @@
 use iced::widget::{button, column, container, row, scrollable, text, text_input};
 use iced::{Alignment, Element, Length};
 
-use phairdj_core::config::keymap::{Binding, Intent, KeySpec};
+use phairdj_core::config::keymap::{Intent, KeySpec, Keymap};
 
 use crate::app::{AppState, Message};
 use crate::theme::{self, TOKENS};
 
 /// The width of the column of the key combinations.
 const KEY_COLUMN: f32 = 190.0;
+
+/// The text of the badge of an action that has no key.
+const UNBOUND_LABEL: &str = "UNBOUND";
+
+/// The text of the badge of an action that carries a change of the user.
+const CUSTOM_LABEL: &str = "CUSTOM";
 
 /// The group a binding belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -74,16 +86,74 @@ impl Category {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Shortcut {
     /// The key combination, as the DJ presses it.
+    ///
+    /// The list is empty for an action that has no key.
     pub keys: String,
     /// The name of the action, as a DJ reads it.
     pub label: String,
-    /// The intent string of the binding, in the vocabulary of the map.
+    /// The intent string of the action, in the vocabulary of the map.
     pub intent_text: String,
-    /// The action the binding stands for.
+    /// The action the line stands for.
     ///
-    /// The action itself is needed for the rebinding: the button of the
-    /// line names the action the DJ rebinds.
+    /// The action itself is needed for the rebinding and for the
+    /// revert: the buttons of the line name the action they work on.
     pub intent: Intent,
+    /// Whether the action has a key at all.
+    pub bound: bool,
+    /// Whether the binding differs from the shipped one.
+    ///
+    /// The difference is either a key of the user or a key the user
+    /// took away from the action.
+    pub customized: bool,
+}
+
+impl Shortcut {
+    /// The text of the badge in the column of the keys.
+    ///
+    /// The badge of an action without a key says so: a binding the DJ
+    /// lost must be visible, not missing.
+    pub fn key_badge(&self) -> String {
+        if self.bound {
+            self.keys.clone()
+        } else {
+            String::from(UNBOUND_LABEL)
+        }
+    }
+
+    /// The text of the badge that marks a change of the user.
+    ///
+    /// The answer is `None` for a line that carries the shipped binding.
+    pub fn custom_badge(&self) -> Option<&'static str> {
+        if self.customized {
+            Some(CUSTOM_LABEL)
+        } else {
+            None
+        }
+    }
+
+    /// The text the search looks at.
+    ///
+    /// The search knows the badges of the line as well: a DJ who looks
+    /// for the unbound actions finds them by the word *unbound*.
+    fn search_text(&self) -> String {
+        let mut text = String::from(&self.keys);
+        text.push(' ');
+        text.push_str(&self.label);
+        text.push(' ');
+        text.push_str(&self.intent_text);
+
+        if !self.bound {
+            text.push(' ');
+            text.push_str(UNBOUND_LABEL);
+        }
+
+        if self.customized {
+            text.push(' ');
+            text.push_str(CUSTOM_LABEL);
+        }
+
+        text.to_lowercase()
+    }
 }
 
 /// A group of the reference.
@@ -97,13 +167,17 @@ pub struct ShortcutGroup {
 
 /// The reference of the keyboard shortcuts.
 pub fn view(state: &AppState) -> Element<'_, Message> {
-    let groups = groups(state.keymap.bindings(), &state.shortcuts_search);
+    let groups = groups(
+        state.keymap.core_map(),
+        state.keymap.shipped_map(),
+        &state.shortcuts_search,
+    );
 
     let mut content = column![
         text("Keyboard Shortcuts")
             .size(15)
             .color(TOKENS.text_bright),
-        text("The bindings of the map this window read. Ctrl+/ opens and closes this reference.")
+        text("Every action of the studio. Ctrl+/ opens and closes this reference.")
             .size(11)
             .color(TOKENS.text_muted),
         search_row(state),
@@ -116,7 +190,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
 
     if groups.is_empty() {
         content = content.push(
-            text("No binding of the map fits to the search.")
+            text("No action of the map fits to the search.")
                 .size(12)
                 .color(TOKENS.text_muted),
         );
@@ -138,7 +212,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
 /// changes of the user and brings the shipped bindings back.
 fn search_row(state: &AppState) -> Element<'_, Message> {
     let search = text_input(
-        "Search key, action or intent",
+        "Search key, action, intent or unbound",
         state.shortcuts_search.as_str(),
     )
     .on_input(Message::ShortcutsSearchChanged)
@@ -156,27 +230,37 @@ fn search_row(state: &AppState) -> Element<'_, Message> {
     row![search, clear, reset].spacing(8).into()
 }
 
-/// The groups of the reference, built from the bindings of the map.
+/// The groups of the reference, built from the vocabulary of the map.
 ///
-/// A group without a binding is not part of the reference: a heading
-/// without a line under it would only take space.  The same holds for a
-/// group whose bindings do not fit to the search.
-pub fn groups(bindings: &[Binding], search: &str) -> Vec<ShortcutGroup> {
+/// Every action of the vocabulary has a line, also the action that has
+/// no key: a binding the DJ lost must be visible.  A group without a
+/// line is not part of the reference: a heading without a line under it
+/// would only take space.  The same holds for a group whose lines do
+/// not fit to the search.
+pub fn groups(effective: &Keymap, shipped: &Keymap, search: &str) -> Vec<ShortcutGroup> {
     let mut groups: Vec<(Category, Vec<Shortcut>)> = Vec::new();
 
-    for binding in bindings {
+    for intent in Intent::all() {
+        let keys = effective.keys_of(intent);
+
         let shortcut = Shortcut {
-            keys: key_combo(&binding.key),
-            label: action_label(&binding.intent),
-            intent_text: binding.intent.as_string(),
-            intent: binding.intent,
+            keys: keys
+                .iter()
+                .map(key_combo)
+                .collect::<Vec<String>>()
+                .join(" / "),
+            label: action_label(&intent),
+            intent_text: intent.as_string(),
+            intent,
+            bound: !keys.is_empty(),
+            customized: effective.is_customized(shipped, intent),
         };
 
         if !fits_to_search(&shortcut, search) {
             continue;
         }
 
-        let category = category_of(&binding.intent);
+        let category = category_of(&intent);
 
         match groups.iter_mut().find(|(group, _)| *group == category) {
             Some((_, lines)) => lines.push(shortcut),
@@ -197,9 +281,9 @@ pub fn groups(bindings: &[Binding], search: &str) -> Vec<ShortcutGroup> {
 
 /// True when a line of the reference fits to the search.
 ///
-/// The search looks at the key combination, at the name of the action
-/// and at the intent string; the text is read without regard to its
-/// case.  An empty search fits to every line.
+/// The search looks at the key combination, at the name of the action,
+/// at the intent string and at the badges of the line; the text is read
+/// without regard to its case.  An empty search fits to every line.
 pub fn fits_to_search(shortcut: &Shortcut, search: &str) -> bool {
     let needle = search.trim().to_lowercase();
 
@@ -207,9 +291,7 @@ pub fn fits_to_search(shortcut: &Shortcut, search: &str) -> bool {
         return true;
     }
 
-    shortcut.keys.to_lowercase().contains(&needle)
-        || shortcut.label.to_lowercase().contains(&needle)
-        || shortcut.intent_text.to_lowercase().contains(&needle)
+    shortcut.search_text().contains(&needle)
 }
 
 /// The group an action belongs to.
@@ -323,16 +405,25 @@ fn group_view(group: &ShortcutGroup, state: &AppState) -> Element<'static, Messa
 /// One line of the reference: the key, the action and the intent.
 ///
 /// The button of the line rebinds the action.  While the action waits
-/// for a key, the line asks for one and offers to stop the waiting.
+/// for a key, the line asks for one and offers to stop the waiting.  A
+/// line that carries a change of the user offers the way back as well:
+/// the button **Revert** brings the shipped binding back.
 fn shortcut_row(shortcut: &Shortcut, state: &AppState) -> Element<'static, Message> {
-    let keys = container(
-        text(shortcut.keys.clone())
-            .size(11)
-            .color(TOKENS.text_bright),
-    )
-    .padding(4)
-    .style(theme::badge_style(theme::StatusBadge::Neutral))
-    .width(Length::Fixed(KEY_COLUMN));
+    let keys = if shortcut.bound {
+        container(
+            text(shortcut.key_badge())
+                .size(11)
+                .color(TOKENS.text_bright),
+        )
+        .padding(4)
+        .style(theme::badge_style(theme::StatusBadge::Neutral))
+        .width(Length::Fixed(KEY_COLUMN))
+    } else {
+        container(text(shortcut.key_badge()).size(11).color(TOKENS.warning))
+            .padding(4)
+            .style(theme::badge_style(theme::StatusBadge::Warning))
+            .width(Length::Fixed(KEY_COLUMN))
+    };
 
     let action = column![
         text(shortcut.label.clone()).size(12).color(TOKENS.text),
@@ -341,6 +432,19 @@ fn shortcut_row(shortcut: &Shortcut, state: &AppState) -> Element<'static, Messa
             .color(TOKENS.text_subtle),
     ]
     .spacing(1);
+
+    // The badge of the change of the user stands beside the name of the
+    // action: it is a quiet mark, not a block of colour.
+    let mut badges: Vec<Element<'static, Message>> = Vec::new();
+
+    if let Some(label) = shortcut.custom_badge() {
+        badges.push(
+            container(text(label).size(9).color(TOKENS.accent))
+                .padding(3)
+                .style(theme::accent_badge_style())
+                .into(),
+        );
+    }
 
     let rebind = if state.shortcuts_rebind == Some(shortcut.intent) {
         column![
@@ -359,7 +463,20 @@ fn shortcut_row(shortcut: &Shortcut, state: &AppState) -> Element<'static, Messa
         .align_x(Alignment::Center)
     };
 
-    row![keys, action, rebind]
+    let actions: Element<'static, Message> = if shortcut.customized {
+        row![
+            button("Revert")
+                .on_press(Message::RevertShortcut(shortcut.intent))
+                .style(theme::secondary_button_style()),
+            rebind,
+        ]
+        .spacing(6)
+        .into()
+    } else {
+        rebind.into()
+    };
+
+    row![keys, action, row(badges).spacing(4), actions]
         .spacing(10)
         .align_y(Alignment::Center)
         .into()

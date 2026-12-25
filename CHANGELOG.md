@@ -7,6 +7,45 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the complete reference of the shortcuts: unbound actions and the way back per line
+
+- `apps/desktop/src/panels/shortcuts.rs` — the reference lists every action
+  of the vocabulary, not only the ones that carry a key: an action that
+  lost its key (because another action took it) stands in the reference
+  with the badge **UNBOUND** (`TOKENS.warning`) and the button **Rebind**.
+  A line whose binding differs from the shipped map carries the quiet badge
+  **CUSTOM** (`TOKENS.accent`, `theme::accent_badge_style()`) and the
+  button **Revert**.  The search looks at the badges as well: the DJ finds
+  the actions without a key by the word *unbound*.
+- `apps/desktop/src/app/message.rs`, `apps/desktop/src/app/update.rs`,
+  `apps/desktop/src/app/shortcuts.rs` — the message `RevertShortcut`
+  brings one action back to the binding the application ships with.  The
+  change of the user is released for that one line only; the other
+  bindings of the user stay in place.  The copy of the user is written
+  with it (atomic, `0600`), so that the revert survives the next start.
+  The notice names the action that lost a key to the restored one.
+- `apps/desktop/src/app/keymap.rs` — the map of the window answers the
+  shipped map (`core_map()`, `shipped_map()`) and writes the revert of
+  one action (`revert_and_save`).
+- `core/phairdj-core/src/config/keymap.rs` — `Keymap::revert_intent`
+  brings one action back to the shipped binding: the custom binding of
+  the action is released, the shipped key comes back, and a shipped key
+  that another action holds is taken away from it (the action that held
+  it is reported in `RevertOutcome::displaced`).  The map also answers
+  the questions of the reference: `keys_of`, `action_of_key` and
+  `is_customized` (does this line differ from the shipped map?).
+- `core/phairdj-core/src/config/keymap_intent.rs` — the vocabulary of the
+  actions (the deck and the intent) moved out of `config/keymap.rs` into
+  its own module, so that the map and the vocabulary stay readable.  The
+  path of the type does not change: `phairdj_core::config::keymap::Intent`.
+
+### Changed — the reference of the shortcuts shows the actions without a key
+
+- The known limitation of the last release — “the reference shows the
+  actions without a key nowhere” — is gone: the action stands in the
+  reference with the badge **UNBOUND**, and the button **Revert** brings
+  the shipped binding back for that one line.
+
 ### Added — the searchable reference of the shortcuts and the live rebinding of a key
 
 - `apps/desktop/src/panels/shortcuts.rs` — the reference of the shortcuts
@@ -65,8 +104,9 @@ marked `-alpha`, `-beta` or `-rc`.
   field has the focus, so the window cannot ask.
 - A rebinding may leave an action without a key: the action that held
   the key the DJ chose loses it, and the action that was moved keeps
-  only its new key.  The reference shows the actions without a key
-  nowhere; the reset brings the shipped bindings back.
+  only its new key.  The reference shows such an action with the badge
+  **UNBOUND**; the button **Revert** brings the shipped binding of that
+  one line back, and the reset brings every shipped binding back.
 
 ### Added — the live reference of the keyboard shortcuts
 
