@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! The sections of the settings document.
+//!
+//! The structs of this module describe the *shape* of the settings
+//! file: the top-level [`Settings`] and the section of every
+//! subsystem.  They carry no behaviour beyond their defaults; the
+//! loading, the merging and the writing of the document live in the
+//! parent module.
+//!
+//! Every default value comes from the constants of the configuration
+//! (`config/`), so that a value exists in exactly one place.
+
+use serde::{Deserialize, Serialize};
+
+use super::auto_gain::{AUTO_GAIN_DEFAULT_HEADROOM_DBFS, AUTO_GAIN_DEFAULT_TARGET_LUFS};
+use super::crossfader_curve::CrossfaderCurve;
+use super::fallback_bpm::FALLBACK_BPM_DEFAULT;
+use super::meters::{
+    CLIP_LATCH_SECONDS_DEFAULT, LIMITER_THRESHOLD_DBFS_DEFAULT, METER_FLOOR_DBFS_DEFAULT,
+    PEAK_HOLD_SECONDS_DEFAULT,
+};
+use super::pitch_range::DEFAULT_PITCH_RANGE_PCT;
+use super::platter::PlatterSettings;
+use super::time_display::{ENDING_SOON_SECONDS_DEFAULT, TIME_REMAINING_BY_DEFAULT};
+
+/// Top-level settings for PhairDJ.
+///
+/// The fields are grouped by subsystem (audio, library, ui, ...).
+/// Each field has a `#[serde(default)]` so that a partial user file still
+/// works - missing keys fall back to `Default::default()`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    /// Revision of the settings schema this document belongs to.
+    ///
+    /// CORE-006 asks for a versioned configuration file. A file whose
+    /// version the loader does not know is refused instead of being read
+    /// with a guess.
+    pub schema_version: u32,
+    pub audio: AudioSettings,
+    pub library: LibrarySettings,
+    pub platter: PlatterSettings,
+    pub stems: StemsSettings,
+    pub lyrics: LyricsSettings,
+    pub ui: UiSettings,
+    pub network: NetworkSettings,
+}
+
+/// The revision of the settings schema this build understands.
+///
+/// A settings file that declares a different version is refused; the
+/// loader does not guess what an unknown version means (CORE-006).
+pub const CURRENT_SCHEMA_VERSION: u32 = 1;
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            schema_version: CURRENT_SCHEMA_VERSION,
+            audio: AudioSettings::default(),
+            library: LibrarySettings::default(),
+            platter: PlatterSettings::default(),
+            stems: StemsSettings::default(),
+            lyrics: LyricsSettings::default(),
+            ui: UiSettings::default(),
+            network: NetworkSettings::default(),
+        }
+    }
+}
+
+/// Audio engine configuration.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AudioSettings {
+    /// Audio output sample rate in Hz.  44100 or 48000 are common.
+    pub sample_rate: u32,
+    /// Frames per buffer.  Smaller = lower latency but higher CPU risk.
+    pub buffer_size: u32,
+    /// Output device name.  Empty string means "system default".
+    pub output_device: String,
+    /// Optional second device used for headphone cue output.
+    pub cue_device: String,
+    /// Vinyl-style pitch range in percent.  Default +-8 %.
+    pub pitch_range_pct: f32,
+    /// Whether the loudness based auto gain moves the trim of a deck.
+    ///
+    /// The auto gain brings a track to the target loudness when it is
+    /// loaded; a user who mixes by ear switches it off.
+    pub auto_gain_enabled: bool,
+    /// The loudness the auto gain aims at, in LUFS.
+    pub auto_gain_target_lufs: f32,
+    /// The headroom the auto gain leaves below full scale, in dBFS.
+    pub auto_gain_headroom_dbfs: f32,
+    /// The tempo the studio assumes when a track has no analysed tempo.
+    ///
+    /// The beat roll and the beat jump need a tempo before the analysis
+    /// is done; this value is used until then.  See
+    /// [`super::fallback_bpm::FALLBACK_BPM_DEFAULT`].
+    pub default_fallback_bpm: f32,
+    /// The curve the crossfader follows (MIXER-003).
+    ///
+    /// The curve is the shape of the blend between the two decks.  A
+    /// settings file of an older build does not name it; the loader then
+    /// uses the constant-power curve.
+    #[serde(default)]
+    pub crossfader_curve: CrossfaderCurve,
+    /// The lowest level the meter of the master shows, in dBFS.
+    ///
+    /// A level under this floor is shown as the floor: a meter that
+    /// reads `-120` dBFS tells the DJ nothing.
+    pub meter_floor_dbfs: f32,
+    /// The level from which the limiter of the engine holds the peak back.
+    pub limiter_threshold_dbfs: f32,
+    /// The number of seconds the peak hold keeps a peak before it falls.
+    pub peak_hold_seconds: f32,
+    /// The number of seconds a clip stays visible in the meter.
+    ///
+    /// The latch keeps a clip that was over full scale visible long
+    /// enough to be noticed between two tracks.
+    pub clip_latch_seconds: f32,
+}
+
+impl Default for AudioSettings {
+    fn default() -> Self {
+        Self {
+            sample_rate: 44_100,
+            buffer_size: 128,
+            output_device: String::new(),
+            cue_device: String::new(),
+            pitch_range_pct: DEFAULT_PITCH_RANGE_PCT,
+            auto_gain_enabled: true,
+            auto_gain_target_lufs: AUTO_GAIN_DEFAULT_TARGET_LUFS,
+            auto_gain_headroom_dbfs: AUTO_GAIN_DEFAULT_HEADROOM_DBFS,
+            default_fallback_bpm: FALLBACK_BPM_DEFAULT,
+            crossfader_curve: CrossfaderCurve::default(),
+            meter_floor_dbfs: METER_FLOOR_DBFS_DEFAULT,
+            limiter_threshold_dbfs: LIMITER_THRESHOLD_DBFS_DEFAULT,
+            peak_hold_seconds: PEAK_HOLD_SECONDS_DEFAULT,
+            clip_latch_seconds: CLIP_LATCH_SECONDS_DEFAULT,
+        }
+    }
+}
+
+/// Local library settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LibrarySettings {
+    /// Root folder the importer reads the music from.
+    pub music_root: String,
+    /// Root directory of the stem and analysis cache.
+    ///
+    /// The empty value means the platform cache directory, which the
+    /// diagnostics view reports.  A user can point the cache somewhere else,
+    /// for example onto a big external drive.
+    pub cache_root: String,
+    /// Follow symlinks when scanning folders.
+    pub follow_symlinks: bool,
+    /// Glob patterns for files to skip during scan.
+    pub ignore_files: Vec<String>,
+    /// Number of nightly database backup snapshots to keep.
+    pub backup_count: u32,
+    /// Maximum stem cache size in gigabytes before LRU pruning.
+    pub stem_cache_gb: f32,
+}
+
+impl Default for LibrarySettings {
+    fn default() -> Self {
+        Self {
+            music_root: String::from("~/Music"),
+            cache_root: String::new(),
+            follow_symlinks: false,
+            ignore_files: vec!["*.tmp".into(), "*.part".into()],
+            backup_count: 7,
+            stem_cache_gb: 50.0,
+        }
+    }
+}
+
+/// Stem separation settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct StemsSettings {
+    /// AI model to use.  "htdemucs" is the default.
+    pub model: String,
+    /// Number of stems (4 or 6).
+    pub stem_count: u8,
+    /// Whether to run analysis automatically on every import.
+    pub auto_analyse: bool,
+    /// Maximum parallel analysis jobs.
+    ///
+    /// `0` means "n_performance_cores - 1" (auto), which leaves one core
+    /// free for real-time audio playback.
+    pub max_parallel_jobs: u8,
+}
+
+impl Default for StemsSettings {
+    fn default() -> Self {
+        Self {
+            model: String::from("htdemucs"),
+            stem_count: 4,
+            auto_analyse: true,
+            max_parallel_jobs: 0,
+        }
+    }
+}
+
+/// Lyrics settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct LyricsSettings {
+    /// Allow fetching lyrics from the internet (opt-in).
+    pub online_lookup: bool,
+    /// Primary online service URL.
+    pub online_service_url: String,
+    /// Whisper model name for local alignment.
+    pub whisper_model: String,
+    /// Request timeout for online lookups in seconds.
+    pub online_timeout_secs: u64,
+}
+
+impl Default for LyricsSettings {
+    fn default() -> Self {
+        Self {
+            online_lookup: false,
+            online_service_url: String::from("https://lrclib.net/api/get"),
+            whisper_model: String::from("ggml-base.en"),
+            online_timeout_secs: 5,
+        }
+    }
+}
+
+/// UI display settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UiSettings {
+    /// Target display refresh rate for waveform rendering (60 or 120).
+    pub target_fps: u32,
+    /// Default mode on startup: "classic", "stem", or "macro".
+    pub default_mode: String,
+    /// The number of seconds before the end of a track in which the deck
+    /// warns (5.0 … 120.0 seconds).
+    ///
+    /// The value comes from the settings of the user; the studio shows it
+    /// in the mixer and in the readout of the deck.
+    pub ending_soon_seconds: f32,
+    /// The mode the time readout of a deck starts with.
+    ///
+    /// `true` shows the time that is left, `false` the time that ran.
+    /// The mode the DJ chooses in the session is written back here.
+    pub time_remaining_mode: bool,
+}
+
+impl Default for UiSettings {
+    fn default() -> Self {
+        Self {
+            target_fps: 60,
+            default_mode: String::from("classic"),
+            ending_soon_seconds: ENDING_SOON_SECONDS_DEFAULT,
+            time_remaining_mode: TIME_REMAINING_BY_DEFAULT,
+        }
+    }
+}
+
+/// Network and privacy settings.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct NetworkSettings {
+    /// Check for updates on startup (opt-in).
+    pub update_check: bool,
+}

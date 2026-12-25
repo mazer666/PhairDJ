@@ -7,6 +7,34 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the soft takeover is proved for every continuous control
+
+The soft takeover of the continuous controls (MIDI-007) was asserted for
+three controls only.  The new test module
+`apps/desktop/src/midi/takeover_tests.rs` enumerates the continuous
+controls of the reference profile — the **DDJ-FLX4 Style (Ch 1/2)** preset
+binds **38** of them: eighteen per deck plus the crossfader and the cue mix
+of the mixer — and proves, for every one of them, that the movement of the
+software arms the takeover of exactly that control, that a hardware value
+away from the value of the software is refused, and that the takeover ends
+when the hardware crosses the value of the software.  The takeover of one
+control does not free another one.
+
+The takeover on a **physical** fader still needs the reference host and a
+real controller; it stays *pending hardware verification*.
+
+### Changed — the sections of the settings document have their own module
+
+The typed settings model (`Settings`, `AudioSettings`, `LibrarySettings`,
+`PlatterSettings`, `StemsSettings`, `LyricsSettings`, `UiSettings`,
+`NetworkSettings` and the default of every section) moved from
+`core/phairdj-core/src/config.rs` into
+`core/phairdj-core/src/config/sections.rs`.  The module is re-exported with
+`pub use sections::*;`, so the public API is unchanged: every name is found
+under `phairdj_core::config` and at the root of the crate as before.
+`config.rs` keeps the loader — the merge of the user overrides, the version
+check and the atomic write — and is well below the limit of 600 lines.
+
 ### Added — the DDJ-FLX4 style preset reaches the platter and the effect rack
 
 The **DDJ-FLX4 Style (Ch 1/2)** preset of the Settings panel binds the

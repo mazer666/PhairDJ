@@ -45,10 +45,13 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
 
 - `config/defaults.toml` — the shipped, read-only defaults
 - `config/schema.json` — the JSON schema that describes the settings file
-- `core/phairdj-core/src/config.rs` — the typed settings model
+- `core/phairdj-core/src/config.rs` — the loader of the settings: the
+  merge of the user overrides, the version check and the atomic write
+- `core/phairdj-core/src/config/sections.rs` — the typed settings model
   (`Settings`, `AudioSettings`, `LibrarySettings`, `PlatterSettings`,
   `StemsSettings`, `LyricsSettings`, `UiSettings`, `NetworkSettings`) and
-  the merge of user overrides
+  the default of every section; the module is re-exported by
+  `config.rs`, so the public API is the same from both places
 - `core/phairdj-core/src/config/` — the directory lookup and the
   diagnostics of the resolved paths
 - `core/phairdj-core/src/config/time_display.rs` — the settings of the
@@ -90,7 +93,7 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
 
 1. Change the value in `config/defaults.toml`.
 2. Change the matching field, default and validation in
-   `core/phairdj-core/src/config.rs`.
+   `core/phairdj-core/src/config/sections.rs`.
 3. Update `config/schema.json` (it rejects unknown keys).
 4. Never hard-code the value anywhere else, and never in a UI file.
 
@@ -391,6 +394,9 @@ a latency measurement on the reference machine
   the profile file of the user (`midi_profile.json`)
 - `apps/desktop/src/midi/takeover.rs` — the soft takeover of the continuous
   controls
+- `apps/desktop/src/midi/takeover_tests.rs` — the proof of the takeover
+  for **every** continuous control of the reference profile (the
+  `ddj_flx4_style` preset binds 38 of them)
 - `apps/desktop/src/panels/settings/midi.rs` — the mapping table, the
   learn action and the controller presets in the interface
 - `apps/desktop/src/mcp.rs` — the agent bridge of the shell: the access of
@@ -1187,6 +1193,9 @@ in the same change
   a controller
 - `apps/desktop/src/midi/takeover.rs` — the soft takeover of the continuous
   controls
+- `apps/desktop/src/midi/takeover_tests.rs` — the proof of the takeover
+  for **every** continuous control of the reference profile (the
+  `ddj_flx4_style` preset binds 38 of them)
 - `apps/desktop/src/app/midi.rs` — what the window does with the events of
   the controller
 - `apps/desktop/src/app/hotkeys.rs` — the keyboard shortcuts of the studio

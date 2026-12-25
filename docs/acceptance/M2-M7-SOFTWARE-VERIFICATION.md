@@ -91,7 +91,7 @@ Every statement of this record carries one of these classes. They are never mixe
 | The macro surface of the shell | `apps/desktop/src/dj/macros.rs`, `macro_studio.rs`, `apps/desktop/src/dj/macros_tests.rs` | **PASSED:** 5 tests of `macros_tests.rs` |
 | The MCP bridge: the curated tool set, the JSON-RPC transport, the macro tools | `platform/phairdj-plugins/src/mcp/`, `platform/phairdj-plugins/src/bin/phairdj-mcp.rs`, `platform/phairdj-plugins/tests/mcp_*.rs` | **PASSED:** 61 tests across `mcp/tests.rs`, `mcp/stdio_tests.rs`, `tests/mcp_bridge.rs`, `tests/mcp_stdio.rs`, `tests/mcp_stdio_binary.rs`, `tests/mcp_macro_tools.rs` |
 | The agent audit log and the rate limit | `platform/phairdj-plugins/src/mcp/audit.rs`, `mod.rs` (`RateLimiter`) | **PASSED:** 4 in-file tests of `audit.rs`, 6 of `mcp/tests.rs`, 10 of `tests/mcp_bridge.rs` |
-| The soft takeover of the continuous controls | `apps/desktop/src/midi/takeover.rs`, `apps/desktop/src/app/midi_tests.rs`, `apps/desktop/src/panels/takeover.rs` | **PASSED:** 13 tests of `midi/tests.rs` and 5 of `app/midi_tests.rs` — the *profile-wide* assertion of criterion 4 is **not** covered (§9) |
+| The soft takeover of the continuous controls | `apps/desktop/src/midi/takeover.rs`, `apps/desktop/src/midi/takeover_tests.rs`, `apps/desktop/src/app/midi_tests.rs`, `apps/desktop/src/panels/takeover.rs` | **PASSED:** 13 tests of `midi/tests.rs`, **6 of `midi/takeover_tests.rs`** — the takeover is asserted for **every one of the 38** continuous controls of the `ddj_flx4_style` preset — and 5 of `app/midi_tests.rs`. The takeover on a **physical** fader is **pending hardware verification** (§9) |
 | The MIDI dispatch measurement (MIDI-005) | `apps/desktop/src/midi/tests.rs` | **PASSED** for the in-shell path: 10 000 events, p99 **42 ns** (§4.2). The event-to-setter path is **pending hardware verification** (§9) |
 | The hot cue points of a track in the library (schema v10), sample-rate invariant | `core/phairdj-library/src/hot_cues.rs`, `apps/desktop/src/dj/hot_cue_store.rs` | **PASSED:** 8 tests of `hot_cues.rs` (the library) and 16 of `hot_cue_store_tests.rs`; the cue point remembers the sample rate its frame was counted in, so a cue point of a 44 100 Hz deck lands on the same place of a 48 000 Hz deck |
 | The labels and the colours of the eight hot cue pads | `apps/desktop/src/panels/studio/deck/hot_cues.rs`, `apps/desktop/src/theme.rs` | **PASSED:** `theme.rs::the_eight_hot_cue_pads_have_their_own_colour` and the 8 tests of `dj/hot_cue_tests.rs` |
@@ -226,7 +226,7 @@ criterion is in `REQUIREMENTS.md`; the numbers below are the criterion numbers o
 | **PLUG-007** MCP bridge for external agents | partially accepted | **C1** — the bridge is default-deny: `the_default_policy_refuses_every_tool`, `the_bridge_refuses_every_call_until_the_user_grants_an_access`, `the_inactive_bridge_refuses_the_macro_tools`; **no socket code exists in the workspace**, so no local socket can be opened. **C3** — the curated set of eight tools is asserted exactly, with their schemas, and the macro tools work: `the_tool_list_carries_the_curated_set`, `every_tool_name_resolves_back_to_its_tool`, `the_schema_of_the_macro_tools_carries_their_contract`, `the_agent_writes_a_macro_and_the_studio_lists_it`, `the_agent_fires_a_macro_and_the_studio_replays_it`, `the_agent_triggers_the_pads_of_the_second_bank_of_the_hot_cues`; the server writes a real document — `the_server_writes_a_macro_into_the_store_of_the_user`. **C5** — the JSON-RPC dialect over standard input/output is covered end to end: `the_handshake_answers_with_the_protocol_version_and_the_server`, `a_call_of_an_allowed_tool_is_carried_out`, `a_call_of_a_forbidden_tool_is_refused_and_audited`, `a_call_with_malformed_arguments_is_refused_and_audited`, `broken_json_is_answered_with_a_parse_error`, `a_broken_message_does_not_stop_the_session`, `the_standalone_server_answers_a_client_over_the_standard_output` | **C2** — the explicit user action exists, but the **"visible indicator that an agent is connected" does not exist** in the interface: no element or state reports a connected agent. **C3 (end to end)** — the **running desktop application** exposes no transport; only the separate read-only `phairdj-mcp` binary speaks the protocol. **C4** — the property "no network listener" is **proven by inspection** (no `UnixListener`, no `TcpListener` in the workspace), not by a test. **Statement** — the *local socket as an option* of the statement is **not implemented**. |
 | **PLUG-008** Agent tool audit and rate limiting | partially accepted | One audit entry per call, including the refused, the unknown-tool and the rate-limited calls; the export is plain text, private to the user, and holds no track path; the limit is ten calls per second per client, the window slides, and a burst is refused before the tool runs — `audit.rs::an_entry_carries_the_five_recorded_facts`, `the_log_keeps_the_entries_in_order`; `tests/mcp_bridge.rs::the_audit_log_records_the_allowed_and_the_refused_calls`, `the_audit_log_records_the_rate_limited_calls`, `the_audit_log_is_exported_as_a_plain_text_file`, `the_audit_log_holds_no_track_path`, `the_rate_limit_is_counted_per_client`; `mcp/tests.rs::the_default_limiter_allows_ten_calls_per_second`, `the_limiter_refuses_the_eleventh_call_inside_the_window` | **C2** — the *"application stays responsive"* half is **not measured**: no test observes the UI ticking under a flood. The limit is configurable **in code only** (`REQUESTS_PER_SECOND` in `apps/desktop/src/mcp.rs`), with **no setting** for the user. **C4** — the "no audio content" half is **not asserted** (it holds by construction). |
 | **MIDI-005** MIDI latency | partially accepted | The in-shell dispatch of a 10 000-event synthetic stream is measured and asserted: **p99 42 ns**, median 0 ns, mean 37 ns, 370 792 ns in total — `apps/desktop/src/midi/tests.rs::the_dispatch_of_ten_thousand_events_stays_inside_the_budget`. No event is dropped (`applied == 10 000`), which covers criterion 3 at the level of the shell. | **C1** — the measured segment stops at the **building of the message**: the operating-system receive and the **engine setter** are outside it, so the *event-to-setter* latency of the criterion is **not measured**. **C2** — the measurement was taken on the machine of §0.1, **not** on the reference host; the method is documented here. **C4** — there is **no `cargo bench` step in CI** (`.github/workflows/ci.yml` has no bench job), so the latency check does not run in the pipeline on the reference hosts. The end-to-end path is additionally blocked in code: the OS timestamp of `midir` is discarded (`apps/desktop/src/midi.rs:208`, `_stamp`). |
-| **MIDI-007** Soft takeover | partially accepted | **C1** — the hardware may not jump the software value and is accepted when it crosses it — `midi/tests.rs::the_hardware_may_not_jump_the_value_of_the_software`, `the_hardware_may_drive_the_parameter_when_it_reaches_it`, `the_takeover_is_armed_again_when_the_software_moves`, `the_hardware_may_not_jump_the_mix_of_the_rack`, `the_hardware_may_not_jump_the_trim_of_the_software`; `app/midi_tests.rs::a_learned_mix_of_the_effect_rack_waits_for_the_hardware`. **C2** — after the takeover the hardware drives the parameter again (the same tests). **C3** — the takeover state is visible in the interface: the pending list and the badge — `app/midi_tests.rs::a_change_of_the_software_reports_the_control_that_waits_for_its_takeover`, `the_takeover_is_cleared_when_the_hardware_crosses_the_value_of_the_software`, `a_control_that_is_never_touched_does_not_show_up_in_the_badge`, `panels/takeover.rs::the_text_of_a_control_names_it_and_its_value` | **C4** — the behaviour is asserted for **three** of the sixteen continuous controls of the reference profile (fader, effect mix, trim); the equaliser bands, the filter, the crossfader, the master gain and the cue controls of the `ddj_flx4_style` preset are **not** asserted. **Gerätetest** — the takeover has never been exercised against a physical fader (§9). |
+| **MIDI-007** Soft takeover | partially accepted | **C1** — the hardware may not jump the software value and is accepted when it crosses it — `midi/tests.rs::the_hardware_may_not_jump_the_value_of_the_software`, `the_hardware_may_drive_the_parameter_when_it_reaches_it`, `the_takeover_is_armed_again_when_the_software_moves`, `the_hardware_may_not_jump_the_mix_of_the_rack`, `the_hardware_may_not_jump_the_trim_of_the_software`; `app/midi_tests.rs::a_learned_mix_of_the_effect_rack_waits_for_the_hardware`. **C2** — after the takeover the hardware drives the parameter again (the same tests). **C3** — the takeover state is visible in the interface: the pending list and the badge — `app/midi_tests.rs::a_change_of_the_software_reports_the_control_that_waits_for_its_takeover`, `the_takeover_is_cleared_when_the_hardware_crosses_the_value_of_the_software`, `a_control_that_is_never_touched_does_not_show_up_in_the_badge`, `panels/takeover.rs::the_text_of_a_control_names_it_and_its_value` | **C4** — the behaviour is asserted for **every** continuous control of the reference profile (the `ddj_flx4_style` preset binds **38** of them: eighteen per deck plus the crossfader and the cue mix of the mixer): the movement of the software arms the takeover of exactly that control, a hardware value away from the value of the software is refused, and the takeover ends when the hardware crosses the value of the software — `midi/takeover_tests.rs::the_reference_profile_binds_thirty_eight_continuous_controls`, `every_continuous_control_of_the_profile_needs_the_takeover`, `the_movement_of_the_software_arms_the_takeover_of_every_continuous_control`, `the_hardware_of_every_continuous_control_waits_for_the_value_of_the_software`, `the_hardware_of_every_continuous_control_may_drive_it_when_it_reaches_the_value`, `the_takeover_of_one_control_does_not_free_another`. **Gerätetest** — the takeover has never been exercised against a physical fader (§9). |
 
 ---
 
@@ -338,7 +338,7 @@ a guarantee for other hosts (`README.md` §4 rule 3).
 | AC-M2-05 | a four-hour session without underruns | no device | a four-hour run on the reference host with the underrun counter read at the end | `ROADMAP.md` §M2 |
 | MIXER-006, MIXER-008 C2, MIXER-009 C3, DECK-006 | an **audible** click-free parameter change | no audible output, no capture | a capture loopback above the noise floor of a parameter change in the engine | `REQUIREMENTS.md` MIXER-006 |
 | MIXER-008 C4 | the agreement of the loudness measurement with the reference value within 0.1 LU | the tolerances of the native tests are 0.4 LU and 0.5 LU | a measurement of the BS.1770-4 reference signal with the 0.1 LU tolerance | `REQUIREMENTS.md` MIXER-008 |
-| MIDI-005, MIDI-007 | the real MIDI controller: the FLX4 capture and the takeover on a physical fader | no MIDI device, no controller | the DDJ-FLX4 on the reference host; the takeover asserted for the sixteen continuous controls of the profile | `apps/desktop/src/midi/profile.rs` |
+| MIDI-005, MIDI-007 | the real MIDI controller: the FLX4 capture and the takeover on a physical fader | no MIDI device, no controller | the DDJ-FLX4 on the reference host; the takeover asserted on a physical fader for the thirty-eight continuous controls of the profile | `apps/desktop/src/midi/profile.rs` |
 | STEM-001, STEM-003, STEM-004, AC-M5-01, AC-M5-05, AC-M5-06 | the separation of a track: four non-silent stems, the separation quality, the wall-clock time | the weights are not on the machine and the separation needs the reference host | the separation of the reference track on the reference host, with the per-stage timing | `ROADMAP.md` §M5 |
 | AC-M5-07 | the stem cache inside its budget | no cache run | an eviction run on the reference host with the cache size read afterwards | `REQUIREMENTS.md` STEM-005 |
 | PERF-006 C2, LIB-008 | the search at 100 000 tracks, ≤ 200 ms | the 100 000-track fixture does not exist | the fixture plus the measurement of §4.1 at that size | `ROADMAP.md` §M4 |
@@ -361,7 +361,7 @@ a guarantee for other hosts (`README.md` §4 rule 3).
 | 5 | STEM-003 C3, C4 | The model version is stored nowhere, and the weights and their licence are **not** in the repository | The user cannot see which model produced a stem; the redistribution of the weights is not documented | The `model_version` column, the diagnostic view, the licence file | M5 |
 | 6 | PLUG-007 C2, statement | There is no "agent connected" indicator, and the local socket of the statement is not implemented | The user cannot see that an agent is connected to the shell | The indicator in the shell, the socket transport | M7 |
 | 7 | PLUG-008 C2 | The rate limit is configurable in code only | The user cannot change the limit | A setting in `config/defaults.toml` and in the settings panel | M7 |
-| 8 | MIDI-007 C4 | The takeover is asserted for three of the sixteen continuous controls of the FLX4 profile | A regression on the equaliser or the crossfader takeover goes unnoticed | A test that enumerates the continuous controls of the preset | M7 |
+| 8 | MIDI-007 C4 | **Closed:** the takeover is asserted for **every one of the 38** continuous controls of the `ddj_flx4_style` preset — `apps/desktop/src/midi/takeover_tests.rs` (6 tests). Before, it was asserted for three of them | — (closed) | The test that enumerates the continuous controls of the preset — **done** | M7 — **closed** |
 | 9 | M3 | The Rust port of the audio engine has not started; the C++ engine is still the engine | — | The port itself | M3 |
 | 10 | AC-M7-08, AC-M7-09 | The CLAP host and the plugin watchdog are empty modules | The plugin track cannot be started | The licence review of a CLAP library, then the host | M7 |
 | 11 | LIB-006 C2 | No smart crate is evaluated after an import | A crate the user expects to be up to date after a scan is stale until it is opened | The re-evaluation at the end of an import, with its test | M1 area, next maintenance |
@@ -433,7 +433,7 @@ number was estimated.
 | Crate | Test target | Passed | Failed | Ignored |
 |---|---|---:|---:|---:|
 | `phairdj-audio` | `unittests src/lib.rs` | 16 | 0 | 0 |
-| `phairdj-audio` | `tests/dsp_acceptance.rs` | 3 | **1** | 0 |
+| `phairdj-audio` | `tests/dsp_acceptance/` | 3 | **1** | 0 |
 | `phairdj-audio` | `tests/m2_bridge.rs` | 37 | 0 | 0 |
 | `phairdj-audio` | `tests/m4_analysis.rs` | 10 | 0 | 0 |
 | `phairdj-audio` | `tests/m5_loudness.rs` | 5 | 0 | 0 |
@@ -483,6 +483,32 @@ delivers in time.  Three consecutive runs of the two targets were made; the firs
 `the_parameter_changes_are_ramped_and_not_stepped`), the second and the third passed completely
 (4/4 and 5/5).  The finding is written down in §13.
 
+### 11.2.2 The runs of 25 December 2026 — the wave of the soft takeover and the split of the configuration
+
+The wave that closed the gap of §9.2 #8 and the finding 3 of §13 was verified
+with the commands below.  They were run **one after another** on the tree of
+this change; the numbers are the observed ones.
+
+| Command | Result |
+|---|---|
+| `cargo test -p phairdj-core -- --test-threads=1` | **PASS** — 178 + 3 + 11 = **192** tests, 0 failed, 0 ignored |
+| `PHAIRDJ_AUDIO_LIB_DIR="$PWD/engines/phairdj-audio/native/build" DYLD_LIBRARY_PATH="$PWD/engines/phairdj-audio/native/build" cargo test -p phairdj-desktop -- --test-threads=1` | **PASS** — **1070** tests, 0 failed, 0 ignored (6 of them the new `midi/takeover_tests.rs`) |
+| `PHAIRDJ_AUDIO_LIB_DIR="$PWD/engines/phairdj-audio/native/build" cargo clippy -p phairdj-core -p phairdj-desktop --all-targets -- -D warnings` | **PASS** — no warning |
+| `cargo fmt --all -- --check` | **PASS** — no diff |
+| `bash scripts/check-file-size.sh` | **PASS** — `File-length check passed.` |
+| `bash scripts/validate-repo.sh` | **PASS** — `All structural checks passed.` |
+
+The **public API of the configuration did not change**: the sections of the
+settings document moved from `core/phairdj-core/src/config.rs` into
+`core/phairdj-core/src/config/sections.rs` and are re-exported with
+`pub use sections::*;`, so `phairdj_core::config::Settings`,
+`phairdj_core::config::AudioSettings` and `phairdj_core::Settings` name the
+same types as before.
+
+The native engine was **not** rebuilt in this wave: the DSP gate of §12 and
+the native suite of §13.1 were **not** re-run, and their numbers stay the
+numbers of that day.
+
 ### 11.3 The structural gate
 
 ```
@@ -514,6 +540,13 @@ The gate is **green**; the six warnings name the files that are longer than the
 target of `CODE-001` (600 lines).  The hard maximum is 900 lines, and
 `engines/phairdj-audio/tests/dsp_acceptance.rs` is at **899** — one line of
 headroom (§13, finding 3).
+
+**Update of 25 December 2026.**  The block above is the output of the run of
+that day.  Since then the offline DSP suite was split (§13.2) and the other
+five files were split as well; on the tree of this change
+`bash scripts/check-file-size.sh` reports **"File-length check passed."** and
+`bash scripts/validate-repo.sh` prints **no warning at all**.  The finding 3
+of §13 is therefore **closed**.
 
 ### 11.3.1 The lint, the format and the licences
 
@@ -587,11 +620,11 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 | Gate | Command | Result |
 |---|---|---|
 | The native engine | `make test-native` | **PASS** — `100% tests passed out of 170`, 17.54 s |
-| The Rust workspace | `cargo test --workspace -- --test-threads=1` | **FAIL** — the run aborted at `tests/dsp_acceptance.rs` (1 of 4 failed); with `--no-fail-fast` the suite ends at **1 629 passed, 2 failed, 0 ignored** (§11.2.1) |
+| The Rust workspace | `cargo test --workspace -- --test-threads=1` | **FAIL** — the run aborted at the target `dsp_acceptance` (1 of 4 failed); with `--no-fail-fast` the suite ends at **1 629 passed, 2 failed, 0 ignored** (§11.2.1) |
 | The lint | `cargo clippy --workspace --all-targets -- -D warnings` | **PASS** — no warning on any of the nine crates |
 | The format | `cargo fmt --all -- --check` | **PASS** — no diff |
 | The licences | `cargo deny check licenses` | **PASS** — `licenses ok`; three *unmatched licence allowance* warnings (`AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016` — allowances that no dependency carries) |
-| The structure | `bash scripts/validate-repo.sh` | **PASS** — `All structural checks passed.`; six warnings on the length of a file (§13, finding 3) |
+| The structure | `bash scripts/validate-repo.sh` | **PASS** — `All structural checks passed.`; six warnings on the length of a file (§13, finding 3) — **all six are gone on the tree of this change** (§13.2) |
 
 ### 11.6 The software evidence per requirement
 
@@ -603,7 +636,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 | STEM-003 | `engines/phairdj-stems/src/model_integrity.rs` (9), `engines/phairdj-stems/src/model_download.rs` (4) |
 | MACRO-001 … MACRO-008 | `core/phairdj-macros/src/recorder.rs` (18), `document.rs` (11), `store.rs` (32), `replay.rs` (6), `config.rs` (6), `lib.rs` (2), `core/phairdj-macros/tests/macro_flow.rs` (5), `apps/desktop/src/dj/macros_tests.rs` (5) |
 | PLUG-007, PLUG-008 | `platform/phairdj-plugins/src/mcp/tools.rs` (6), `arguments.rs` (11), `macro_arguments.rs` (11), `macro_channels.rs` (4), `macro_documents.rs` (7), `hot_cues.rs` (2), `audit.rs` (4), `mcp/tests.rs` (6), `mcp/stdio_tests.rs` (10); `platform/phairdj-plugins/tests/mcp_bridge.rs` (10), `mcp_stdio.rs` (17), `mcp_stdio_binary.rs` (4), `mcp_macro_tools.rs` (3); `apps/desktop/src/mcp/tests.rs` (13) |
-| MIDI-005, MIDI-007 | `apps/desktop/src/midi/tests.rs` (13), `apps/desktop/src/app/midi_tests.rs` (5), `apps/desktop/src/panels/takeover.rs` (1) |
+| MIDI-005, MIDI-007 | `apps/desktop/src/midi/tests.rs` (13), `apps/desktop/src/midi/takeover_tests.rs` (6, every continuous control of the reference profile), `apps/desktop/src/app/midi_tests.rs` (5), `apps/desktop/src/panels/takeover.rs` (1) |
 | DECK-003 | `core/phairdj-library/src/hot_cues.rs` (8), `apps/desktop/src/dj/hot_cue_store_tests.rs` (16), `apps/desktop/src/dj/hot_cue_tests.rs` (8), `apps/desktop/src/theme.rs` (the colours of the pads) |
 | MIXER-003 | `core/phairdj-core/src/config/tests/crossfader_curve.rs` (9), `apps/desktop/src/dj/crossfader_tests.rs` (4), `apps/desktop/src/panels/studio/deck/mixer_tests.rs` (2) |
 | MACRO-004, MACRO-005 | `core/phairdj-macros/src/clock.rs` (8), `core/phairdj-macros/src/transition.rs` (13), `apps/desktop/src/dj/macro_transition_tests.rs` (10) |
@@ -615,7 +648,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 
 ## 12. The offline DSP acceptance suite (MIXER-003, MIXER-005, MIXER-006, DECK-004, the stereo metering)
 
-`engines/phairdj-audio/tests/dsp_acceptance.rs` renders the real native
+`engines/phairdj-audio/tests/dsp_acceptance/` (the directory of the suite) renders the real native
 engine offline and measures the result.  The signals are synthetic (a
 constant level and a sine), the render runs through
 `Engine::render_block()` and the master recorder writes the result into a
@@ -712,7 +745,7 @@ The measured values follow the formulas of the engine
 (`engines/phairdj-audio/native/src/mixer.cpp`) within 0.05 dB.
 
 The same measurement is run a second time by
-`engines/phairdj-audio/tests/dsp_acceptance.rs`
+`engines/phairdj-audio/tests/dsp_acceptance/main.rs`
 (`the_crossfader_curves_are_separated_at_the_quarter_point`) and a third
 time by `engines/phairdj-audio/tests/m5_xfader_curve.rs`
 (`the_three_curves_shape_the_output_differently`).  Both are **not
@@ -822,8 +855,8 @@ the fix belongs to the Audio Engine Engineer, not to the documentation.
 | # | Severity | Finding | Evidence | Impact | Remedy |
 |---|---|---|---|---|---|
 | 1 | **S2** | The offline DSP suite and the crossfader curve test of the engine depend on the real-time scheduling of the filler thread: they fail when the deck has not delivered material in time. | Three consecutive runs of `tests/dsp_acceptance.rs` and `tests/m5_xfader_curve.rs`: run 1 failed (`the_crossfader_curves_are_separated_at_the_quarter_point`, `the_parameter_changes_are_ramped_and_not_stepped`), runs 2 and 3 passed completely (4/4 and 5/5).  In the run of the whole workspace `the_three_curves_shape_the_output_differently` failed with *"constant power 0 and linear 0 must differ"* — **both** curves measured 0, i.e. no material at all. | A green pipeline does not mean that the DSP gate is met, and a red pipeline does not mean a regression.  The gate cannot be trusted as a release gate as it is. | The offline render is filled deterministically (a deterministic source instead of the background filler thread), or the measurement waits for the material with a deadline instead of a fixed number of blocks. |
-| 2 | **S2** | The assertion that compares a ramp of 100 ms with a ramp of 10 ms measures the two ramps under different conditions: the pre-roll in front of the measurement (8 blocks ≈ 85 ms) is **shorter than the 100 ms smoothing time**, so the level "before" of the long ramp is taken while the fader still moves and the denominator of the share is too small. | `engines/phairdj-audio/tests/dsp_acceptance.rs:503` — *"a longer ramp must measure a smaller discontinuity, got 15.5531 % and 0.2260 %"* | The assertion fails about a measurement artefact, not about the engine; the evidence of MIXER-006 depends on it. | The pre-roll is at least as long as the smoothing time under test, or the share is normalised on the settled levels of the same ramp. |
-| 3 | **S1** | `engines/phairdj-audio/tests/dsp_acceptance.rs` has **899 lines**; the hard maximum of `CODE-001` is 900 lines. | `bash scripts/validate-repo.sh` → `WARN engines/phairdj-audio/tests/dsp_acceptance.rs has 899 lines (target is at most 600)` | The next line that is added fails the structural gate. | The suite is split into two files (the measurements and the helpers), which also serves finding 1. |
+| 2 | **S2** | The assertion that compares a ramp of 100 ms with a ramp of 10 ms measures the two ramps under different conditions: the pre-roll in front of the measurement (8 blocks ≈ 85 ms) is **shorter than the 100 ms smoothing time**, so the level "before" of the long ramp is taken while the fader still moves and the denominator of the share is too small. | `engines/phairdj-audio/tests/dsp_acceptance/main.rs:248` — *"a longer ramp must measure a smaller discontinuity, got 15.5531 % and 0.2260 %"* | The assertion fails about a measurement artefact, not about the engine; the evidence of MIXER-006 depends on it. | The pre-roll is at least as long as the smoothing time under test, or the share is normalised on the settled levels of the same ramp. |
+| 3 | **S1** — **closed** (§13.2) | `engines/phairdj-audio/tests/dsp_acceptance.rs` has **899 lines**; the hard maximum of `CODE-001` is 900 lines. | `bash scripts/validate-repo.sh` → `WARN engines/phairdj-audio/tests/dsp_acceptance.rs has 899 lines (target is at most 600)` | The next line that is added fails the structural gate. | **Done:** the suite was split into the directory `engines/phairdj-audio/tests/dsp_acceptance/` (the measurements, the helpers, the loop region, the slip and roll, the stereo metering); every file is below the target of 600 lines. |
 | 4 | **S1** | Three licence allowances of `deny.toml` match no dependency: `AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016`. | `cargo deny check licenses` → three `license-not-encountered` warnings, `licenses ok` | The allow list names licences that are not in the dependency set; a licence that arrives later is allowed without a decision of the Security Engineer. | The allow list is reduced to the licences the dependency set really carries, or every allowance carries a comment with the reason it is kept. |
 | 5 | **S1** | No test of the workspace is marked as flaky, and the pipeline runs the suite once. | §11.2.1, §11.5.1 | A single flaky failure blocks the pipeline, and a developer cannot tell a flaky test from a regression. | A documented list of the flaky tests and a job that repeats the two targets of finding 1 and reports them separately. |
 
@@ -881,11 +914,38 @@ accepted by this record: the sound of the loop region on the speakers, the
 latency of the output path and the behaviour of the device when it
 disappears (§9.1).
 
-Findings 2, 3, 4 and 5 are **not** touched by this change and stay open:
+Findings 2, 4 and 5 are **not** touched by this change and stay open:
 finding 2 is a property of the measurement in the test suite (the pre-roll in
 front of the measurement is shorter than the smoothing time under test) and
-not a defect of the engine; findings 3, 4 and 5 concern the test suite, the
-licence allow list and the pipeline.
+not a defect of the engine; findings 4 and 5 concern the licence allow list
+and the pipeline.  Finding 3 is **closed** (§13.2).
+
+### 13.2 The remedy of finding 3 — the offline DSP suite is split
+
+The offline DSP acceptance suite no longer lives in a single file.  It is the
+directory `engines/phairdj-audio/tests/dsp_acceptance/`, and the cargo test
+target keeps its name (`dsp_acceptance`).  The files of the suite and their
+length, counted on the tree of this change:
+
+| File | Lines |
+|---|---:|
+| `engines/phairdj-audio/tests/dsp_acceptance/main.rs` | 467 |
+| `engines/phairdj-audio/tests/dsp_acceptance/helpers.rs` | 424 |
+| `engines/phairdj-audio/tests/dsp_acceptance/slip_and_roll.rs` | 341 |
+| `engines/phairdj-audio/tests/dsp_acceptance/loop_region.rs` | 97 |
+| `engines/phairdj-audio/tests/dsp_acceptance/stereo_metering.rs` | 89 |
+
+Every file is below the target of `CODE-001` (600 lines) and far below the
+hard maximum of 900 lines, so the warning of finding 3 does not occur any
+more.  **No measurement of this record was changed by the split**: the values
+of §12 and §14 are the values of the same measurements, and the evidence of
+§13.1 (the six consecutive runs of the target) is untouched.
+
+The gap of §9.2 #8 is closed in the same wave: the takeover of the
+continuous controls is asserted for **every** continuous control of the
+reference profile (`apps/desktop/src/midi/takeover_tests.rs`), and the count
+of the continuous controls of the `ddj_flx4_style` preset is **38**
+(eighteen per deck plus the crossfader and the cue mix of the mixer).
 
 ## 14. The beat-roll, the region of the roll and the slip mode (DECK-004, DECK-006)
 

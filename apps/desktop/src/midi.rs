@@ -61,6 +61,8 @@ mod profile_tests;
 #[cfg(test)]
 mod quantize_tests;
 #[cfg(test)]
+mod takeover_tests;
+#[cfg(test)]
 mod tests;
 
 /// The interval the worker looks for the channel of the window.
