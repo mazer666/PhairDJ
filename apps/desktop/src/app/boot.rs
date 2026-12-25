@@ -17,6 +17,7 @@ use phairdj_core::config::{self, Diagnostics, DirectoryPurpose, ResolvedDirector
 use phairdj_library::{Library, ManualCrate, Query, SmartCrate, Track};
 
 use super::{locate_config_file, AppState, Panel, TRACK_LIST_LIMIT};
+use crate::app::drawer_state;
 use crate::app::keymap::Keymap;
 use crate::app::library_scroll;
 use crate::dj::{audio_configuration, engine_curve, DjState, MixerSession};
@@ -402,6 +403,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // not a choice of the session.
     let quick_library_expanded = settings.ui.quick_library_expanded;
 
+    // The drawers of the decks and of the studio stand the way the DJ
+    // left them: the state is a setting of the user, not a choice of the
+    // session.
+    let (deck_drawer, studio_drawer) = drawer_state::drawers_from_settings(&settings);
+
     let mut state = AppState {
         music_root: PathBuf::new(),
         music_root_input: settings.library.music_root.clone(),
@@ -507,10 +513,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // user.
         mixer_session_dirty_at: None,
         mixer_session_writes: 0,
-        // The decks start without a drawer: the studio shows what a DJ
-        // plays with, and the secondary tools wait in their tab.
-        deck_drawer: [None, None],
-        studio_drawer: None,
+        // The drawers stand the way the DJ left them: the decks show
+        // what a DJ plays with, and the secondary tools wait in their
+        // tab - unless the file of the user says otherwise.
+        deck_drawer,
+        studio_drawer,
         // The quick library stands compact at the bottom of the studio:
         // the decks, the mixer and the library fit into the window of
         // 840 pixels without a scroll.  A user who browses the crates

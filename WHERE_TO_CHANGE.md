@@ -54,7 +54,18 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   re-exported by `config.rs`, so the public API is the same from both places.
   `UiSettings` holds the state of the quick library of the studio
   (`quick_library_expanded`), which the window reads at the start and
-  writes when the pill of the quick library turns around
+  writes when the pill of the quick library turns around, and the state
+  of the drawers of the studio (`deck_a_drawer`, `deck_b_drawer` and
+  `studio_drawer`), which the window reads at the start and writes when
+  a drawer is opened or closed
+- `core/phairdj-core/src/config/drawer_state.rs` — the states of the
+  drawers of the studio: the drawer of a deck
+  (`DeckDrawerState` — none, cues, fx, loops, grid, stems) and the
+  drawer of the studio (`StudioDrawerState` — none, sampler, macros).
+  The names of the states are the names in the file of the user; a name
+  that is not a drawer is refused by the schema before it reaches this
+  module.  The shell maps the states onto the drawers of the session
+  (see `apps/desktop/src/drawers.rs`)
 - `core/phairdj-core/src/config/` — the directory lookup and the
   diagnostics of the resolved paths
 - `core/phairdj-core/src/config/time_display.rs` — the settings of the
@@ -453,8 +464,13 @@ a latency measurement on the reference machine
 - `apps/desktop/src/drawers.rs` — the drawers of the studio and of a deck:
   the hot cue pads, the effect rack, the loops, the beatgrid editor and the
   stems of a deck, and the performance sampler and the transition macros of
-  the studio.  A drawer is closed when the application starts; the state of
-  the open drawer lives in the window (`apps/desktop/src/app.rs`)
+  the studio.  A drawer is closed when the application starts without a
+  setting of the user; the state of the open drawer lives in the window
+  (`apps/desktop/src/app.rs`) and is kept between two starts
+  (`apps/desktop/src/app/drawer_state.rs`).  The module also maps a drawer
+  of the session onto the state of the file of the user and back
+  (`DeckDrawer::state`, `DeckDrawer::from_state` and their counterparts of
+  the studio)
 - `apps/desktop/src/panels/studio/deck/drawer.rs` — the tabs of the drawer
   of a deck and the body of the open drawer
 - `apps/desktop/src/panels/studio/deck/tempo.rs` — the tempo strip of a deck:
@@ -527,6 +543,14 @@ a latency measurement on the reference machine
   state is read at the start (`app/boot.rs`) and written when the pill
   turns around (`app/update/studio.rs`), so that the quick library is the
   way the DJ left it.  The file of the user is written as a whole, never
+  edited in place
+- `apps/desktop/src/app/drawer_state.rs` — the persistence of the state of
+  the drawers: the settings `ui.deck_a_drawer`, `ui.deck_b_drawer` and
+  `ui.studio_drawer` of the user (`settings_with_drawer_state`,
+  `persist_drawer_state`, `drawers_from_settings`).  The state is read at
+  the start (`app/boot.rs`) and written when a drawer is opened or closed
+  (`app/update/studio.rs`), so that the studio shows the drawers the way
+  the DJ left them.  The file of the user is written as a whole, never
   edited in place
 - `apps/desktop/src/panels/studio/harmonic_badge.rs` — the harmonic badge in
   the centre of the studio: the relation of the two keys (`MATCH`,
@@ -674,8 +698,9 @@ a latency measurement on the reference machine
 - `config/defaults.toml` → `[ui]` — display-related defaults, the
   threshold of the warning about the end of a track
   (`ending_soon_seconds`), the mode the time readout starts in
-  (`time_remaining_mode`) and the state of the quick library of the
-  studio (`quick_library_expanded`)
+  (`time_remaining_mode`), the state of the quick library of the
+  studio (`quick_library_expanded`) and the state of the drawers of the
+  studio (`deck_a_drawer`, `deck_b_drawer` and `studio_drawer`)
 - `core/phairdj-core/src/config/time_display.rs` — the settings of the
   time readout of a deck: the threshold of the warning about the end of
   a track and the mode the readout starts in
@@ -1577,11 +1602,16 @@ in the same change
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/target.rs` — the table of the targets a MIDI
   control can drive (`MidiTarget`) and the groups of the interface
-  (`TargetGroup`)
+  (`TargetGroup`).  The targets of the window live here as well:
+  `QuickLibraryExpandToggle` expands and compacts the quick library of
+  the studio, and `ShortcutsToggle` opens and closes the reference of
+  the shortcuts
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
   and the takeover behaviour (among them `FocusDeckToggle`, the target that
   moves the focus to the other deck, `CueSplitToggle`, the trigger that
   splits the cue bus of the mixer and releases the split again,
+  `QuickLibraryExpandToggle` and `ShortcutsToggle`, the two triggers that
+  drive the window itself and never the studio,
   `FilterResonance`, the continuous
   target that drives the resonance of the filter of a deck, `JogBend`, the
   continuous target that bends a deck, `VinylBrake`, the trigger that
@@ -1609,7 +1639,11 @@ in the same change
   for **every** continuous control of the reference profile (the
   `ddj_flx4_style` preset binds 38 of them)
 - `apps/desktop/src/app/midi.rs` — what the window does with the events of
-  the controller
+  the controller.  The actions of the window (`WindowAction`) are
+  answered here as well: `QuickLibraryExpandToggle` expands and compacts
+  the quick library of the studio and writes the new state into the
+  settings of the user, and `ShortcutsToggle` opens and closes the
+  reference of the shortcuts
 - `apps/desktop/src/app/hotkeys.rs` — the keyboard shortcuts of the studio
   (the adapter of the keyboard subscription; the bindings live in
   `config/keymap.toml`, among them `Tab`, which moves the focus from one

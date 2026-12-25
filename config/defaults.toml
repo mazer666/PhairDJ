@@ -280,6 +280,26 @@ quick_library_limit = 60
 # the way it was left.
 quick_library_expanded = false
 
+# The drawer of the deck A that the studio starts with.
+# The drawer holds the secondary tools of the deck: the hot cue pads,
+# the effect rack, the loops, the grid editor and the stems.  The decks
+# show what a DJ plays with, so the drawer starts closed.
+# One of: none, cues, fx, loops, grid, stems.
+deck_a_drawer = "none"
+
+# The drawer of the deck B that the studio starts with.
+# The state of the second deck is kept apart from the state of the
+# first one, so that a DJ who works with both decks can leave a drawer
+# open on each of them.
+# One of: none, cues, fx, loops, grid, stems.
+deck_b_drawer = "none"
+
+# The drawer of the studio that the application starts with.
+# The drawer of the studio holds the performance sampler and the
+# transition macros.
+# One of: none, sampler, macros.
+studio_drawer = "none"
+
 # ---------------------------------------------------------------------------
 # Network and privacy
 # ---------------------------------------------------------------------------

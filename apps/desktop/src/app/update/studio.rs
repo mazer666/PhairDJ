@@ -15,8 +15,8 @@
 use iced::Task;
 
 use crate::app::{
-    crossfader, drop, midi, mixer_session, phase_zoom, quick_library, time_display, typing,
-    AppState, Message,
+    crossfader, drawer_state, drop, midi, mixer_session, phase_zoom, quick_library, time_display,
+    typing, AppState, Message,
 };
 use crate::dj::{BackgroundMessage, DjMessage};
 
@@ -222,6 +222,10 @@ pub fn window_closed(state: &mut AppState) -> Task<Message> {
 }
 
 /// A drawer of a deck was opened or closed.
+///
+/// The state of the drawer is a setting of the user: the choice is
+/// written into the settings file, so that the next start of the
+/// application shows the drawer the way the DJ left it.
 pub fn toggle_deck_drawer(
     state: &mut AppState,
     deck: usize,
@@ -237,10 +241,13 @@ pub fn toggle_deck_drawer(
             Some(drawer)
         };
     }
-    Task::none()
+    drawer_state::persist_drawer_state(state)
 }
 
 /// A drawer of the studio was opened or closed.
+///
+/// The state of the drawer is a setting of the user, like the state of
+/// the drawers of the decks.
 pub fn toggle_studio_drawer(
     state: &mut AppState,
     drawer: crate::drawers::StudioDrawer,
@@ -250,7 +257,7 @@ pub fn toggle_studio_drawer(
     } else {
         Some(drawer)
     };
-    Task::none()
+    drawer_state::persist_drawer_state(state)
 }
 
 /// The quick library of the studio was expanded or compacted.

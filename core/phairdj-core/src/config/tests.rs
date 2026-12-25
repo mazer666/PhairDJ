@@ -6,10 +6,12 @@
 use super::*;
 
 mod crossfader_curve;
+mod drawer_state;
 mod fallback_bpm;
 mod keymap;
 mod keymap_revert;
 mod keymap_swap;
+mod merge;
 mod mixer;
 mod paths;
 mod platter;
@@ -52,20 +54,6 @@ fn defaults_are_sensible() {
 }
 
 #[test]
-fn user_override_merges_correctly() {
-    let user_toml = r#"
-[audio]
-buffer_size = 256
-"#;
-    let mut settings = Settings::default();
-    merge_user_overrides(&mut settings, user_toml).expect("merge");
-    // User value wins.
-    assert_eq!(settings.audio.buffer_size, 256);
-    // Unchanged field keeps default.
-    assert_eq!(settings.audio.sample_rate, 44_100);
-}
-
-#[test]
 fn save_and_reload_is_roundtrip() {
     let directory = tempfile::tempdir().expect("tmpdir");
     let path = directory.path().join("settings.toml");
@@ -77,76 +65,6 @@ fn save_and_reload_is_roundtrip() {
     let reloaded = Settings::load_with_user_file(None, &path).expect("reload");
     assert_eq!(reloaded.audio.buffer_size, 512);
     assert_eq!(reloaded.audio.sample_rate, 44_100);
-}
-
-#[test]
-fn merge_keeps_the_other_sections_untouched() {
-    let mut settings = Settings::default();
-    merge_user_overrides(&mut settings, "[audio]\nbuffer_size = 256\n").expect("merge");
-    assert_eq!(settings.audio.buffer_size, 256);
-    // Sections that the user did not mention keep their defaults.
-    assert_eq!(settings.library.backup_count, 7);
-    assert_eq!(settings.ui.target_fps, 60);
-    assert_eq!(settings.stems.model, "htdemucs");
-}
-
-#[test]
-fn merge_overrides_values_in_every_section() {
-    let user_toml = r#"
-[audio]
-sample_rate = 48000
-[library]
-backup_count = 3
-[stems]
-stem_count = 6
-[lyrics]
-online_timeout_secs = 30
-[ui]
-target_fps = 120
-[network]
-update_check = true
-"#;
-    let mut settings = Settings::default();
-    merge_user_overrides(&mut settings, user_toml).expect("merge");
-    assert_eq!(settings.audio.sample_rate, 48_000);
-    assert_eq!(settings.library.backup_count, 3);
-    assert_eq!(settings.stems.stem_count, 6);
-    assert_eq!(settings.lyrics.online_timeout_secs, 30);
-    assert_eq!(settings.ui.target_fps, 120);
-    assert!(settings.network.update_check);
-    // Untouched fields of the same sections keep their defaults.
-    assert_eq!(settings.audio.buffer_size, 128);
-    assert_eq!(settings.stems.max_parallel_jobs, 0);
-}
-
-#[test]
-fn merge_with_an_empty_document_keeps_the_defaults() {
-    let mut settings = Settings::default();
-    merge_user_overrides(&mut settings, "").expect("merge");
-    assert_eq!(settings.audio.sample_rate, 44_100);
-    assert_eq!(settings.library.backup_count, 7);
-}
-
-#[test]
-fn merge_rejects_invalid_toml() {
-    let mut settings = Settings::default();
-    let err = merge_user_overrides(&mut settings, "not = = toml").expect_err("must fail");
-    assert!(matches!(err, Error::Toml(_)));
-}
-
-#[test]
-fn merge_rejects_a_value_of_the_wrong_type() {
-    let mut settings = Settings::default();
-    let err = merge_user_overrides(&mut settings, "[audio]\nbuffer_size = \"big\"\n")
-        .expect_err("must fail");
-    assert!(matches!(err, Error::Toml(_)));
-}
-
-#[test]
-fn merge_replaces_lists_instead_of_appending_them() {
-    let mut settings = Settings::default();
-    merge_user_overrides(&mut settings, "[library]\nignore_files = [\"*.tmp\"]\n").expect("merge");
-    assert_eq!(settings.library.ignore_files, vec!["*.tmp".to_string()]);
 }
 
 #[test]

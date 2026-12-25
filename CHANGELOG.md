@@ -7,6 +7,51 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 47: the drawers of the studio keep their state
+
+- `core/phairdj-core/src/config/drawer_state.rs` — the new module: the
+  state of the drawers of the studio as a setting of the user.  The
+  drawer of a deck (`DeckDrawerState` — none, cues, fx, loops, grid,
+  stems) and the drawer of the studio (`StudioDrawerState` — none,
+  sampler, macros).  The names of the states are the names in the file
+  of the user; a name that is not a drawer is refused by the schema
+  before it reaches this module.
+- `core/phairdj-core/src/config/sections.rs` — the new fields
+  `deck_a_drawer`, `deck_b_drawer` and `studio_drawer` of `UiSettings`:
+  the drawer of the deck A, the drawer of the deck B and the drawer of
+  the studio that the application starts with.
+- `config/defaults.toml` — the new keys `deck_a_drawer`, `deck_b_drawer`
+  and `studio_drawer` of the section `[ui]` ("none"): the drawers start
+  closed, so that the decks show what a DJ plays with.
+- `config/schema.json` — the properties `ui.deck_a_drawer`,
+  `ui.deck_b_drawer` and `ui.studio_drawer` (string with the allowed
+  values of the drawers): a file that carries another name is refused
+  when it is read.
+- `apps/desktop/src/drawers.rs` — the mapping between a drawer of the
+  session and a state of the file of the user (`DeckDrawer::state`,
+  `DeckDrawer::from_state` and their counterparts of the studio).
+- `apps/desktop/src/app/drawer_state.rs` — the new module: it writes the
+  state of the drawers into the settings file of the user
+  (`settings_with_drawer_state`, `persist_drawer_state`) and reads it
+  back (`drawers_from_settings`).  The file is written as a whole, like
+  every other save of the settings.
+- `apps/desktop/src/app/boot.rs` — the start-up reads the state of the
+  drawers from the settings of the user, so that the studio shows the
+  drawers the way the DJ left them.
+- `apps/desktop/src/app/update/studio.rs` — the answers to
+  `Message::ToggleDeckDrawer` and `Message::ToggleStudioDrawer` write
+  the new state into the settings file, so that the next start of
+  PhairDJ shows the drawers the same way.
+- `core/phairdj-core/src/config/tests/drawer_state.rs` — the tests of
+  the setting: the default of the built-in settings, the default of the
+  shipped file, the file of the user, the refusal of a name that is not
+  a drawer, the round trip through the writer and the names the writer
+  puts into the file.
+- `apps/desktop/src/app/drawer_state_tests.rs` — the tests of the
+  window: the state of the settings file is the state the session starts
+  with, a drawer is opened and closed, and the state is written into the
+  settings file.
+
 ### Added — Wave 46: window-level MIDI Learn targets
 
 - `apps/desktop/src/midi/{target.rs, controls.rs, map.rs}`, `apps/desktop/src/app/midi.rs` — added `MidiTarget::QuickLibraryExpandToggle` (`view.toggle_quick_library`) and `MidiTarget::ShortcutsToggle` (`view.toggle_shortcuts`) so DJs can bind MIDI controller pads/buttons directly to expand/compact the Quick Library and open/close the Shortcuts Reference, with full MIDI Learn and mapping round-trip tests in `learn_targets_tests.rs` and `midi_tests.rs`.

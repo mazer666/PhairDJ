@@ -9,11 +9,15 @@
 //! The sampler and the transition macros of the studio live in a drawer of
 //! their own.
 //!
-//! A drawer is closed when the application starts: the decks show only
-//! what a DJ plays with, and everything else is one click away.
+//! A drawer is closed when the application starts without a setting of the
+//! user: the decks show only what a DJ plays with, and everything else is
+//! one click away.  The drawer that stands open is remembered between two
+//! starts (see `app/drawer_state.rs`).
 //!
 //! The module lives outside of the panels, because the state of the window
 //! (in `app`) and the panels (in `panels`) both need to name the drawers.
+
+use phairdj_core::config::{DeckDrawerState, StudioDrawerState};
 
 /// The drawer of a deck.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,6 +58,35 @@ impl DeckDrawer {
             DeckDrawer::Stems => "STEMS",
         }
     }
+
+    /// The state of the file of the user that stands for this drawer.
+    ///
+    /// The state is what the application remembers between two starts;
+    /// the drawer of the session is the state that is read back from it.
+    pub fn state(self) -> DeckDrawerState {
+        match self {
+            DeckDrawer::Cues => DeckDrawerState::Cues,
+            DeckDrawer::Fx => DeckDrawerState::Fx,
+            DeckDrawer::Loops => DeckDrawerState::Loops,
+            DeckDrawer::Grid => DeckDrawerState::Grid,
+            DeckDrawer::Stems => DeckDrawerState::Stems,
+        }
+    }
+
+    /// The drawer that a state of the file of the user names.
+    ///
+    /// The state `none` stands for a closed drawer; a drawer of the
+    /// session is then `None`.
+    pub fn from_state(state: DeckDrawerState) -> Option<Self> {
+        match state {
+            DeckDrawerState::None => None,
+            DeckDrawerState::Cues => Some(DeckDrawer::Cues),
+            DeckDrawerState::Fx => Some(DeckDrawer::Fx),
+            DeckDrawerState::Loops => Some(DeckDrawer::Loops),
+            DeckDrawerState::Grid => Some(DeckDrawer::Grid),
+            DeckDrawerState::Stems => Some(DeckDrawer::Stems),
+        }
+    }
 }
 
 /// The drawer of the studio.
@@ -74,6 +107,26 @@ impl StudioDrawer {
         match self {
             StudioDrawer::Sampler => "SAMPLER",
             StudioDrawer::Macros => "MACROS",
+        }
+    }
+
+    /// The state of the file of the user that stands for this drawer.
+    pub fn state(self) -> StudioDrawerState {
+        match self {
+            StudioDrawer::Sampler => StudioDrawerState::Sampler,
+            StudioDrawer::Macros => StudioDrawerState::Macros,
+        }
+    }
+
+    /// The drawer that a state of the file of the user names.
+    ///
+    /// The state `none` stands for a closed drawer; a drawer of the
+    /// session is then `None`.
+    pub fn from_state(state: StudioDrawerState) -> Option<Self> {
+        match state {
+            StudioDrawerState::None => None,
+            StudioDrawerState::Sampler => Some(StudioDrawer::Sampler),
+            StudioDrawerState::Macros => Some(StudioDrawer::Macros),
         }
     }
 }
@@ -111,5 +164,33 @@ mod tests {
                 "the label {label} stands for one drawer only"
             );
         }
+    }
+
+    #[test]
+    fn the_state_of_a_deck_drawer_reads_back_as_the_drawer() {
+        for drawer in DeckDrawer::ALL {
+            assert_eq!(
+                DeckDrawer::from_state(drawer.state()),
+                Some(drawer),
+                "the drawer must survive the trip through the file of the user"
+            );
+        }
+    }
+
+    #[test]
+    fn the_state_of_a_studio_drawer_reads_back_as_the_drawer() {
+        for drawer in StudioDrawer::ALL {
+            assert_eq!(
+                StudioDrawer::from_state(drawer.state()),
+                Some(drawer),
+                "the drawer must survive the trip through the file of the user"
+            );
+        }
+    }
+
+    #[test]
+    fn the_state_none_is_a_closed_drawer() {
+        assert_eq!(DeckDrawer::from_state(DeckDrawerState::None), None);
+        assert_eq!(StudioDrawer::from_state(StudioDrawerState::None), None);
     }
 }

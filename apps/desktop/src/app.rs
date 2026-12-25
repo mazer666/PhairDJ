@@ -38,6 +38,7 @@ mod boot;
 pub(crate) mod cache;
 mod crossfader;
 mod double_click;
+mod drawer_state;
 mod drop;
 mod hotkeys;
 mod io;
@@ -502,6 +503,8 @@ mod audio_devices_tests;
 mod cache_tests;
 #[cfg(test)]
 mod crossfader_tests;
+#[cfg(test)]
+mod drawer_state_tests;
 #[cfg(test)]
 mod drop_tests;
 #[cfg(test)]

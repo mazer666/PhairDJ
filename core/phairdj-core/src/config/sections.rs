@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::auto_gain::{AUTO_GAIN_DEFAULT_HEADROOM_DBFS, AUTO_GAIN_DEFAULT_TARGET_LUFS};
 use super::crossfader_curve::CrossfaderCurve;
+use super::drawer_state::{DeckDrawerState, StudioDrawerState};
 use super::fallback_bpm::FALLBACK_BPM_DEFAULT;
 use super::meters::{
     CLIP_LATCH_SECONDS_DEFAULT, LIMITER_THRESHOLD_DBFS_DEFAULT, METER_FLOOR_DBFS_DEFAULT,
@@ -354,6 +355,26 @@ pub struct UiSettings {
     /// choice is written back here, so that the next start of the
     /// application shows the quick library the way it was left.
     pub quick_library_expanded: bool,
+    /// The drawer of the deck A that the studio starts with.
+    ///
+    /// The drawer holds the secondary tools of the deck: the hot cue
+    /// pads, the effect rack, the loops, the grid editor and the
+    /// stems.  The state is a setting of the user, so that the next
+    /// start of the application shows the drawer the way the DJ left
+    /// it.
+    pub deck_a_drawer: DeckDrawerState,
+    /// The drawer of the deck B that the studio starts with.
+    ///
+    /// The state of the second deck is kept apart from the state of
+    /// the first one, so that a DJ who works with both decks can leave
+    /// a drawer open on each of them.
+    pub deck_b_drawer: DeckDrawerState,
+    /// The drawer of the studio that the application starts with.
+    ///
+    /// The drawer of the studio holds the performance sampler and the
+    /// transition macros.  The state is a setting of the user, like the
+    /// state of the drawers of the decks.
+    pub studio_drawer: StudioDrawerState,
 }
 
 impl Default for UiSettings {
@@ -368,6 +389,9 @@ impl Default for UiSettings {
             studio_tick_ms: STUDIO_TICK_MS_DEFAULT,
             quick_library_limit: QUICK_LIBRARY_LIMIT_DEFAULT,
             quick_library_expanded: false,
+            deck_a_drawer: DeckDrawerState::DEFAULT,
+            deck_b_drawer: DeckDrawerState::DEFAULT,
+            studio_drawer: StudioDrawerState::DEFAULT,
         }
     }
 }

@@ -23,6 +23,7 @@
 pub mod auto_gain;
 pub mod crossfader_curve;
 pub mod diagnostics;
+pub mod drawer_state;
 pub mod fallback_bpm;
 pub mod keymap;
 mod keymap_intent;
@@ -55,6 +56,7 @@ pub use diagnostics::{
     library_cache_root, refuse_symbolic_link, DiagnosticReport, Diagnostics, DirectoryPurpose,
     ResolvedDirectory,
 };
+pub use drawer_state::{DeckDrawerState, StudioDrawerState};
 pub use fallback_bpm::{
     clamp_fallback_bpm, FALLBACK_BPM_DEFAULT, FALLBACK_BPM_MAX, FALLBACK_BPM_MIN,
 };
