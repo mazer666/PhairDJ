@@ -516,5 +516,18 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             library_drag::leave_crate(state, crate_id);
             Task::none()
         }
+        Message::WindowClosed => {
+            // The window is closed: the controls of the mixer that still
+            // wait are written right away, so the mixer the DJ left is the
+            // mixer the next start begins with (MIXER-011).
+            //
+            // The write of the state of the window (`impl Drop`) stays the
+            // fallback for the paths that end the process without a
+            // message; the write here is the one that is known.
+            if mixer_session::flush_if_dirty(state) {
+                tracing::debug!("the controls of the mixer were written when the window closed");
+            }
+            Task::none()
+        }
     }
 }

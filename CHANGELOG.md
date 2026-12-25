@@ -7,6 +7,10 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — explicit `WindowClosed` session flush
+
+- `apps/desktop/src/main.rs`, `app/message.rs`, `app/update.rs`, and `app/mixer_session_tests.rs` subscribe to `iced::window::close_requests()` / `Message::WindowClosed` and flush any pending debounced mixer session edit deterministically when the window closes (keeping `impl Drop for AppState` as fallback).
+
 ### Added — the Split Cue shortcut and the mixer session that survives the restart
 
 - `core/phairdj-core/src/config/keymap.rs` — the intent `Intent::ToggleCueSplit`

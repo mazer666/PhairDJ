@@ -287,4 +287,14 @@ pub enum Message {
     CrateDropTargetEntered(i64),
     /// The mouse left a manual crate.
     CrateDropTargetLeft(i64),
+    /// The window of the studio was closed.
+    ///
+    /// The message carries the end of the session: the controls of the
+    /// mixer that still wait are written right away, so the mixer the DJ
+    /// left is the mixer the next start begins with (MIXER-011).
+    ///
+    /// The write of the end of the session is a fallback as well: the
+    /// state of the window writes the same file when it goes away
+    /// (see `impl Drop for AppState`).
+    WindowClosed,
 }

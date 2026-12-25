@@ -328,3 +328,29 @@ fn the_switch_of_the_split_cue_writes_the_fader_that_waits() {
     assert_eq!(state.settings.mixer.cue_mix, 0.4);
     assert!(state.settings.mixer.cue_split_enabled);
 }
+
+#[test]
+fn the_window_that_closes_writes_the_fader_that_waits() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let mut state = temp_state(directory.path());
+
+    // A fader that moved waits for the window of the studio: the file of
+    // the user is not written yet.
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::SetCueGain(0.35)),
+    );
+
+    assert!(state.mixer_session_dirty_at.is_some());
+    assert_eq!(state.mixer_session_writes, 0);
+
+    // The window is closed: the fader is written right away.
+    let _ = update(&mut state, Message::WindowClosed);
+
+    assert!(state.mixer_session_dirty_at.is_none());
+    assert_eq!(state.mixer_session_writes, 1);
+
+    let written = std::fs::read_to_string(state.settings_path.clone())
+        .expect("the settings of the user are written");
+    assert!(written.contains("cue_gain = 0.35"), "{written}");
+}
