@@ -151,7 +151,12 @@ pub fn scan_music_folder(
 /// Write the settings to the user settings file.
 ///
 /// The file is the one `Settings::save` would use, so the shell writes
-/// exactly the file the loader reads.
+/// exactly the file the loader reads.  The write is atomic and the
+/// file belongs to the user alone.
+///
+/// The shell does not call this function itself: the one writer of the
+/// settings file calls it (see `app/settings_writer.rs`), so that the
+/// writes of the window keep their order.
 pub fn save_settings(settings: &Settings, path: &Path) -> Result<(), String> {
     settings.save_to(path).map_err(|error| error.to_string())
 }

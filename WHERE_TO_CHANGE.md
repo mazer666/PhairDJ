@@ -114,6 +114,12 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   `phairdj_core::config`
 - `apps/desktop/src/app/settings_apply.rs` — the settings that take effect
   without a restart of the shell
+- `apps/desktop/src/app/settings_writer.rs` — the one writer of the
+  settings file of the user: it builds the complete snapshot of the
+  window (`snapshot`) and keeps the writes in order (`request`,
+  `write_task`, `write_now`, `flush`).  Every change of the window that
+  is written into the settings file goes through this module, so that
+  two writes cannot overwrite each other
 - `apps/desktop/src/app/boot.rs` — the start-up that resolves the settings
   and the directories
 
@@ -551,7 +557,8 @@ a latency measurement on the reference machine
   the start (`app/boot.rs`) and written when a drawer is opened or closed
   (`app/update/studio.rs`), so that the studio shows the drawers the way
   the DJ left them.  The file of the user is written as a whole, never
-  edited in place
+  edited in place, and the write goes through the one writer of the
+  settings file (`app/settings_writer.rs`)
 - `apps/desktop/src/panels/studio/harmonic_badge.rs` — the harmonic badge in
   the centre of the studio: the relation of the two keys (`MATCH`,
   `HARMONIC`, `CLASH`), the switch of the harmonic filter of the library and

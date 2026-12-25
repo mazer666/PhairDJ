@@ -11,7 +11,9 @@
 //!
 //! The file is written as a whole, like every other save of the settings:
 //! the file of the user is never edited in place, and the write is
-//! atomic.
+//! atomic.  The write goes through the one writer of the settings file
+//! (see `app/settings_writer.rs`), so that two writes of the mixer and
+//! of another control of the window cannot overwrite each other.
 //!
 //! The faders wait before they are written.  A fader sends a message
 //! per step of the mouse, and a DJ that turns a fader sends dozens of
@@ -32,11 +34,11 @@ use std::time::{Duration, Instant};
 
 use iced::Task;
 
-use phairdj_core::config::{save_debounce, MixerSettings, Settings};
+use phairdj_core::config::{save_debounce, Settings};
 
 use crate::dj::{DjMessage, MixerSession};
 
-use super::{save_settings, AppState, Message};
+use super::{settings_writer, AppState, Message};
 
 /// How long the studio waits before the controls of the mixer are written.
 ///
@@ -46,16 +48,6 @@ use super::{save_settings, AppState, Message};
 /// user more room.
 fn debounce_of(state: &AppState) -> Duration {
     save_debounce(state.settings.mixer.save_debounce_ms())
-}
-
-/// The controls of the mixer as the settings file carries them.
-///
-/// The wait of the faders is not a control of the mixer: it is a
-/// setting of the user, and it stays the way the user set it.
-fn mixer_settings_of(state: &AppState, session: &MixerSession) -> MixerSettings {
-    let mut settings = MixerSettings::from(session);
-    settings.save_debounce_ms = state.settings.mixer.save_debounce_ms;
-    settings
 }
 
 /// How a change of the controls of the mixer reaches the file of the user.
@@ -97,10 +89,7 @@ pub fn classify_edit(message: &DjMessage) -> Option<MixerEdit> {
 /// The music root of the window is taken over as well, so that the file
 /// that is written is the file the user expects.
 pub fn settings_with_mixer(state: &AppState) -> Settings {
-    let mut settings = state.settings.clone();
-    settings.mixer = mixer_settings_of(state, &state.dj.mixer_session());
-    settings.library.music_root = state.music_root_input.trim().to_string();
-    settings
+    settings_writer::snapshot(state)
 }
 
 /// Write the controls of the mixer into the settings of the user.
@@ -113,15 +102,10 @@ pub fn persist_mixer(state: &mut AppState) -> Task<Message> {
     state.settings.mixer = settings.mixer;
     state.mixer_session_writes += 1;
 
-    let path = state.settings_path.clone();
-
-    Task::perform(
-        async move {
-            save_settings(&settings, &path)?;
-            Ok(Box::new(settings))
-        },
-        Message::SettingsSaved,
-    )
+    settings_writer::write_task(settings_writer::request(
+        settings,
+        state.settings_path.clone(),
+    ))
 }
 
 /// Write the controls of the mixer into the settings, if they changed.
@@ -148,7 +132,7 @@ pub fn persist_mixer_edit(
             // panel shows the mixer that is active and the "Save" button
             // carries the value the fader stands on; the file of the
             // user waits for the fader to rest.
-            state.settings.mixer = mixer_settings_of(state, &after);
+            state.settings.mixer = settings_writer::mixer_settings(state);
             state.mixer_session_dirty_at = Some(Instant::now());
             Task::none()
         }
@@ -209,7 +193,7 @@ pub fn flush_if_dirty(state: &mut AppState) -> bool {
 
     let path = state.settings_path.clone();
 
-    match save_settings(&settings, &path) {
+    match settings_writer::write_now(&settings, &path) {
         Ok(()) => true,
         Err(error) => {
             tracing::error!(%error, "the controls of the mixer could not be written");

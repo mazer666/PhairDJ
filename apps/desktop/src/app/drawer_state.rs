@@ -10,27 +10,18 @@
 //! setting of the user: the next start of the application shows the
 //! drawers the way they were left.
 //!
-//! The file is written as a whole, like every other save of the
-//! settings: the file of the user is never edited in place, and the
-//! write is atomic (see `phairdj_core::config::Settings::save_to`).
+//! The write goes through the one writer of the settings file (see
+//! `app/settings_writer.rs`): the file of the user is written as a
+//! whole, like every other save of the settings, and the write is
+//! atomic (see `phairdj_core::config::Settings::save_to`).
 
 use iced::Task;
 
-use phairdj_core::config::{DeckDrawerState, Settings, StudioDrawerState};
+use phairdj_core::config::Settings;
 
 use crate::drawers::{DeckDrawer, StudioDrawer};
 
-use super::{mixer_session, save_settings, AppState, Message};
-
-/// The state of the drawer of a deck that the settings of the window carry.
-fn deck_drawer_state(drawer: Option<DeckDrawer>) -> DeckDrawerState {
-    drawer.map(DeckDrawer::state).unwrap_or_default()
-}
-
-/// The state of the drawer of the studio that the settings of the window carry.
-fn studio_drawer_state(drawer: Option<StudioDrawer>) -> StudioDrawerState {
-    drawer.map(StudioDrawer::state).unwrap_or_default()
-}
+use super::{settings_writer, AppState, Message};
 
 /// The settings of the window with the state of the drawers.
 ///
@@ -40,12 +31,7 @@ fn studio_drawer_state(drawer: Option<StudioDrawer>) -> StudioDrawerState {
 /// well, so the file that is written is the file the user expects: the
 /// one the "Save" button writes.
 pub fn settings_with_drawer_state(state: &AppState) -> Settings {
-    let mut settings = mixer_session::settings_with_mixer(state);
-    settings.ui.deck_a_drawer = deck_drawer_state(state.deck_drawer[0]);
-    settings.ui.deck_b_drawer = deck_drawer_state(state.deck_drawer[1]);
-    settings.ui.studio_drawer = studio_drawer_state(state.studio_drawer);
-    settings.library.music_root = state.music_root_input.trim().to_string();
-    settings
+    settings_writer::snapshot(state)
 }
 
 /// Write the state of the drawers into the settings of the user.
@@ -60,15 +46,10 @@ pub fn persist_drawer_state(state: &mut AppState) -> Task<Message> {
     state.settings.ui.deck_b_drawer = settings.ui.deck_b_drawer;
     state.settings.ui.studio_drawer = settings.ui.studio_drawer;
 
-    let path = state.settings_path.clone();
-
-    Task::perform(
-        async move {
-            save_settings(&settings, &path)?;
-            Ok(Box::new(settings))
-        },
-        Message::SettingsSaved,
-    )
+    settings_writer::write_task(settings_writer::request(
+        settings,
+        state.settings_path.clone(),
+    ))
 }
 
 /// The drawers that the settings of the user name, in the order of the

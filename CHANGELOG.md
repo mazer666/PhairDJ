@@ -7,6 +7,49 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 48: one writer for the settings file
+
+- `apps/desktop/src/app/settings_writer.rs` — the new module: the one
+  writer of the settings file of the user.  It builds the **complete**
+  snapshot of the window (`snapshot`) — the controls of the mixer, the
+  drawers of the decks and of the studio, the quick library, the mode
+  of the time readout, the zoom of the phase strip, the curve of the
+  crossfader, together with the settings of the panels (audio, level
+  meter, platter, auto gain, stems, library) — so that a write never
+  drops a change that waits for its write.  The writes are **ordered**:
+  every write carries the number of the moment it was asked for, the
+  file is written by one writer at a time, and a write that a newer
+  write has already replaced is dropped instead of overwriting the
+  newer state.  The write itself stays the write of the core: the file
+  is written as a whole into a temporary file and renamed afterwards,
+  with the permissions SEC-004 demands.
+- `apps/desktop/src/app/{quick_library,drawer_state,mixer_session,phase_zoom,crossfader,time_display}.rs`
+  — the persistence of the window goes through the one writer
+  (`settings_writer::request` and `settings_writer::write_task`); the
+  helpers that build the settings of a change
+  (`settings_with_quick_library`, `settings_with_drawer_state`,
+  `settings_with_mixer`, `settings_with_zoom`, `settings_with_curve`,
+  `settings_with_time_mode`) keep their names and their behaviour and
+  now delegate to the writer.
+- `apps/desktop/src/app/update/settings.rs` — the "Save" button and the
+  answer to a written settings file go through the writer as well; the
+  window takes over the settings that are in the file, and the values
+  of the live session win over them, because they are newer.
+- `apps/desktop/src/app/io.rs` — the write of the settings file is the
+  one place that touches the disk; the writer calls it, so that the
+  writes of the window keep their order.
+- `apps/desktop/src/app.rs` — the end of the session writes the change
+  that waits for its write, so that the file of the user carries the
+  newest state of the session and not only the controls of the mixer.
+- `apps/desktop/src/app/settings_writer_tests.rs` — the tests of the
+  writer: the changes of the window survive together in the settings
+  file (the quick library, the drawer of a deck, the drawer of the
+  studio, the controls of the mixer and the mode of the time readout),
+  the newest write wins the file when two writes arrive in the wrong
+  order, two threads that write at the same time do not mix their
+  writes, a change that waits is written at the end of the session, and
+  the file of the user stays private (`0600`).
+
 ### Added — Wave 47: the drawers of the studio keep their state
 
 - `core/phairdj-core/src/config/drawer_state.rs` — the new module: the

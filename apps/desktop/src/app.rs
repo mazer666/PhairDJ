@@ -58,6 +58,7 @@ mod phase_zoom;
 mod quick_library;
 mod report;
 mod settings_apply;
+mod settings_writer;
 mod shortcuts;
 mod smart_crates;
 pub mod stems_model;
@@ -72,7 +73,9 @@ pub use boot::{bootstrap, fallback_state};
 pub use boot::{bootstrap_with, BootstrapPaths};
 pub use double_click::DoubleClick;
 pub use hotkeys::key_press_message;
-pub use io::{load_tracks, save_settings, scan_music_folder};
+#[cfg(test)]
+pub use io::save_settings;
+pub use io::{load_tracks, scan_music_folder};
 pub use message::Message;
 pub use midi::MidiMappingAction;
 pub use midi::{pending_takeovers, PendingTakeover};
@@ -483,10 +486,27 @@ impl Drop for AppState {
     /// a whole and atomically — and it happens in the thread that ends the
     /// application, so it is finished before the process goes away.
     ///
+    /// A change of the window that waits for its write is written as well:
+    /// the file of the user carries the newest state of the session, and not
+    /// only the controls of the mixer.
+    ///
     /// A state that waits for nothing writes nothing.
     fn drop(&mut self) {
         if mixer_session::flush_if_dirty(self) {
             tracing::debug!("the controls of the mixer were written at the end of the session");
+        }
+
+        // A change that waits for its write is written as well, so that
+        // the file of the user carries the newest state of the session
+        // and not only the controls of the mixer.
+        match settings_writer::flush(self) {
+            Ok(true) => {
+                tracing::debug!("the settings that waited were written at the end of the session")
+            }
+            Ok(false) => {}
+            Err(error) => {
+                tracing::error!(%error, "the settings that waited could not be written")
+            }
         }
     }
 }
@@ -535,6 +555,8 @@ mod phase_zoom_tests;
 mod quick_library_tests;
 #[cfg(test)]
 mod report_tests;
+#[cfg(test)]
+mod settings_writer_tests;
 #[cfg(test)]
 mod shortcuts_tests;
 #[cfg(test)]

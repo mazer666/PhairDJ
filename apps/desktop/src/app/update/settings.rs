@@ -15,8 +15,8 @@
 use iced::Task;
 
 use crate::app::{
-    analysis, audio_devices, auto_gain, cache, mcp, settings_apply, stems_model, typing, AppState,
-    Message,
+    analysis, audio_devices, auto_gain, cache, mcp, settings_apply, settings_writer, stems_model,
+    typing, AppState, Message,
 };
 use crate::dj::AudioPreset;
 use phairdj_core::config::{JogBendPreset, Settings};
@@ -65,21 +65,24 @@ pub fn set_cue_device(state: &mut AppState, device: String) -> Task<Message> {
 }
 
 /// The settings were written to the file of the user.
+///
+/// The write goes through the one writer of the settings file (see
+/// `app/settings_writer.rs`), so that the write of the "Save" button
+/// cannot overwrite a change of the window that is newer.
 pub fn save_settings(state: &mut AppState) -> Task<Message> {
-    let mut settings = state.settings.clone();
-    settings.library.music_root = state.music_root_input.trim().to_string();
-    let path = state.settings_path.clone();
-    Task::perform(
-        async move {
-            crate::app::save_settings(&settings, &path)?;
-            Ok(Box::new(settings))
-        },
-        Message::SettingsSaved,
-    )
+    settings_writer::persist(state)
 }
 
 /// The settings were written.
-pub fn settings_saved(state: &mut AppState, settings: Settings) -> Task<Message> {
+///
+/// The settings that are in the file of the user are taken over by the
+/// window.  The values of the live session win over them, because they
+/// are newer: a change of the DJ is never lost by a write that was
+/// asked for earlier.
+pub fn settings_saved(state: &mut AppState, written: Settings) -> Task<Message> {
+    let written = settings_writer::current(&state.settings_path).unwrap_or(written);
+    let settings = settings_writer::merge(state, written);
+
     settings_apply::apply_saved_settings(state, settings);
     Task::none()
 }

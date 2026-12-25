@@ -8,8 +8,10 @@
 //! the curve into the settings file, so that the next start of PhairDJ
 //! mixes with the curve the DJ chose.
 //!
-//! The file is written as a whole, like every other save of the settings:
-//! the file of the user is never edited in place, and the write is atomic.
+//! The write goes through the one writer of the settings file (see
+//! `app/settings_writer.rs`): the file of the user is written as a
+//! whole, like every other save of the settings, and the write is
+//! atomic.
 
 use iced::Task;
 
@@ -18,7 +20,7 @@ use phairdj_core::config::Settings;
 
 use crate::dj::config_curve;
 
-use super::{save_settings, AppState, Message};
+use super::{settings_writer, AppState, Message};
 
 /// The settings of the window with the curve of the crossfader.
 ///
@@ -26,9 +28,8 @@ use super::{save_settings, AppState, Message};
 /// is written is the file the user expects: the one the "Save" button
 /// writes.
 pub fn settings_with_curve(state: &AppState, curve: CrossfaderCurve) -> Settings {
-    let mut settings = state.settings.clone();
+    let mut settings = settings_writer::snapshot(state);
     settings.audio.crossfader_curve = config_curve(curve);
-    settings.library.music_root = state.music_root_input.trim().to_string();
     settings
 }
 
@@ -41,13 +42,9 @@ pub fn persist_curve(state: &mut AppState, curve: CrossfaderCurve) -> Task<Messa
     state.settings.audio.crossfader_curve = config_curve(curve);
 
     let settings = settings_with_curve(state, curve);
-    let path = state.settings_path.clone();
 
-    Task::perform(
-        async move {
-            save_settings(&settings, &path)?;
-            Ok(Box::new(settings))
-        },
-        Message::SettingsSaved,
-    )
+    settings_writer::write_task(settings_writer::request(
+        settings,
+        state.settings_path.clone(),
+    ))
 }

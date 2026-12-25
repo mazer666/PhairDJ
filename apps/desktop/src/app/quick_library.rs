@@ -10,15 +10,18 @@
 //! next start of the application shows the quick library the way it was
 //! left.
 //!
-//! The file is written as a whole, like every other save of the
-//! settings: the file of the user is never edited in place, and the
-//! write is atomic.
+//! The write goes through the one writer of the settings file (see
+//! `app/settings_writer.rs`): the file of the user is written as a
+//! whole, like every other save of the settings, and the write is
+//! atomic.  The writer keeps the order of the writes, so that the
+//! quick library is not overwritten by an older write of another
+//! control.
 
 use iced::Task;
 
 use phairdj_core::config::Settings;
 
-use super::{save_settings, AppState, Message};
+use super::{settings_writer, AppState, Message};
 
 /// The settings of the window with the state of the quick library.
 ///
@@ -26,9 +29,8 @@ use super::{save_settings, AppState, Message};
 /// is written is the file the user expects: the one the "Save" button
 /// writes.
 pub fn settings_with_quick_library(state: &AppState, expanded: bool) -> Settings {
-    let mut settings = state.settings.clone();
+    let mut settings = settings_writer::snapshot(state);
     settings.ui.quick_library_expanded = expanded;
-    settings.library.music_root = state.music_root_input.trim().to_string();
     settings
 }
 
@@ -38,16 +40,13 @@ pub fn settings_with_quick_library(state: &AppState, expanded: bool) -> Settings
 /// the state that is active; the file itself is written in the
 /// background, so the interface stays responsive.
 pub fn persist_quick_library_expanded(state: &mut AppState, expanded: bool) -> Task<Message> {
+    state.quick_library_expanded = expanded;
     state.settings.ui.quick_library_expanded = expanded;
 
     let settings = settings_with_quick_library(state, expanded);
-    let path = state.settings_path.clone();
 
-    Task::perform(
-        async move {
-            save_settings(&settings, &path)?;
-            Ok(Box::new(settings))
-        },
-        Message::SettingsSaved,
-    )
+    settings_writer::write_task(settings_writer::request(
+        settings,
+        state.settings_path.clone(),
+    ))
 }
