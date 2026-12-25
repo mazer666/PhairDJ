@@ -40,6 +40,9 @@ pub use commands::EngineCommand;
 pub use crossfader::{config_curve, curve_label, curve_name, engine_curve, next_curve};
 pub use engine_status::EngineStatus;
 pub use eq_readout::eq_gain_label;
+pub use filter::{
+    filter_resonance_label, DEFAULT_FILTER_RESONANCE, MAX_FILTER_RESONANCE, MIN_FILTER_RESONANCE,
+};
 pub use filter_readout::{filter_is_flat, filter_readout};
 pub use fx::{EchoDivision, ECHO_DIVISIONS};
 pub use loaded_track::LoadedTrack;
@@ -488,6 +491,7 @@ mod content_id;
 mod crossfader;
 mod engine_status;
 mod eq_readout;
+mod filter;
 mod filter_readout;
 mod focus;
 mod fx;

@@ -7,6 +7,47 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the resonance of the filter of a deck
+
+The engine could set the resonance (Q) of the filter of a deck, but the
+studio could not reach it: the control was there, but no way to move it.
+The resonance now has its own control, its own readout and its own
+bindings (MIXER-002).
+
+- **The state and the handlers**
+  - `apps/desktop/src/dj/filter.rs` — the new module.  It holds the
+    range of the resonance (0.5 … 10.0), the default of a deck (the
+    Butterworth value `1 / √2`, the default of the engine), the clamp, the
+    readout (`Q 0.71`) and the handlers `set_filter_resonance()` and
+    `reset_filter_resonance()`.  The sweep of the filter and its reset
+    moved here as well, so that the two controls of the filter live in one
+    place.
+  - `apps/desktop/src/dj/types.rs` — the deck carries the resonance
+    (`filter_resonance`).
+  - `apps/desktop/src/dj/messages.rs` — the new messages
+    `SetFilterResonance` and `ResetFilterResonance`.
+  - `apps/desktop/src/dj/commands.rs` — the trace of the session names the
+    new command `SetFilterResonance`.
+  - `apps/desktop/src/dj/macro_controls.rs` — the channel of the resonance
+    is `deck.N.filter_resonance`; a macro that drives it moves the
+    resonance of the deck.  The curated set of the bridge does not know the
+    channel yet, so an agent cannot write such a macro (PLUG-007).
+- **The interface**
+  - `apps/desktop/src/panels/studio/deck/filter.rs` — the new module.  It
+    holds the row of the sweep of the filter and the new `RES` row: the
+    slider of the resonance (0.5 … 10.0), the readout `Q 0.71` and a
+    compact `RST` that puts the resonance back to its default without
+    touching the sweep.
+  - The `RST` of the filter row now bypasses the filter **and** puts the
+    resonance back to its default: one click gives the neutral filter.
+- **MIDI**
+  - `apps/desktop/src/midi/controls.rs` — the new target
+    `FilterResonance`: a continuous control, so it needs the soft takeover
+    (MIDI-007).  It is offered for both decks in the mapping table.
+  - `apps/desktop/src/midi.rs` and `apps/desktop/src/app/midi.rs` — the
+    target drives `SetFilterResonance`, and the takeover of the resonance
+    is armed when the software moves it.
+
 ### Added — the deck filter and the equaliser read in the unit of the booth
 
 The filter of a deck showed a raw bipolar number (`-0.25`) that means

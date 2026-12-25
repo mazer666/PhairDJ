@@ -229,6 +229,9 @@ a latency measurement on the reference machine
   styles of the interface; no colour is named outside this module
 - `apps/desktop/src/panels/library.rs` — the track list, the search field and
   the import
+- `apps/desktop/src/panels/studio/deck/filter.rs` — the filter of a deck and
+  its resonance: the sweep with its readout, the `RES` row with the slider of
+  the resonance (0.5 … 10.0) and the readout `Q 0.71`
 - `apps/desktop/src/panels/settings.rs` — the resolved paths and the music
   root editor
 - `apps/desktop/src/panels/diagnostics.rs` — the state of the application
@@ -387,6 +390,13 @@ accessibility review
 
 - `apps/desktop/src/dj/beatgrid.rs` — the beatgrid of a deck and the phase
   alignment
+- `apps/desktop/src/dj/filter.rs` — the channel filter of a deck and its
+  resonance: the range of the resonance (0.5 … 10.0), the default of the
+  deck (the Butterworth value), the clamp, the readout (`Q 0.71`) and the
+  handlers (`set_filter()`, `set_filter_resonance()`, `reset_filter()`,
+  `reset_filter_resonance()`)
+- `apps/desktop/src/dj/filter_readout.rs` — the readout of the sweep of the
+  filter: `FLAT`, `LPF 1.0kHz` or `HPF 632 Hz`
 - `apps/desktop/src/dj/beat_counter.rs` — the bar and beat counter of a
   deck: the four LEDs of the beat and the number of the bar
 - `apps/desktop/src/dj/time_display.rs` — the time of a deck: the time
@@ -556,7 +566,13 @@ walkthrough with a real audio device and a second pair of ears
   version of the macro crate
 - `apps/desktop/src/dj/macros.rs` — the recording and the firing in the
   studio
-- `apps/desktop/src/dj/macro_controls.rs` — the controls that a macro drives
+- `apps/desktop/src/dj/macro_controls.rs` — the controls that a macro drives;
+  the channel of the resonance of the filter of a deck is
+  `deck.N.filter_resonance` and lives here.  A macro that an agent writes
+  may only name the channels of the curated set, and that set lives in
+  `platform/phairdj-plugins/src/mcp/macro_channels.rs`: a new channel of the
+  studio has to be added there as well, or the bridge refuses the step
+  (PLUG-007).
 - `apps/desktop/src/dj/macro_transition.rs` — the built-in transitions of the
   mixer and the **rescue blend**: the blend into the other deck that the
   track-ending alert offers
@@ -941,7 +957,8 @@ in the same change
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
   and the takeover behaviour (among them `FocusDeckToggle`, the target that
-  moves the focus to the other deck)
+  moves the focus to the other deck, and `FilterResonance`, the continuous
+  target that drives the resonance of the filter of a deck)
 - `apps/desktop/src/midi/control_map.rs` — the binding of the notes and the
   continuous controls of a controller to those targets
 - `apps/desktop/src/midi/hub.rs` — the hub: the device session, the

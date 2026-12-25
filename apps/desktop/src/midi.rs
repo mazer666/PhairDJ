@@ -44,6 +44,8 @@ use controls::MidiTarget;
 #[cfg(test)]
 mod beat_roll_tests;
 #[cfg(test)]
+mod filter_tests;
+#[cfg(test)]
 mod focus_tests;
 #[cfg(test)]
 mod learn_tests;
@@ -254,6 +256,10 @@ pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Opti
             deck: *deck as u32,
             value,
         }),
+        MidiTarget::FilterResonance { deck } => Some(DjMessage::SetFilterResonance {
+            deck: *deck as u32,
+            resonance: value,
+        }),
         MidiTarget::PflCue { deck } => Some(DjMessage::ToggleDeckCue(*deck)),
         MidiTarget::KeyLock { deck } => Some(DjMessage::ToggleKeyLock(*deck)),
         MidiTarget::HotCue { deck, slot } => Some(DjMessage::HotCuePad {
@@ -322,6 +328,9 @@ pub fn takeover_targets_for(message: &DjMessage) -> Vec<MidiTarget> {
         DjMessage::SetFilter { deck, .. } => vec![MidiTarget::Filter {
             deck: *deck as usize,
         }],
+        DjMessage::SetFilterResonance { deck, .. } => vec![MidiTarget::FilterResonance {
+            deck: *deck as usize,
+        }],
         DjMessage::SetFxMix { deck, .. } => vec![MidiTarget::FxMix {
             deck: *deck as usize,
         }],
@@ -329,7 +338,13 @@ pub fn takeover_targets_for(message: &DjMessage) -> Vec<MidiTarget> {
         DjMessage::SetMasterGain { .. } => vec![MidiTarget::MasterGain],
         DjMessage::SetCueMix(_) => vec![MidiTarget::CueMix],
         DjMessage::SetCueGain(_) => vec![MidiTarget::CueGain],
-        DjMessage::ResetFilter(deck) => vec![MidiTarget::Filter { deck: *deck }],
+        DjMessage::ResetFilter(deck) => vec![
+            MidiTarget::Filter { deck: *deck },
+            MidiTarget::FilterResonance { deck: *deck },
+        ],
+        DjMessage::ResetFilterResonance(deck) => {
+            vec![MidiTarget::FilterResonance { deck: *deck }]
+        }
         DjMessage::ResetDeckEq(deck) => (0..controls::EQ_BAND_COUNT)
             .map(|band| MidiTarget::Eq { deck: *deck, band })
             .collect(),

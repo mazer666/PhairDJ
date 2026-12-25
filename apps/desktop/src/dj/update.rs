@@ -106,6 +106,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.set_filter(deck, value);
             Task::none()
         }
+        DjMessage::SetFilterResonance { deck, resonance } => {
+            state.set_filter_resonance(deck, resonance);
+            Task::none()
+        }
         DjMessage::SetCue { deck } => {
             state.set_cue(deck);
             Task::none()
@@ -282,6 +286,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         }
         DjMessage::ResetFilter(index) => {
             state.reset_filter(index);
+            Task::none()
+        }
+        DjMessage::ResetFilterResonance(index) => {
+            state.reset_filter_resonance(index);
             Task::none()
         }
         DjMessage::ResetDeckEq(index) => {

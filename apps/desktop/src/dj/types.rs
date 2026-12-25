@@ -13,6 +13,7 @@ use phairdj_audio::{StereoLevels, WaveformPeaks};
 use phairdj_core::TrackId;
 use phairdj_lyrics::Lyrics;
 
+use super::filter::DEFAULT_FILTER_RESONANCE;
 use super::fx::{
     EchoDivision, DEFAULT_ECHO_FEEDBACK, DEFAULT_REVERB_DECAY, ECHO_FALLBACK_DELAY_MS,
 };
@@ -165,6 +166,12 @@ pub struct DeckState {
     pub eq_kill: [bool; 3],
     /// The bipolar filter, −1.0 … 1.0.
     pub filter: f32,
+    /// The resonance (Q) of the filter, 0.5 … 10.0.
+    ///
+    /// The resonance says how much the filter rings around its corner
+    /// frequency; a deck starts with the Butterworth value, the
+    /// resonance of a filter that does not ring at all (MIXER-002).
+    pub filter_resonance: f32,
     /// The cue point of the deck, when one is set.
     pub cue_frame: Option<u64>,
     /// True while the deck feeds the headphone cue bus.
@@ -336,6 +343,7 @@ impl DeckState {
             eq_high: 1.0,
             eq_kill: [false; 3],
             filter: 0.0,
+            filter_resonance: DEFAULT_FILTER_RESONANCE,
             cue_frame: None,
             cue_enabled: false,
             key: None,

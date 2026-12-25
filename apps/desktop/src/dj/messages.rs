@@ -123,9 +123,8 @@ pub enum DjMessage {
         /// The step, negative for slower.
         delta: f32,
     },
-    /// The range of the tempo fader of a deck was switched.
-    ///
-    /// The message switches to the next range: ±4 %, ±8 %, ±16 %, ±50 %.
+    /// The range of the tempo fader of a deck was switched: the message switches
+    /// to the next range: ±4 %, ±8 %, ±16 %, ±50 %.
     CyclePitchRange {
         /// The deck.
         deck: u32,
@@ -147,9 +146,8 @@ pub enum DjMessage {
     },
     /// The channel trim of a deck was put back to 0 dB.
     ResetDeckTrim(usize),
-    /// The auto gain matched the track of a deck to the target loudness.
-    ///
-    /// A deck without a measured loudness keeps its trim and says why.
+    /// The auto gain matched the track of a deck to the target loudness; a deck
+    /// without a measured loudness keeps its trim and says why.
     AutoGainTrim(u32),
     /// A band of the equaliser of a deck was set.
     SetEq {
@@ -174,6 +172,13 @@ pub enum DjMessage {
         /// The new bipolar value, −1.0 … 1.0.
         value: f32,
     },
+    /// The resonance of the filter of a deck was set.
+    SetFilterResonance {
+        /// The deck.
+        deck: u32,
+        /// The new resonance (Q), 0.5 … 10.0.
+        resonance: f32,
+    },
     /// The cue point of a deck was stored at the playhead.
     SetCue {
         /// The deck.
@@ -189,9 +194,8 @@ pub enum DjMessage {
         /// The deck.
         deck: u32,
     },
-    /// A hot cue pad was pressed.
-    ///
-    /// An empty pad stores a cue point at the playhead; a filled pad jumps to it.
+    /// A hot cue pad was pressed: an empty pad stores a cue point at the
+    /// playhead; a filled pad jumps to it.
     HotCuePad {
         /// The deck.
         deck: u32,
@@ -205,9 +209,8 @@ pub enum DjMessage {
         /// The pad: 0 … 7.
         slot: u32,
     },
-    /// The name of a hot cue pad was set.
-    ///
-    /// An empty name takes the name of the pad away again.
+    /// The name of a hot cue pad was set: an empty name takes the name of the
+    /// pad away again.
     SetHotCueLabel {
         /// The deck.
         deck: u32,
@@ -216,9 +219,8 @@ pub enum DjMessage {
         /// The new name of the pad.
         label: Option<String>,
     },
-    /// The name of a hot cue pad is edited in the deck.
-    ///
-    /// The same pad a second time stops the edit.
+    /// The name of a hot cue pad is edited in the deck: the same pad a second
+    /// time stops the edit.
     EditHotCueLabel {
         /// The deck.
         deck: u32,
@@ -458,32 +460,29 @@ pub enum DjMessage {
     ResetTempo(usize),
     /// The filter of a deck was put back to the bypass position.
     ResetFilter(usize),
+    /// The resonance of the filter of a deck was put back to the default.
+    ResetFilterResonance(usize),
     /// The equaliser of a deck was put back to unity.
     ResetDeckEq(usize),
     /// The crossfader was put back to the centre.
     ResetCrossfader,
-    /// The recording of a transition macro was started.
-    ///
-    /// From now on every control change of the user is written into the
-    /// event list of the macro (MACRO-001).
+    /// The recording of a transition macro was started: from now on every
+    /// control change of the user is written into the event list of the
+    /// macro (MACRO-001).
     StartMacroRecord,
-    /// The recording of a transition macro was stopped.
-    ///
-    /// The macro is written into the store of the macros (MACRO-002).
+    /// The recording of a transition macro was stopped: the macro is written
+    /// into the store of the macros (MACRO-002).
     StopMacroRecord,
-    /// The name of the macro that is recorded was changed.
-    ///
-    /// Without a name the macro keeps the name of the studio.
+    /// The name of the macro that is recorded was changed; without a name the
+    /// macro keeps the name of the studio.
     MacroNameChanged(String),
-    /// The replay of a macro of the store was started.
-    ///
-    /// The message carries the identifier of the macro.
+    /// The replay of a macro of the store was started; the message carries
+    /// the identifier of the macro.
     StartMacroReplay(String),
     /// The replay of the running macro was stopped.
     StopMacroReplay,
-    /// A macro of the store was removed.
-    ///
-    /// The message carries the identifier of the macro.
+    /// A macro of the store was removed; the message carries the identifier
+    /// of the macro.
     DeleteMacro(String),
     /// The replay of a macro was started on behalf of an external agent.
     ///

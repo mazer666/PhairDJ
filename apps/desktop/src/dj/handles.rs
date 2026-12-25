@@ -354,32 +354,6 @@ impl DjState {
         }
     }
 
-    /// Set the filter of a deck.
-    pub(super) fn set_filter(&mut self, deck: u32, value: f32) {
-        let value = value.clamp(-1.0, 1.0);
-
-        if let Some(engine) = self.engine.clone() {
-            match engine.set_filter(deck, value) {
-                Ok(()) => self
-                    .dispatched
-                    .push(EngineCommand::SetFilter { deck, value }),
-                Err(error) => {
-                    self.errors
-                        .push(format!("Deck {}: {error}", deck_label(deck)));
-                    return;
-                }
-            }
-        }
-
-        if let Some(slot) = self.deck_mut(deck) {
-            slot.filter = value;
-        }
-
-        // The macro engine sees every move of the user: a recording
-        // takes the change, a running macro loses the channel.
-        self.note_macro_control(&macro_controls::filter_channel(deck), value);
-    }
-
     /// Move the crossfader.
     pub(super) fn set_crossfader(&mut self, value: f32) {
         let value = value.clamp(0.0, 1.0);
@@ -523,20 +497,6 @@ impl DjState {
         self.set_tempo(deck, 1.0);
         self.notice = Some(format!(
             "The tempo of deck {} is back to 1.00x.",
-            deck_label(deck)
-        ));
-    }
-
-    /// Put the filter of a deck back to the bypass position.
-    pub(super) fn reset_filter(&mut self, index: usize) {
-        if self.deck_at(index).is_none() {
-            return;
-        }
-
-        let deck = index as u32;
-        self.set_filter(deck, 0.0);
-        self.notice = Some(format!(
-            "The filter of deck {} is bypassed.",
             deck_label(deck)
         ));
     }

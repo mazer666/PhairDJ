@@ -59,6 +59,17 @@ pub fn filter_channel(deck: u32) -> String {
     macro_channels::filter(deck)
 }
 
+/// The name of the channel of the resonance of the filter of a deck.
+///
+/// The name follows the convention of the other channels of a deck:
+/// `deck.0.filter_resonance`.  The studio records and replays the
+/// channel itself; the curated set of the bridge lives in the plugin
+/// crate and does not know the channel yet, so an agent cannot write a
+/// macro that drives the resonance (PLUG-007).
+pub fn filter_resonance_channel(deck: u32) -> String {
+    format!("deck.{deck}.filter_resonance")
+}
+
 /// The deck the macro is anchored to.
 ///
 /// The anchor is the deck that plays and knows its tempo; a studio
@@ -120,6 +131,7 @@ pub(super) fn apply_event(state: &mut DjState, channel: &str, value: f32) {
         "fader" => state.set_fader(index, value),
         "trim" => state.set_trim(index, value),
         "filter" => state.set_filter(index, value),
+        "filter_resonance" => state.set_filter_resonance(index, value),
         "fx" => {
             if let (Some("echo"), Some("wet")) = (parts.next(), parts.next()) {
                 state.set_fx_echo_wet(index, value);

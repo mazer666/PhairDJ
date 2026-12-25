@@ -78,6 +78,13 @@ pub enum EngineCommand {
         /// The new bipolar filter value, −1.0 … 1.0.
         value: f32,
     },
+    /// The resonance of the filter of a deck was changed.
+    SetFilterResonance {
+        /// The deck whose filter changed.
+        deck: u32,
+        /// The new resonance (Q), 0.5 … 10.0.
+        resonance: f32,
+    },
     /// The playback speed of a deck was changed.
     SetTempoRatio {
         /// The deck whose speed changed.

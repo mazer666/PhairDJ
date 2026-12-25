@@ -551,6 +551,6 @@ fn every_target_of_the_studio_is_in_the_list() {
     // performance controls of both decks, the four pads of the
     // performance sampler and the button that moves the focus from one
     // deck to the other.  The quantize mode of both decks is part of
-    // the list.
-    assert_eq!(all.len(), 72);
+    // the list, and so is the resonance of the filter of both decks.
+    assert_eq!(all.len(), 74);
 }

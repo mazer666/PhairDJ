@@ -21,12 +21,13 @@ use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::camelot;
-use crate::dj::{filter_is_flat, filter_readout, DjMessage, BEAT_JUMP_BEATS, DECK_A};
+use crate::dj::{DjMessage, BEAT_JUMP_BEATS, DECK_A};
 use crate::platter::platter_view;
 use crate::theme::{self, TOKENS};
 use crate::waveform::WaveformProgram;
 
 mod beat_roll;
+mod filter;
 mod fx;
 mod header;
 mod hot_cues;
@@ -39,6 +40,7 @@ mod phrases;
 mod mixer_tests;
 
 use beat_roll::beat_roll_row;
+use filter::{filter_row, resonance_row};
 use fx::fx_rack;
 use header::{beat_and_time_row, deck_header};
 use hot_cues::hot_cue_row;
@@ -82,6 +84,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
         phrase_row(state, index),
         mixer_controls(state, index),
         filter_row(state, index),
+        resonance_row(state, index),
         fader_row(state, index),
     ]
     .spacing(8)
@@ -469,49 +472,6 @@ fn waveform_view(state: &AppState, index: u32) -> Element<'_, Message> {
     )
     .padding(2)
     .style(theme::meter_style())
-    .width(Length::Fill)
-    .into()
-}
-
-/// The bipolar filter of a deck.
-///
-/// The readout names what the filter really does: a flat filter, a
-/// low-pass or a high-pass with its corner frequency.  The button next
-/// to the knob puts the filter back into the bypass position with one
-/// click, without the DJ having to hunt for the row of the resets.
-fn filter_row(state: &AppState, index: u32) -> Element<'_, Message> {
-    let deck = state.dj.deck(index);
-    let accent = deck_accent(index);
-
-    let filter_slider = slider(-1.0..=1.0, deck.filter, move |value| {
-        Message::Dj(DjMessage::SetFilter { deck: index, value })
-    })
-    .step(0.01_f32)
-    .style(theme::slider_style(accent))
-    .width(Length::Fill);
-
-    let readout = text(filter_readout(deck.filter))
-        .size(10)
-        .color(if filter_is_flat(deck.filter) {
-            TOKENS.text_muted
-        } else {
-            TOKENS.text
-        })
-        .width(Length::Fixed(80.0));
-
-    let reset = button(text("RST").size(9).color(TOKENS.text_muted))
-        .on_press(Message::Dj(DjMessage::ResetFilter(index as usize)))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(40.0));
-
-    row![
-        text("FILTER").size(10).color(TOKENS.text_muted),
-        filter_slider,
-        readout,
-        reset,
-    ]
-    .spacing(6)
-    .align_y(Alignment::Center)
     .width(Length::Fill)
     .into()
 }

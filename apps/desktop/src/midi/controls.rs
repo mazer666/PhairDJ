@@ -81,6 +81,15 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// The resonance of the filter of a deck.
+    ///
+    /// The target is a continuous control: a knob of the controller
+    /// moves the resonance (Q) of the filter of the deck (MIXER-002).
+    /// It needs the soft takeover, like every other knob.
+    FilterResonance {
+        /// The deck: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
     /// The cue source of a deck.
     ///
     /// The target switches the deck into the headphones: a cued deck is
@@ -215,6 +224,9 @@ impl MidiTarget {
             }
             MidiTarget::Trim { deck } => format!("Trim {}", deck_label(*deck)),
             MidiTarget::Filter { deck } => format!("Filter {}", deck_label(*deck)),
+            MidiTarget::FilterResonance { deck } => {
+                format!("Filter resonance {}", deck_label(*deck))
+            }
             MidiTarget::PflCue { deck } => format!("PFL cue {}", deck_label(*deck)),
             MidiTarget::KeyLock { deck } => format!("Key lock {}", deck_label(*deck)),
             MidiTarget::HotCue { deck, slot } => {
@@ -257,6 +269,7 @@ impl MidiTarget {
                 | MidiTarget::Trim { .. }
                 | MidiTarget::Eq { .. }
                 | MidiTarget::Filter { .. }
+                | MidiTarget::FilterResonance { .. }
                 | MidiTarget::FxMix { .. }
                 | MidiTarget::Crossfader
                 | MidiTarget::MasterGain
@@ -288,6 +301,7 @@ impl MidiTarget {
             | MidiTarget::Eq { deck, .. }
             | MidiTarget::Trim { deck }
             | MidiTarget::Filter { deck }
+            | MidiTarget::FilterResonance { deck }
             | MidiTarget::PflCue { deck }
             | MidiTarget::KeyLock { deck }
             | MidiTarget::HotCue { deck, .. }
@@ -353,6 +367,7 @@ impl MidiTarget {
             targets.push(MidiTarget::Fader { deck });
             targets.push(MidiTarget::Trim { deck });
             targets.push(MidiTarget::Filter { deck });
+            targets.push(MidiTarget::FilterResonance { deck });
 
             for band in 0..EQ_BAND_COUNT {
                 targets.push(MidiTarget::Eq { deck, band });
@@ -416,6 +431,10 @@ impl MidiTarget {
             MidiTarget::Eq { .. } => (0.0, 2.0),
             MidiTarget::Trim { .. } => (crate::dj::MIN_TRIM, crate::dj::MAX_TRIM),
             MidiTarget::Filter { .. } => (-1.0, 1.0),
+            MidiTarget::FilterResonance { .. } => (
+                crate::dj::MIN_FILTER_RESONANCE,
+                crate::dj::MAX_FILTER_RESONANCE,
+            ),
             MidiTarget::FxMix { .. } => (0.0, 1.0),
             MidiTarget::CueMix => (0.0, 1.0),
             MidiTarget::CueGain => (0.0, crate::dj::MAX_CUE_GAIN),
