@@ -26,6 +26,7 @@ use iced::Task;
 use phairdj_core::TrackId;
 use phairdj_lyrics::{Lyrics, ResolveOptions};
 
+use super::background_messages::BackgroundMessage;
 use super::content_id::content_track_id;
 use super::{DeckState, DjMessage, DjState, LoadedTrack};
 
@@ -90,11 +91,13 @@ pub(super) fn prepare_lyrics(state: &DjState, deck: u32, track: &LoadedTrack) ->
                 )
             })
         },
-        move |(track_id, result)| DjMessage::LyricsReady {
-            deck,
-            track_id,
-            path: message_path.clone(),
-            result,
+        move |(track_id, result)| {
+            DjMessage::Background(BackgroundMessage::LyricsReady {
+                deck,
+                track_id,
+                path: message_path.clone(),
+                result,
+            })
         },
     )
 }

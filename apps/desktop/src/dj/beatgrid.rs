@@ -28,6 +28,7 @@ use phairdj_library::{BeatgridRecord, Library};
 
 use crate::analysis::{self, TempoOutcome};
 
+use super::background_messages::BackgroundMessage;
 use super::{auto_gain, deck_label, DjMessage, DjState, LoadedTrack, LoudnessMeasurement};
 
 /// The factor of the halved tempo.
@@ -144,13 +145,13 @@ fn start_analysis(deck: u32, track_id: TrackId, path: PathBuf) -> Task<DjMessage
             Err(error) => (Err(error), None),
         };
 
-        DjMessage::AnalysisReady {
+        DjMessage::Background(BackgroundMessage::AnalysisReady {
             deck,
             track_id,
             path: path.clone(),
             result: tempo,
             key,
-        }
+        })
     })
 }
 

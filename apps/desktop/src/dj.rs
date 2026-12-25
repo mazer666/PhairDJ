@@ -34,6 +34,7 @@ pub use audio_config::{
     audio_configuration, configured_cue_device, configured_output_device, stream_settings,
     AudioPreset, SUPPORTED_BUFFER_SIZES, SUPPORTED_SAMPLE_RATES,
 };
+pub use background_messages::BackgroundMessage;
 pub use beat_counter::{deck_beat_position, BEATS_PER_BAR};
 pub use beatgrid::BEAT_JUMP_BEATS;
 pub use beatgrid_edit::BEATGRID_SHIFT_MS;
@@ -66,6 +67,7 @@ pub use phairdj_core::config::{
     MIN_PITCH_RANGE_PCT, PITCH_RANGE_OPTIONS,
 };
 pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
+pub use platter_control::{JOG_BEND_MAX, JOG_BEND_MIN};
 pub use readback::EngineSnapshot;
 pub use recorder::{recording_button_label, RecordingState};
 pub use reopen::ReopenOutcome;
@@ -504,6 +506,7 @@ fn deck_label(deck: u32) -> &'static str {
 
 mod audio_config;
 mod auto_gain;
+mod background_messages;
 mod beat_counter;
 mod beatgrid;
 mod beatgrid_edit;
@@ -539,6 +542,7 @@ mod mixer_state;
 mod phrase_store;
 mod phrases;
 mod pitch;
+mod platter_control;
 mod preview;
 mod quantize;
 mod readback;

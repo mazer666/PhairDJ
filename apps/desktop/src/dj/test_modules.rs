@@ -75,11 +75,17 @@ mod phase_tests;
 #[cfg(test)]
 mod phrase_store_tests;
 #[cfg(test)]
+mod platter_control_tests;
+#[cfg(test)]
 mod phrases_tests;
 #[cfg(test)]
 mod quantize_tests;
 #[cfg(test)]
 mod preview_tests;
+#[cfg(test)]
+mod readback_studio_tests;
+#[cfg(test)]
+mod readback_support;
 #[cfg(test)]
 mod readback_tests;
 #[cfg(test)]

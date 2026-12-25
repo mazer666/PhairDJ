@@ -29,6 +29,7 @@ use iced::Task;
 use phairdj_core::{StemsSettings, TrackId};
 use phairdj_stems::{StemPaths, StemService, StemStatus};
 
+use super::background_messages::BackgroundMessage;
 use super::content_id;
 use super::*;
 
@@ -255,11 +256,13 @@ impl DjState {
                     )
                 })
             },
-            move |(track_id, result)| DjMessage::StemsReady {
-                deck: deck_number,
-                track_id,
-                path: message_path.clone(),
-                result,
+            move |(track_id, result)| {
+                DjMessage::Background(BackgroundMessage::StemsReady {
+                    deck: deck_number,
+                    track_id,
+                    path: message_path.clone(),
+                    result,
+                })
             },
         )
     }

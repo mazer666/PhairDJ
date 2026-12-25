@@ -11,16 +11,10 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use phairdj_audio::{CrossfaderCurve, WaveformPeaks};
-use phairdj_core::TrackId;
+use phairdj_audio::CrossfaderCurve;
 use phairdj_macros::TransitionMode;
-use phairdj_stems::StemPaths;
 
-use crate::analysis::TempoOutcome;
-
-use super::lyrics::LyricsOutcome;
-use super::sampler::SampleRequest;
-use super::waveform::WaveformRequest;
+use super::background_messages::BackgroundMessage;
 use super::{EchoDivision, FxParameter, FxSlot, LoadedTrack, MixerMode};
 
 /// Everything the studio can be told.
@@ -33,47 +27,11 @@ pub enum DjMessage {
         /// The track.
         track: LoadedTrack,
     },
-    /// The waveform of a deck was measured in the background; the deck
-    /// is only filled when it still holds that track.
-    WaveformReady {
-        /// The track the waveform was measured for.
-        request: WaveformRequest,
-        /// The peaks, when the file could be decoded.
-        peaks: Option<WaveformPeaks>,
-    },
-    /// The offline analysis of a track finished; the deck is only filled
-    /// when it still holds the analysed track.
-    AnalysisReady {
-        /// The deck the analysis was started for.
-        deck: u32,
-        /// The track that was analysed.
-        track_id: TrackId,
-        /// The file that was analysed.
-        path: PathBuf,
-        /// The tempo of the track, when the analysis succeeded.
-        result: TempoOutcome,
-        /// The musical key of the track, when the engine found one.
-        ///
-        /// The key is written onto the deck and into the library.
-        key: Option<String>,
-    },
-    /// The lyrics of a track were resolved; the deck is only filled when
-    /// it still holds that track (LYR-001).
-    LyricsReady {
-        /// The deck the resolution was started for.
-        deck: u32,
-        /// The track the lyrics belong to.
-        ///
-        /// The value is the identifier the lyrics are stored under.
-        track_id: TrackId,
-        /// The file the lyrics were resolved for.
-        ///
-        /// A track of the library is named by its identifier; a dropped
-        /// track by the file it lies in.
-        path: PathBuf,
-        /// The result of the resolution.
-        result: LyricsOutcome,
-    },
+    /// The work in the background answered.
+    ///
+    /// The answers of the background work live in their own enum, so
+    /// that this file stays readable (`CODE-001`).
+    Background(BackgroundMessage),
     /// The tempo of a deck was halved; the value wins over the detected
     /// tempo (BPM-003).
     HalveBpm {
@@ -118,6 +76,23 @@ pub enum DjMessage {
         /// The new speed, 0.5 … 2.0.
         ratio: f32,
     },
+    /// The jog bend of a deck was set: the platter is turned by hand.
+    ///
+    /// The bend sits next to the tempo ratio and does not touch it: the
+    /// tempo slider of the user keeps its value while the platter is
+    /// bent, and the deck plays at the speed of the slider again when
+    /// the hand leaves the platter.
+    SetJogBend {
+        /// The deck.
+        deck: u32,
+        /// The new bend, 0.5 … 1.5; 1.0 is the normal speed.
+        bend_ratio: f32,
+    },
+    /// The vinyl brake of a deck was started.
+    ///
+    /// The deck slows down to a stop over the length of the ramp and
+    /// pauses itself when the ramp ends.
+    VinylBrake(u32),
     /// The playback speed of a deck was nudged.
     NudgeTempo {
         /// The deck.
@@ -311,23 +286,6 @@ pub enum DjMessage {
     ///
     /// The separation runs in the background; the deck stays playable.
     SeparateStems(usize),
-    /// The separation of a track finished.
-    ///
-    /// The deck is only filled when it still holds that track: a late
-    /// separation changes nothing.
-    StemsReady {
-        /// The deck the separation was started for.
-        deck: u32,
-        /// The track the stems belong to.
-        track_id: TrackId,
-        /// The file the stems were separated from.
-        path: PathBuf,
-        /// The stems, when the separation succeeded.
-        ///
-        /// The reason is in the error branch when it failed: the studio
-        /// shows it on the deck instead of pretending the stems exist.
-        result: Result<StemPaths, String>,
-    },
     /// The crossfader was moved.
     SetCrossfader {
         /// The new position, 0.0 = deck A, 1.0 = deck B.
@@ -576,15 +534,6 @@ pub enum DjMessage {
         slot: u8,
         /// The file of the sample.
         path: PathBuf,
-    },
-    /// The worker thread finished loading a sample into a pad.
-    ///
-    /// The pad is only filled when it still holds the file of the request.
-    SampleLoaded {
-        /// The load the result belongs to.
-        request: SampleRequest,
-        /// The outcome of the load.
-        result: Result<(), String>,
     },
     /// A pad of the performance sampler is triggered.
     TriggerSample {

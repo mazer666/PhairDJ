@@ -318,6 +318,13 @@ a latency measurement on the reference machine
 - `apps/desktop/src/dj/macros.rs` — the transition macros of the studio
 - `apps/desktop/src/dj/messages.rs` — the messages of the studio and the
   commands it sends
+- `apps/desktop/src/dj/background_messages.rs` — the answers of the work
+  that runs in the background: the waveform, the analysis, the lyrics,
+  the separation of the stems and the load of a sample
+- `apps/desktop/src/dj/platter_control.rs` — the jog bend and the vinyl
+  brake of a deck: the thresholds of the two controls, the forwarding
+  to the engine and the watchdog that puts the bend back when the hand
+  leaves the platter
 - `apps/desktop/src/dj/meters.rs` — the arithmetic of the level meter of the
   master: the decibel scale, the peak hold and the clip latch, and the
   same peak hold for every channel of a deck
@@ -343,7 +350,12 @@ a latency measurement on the reference machine
   the cache of the library and its invalidation when the file changed
 - `apps/desktop/src/dj/macro_arm.rs` — the armed macro: the macro that
   waits for the boundary of a phrase of a deck
-- `apps/desktop/src/platter.rs` — the jog wheel of a deck
+- `apps/desktop/src/platter.rs` — the jog wheel of a deck: the click that
+  toggles the transport, the turn of the wheel that bends the deck and
+  the indicator of the bend and of the vinyl brake
+- `apps/desktop/src/platter_bend.rs` — the maths of the hand on the
+  platter: the angle of the pointer, the angle of a turn and the bend
+  that a turn is worth
 - `apps/desktop/src/waveform.rs` — the waveform of a deck and the peak
   meters
 - `apps/desktop/src/waveform/loop_overlay.rs` — the shaded region of a
@@ -513,6 +525,11 @@ accessibility review
   pads of the sampler, the underruns and the timer of the
   recorder).  The engine is the one that knows whether a loop runs, so
   the region that the interface shows is the region that runs (DECK-001)
+- `apps/desktop/src/dj/readback_support.rs` — the helpers that the tests
+  of the read-back share
+- `apps/desktop/src/dj/readback_studio_tests.rs` — the tests of the
+  read-back of the studio: the meters, the sampler, the recorder and the
+  edge cases
 - `apps/desktop/src/dj/readback_tests.rs` — the tests of the read-back: the
   truth of the engine reaches every deck at once, the decks keep their
   truth apart, a loop that the engine dropped is gone, a studio without an

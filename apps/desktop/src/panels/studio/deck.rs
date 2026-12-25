@@ -240,7 +240,23 @@ fn transport_row(state: &AppState, index: u32) -> Element<'_, Message> {
     .style(theme::toggle_button_style(deck.quantize_enabled, accent))
     .width(Length::Fixed(30.0));
 
-    row![cue_set, cue_jump, slip, quantize]
+    // The vinyl brake: the hand on the platter of a real turntable
+    // stops the record by touching it.  The button starts the ramp that
+    // brings the deck to a stop and pauses it.  The pill latches while
+    // the ramp runs.
+    let brake = button(text("BRAKE").size(10).color(if deck.vinyl_braking {
+        TOKENS.background
+    } else {
+        TOKENS.warning
+    }))
+    .on_press(Message::Dj(DjMessage::VinylBrake(index)))
+    .style(theme::toggle_button_style(
+        deck.vinyl_braking,
+        TOKENS.warning,
+    ))
+    .width(Length::Fixed(56.0));
+
+    row![cue_set, cue_jump, slip, quantize, brake]
         .spacing(6)
         .width(Length::Fill)
         .into()

@@ -25,12 +25,15 @@ mod model;
 mod panels;
 mod phase_waveform;
 mod platter;
+mod platter_bend;
 mod theme;
 mod view;
 mod waveform;
 
 #[cfg(test)]
 mod drop_tests;
+#[cfg(test)]
+mod platter_tests;
 
 use iced::time::every;
 use iced::Task;

@@ -31,6 +31,7 @@ use std::sync::Arc;
 use iced::Task;
 use phairdj_audio::Engine;
 
+use super::background_messages::BackgroundMessage;
 use super::{DjMessage, DjState, EngineCommand};
 
 /// The number of pads of the performance sampler.
@@ -447,9 +448,12 @@ fn load_task(engine: Arc<Engine>, request: SampleRequest) -> Task<DjMessage> {
             });
             receiver.await.ok()
         },
-        move |result| DjMessage::SampleLoaded {
-            request: answered.clone(),
-            result: result.unwrap_or_else(|| Err("The worker thread did not answer.".to_string())),
+        move |result| {
+            DjMessage::Background(BackgroundMessage::SampleLoaded {
+                request: answered.clone(),
+                result: result
+                    .unwrap_or_else(|| Err("The worker thread did not answer.".to_string())),
+            })
         },
     )
 }

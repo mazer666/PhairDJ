@@ -8,7 +8,9 @@
 //! in one go.
 
 use super::auto_gain;
+use super::background_messages::BackgroundMessage;
 use super::beatgrid_edit;
+use super::platter_control;
 use super::sampler;
 use super::stems;
 use super::*;
@@ -22,30 +24,8 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.stop_preview();
             state.load_track(deck, track)
         }
-        DjMessage::WaveformReady { request, peaks } => {
-            // The waveform is only filled when the deck still holds the
-            // track it was measured for; a waveform of a track that was
-            // replaced changes nothing.
-            waveform::apply_waveform(state, request, peaks);
-            Task::none()
-        }
-        DjMessage::AnalysisReady {
-            deck,
-            track_id,
-            path,
-            result,
-            key,
-        } => {
-            beatgrid::apply_analysis(state, deck, track_id, path, result, key);
-            Task::none()
-        }
-        DjMessage::LyricsReady {
-            deck,
-            track_id,
-            path,
-            result,
-        } => {
-            lyrics::apply_lyrics(state, deck, track_id, path, result);
+        DjMessage::Background(answer) => {
+            apply_background_answer(state, answer);
             Task::none()
         }
         DjMessage::HalveBpm { deck } => {
@@ -78,6 +58,14 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         }
         DjMessage::SetTempo { deck, ratio } => {
             state.set_tempo(deck, ratio);
+            Task::none()
+        }
+        DjMessage::SetJogBend { deck, bend_ratio } => {
+            platter_control::apply_jog_bend(state, deck, bend_ratio);
+            Task::none()
+        }
+        DjMessage::VinylBrake(deck) => {
+            platter_control::apply_vinyl_brake(state, deck);
             Task::none()
         }
         DjMessage::NudgeTempo { deck, delta } => {
@@ -189,15 +177,6 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             Task::none()
         }
         DjMessage::SeparateStems(index) => state.separate_stems(index),
-        DjMessage::StemsReady {
-            deck,
-            track_id,
-            path,
-            result,
-        } => {
-            stems::apply_stems_ready(state, deck, track_id, path, result);
-            Task::none()
-        }
         DjMessage::SetCrossfader { value } => {
             state.set_crossfader(value);
             Task::none()
@@ -355,10 +334,6 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             Task::none()
         }
         DjMessage::LoadSample { slot, path } => state.load_sample(slot, path),
-        DjMessage::SampleLoaded { request, result } => {
-            sampler::apply_sample_loaded(state, request, result);
-            Task::none()
-        }
         DjMessage::TriggerSample { slot } => {
             state.trigger_sample(slot);
             Task::none()
@@ -388,6 +363,50 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
         DjMessage::ToggleRecording => {
             state.toggle_recording();
             Task::none()
+        }
+    }
+}
+
+/// Apply the answer of the work in the background to the studio.
+///
+/// Every answer names the deck or the pad it belongs to, so that a late
+/// answer cannot change a deck that holds another track in the
+/// meantime.
+fn apply_background_answer(state: &mut DjState, answer: BackgroundMessage) {
+    match answer {
+        BackgroundMessage::WaveformReady { request, peaks } => {
+            // The waveform is only filled when the deck still holds the
+            // track it was measured for; a waveform of a track that was
+            // replaced changes nothing.
+            waveform::apply_waveform(state, request, peaks);
+        }
+        BackgroundMessage::AnalysisReady {
+            deck,
+            track_id,
+            path,
+            result,
+            key,
+        } => {
+            beatgrid::apply_analysis(state, deck, track_id, path, result, key);
+        }
+        BackgroundMessage::LyricsReady {
+            deck,
+            track_id,
+            path,
+            result,
+        } => {
+            lyrics::apply_lyrics(state, deck, track_id, path, result);
+        }
+        BackgroundMessage::StemsReady {
+            deck,
+            track_id,
+            path,
+            result,
+        } => {
+            stems::apply_stems_ready(state, deck, track_id, path, result);
+        }
+        BackgroundMessage::SampleLoaded { request, result } => {
+            sampler::apply_sample_loaded(state, request, result);
         }
     }
 }

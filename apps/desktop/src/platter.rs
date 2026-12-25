@@ -9,10 +9,18 @@
 //! on it starts or stops the deck — the same gesture as on a real
 //! turntable.
 //!
+//! The wheel is more than a button: turning it bends the tempo of the
+//! deck, the way a DJ bends a record by hand.  The hand that turns the
+//! wheel bends the deck between 0.5 and 1.5 times the speed of its
+//! tempo slider; the deck plays at the speed of the slider again when
+//! the hand leaves the wheel.  A click without a turn still toggles the
+//! transport, as it always did.
+//!
 //! The angle of the marker is a pure function of the playhead.  A
 //! record turns 33 1/3 times per minute, so one revolution takes 1.8
 //! seconds; the helper [`platter_angle_rad`] carries that rule and is
-//! covered by unit tests.
+//! covered by unit tests.  The rule of the bend lives in the module
+//! `platter_bend`.
 //!
 //! The colours come from the token set of the `theme` module; this
 //! module never names a colour of its own.
@@ -27,6 +35,7 @@ use iced::{Alignment, Color, Element, Length, Point, Rectangle, Renderer, Theme}
 
 use crate::app::{AppState, Message};
 use crate::dj::{DjMessage, DECK_A};
+use crate::platter_bend::{angle_at, angle_delta, bend_ratio, is_drag};
 use crate::theme::TOKENS;
 
 /// The edge length of the square the platter is drawn in.
@@ -87,6 +96,30 @@ pub struct PlatterProgram {
     /// is stopped, so the state of the deck is read from the corner of
     /// the eye.
     pub playing: bool,
+    /// The jog bend of the deck, 1.0 = the normal speed.
+    ///
+    /// The wheel shows the bend while the platter is turned, so the DJ
+    /// sees that the deck plays faster or slower than its tempo slider
+    /// says.
+    pub jog_bend: f32,
+    /// True while the vinyl brake of the deck runs.
+    pub braking: bool,
+}
+
+/// The state of the platter while the hand is on it.
+///
+/// The state belongs to the wheel of the deck: it says whether the
+/// mouse button is held down and how far the wheel was turned.
+#[derive(Debug, Clone, Default)]
+pub struct PlatterState {
+    /// True while the mouse button is held down on the platter.
+    dragging: bool,
+    /// True when the drag bent the deck.
+    bent: bool,
+    /// The angle of the pointer the last time it was read.
+    last_angle: Option<f32>,
+    /// The angle the platter was turned by, in radians.
+    total_angle: f32,
 }
 
 impl PlatterProgram {
@@ -101,39 +134,114 @@ impl PlatterProgram {
 }
 
 impl canvas::Program<Message> for PlatterProgram {
-    type State = ();
+    type State = PlatterState;
 
     fn update(
         &self,
-        _state: &mut Self::State,
+        state: &mut Self::State,
         event: canvas::Event,
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> (canvas::event::Status, Option<Message>) {
-        let canvas::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) = event else {
-            return (canvas::event::Status::Ignored, None);
-        };
+        let centre = bounds.center();
 
-        let Some(position) = cursor.position() else {
-            return (canvas::event::Status::Ignored, None);
-        };
+        match event {
+            canvas::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left)) => {
+                let Some(position) = cursor.position() else {
+                    return (canvas::event::Status::Ignored, None);
+                };
 
-        if !bounds.contains(position) {
-            return (canvas::event::Status::Ignored, None);
+                if !bounds.contains(position) {
+                    return (canvas::event::Status::Ignored, None);
+                }
+
+                // The hand is on the platter: the wheel may be turned.
+                // Whether the gesture is a click or a drag is only known
+                // when the hand leaves the platter again.
+                state.dragging = true;
+                state.bent = false;
+                state.total_angle = 0.0;
+                state.last_angle = angle_at(centre, position);
+
+                (canvas::event::Status::Captured, None)
+            }
+            canvas::Event::Mouse(mouse::Event::ButtonReleased(mouse::Button::Left)) => {
+                if !state.dragging {
+                    return (canvas::event::Status::Ignored, None);
+                }
+
+                state.dragging = false;
+                state.total_angle = 0.0;
+                state.last_angle = None;
+
+                if state.bent {
+                    state.bent = false;
+
+                    // The hand leaves the platter: the deck plays at the
+                    // speed of its tempo slider again.
+                    return (
+                        canvas::event::Status::Captured,
+                        Some(Message::Dj(DjMessage::SetJogBend {
+                            deck: self.deck,
+                            bend_ratio: 1.0,
+                        })),
+                    );
+                }
+
+                // A click without a turn of the wheel: the transport is
+                // toggled, as it always was.
+                (
+                    canvas::event::Status::Captured,
+                    Some(Message::Dj(DjMessage::TogglePlay { deck: self.deck })),
+                )
+            }
+            canvas::Event::Mouse(mouse::Event::CursorMoved { position }) => {
+                if !state.dragging {
+                    return (canvas::event::Status::Ignored, None);
+                }
+
+                let Some(angle) = angle_at(centre, position) else {
+                    // The hand is too close to the centre: the bend keeps
+                    // the value it had.
+                    return (canvas::event::Status::Captured, None);
+                };
+
+                let Some(last) = state.last_angle else {
+                    state.last_angle = Some(angle);
+                    return (canvas::event::Status::Captured, None);
+                };
+
+                state.total_angle += angle_delta(last, angle);
+                state.last_angle = Some(angle);
+
+                if !is_drag(state.total_angle) {
+                    return (canvas::event::Status::Captured, None);
+                }
+
+                state.bent = true;
+
+                (
+                    canvas::event::Status::Captured,
+                    Some(Message::Dj(DjMessage::SetJogBend {
+                        deck: self.deck,
+                        bend_ratio: bend_ratio(state.total_angle),
+                    })),
+                )
+            }
+            _ => (canvas::event::Status::Ignored, None),
         }
-
-        (
-            canvas::event::Status::Captured,
-            Some(Message::Dj(DjMessage::TogglePlay { deck: self.deck })),
-        )
     }
 
     fn mouse_interaction(
         &self,
-        _state: &Self::State,
+        state: &Self::State,
         bounds: Rectangle,
         cursor: mouse::Cursor,
     ) -> mouse::Interaction {
+        if state.dragging {
+            return mouse::Interaction::Grabbing;
+        }
+
         if cursor.is_over(bounds) {
             mouse::Interaction::Pointer
         } else {
@@ -143,7 +251,7 @@ impl canvas::Program<Message> for PlatterProgram {
 
     fn draw(
         &self,
-        _state: &(),
+        _state: &PlatterState,
         renderer: &Renderer,
         _theme: &Theme,
         bounds: Rectangle,
@@ -162,7 +270,6 @@ impl canvas::Program<Message> for PlatterProgram {
 
         let centre = Point::new(bounds.width / 2.0, bounds.height / 2.0);
         let radius = (bounds.width.min(bounds.height) / 2.0 - 2.0).max(1.0);
-
         // The record: a dark disc that fills the wheel.
         frame.fill(&Path::circle(centre, radius * 0.94), TOKENS.surface_raised);
 
@@ -206,7 +313,65 @@ impl canvas::Program<Message> for PlatterProgram {
         );
         frame.fill(&Path::circle(end, 3.0), marker);
 
+        // The bend of the platter: an arc on the rim of the wheel that
+        // says how far the deck is bent and in which direction.
+        if (self.jog_bend - 1.0).abs() > 0.001 {
+            let sweep = (self.jog_bend - 1.0) * TAU;
+
+            frame.stroke(
+                &arc(centre, radius * 1.02, -TAU / 4.0, -TAU / 4.0 + sweep),
+                Stroke::default()
+                    .with_color(bend_color(self.jog_bend))
+                    .with_width(3.0),
+            );
+        }
+
+        // The vinyl brake: the rim of the wheel burns while the ramp
+        // runs.
+        if self.braking {
+            frame.stroke(
+                &Path::circle(centre, radius * 0.88),
+                Stroke::default().with_color(TOKENS.danger).with_width(2.5),
+            );
+        }
+
         vec![frame.into_geometry()]
+    }
+}
+
+/// An arc of the circle around a centre.
+///
+/// The arc is drawn as a line of short segments; the canvas of the
+/// interface has no arc of its own.
+fn arc(centre: Point, radius: f32, from: f32, to: f32) -> Path {
+    const SEGMENTS: f32 = 32.0;
+
+    Path::new(|builder| {
+        for step in 0..=SEGMENTS as u32 {
+            let angle = from + (to - from) * step as f32 / SEGMENTS;
+            let point = Point::new(
+                centre.x + angle.cos() * radius,
+                centre.y + angle.sin() * radius,
+            );
+
+            if step == 0 {
+                builder.move_to(point);
+            } else {
+                builder.line_to(point);
+            }
+        }
+    })
+}
+
+/// The colour of the bend of the platter.
+///
+/// A deck that plays faster wears the colour of a warning, a deck that
+/// plays slower the colour of an information.
+fn bend_color(bend: f32) -> Color {
+    if bend >= 1.0 {
+        TOKENS.warning
+    } else {
+        TOKENS.info
     }
 }
 
@@ -242,6 +407,8 @@ pub fn platter_view(state: &AppState, index: u32) -> Element<'_, Message> {
         position_frames: deck.position_frames,
         sample_rate,
         playing: deck.playing,
+        jog_bend: deck.jog_bend,
+        braking: deck.vinyl_braking,
     };
 
     // The elapsed time stands on the label of the record: dark on the
@@ -295,133 +462,4 @@ pub fn format_time(seconds: f32) -> String {
 /// A colour with a changed opacity.
 fn fade(color: Color, alpha: f32) -> Color {
     Color::from_rgba(color.r, color.g, color.b, alpha)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// The sample rate of the tests.
-    const RATE: u32 = 44_100;
-
-    #[test]
-    fn the_marker_starts_at_the_top_of_the_wheel() {
-        assert_eq!(platter_angle_rad(0, RATE), 0.0);
-    }
-
-    #[test]
-    fn the_marker_makes_a_quarter_turn_in_a_ninth_of_a_second() {
-        // A quarter of a revolution takes a quarter of 1.8 seconds.
-        let frames = (RATE as f32 * 0.45).round() as u64;
-        let angle = platter_angle_rad(frames, RATE);
-        assert!((angle - TAU / 4.0).abs() < 1e-3, "{angle}");
-    }
-
-    #[test]
-    fn the_marker_makes_a_half_turn_in_nine_tenths_of_a_second() {
-        let frames = (RATE as f32 * 0.9).round() as u64;
-        let angle = platter_angle_rad(frames, RATE);
-        assert!((angle - TAU / 2.0).abs() < 1e-3, "{angle}");
-    }
-
-    #[test]
-    fn one_revolution_ends_where_it_began() {
-        let frames = (RATE as f32 * PLATTER_REVOLUTION_SECONDS).round() as u64;
-        let angle = platter_angle_rad(frames, RATE);
-        assert!(angle < 1e-3, "{angle}");
-    }
-
-    #[test]
-    fn the_marker_never_leaves_the_circle() {
-        let mut frames = 0;
-
-        for _ in 0..64 {
-            let angle = platter_angle_rad(frames, RATE);
-            assert!((0.0..TAU).contains(&angle), "{angle}");
-            frames += RATE as u64 / 8;
-        }
-    }
-
-    #[test]
-    fn a_deck_without_a_clock_keeps_its_marker_at_the_top() {
-        assert_eq!(platter_angle_rad(123_456, 0), 0.0);
-    }
-
-    #[test]
-    fn a_time_is_shown_as_minutes_and_seconds() {
-        assert_eq!(format_time(0.0), "00:00");
-        assert_eq!(format_time(9.4), "00:09");
-        assert_eq!(format_time(61.0), "01:01");
-        assert_eq!(format_time(599.0), "09:59");
-    }
-
-    #[test]
-    fn a_broken_time_is_shown_as_zero() {
-        assert_eq!(format_time(-1.0), "00:00");
-        assert_eq!(format_time(f32::NAN), "00:00");
-        assert_eq!(format_time(f32::INFINITY), "00:00");
-    }
-
-    #[test]
-    fn a_click_on_the_platter_toggles_the_transport() {
-        let program = PlatterProgram {
-            deck: 1,
-            position_frames: 0,
-            sample_rate: RATE,
-            playing: false,
-        };
-
-        let (status, message) = canvas::Program::update(
-            &program,
-            &mut (),
-            press(),
-            platter_bounds(),
-            mouse::Cursor::Available(Point::new(10.0, 10.0)),
-        );
-
-        assert_eq!(status, canvas::event::Status::Captured);
-        assert!(
-            matches!(
-                message,
-                Some(Message::Dj(DjMessage::TogglePlay { deck: 1 }))
-            ),
-            "{message:?}"
-        );
-    }
-
-    #[test]
-    fn a_click_outside_of_the_platter_is_ignored() {
-        let program = PlatterProgram {
-            deck: 0,
-            position_frames: 0,
-            sample_rate: RATE,
-            playing: true,
-        };
-
-        let (status, message) = canvas::Program::update(
-            &program,
-            &mut (),
-            press(),
-            platter_bounds(),
-            mouse::Cursor::Available(Point::new(-5.0, -5.0)),
-        );
-
-        assert_eq!(status, canvas::event::Status::Ignored);
-        assert!(message.is_none(), "{message:?}");
-    }
-
-    /// The bounds of the platter in the tests.
-    fn platter_bounds() -> Rectangle {
-        Rectangle {
-            x: 0.0,
-            y: 0.0,
-            width: PLATTER_SIZE,
-            height: PLATTER_SIZE,
-        }
-    }
-
-    /// A click with the left mouse button in the tests.
-    fn press() -> canvas::Event {
-        canvas::Event::Mouse(mouse::Event::ButtonPressed(mouse::Button::Left))
-    }
 }

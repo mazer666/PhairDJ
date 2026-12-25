@@ -57,6 +57,8 @@ fn deck(
         slip_enabled,
         slip_frame,
         mixer: None,
+        jog_bend: 1.0,
+        vinyl_braking: false,
     }
 }
 

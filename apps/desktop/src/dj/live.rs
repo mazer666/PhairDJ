@@ -13,6 +13,7 @@
 //! nothing else, so that the state module of the studio stays readable
 //! in one go.
 
+use super::platter_control;
 use super::DjState;
 
 impl DjState {
@@ -22,5 +23,25 @@ impl DjState {
     /// the playhead and the level meters are refreshed.
     pub fn refresh(&mut self) {
         self.sync_from_engine();
+    }
+
+    /// The tick of the studio.
+    ///
+    /// The tick reads the engine, holds the bend of the platter while
+    /// the hand is on it and moves the running macro forward.
+    pub(super) fn tick(&mut self) {
+        self.refresh();
+
+        // The bend of the platter belongs to the hand: when the
+        // messages of the interface stop, the deck plays at the normal
+        // speed again.
+        platter_control::tick_jog_hold(self);
+
+        // A macro that waits for a phrase of a deck fires as soon as the
+        // playhead of that deck has reached the boundary (MACRO-003).
+        self.tick_armed_macro();
+
+        let delta = self.macros.tick_delta();
+        self.tick_macros(delta);
     }
 }

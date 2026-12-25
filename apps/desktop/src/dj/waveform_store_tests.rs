@@ -14,6 +14,7 @@
 //!     not handed out;
 //!   * a waveform is stored when the extraction of the track is done.
 
+use super::background_messages::BackgroundMessage;
 use super::test_support::{library_with_track, CONTENT_HASH};
 use super::*;
 use phairdj_core::TrackId;
@@ -186,13 +187,13 @@ fn the_waveform_of_a_deck_is_stored_when_the_extraction_is_done() {
 
     let _ = update(
         &mut state,
-        DjMessage::WaveformReady {
+        DjMessage::Background(BackgroundMessage::WaveformReady {
             request,
             peaks: Some(phairdj_audio::WaveformPeaks {
                 peaks_min: lower_bounds(),
                 peaks_max: upper_bounds(),
             }),
-        },
+        }),
     );
 
     let stored = Library::open(&library_path)

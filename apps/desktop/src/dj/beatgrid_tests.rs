@@ -12,6 +12,7 @@ use phairdj_audio::TrackAnalysis;
 use phairdj_core::TrackId;
 use phairdj_library::Library;
 
+use super::background_messages::BackgroundMessage;
 use super::test_support::{library_with_track, studio_with_library, CONTENT_HASH, TRACK_PATH};
 use super::*;
 
@@ -61,13 +62,13 @@ fn an_analysis_fills_the_deck_and_is_stored_in_the_library() {
 
     let _ = update(
         &mut state,
-        DjMessage::AnalysisReady {
+        DjMessage::Background(BackgroundMessage::AnalysisReady {
             deck: DECK_A,
             track_id,
             path: PathBuf::from(TRACK_PATH),
             result: Ok(analysis()),
             key: Some("Am".to_string()),
-        },
+        }),
     );
 
     let deck = state.deck(DECK_A);
@@ -108,13 +109,13 @@ fn an_analysis_of_another_track_does_not_change_the_deck() {
     let other = TrackId::new();
     let _ = update(
         &mut state,
-        DjMessage::AnalysisReady {
+        DjMessage::Background(BackgroundMessage::AnalysisReady {
             deck: DECK_A,
             track_id: other,
             path: PathBuf::from("/music/another-track.flac"),
             result: Ok(analysis()),
             key: Some("Db".to_string()),
-        },
+        }),
     );
 
     assert_eq!(state.deck(DECK_A).bpm, 0.0);

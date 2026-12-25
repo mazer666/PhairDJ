@@ -92,6 +92,24 @@ pub enum EngineCommand {
         /// The new speed, 0.5 … 2.0.
         ratio: f32,
     },
+    /// The jog bend of a deck was changed.
+    ///
+    /// The bend sits next to the tempo ratio and does not touch it: the
+    /// tempo slider of the user keeps its value while the platter is
+    /// bent.
+    SetJogBend {
+        /// The deck whose bend changed.
+        deck: u32,
+        /// The new bend, 0.5 … 1.5.
+        bend_ratio: f32,
+    },
+    /// The vinyl brake of a deck was started.
+    VinylBrake {
+        /// The deck that was braked.
+        deck: u32,
+        /// The length of the ramp in milliseconds.
+        duration_ms: u32,
+    },
     /// A preview of a track was started on the cue bus.
     StartPreview {
         /// The file that is previewed.

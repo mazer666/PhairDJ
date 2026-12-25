@@ -16,6 +16,7 @@ use std::path::Path;
 
 use phairdj_audio::{Engine, EngineConfig, WaveformPeaks};
 
+use super::background_messages::BackgroundMessage;
 use super::test_support::loaded_track;
 use super::*;
 
@@ -56,10 +57,10 @@ fn the_waveform_fills_the_deck_when_it_arrives() {
 
     let _ = update(
         &mut state,
-        DjMessage::WaveformReady {
+        DjMessage::Background(BackgroundMessage::WaveformReady {
             request,
             peaks: Some(measured_peaks()),
-        },
+        }),
     );
 
     let stored = state
@@ -85,10 +86,10 @@ fn the_waveform_of_a_replaced_track_is_dropped() {
     // The measurement of the first track arrives late.
     let _ = update(
         &mut state,
-        DjMessage::WaveformReady {
+        DjMessage::Background(BackgroundMessage::WaveformReady {
             request: first,
             peaks: Some(measured_peaks()),
-        },
+        }),
     );
 
     assert!(
@@ -103,10 +104,10 @@ fn the_waveform_of_a_replaced_track_is_dropped() {
     // The measurement of the track that is on the deck is used.
     let _ = update(
         &mut state,
-        DjMessage::WaveformReady {
+        DjMessage::Background(BackgroundMessage::WaveformReady {
             request: second,
             peaks: Some(measured_peaks()),
-        },
+        }),
     );
 
     assert!(state.deck(DECK_A).peaks.is_some());
@@ -123,10 +124,10 @@ fn the_waveform_of_a_track_that_is_loaded_twice_is_dropped() {
 
     let _ = update(
         &mut state,
-        DjMessage::WaveformReady {
+        DjMessage::Background(BackgroundMessage::WaveformReady {
             request: first.clone(),
             peaks: Some(measured_peaks()),
-        },
+        }),
     );
 
     assert!(state.deck(DECK_A).peaks.is_none());
@@ -140,10 +141,10 @@ fn a_waveform_that_could_not_be_measured_is_reported() {
 
     let _ = update(
         &mut state,
-        DjMessage::WaveformReady {
+        DjMessage::Background(BackgroundMessage::WaveformReady {
             request,
             peaks: None,
-        },
+        }),
     );
 
     assert_eq!(state.errors().len(), 1);
@@ -185,10 +186,10 @@ fn the_waveform_of_a_deck_is_stored_in_the_library() {
 
     let _ = update(
         &mut state,
-        DjMessage::WaveformReady {
+        DjMessage::Background(BackgroundMessage::WaveformReady {
             request,
             peaks: Some(peaks),
-        },
+        }),
     );
 
     let library = phairdj_library::Library::open(&library_path).expect("the library opens");

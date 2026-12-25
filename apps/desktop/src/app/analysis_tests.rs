@@ -15,6 +15,7 @@ use phairdj_library::{AnalysisState, Library, StemsState, Track};
 use crate::analysis::AnalysisOutput;
 
 use super::*;
+use crate::dj::BackgroundMessage;
 
 /// The paths of a start-up in a temporary directory.
 fn temp_paths(directory: &Path) -> BootstrapPaths {
@@ -119,13 +120,15 @@ fn an_analysis_of_a_deck_fills_the_tempo_in_the_list() {
 
     let _ = update(
         &mut state,
-        Message::Dj(crate::dj::DjMessage::AnalysisReady {
-            deck: crate::dj::DECK_A,
-            track_id,
-            path: std::path::PathBuf::from("/music/Blue Monday.flac"),
-            result: Ok(analysis()),
-            key: Some("Am".to_string()),
-        }),
+        Message::Dj(crate::dj::DjMessage::Background(
+            BackgroundMessage::AnalysisReady {
+                deck: crate::dj::DECK_A,
+                track_id,
+                path: std::path::PathBuf::from("/music/Blue Monday.flac"),
+                result: Ok(analysis()),
+                key: Some("Am".to_string()),
+            },
+        )),
     );
 
     assert_eq!(state.visible_tracks[0].bpm, Some(124.0));
@@ -148,13 +151,15 @@ fn the_key_of_an_analysis_reaches_the_library_and_the_list() {
 
     let _ = update(
         &mut state,
-        Message::Dj(crate::dj::DjMessage::AnalysisReady {
-            deck: crate::dj::DECK_A,
-            track_id,
-            path: std::path::PathBuf::from("/music/Blue Monday.flac"),
-            result: Ok(analysis()),
-            key: Some("Am".to_string()),
-        }),
+        Message::Dj(crate::dj::DjMessage::Background(
+            BackgroundMessage::AnalysisReady {
+                deck: crate::dj::DECK_A,
+                track_id,
+                path: std::path::PathBuf::from("/music/Blue Monday.flac"),
+                result: Ok(analysis()),
+                key: Some("Am".to_string()),
+            },
+        )),
     );
 
     // The key belongs to the track, so it is written into the library…

@@ -17,6 +17,7 @@ use std::path::{Path, PathBuf};
 use phairdj_core::TrackId;
 use phairdj_stems::{paths as stem_paths, StemPaths};
 
+use super::background_messages::BackgroundMessage;
 use super::stems;
 use super::*;
 
@@ -146,12 +147,12 @@ fn a_finished_separation_unlocks_the_stem_faders() {
 
     let _ = update(
         &mut state,
-        DjMessage::StemsReady {
+        DjMessage::Background(BackgroundMessage::StemsReady {
             deck: DECK_A,
             track_id: key,
             path: path.clone(),
             result: Ok(paths),
-        },
+        }),
     );
 
     let deck = state.deck(DECK_A);
@@ -173,12 +174,12 @@ fn a_separation_of_another_track_is_ignored() {
     // The stems belong to another track: the deck keeps its own track.
     let _ = update(
         &mut state,
-        DjMessage::StemsReady {
+        DjMessage::Background(BackgroundMessage::StemsReady {
             deck: DECK_A,
             track_id: TrackId::new(),
             path: PathBuf::from("/music/Another Track.flac"),
             result: Ok(paths),
-        },
+        }),
     );
 
     let deck = state.deck(DECK_A);
@@ -195,12 +196,12 @@ fn a_failed_separation_leaves_a_notice() {
 
     let _ = update(
         &mut state,
-        DjMessage::StemsReady {
+        DjMessage::Background(BackgroundMessage::StemsReady {
             deck: DECK_A,
             track_id: key,
             path: path.clone(),
             result: Err("the model is missing".to_string()),
-        },
+        }),
     );
 
     let deck = state.deck(DECK_A);
@@ -219,12 +220,12 @@ fn a_separation_of_a_track_that_is_not_on_the_deck_is_ignored() {
 
     let _ = update(
         &mut state,
-        DjMessage::StemsReady {
+        DjMessage::Background(BackgroundMessage::StemsReady {
             deck: DECK_A,
             track_id: TrackId::new(),
             path: PathBuf::from("/music/Blue Monday.flac"),
             result: Err("the model is missing".to_string()),
-        },
+        }),
     );
 
     let deck = state.deck(DECK_A);

@@ -41,6 +41,40 @@ and `Engine::is_vinyl_braking()` read their state back.
   `engines/phairdj-audio/tests/platter.rs` — the tests of the engine and
   of the façade.
 
+### Added — the platter of a deck bends the tempo and brakes the record
+
+The jog wheel of a deck is more than a button now.  Turning the wheel
+bends the deck: the hand that turns it sets the speed of the deck
+between 0.5 and 1.5 times the speed of its tempo slider, without
+touching the slider itself.  Letting go of the wheel puts the deck back
+at the speed of the slider at once; a click that does not turn the wheel
+still toggles the transport, as it always did.  The wheel shows the
+bend as an arc on its rim, in the colour of the deck's warning or of
+its information.
+
+The transport row of a deck carries a **BRAKE** button next to the cue
+buttons: it starts the vinyl brake of the engine, the ramp that brings
+the deck to a stop over 600 ms and pauses it cleanly.  The button
+latches while the ramp runs, and the rim of the wheel burns while it
+runs.
+
+Both controls are read back from the engine like every other value of a
+deck: the bend and the brake of the deck are the truth of the engine,
+not the truth of the interface about the engine.
+
+### Changed — the messages of the studio are split over more files
+
+`apps/desktop/src/dj/messages.rs` held more than the 600 lines that the
+repository allows for a source file.  The answers of the work that runs
+in the background — the waveform, the analysis, the lyrics, the
+separation of the stems and the load of a sample — now live in their own
+enum, `BackgroundMessage`, in `dj/background_messages.rs`; the messages
+of the studio reach them through `DjMessage::Background()`.  The tests of
+the read-back were split the same way: the truth of the decks lives in
+`dj/readback_tests.rs`, the truth of the studio in
+`dj/readback_studio_tests.rs`, and the helpers they share in
+`dj/readback_support.rs`.
+
 ### Changed — the C interface of the engine is split over more headers
 
 `phairdj_engine.h` was longer than the 600 lines that the repository

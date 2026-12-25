@@ -125,6 +125,23 @@ pub struct DeckState {
     pub beatgrid_reliable: bool,
     /// The playback speed, 1.0 = normal.
     pub tempo_ratio: f32,
+    /// The jog bend of the deck, 1.0 = the normal speed.
+    ///
+    /// The bend sits next to the tempo ratio and does not touch it: the
+    /// tempo slider of the user keeps its value while the platter is
+    /// bent, and the deck plays at the speed of the slider again when
+    /// the hand leaves the platter.
+    pub jog_bend: f32,
+    /// True while the vinyl brake of the deck runs.
+    ///
+    /// The engine owns the brake: it says whether the ramp still runs,
+    /// so that the studio shows the brake only while it is real.
+    pub vinyl_braking: bool,
+    /// The ticks the bend of the deck is still held for.
+    ///
+    /// The bend belongs to the hand on the platter: when the messages
+    /// of the interface stop, the deck goes back to the normal speed.
+    pub jog_hold_ticks: u8,
     /// The peaks of the waveform, when the analysis is done.
     pub peaks: Option<WaveformPeaks>,
     /// The number of the load of the deck.
@@ -353,6 +370,9 @@ impl DeckState {
             sample_rate: 0,
             beatgrid_reliable: false,
             tempo_ratio: 1.0,
+            jog_bend: 1.0,
+            vinyl_braking: false,
+            jog_hold_ticks: 0,
             peaks: None,
             load_generation: 0,
             fader: 1.0,

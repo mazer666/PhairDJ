@@ -8,6 +8,7 @@
 //! in one go.
 
 use super::*;
+use crate::dj::BackgroundMessage;
 
 /// Answer a message.
 pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
@@ -283,12 +284,12 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // The studio owns its own logic; the window only carries the
             // message on.
             let outcome = match &message {
-                DjMessage::AnalysisReady {
+                DjMessage::Background(BackgroundMessage::AnalysisReady {
                     track_id,
                     result,
                     key,
                     ..
-                } => Some((*track_id, result.clone(), key.clone())),
+                }) => Some((*track_id, result.clone(), key.clone())),
                 _ => None,
             };
 

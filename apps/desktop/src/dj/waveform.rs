@@ -27,6 +27,7 @@ use iced::Task;
 use phairdj_audio::{Engine, WaveformPeaks};
 use phairdj_core::TrackId;
 
+use super::background_messages::BackgroundMessage;
 use super::{deck_label, DjMessage, DjState, LoadedTrack, WAVEFORM_BINS};
 
 /// The extraction of a waveform that a deck waits for.
@@ -111,9 +112,11 @@ pub(super) fn waveform_task(
             });
             receiver.await.ok().flatten()
         },
-        move |peaks| DjMessage::WaveformReady {
-            request: answered.clone(),
-            peaks,
+        move |peaks| {
+            DjMessage::Background(BackgroundMessage::WaveformReady {
+                request: answered.clone(),
+                peaks,
+            })
         },
     )
 }

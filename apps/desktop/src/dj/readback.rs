@@ -65,6 +65,15 @@ pub struct DeckTelemetry {
     /// `None` means that the engine could not report the strip: the
     /// studio keeps the values it holds.
     pub mixer: Option<DeckMixerState>,
+    /// The jog bend of the deck, 1.0 = the normal speed.
+    ///
+    /// The engine owns the bend of the platter: it says how fast the
+    /// deck really plays while the platter is turned.
+    pub jog_bend: f32,
+    /// True while the vinyl brake of the deck runs.
+    ///
+    /// The engine owns the brake: it says whether the ramp still runs.
+    pub vinyl_braking: bool,
 }
 
 impl DeckTelemetry {
@@ -77,6 +86,8 @@ impl DeckTelemetry {
         slip_enabled: false,
         slip_frame: 0,
         mixer: None,
+        jog_bend: 1.0,
+        vinyl_braking: false,
     };
 }
 
@@ -184,6 +195,8 @@ fn deck_telemetry(engine: &Engine, deck: u32) -> DeckTelemetry {
         slip_enabled: engine.slip_enabled(deck),
         slip_frame: engine.slip_frame(deck),
         mixer: engine.deck_mixer_state(deck).ok(),
+        jog_bend: engine.jog_bend(deck),
+        vinyl_braking: engine.is_vinyl_braking(deck),
     }
 }
 impl DjState {
@@ -269,6 +282,12 @@ impl DjState {
             slot.playing = telemetry.playing;
             slot.levels = telemetry.levels;
             slot.slip_enabled = telemetry.slip_enabled;
+
+            // The bend of the platter and the vinyl brake belong to the
+            // engine: it says how fast the deck really plays and
+            // whether the ramp still runs.
+            slot.jog_bend = telemetry.jog_bend;
+            slot.vinyl_braking = telemetry.vinyl_braking;
 
             // The hidden playhead belongs to the slip mode: it is only
             // read while the mode is engaged.  A deck that does not run
