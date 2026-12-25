@@ -194,6 +194,12 @@ pub enum Intent {
         /// The pad: 0 … 3.
         pad: u8,
     },
+    /// The reference of the keyboard shortcuts was opened or closed.
+    ///
+    /// The intent belongs to the window and not to the studio: the
+    /// window shows the reference of the shortcuts it read, so that a
+    /// DJ can look the keys up while he plays.
+    ToggleShortcutsHelp,
 }
 
 impl Intent {
@@ -250,6 +256,7 @@ impl Intent {
             ["view", "focus_deck_toggle"] => Some(Intent::ToggleFocusedDeck),
             ["view", "zoom_phase_in"] => Some(Intent::ZoomPhaseIn),
             ["view", "zoom_phase_out"] => Some(Intent::ZoomPhaseOut),
+            ["view", "toggle_shortcuts"] => Some(Intent::ToggleShortcutsHelp),
             ["sampler", "pad", number] => {
                 // The pads are counted from one in the intent string, the
                 // way the DJ sees them on the sampler.
@@ -292,6 +299,7 @@ impl Intent {
             Intent::ZoomPhaseIn => String::from("view.zoom_phase_in"),
             Intent::ZoomPhaseOut => String::from("view.zoom_phase_out"),
             Intent::TriggerSamplerPad { pad } => format!("sampler.pad.{}", pad + 1),
+            Intent::ToggleShortcutsHelp => String::from("view.toggle_shortcuts"),
         }
     }
 
@@ -329,6 +337,7 @@ impl Intent {
         for pad in 0..SAMPLER_PAD_COUNT as u8 {
             intents.push(Intent::TriggerSamplerPad { pad });
         }
+        intents.push(Intent::ToggleShortcutsHelp);
         intents
     }
 }

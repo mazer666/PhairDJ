@@ -14,8 +14,11 @@ pub mod library_smart_crates;
 pub mod lyrics;
 pub mod sampler_pads;
 pub mod settings;
+pub mod shortcuts;
 pub mod studio;
 pub mod takeover;
 
 #[cfg(test)]
 mod library_tests;
+#[cfg(test)]
+mod shortcuts_tests;

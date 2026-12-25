@@ -73,6 +73,6 @@ fn the_escape_key_releases_the_panic_mute() {
     assert!(matches!(message, Message::Hotkey(Intent::TogglePanicMute)));
     assert!(matches!(
         crate::app::keymap::intent_message(Intent::TogglePanicMute),
-        DjMessage::TogglePanicMute
+        Some(DjMessage::TogglePanicMute)
     ));
 }

@@ -53,6 +53,7 @@ mod paths;
 mod phase_zoom;
 mod report;
 mod settings_apply;
+mod shortcuts;
 mod smart_crates;
 pub mod stems_model;
 mod time_display;
@@ -195,6 +196,18 @@ pub struct AppState {
     pub settings_notice: Option<String>,
     /// The panel the window shows.
     pub panel: Panel,
+    /// The panel the window showed before the reference of the
+    /// shortcuts was opened.
+    ///
+    /// The reference is a panel on top of the work of the DJ: closing
+    /// it brings the DJ back to the panel he was working in.
+    pub panel_before_shortcuts: Panel,
+    /// The keyboard map of the window.
+    ///
+    /// The map holds the bindings that are really in force — the copy
+    /// of the user on top of the shipped map — and it is the source of
+    /// the reference of the shortcuts.
+    pub keymap: crate::app::keymap::Keymap,
     /// Whether a scan is running.
     pub busy: bool,
     /// The file the last diagnostic dump was written to.

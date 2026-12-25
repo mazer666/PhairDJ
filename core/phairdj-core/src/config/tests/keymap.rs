@@ -3,7 +3,7 @@
 
 //! Tests of the keyboard map.
 
-use super::super::keymap::{Deck, Intent, Keymap};
+use super::super::keymap::{Deck, Intent, KeySpec, Keymap};
 
 #[test]
 fn the_shipped_key_map_is_read() {
@@ -176,6 +176,39 @@ fn every_pad_of_the_sampler_has_a_binding() {
             intent.as_string()
         );
     }
+}
+
+#[test]
+fn the_reference_of_the_shortcuts_is_bound_to_the_slash_key() {
+    assert_eq!(
+        Intent::parse("view.toggle_shortcuts"),
+        Some(Intent::ToggleShortcutsHelp)
+    );
+    assert_eq!(
+        Intent::ToggleShortcutsHelp.as_string(),
+        "view.toggle_shortcuts"
+    );
+
+    let keymap = Keymap::embedded().expect("the shipped key map must parse");
+    let spec = KeySpec::parse("Ctrl+/").expect("the key must parse");
+    let binding = keymap
+        .bindings()
+        .iter()
+        .find(|binding| binding.key == spec)
+        .expect("the reference of the shortcuts must be bound");
+    assert_eq!(binding.intent, Intent::ToggleShortcutsHelp);
+}
+
+#[test]
+fn the_reference_of_the_shortcuts_is_the_only_binding_of_the_slash_key() {
+    let keymap = Keymap::embedded().expect("the shipped key map must parse");
+    let slash = keymap
+        .bindings()
+        .iter()
+        .filter(|binding| binding.key.key == "/")
+        .count();
+
+    assert_eq!(slash, 1, "the slash key must carry one binding only");
 }
 
 #[test]

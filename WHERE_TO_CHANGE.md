@@ -312,6 +312,14 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/diagnostics.rs` — the state of the application
   and the section *Live Audio Telemetry*: the truth of the engine that the
   tick read last
+- `apps/desktop/src/panels/shortcuts.rs` — the reference of the keyboard
+  shortcuts: the live bindings of the map of the window (`state.keymap`),
+  grouped into deck A, deck B, sampler and mixer & view, with the name of
+  the action and the key combination of every binding.  The reference is
+  opened by the `KEYS` button of the header (`apps/desktop/src/view.rs`)
+  and by the shortcut `Ctrl+/`; the panel it opens is `Panel::Shortcuts`
+  and it closes back to the panel the DJ came from
+  (`apps/desktop/src/app/shortcuts.rs`)
 - `apps/desktop/src/dj/telemetry.rs` — the rows of the live telemetry of
   the engine (status, underruns, peaks, clips, transport, playhead, loop,
   slip mode, recorder, sampler).  The rows are read by the diagnostics
@@ -1333,20 +1341,27 @@ in the same change
   `Shift+F10` place the auto loop of four beats on deck A and deck B,
   `Ctrl+Alt+1` … `Ctrl+Alt+4` trigger the pads of the performance
   sampler, `Ctrl+Alt+Q` / `Ctrl+Alt+E` switch the quantize of a deck and
-  `Ctrl+Alt+S` / `Ctrl+Alt+D` switch the slip mode of a deck.  A binding
+  `Ctrl+Alt+S` / `Ctrl+Alt+D` switch the slip mode of a deck.  `Ctrl+/`
+  opens and closes the reference of the shortcuts (intent
+  `view.toggle_shortcuts`).  A binding
   on a character key always carries a modifier, and the modifiers of a
   binding have to match exactly
 - `core/phairdj-core/src/config/keymap.rs` — the intent vocabulary, the
   reading of the file and the refusal of a binding that names an unknown
   intent (the loader of the file; the file itself is the source of truth
   of the bindings).  The intent `mixer.toggle_cue_split` is the shortcut
-  that splits the cue bus; the shipped binding is `Ctrl+Shift+M`
+  that splits the cue bus; the shipped binding is `Ctrl+Shift+M`.  The
+  intent `view.toggle_shortcuts` is the one intent the window answers
+  itself: it opens and closes the reference of the shortcuts and never
+  reaches the studio
 - `apps/desktop/src/app/keymap.rs` — the dispatch of an intent to a
   message of the studio (`intent_message`).  The intent
   `deck.A.loop_4` places the auto loop of four beats at the playhead and
   takes it away again when it already runs in that size
   (`DjMessage::SetLoopBeats`); the intent `sampler.pad.1` triggers the
-  first pad of the performance sampler (`DjMessage::TriggerSample`)
+  first pad of the performance sampler (`DjMessage::TriggerSample`).
+  `intent_message` answers `None` for the intent the window answers
+  itself (`Intent::ToggleShortcutsHelp`)
 - `core/phairdj-core/src/config/pitch_range.rs` — the ranges of the tempo
   fader of a deck (±8 %, ±16 %, ±100 %) and the helpers of the cycle
 - `apps/desktop/src/app/keymap.rs` — the keyboard map of the window: the

@@ -22,7 +22,6 @@ use std::sync::{Arc, OnceLock};
 
 use iced::keyboard::{key::Named, Key, Modifiers};
 use phairdj_core::config::keymap as core_keymap;
-#[cfg(test)]
 use phairdj_core::config::keymap::Binding;
 use phairdj_core::config::keymap::{Intent, KeySpec};
 
@@ -113,7 +112,10 @@ impl Keymap {
     }
 
     /// The bindings of the map.
-    #[cfg(test)]
+    ///
+    /// The list is the live map of the window: the reference of the
+    /// shortcuts shows exactly these bindings, the copy of the user
+    /// included.
     pub fn bindings(&self) -> &[Binding] {
         self.map.bindings()
     }
@@ -142,10 +144,13 @@ fn read_map(path: &Path) -> Result<core_keymap::Keymap, String> {
 
 /// The message of the studio an intent stands for.
 ///
-/// Every intent of the vocabulary has exactly one message: the match is
-/// exhaustive, so an intent without a message cannot be compiled.
-pub fn intent_message(intent: Intent) -> DjMessage {
-    match intent {
+/// The answer is `None` for an intent the window answers itself: the
+/// reference of the shortcuts is a panel of the window and not a move
+/// of the studio.  Every other intent of the vocabulary has exactly
+/// one message: the match is exhaustive, so an intent without a
+/// message cannot be compiled.
+pub fn intent_message(intent: Intent) -> Option<DjMessage> {
+    let message = match intent {
         Intent::TogglePlay { deck } => DjMessage::TogglePlay { deck: deck.index() },
         Intent::JumpToCue { deck } => DjMessage::JumpToCue { deck: deck.index() },
         Intent::SetCue { deck } => DjMessage::SetCue { deck: deck.index() },
@@ -181,7 +186,11 @@ pub fn intent_message(intent: Intent) -> DjMessage {
         Intent::ZoomPhaseOut => DjMessage::ZoomPhaseWaveformOut,
         // The pads of the sampler are counted from zero in the studio.
         Intent::TriggerSamplerPad { pad } => DjMessage::TriggerSample { slot: pad },
-    }
+        // The window answers the reference of the shortcuts itself.
+        Intent::ToggleShortcutsHelp => return None,
+    };
+
+    Some(message)
 }
 
 // ---------------------------------------------------------------------------

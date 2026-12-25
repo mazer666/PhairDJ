@@ -28,6 +28,12 @@ use crate::model::SortKey;
 pub enum Message {
     /// Show another panel.
     SelectPanel(Panel),
+    /// The reference of the keyboard shortcuts was opened or closed.
+    ///
+    /// The message comes from the `KEYS` button of the header and from
+    /// the shortcut `Ctrl+/`; both open the reference and close it
+    /// again.
+    ToggleShortcuts,
     /// The search field changed.
     FilterChanged(String),
     /// The search field was cleared.

@@ -122,14 +122,14 @@ fn the_instant_double_is_bound_to_a_key_of_both_decks() {
     assert!(
         matches!(
             intent_message(Intent::CloneDeck { deck: Deck::A }),
-            DjMessage::CloneDeckToOther(0)
+            Some(DjMessage::CloneDeckToOther(0))
         ),
         "the instant double must reach the studio"
     );
     assert!(
         matches!(
             intent_message(Intent::CloneDeck { deck: Deck::B }),
-            DjMessage::CloneDeckToOther(1)
+            Some(DjMessage::CloneDeckToOther(1))
         ),
         "the instant double must reach the studio"
     );
@@ -162,7 +162,7 @@ fn the_split_cue_is_bound_to_a_key_of_the_mixer() {
     assert!(
         matches!(
             intent_message(Intent::ToggleCueSplit),
-            DjMessage::ToggleCueSplit
+            Some(DjMessage::ToggleCueSplit)
         ),
         "the split cue must reach the studio"
     );
@@ -218,12 +218,17 @@ fn every_action_carries_exactly_one_message_of_the_studio() {
     let keymap = shipped_map();
 
     for binding in keymap.bindings() {
-        let message = intent_message(binding.intent);
-        assert!(
-            !matches!(message, DjMessage::LoadTrack { .. }),
-            "the action '{}' has no message of the studio",
-            binding.intent_text
-        );
+        match intent_message(binding.intent) {
+            Some(message) => assert!(
+                !matches!(message, DjMessage::LoadTrack { .. }),
+                "the action '{}' has no message of the studio",
+                binding.intent_text
+            ),
+            None => assert!(
+                matches!(binding.intent, Intent::ToggleShortcutsHelp),
+                "only the reference of the shortcuts is answered by the window"
+            ),
+        }
     }
 }
 
@@ -244,14 +249,14 @@ fn the_loop_of_four_beats_is_bound_to_a_key_of_both_decks() {
     assert!(
         matches!(
             intent_message(Intent::ToggleLoop4 { deck: Deck::A }),
-            DjMessage::SetLoopBeats { deck: 0, beats: 4 }
+            Some(DjMessage::SetLoopBeats { deck: 0, beats: 4 })
         ),
         "the loop of four beats must reach the studio"
     );
     assert!(
         matches!(
             intent_message(Intent::ToggleLoop4 { deck: Deck::B }),
-            DjMessage::SetLoopBeats { deck: 1, beats: 4 }
+            Some(DjMessage::SetLoopBeats { deck: 1, beats: 4 })
         ),
         "the loop of four beats must reach the studio"
     );
@@ -271,7 +276,7 @@ fn the_pads_of_the_sampler_are_bound_to_a_key() {
         assert!(
             matches!(
                 intent_message(Intent::TriggerSamplerPad { pad }),
-                DjMessage::TriggerSample { slot: message_slot } if message_slot == pad
+                Some(DjMessage::TriggerSample { slot: message_slot }) if message_slot == pad
             ),
             "the pad {number} of the sampler must reach the studio"
         );
@@ -328,6 +333,22 @@ fn the_hot_cues_of_both_decks_are_bound() {
             "the hot cue {number} of deck B must be bound"
         );
     }
+}
+
+#[test]
+fn the_reference_of_the_shortcuts_is_bound_to_the_slash_key() {
+    let keymap = shipped_map();
+    let control = Modifiers::CTRL;
+
+    assert_eq!(
+        keymap.resolve(Key::Character("/".into()), control),
+        Some(Intent::ToggleShortcutsHelp)
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("/".into()), Modifiers::default()),
+        None,
+        "the slash key must not trigger the reference without the modifier"
+    );
 }
 
 #[test]

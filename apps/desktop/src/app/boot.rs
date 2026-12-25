@@ -178,8 +178,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     );
     warnings.extend(keymap_warnings);
     // The keyboard subscription of the window asks for a plain function;
-    // the map of the window is installed here for the session.
-    crate::app::keymap::install(keymap);
+    // the map of the window is installed here for the session.  The state
+    // keeps the same map, so that the reference of the shortcuts shows
+    // the bindings that are really in force.
+    crate::app::keymap::install(keymap.clone());
 
     // --- library --------------------------------------------------------
     let database_present = paths.library_db.exists();
@@ -429,6 +431,12 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         warnings,
         settings_notice: None,
         panel: Panel::Studio,
+        // The reference of the shortcuts closes back to the studio when
+        // it is opened from there.
+        panel_before_shortcuts: Panel::Studio,
+        // The map of the window is the live map: the reference of the
+        // shortcuts shows its bindings.
+        keymap,
         busy: false,
         dump_path: None,
         // The bridge of the agent starts in the default-deny mode: no

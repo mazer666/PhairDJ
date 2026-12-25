@@ -9,6 +9,7 @@
 
 use super::*;
 use crate::dj::BackgroundMessage;
+use phairdj_core::config::keymap::Intent;
 
 /// Answer a message.
 pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
@@ -21,7 +22,18 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // A drag that is not finished belongs to the panel as well.
             library_drag::cancel(state);
 
-            state.panel = panel;
+            // The reference of the shortcuts closes back to the panel
+            // the DJ came from.
+            if panel.is_shortcuts() {
+                shortcuts::open(state);
+            } else {
+                state.panel = panel;
+            }
+
+            Task::none()
+        }
+        Message::ToggleShortcuts => {
+            shortcuts::toggle(state);
             Task::none()
         }
         Message::FilterChanged(text) => {
@@ -410,10 +422,19 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             Task::batch([task, agent, saved])
         }
         Message::Hotkey(intent) => {
+            // The reference of the shortcuts is a panel of the window:
+            // the window answers this intent itself.
+            if intent == Intent::ToggleShortcutsHelp {
+                shortcuts::toggle(state);
+                return Task::none();
+            }
+
             // A shortcut is only a shortcut of the studio; the window
             // forwards it and forgets about it.  The intent of the key
             // map names the message of the studio.
-            let message = crate::app::keymap::intent_message(intent);
+            let Some(message) = crate::app::keymap::intent_message(intent) else {
+                return Task::none();
+            };
             // The zoom of the phase strip is a setting of the user: a
             // shortcut that zooms the strip is remembered as well.
             let zoom_before = state.dj.phase_zoom_factor();

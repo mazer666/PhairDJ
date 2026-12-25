@@ -21,6 +21,11 @@ pub enum Panel {
     Settings,
     /// The resolved paths, their state and the application version.
     Diagnostics,
+    /// The reference of the keyboard shortcuts.
+    ///
+    /// The panel is not in the sidebar: the `KEYS` button of the header
+    /// and the shortcut `Ctrl+/` open it and close it again.
+    Shortcuts,
 }
 
 impl Panel {
@@ -32,6 +37,12 @@ impl Panel {
             Panel::Lyrics => "Lyrics",
             Panel::Settings => "Settings",
             Panel::Diagnostics => "Diagnostics",
+            Panel::Shortcuts => "Shortcuts",
         }
+    }
+
+    /// Whether the panel is the reference of the keyboard shortcuts.
+    pub fn is_shortcuts(self) -> bool {
+        matches!(self, Panel::Shortcuts)
     }
 }

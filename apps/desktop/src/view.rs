@@ -69,11 +69,26 @@ fn header_row(state: &AppState) -> Element<'_, Message> {
         midi_badge(state),
         recording_badge(state),
         horizontal_space(),
+        shortcuts_button(state),
         status
     ]
     .spacing(16)
     .align_y(Alignment::Center)
     .into()
+}
+
+/// The button that opens the reference of the keyboard shortcuts.
+///
+/// The button is lit while the reference is open, so that the DJ sees
+/// that the keys he presses belong to another panel.
+fn shortcuts_button(state: &AppState) -> Element<'_, Message> {
+    let open = state.panel.is_shortcuts();
+
+    button(text("KEYS").size(11))
+        .on_press(Message::ToggleShortcuts)
+        .style(theme::chip_button_style(open))
+        .width(Length::Fixed(64.0))
+        .into()
 }
 
 /// The badge that names the master mix recorder.
@@ -199,5 +214,6 @@ fn panel_content(state: &AppState) -> Element<'_, Message> {
         Panel::Lyrics => panels::lyrics::view(state),
         Panel::Settings => panels::settings::view(state),
         Panel::Diagnostics => panels::diagnostics::view(state),
+        Panel::Shortcuts => panels::shortcuts::view(state),
     }
 }

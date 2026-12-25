@@ -7,6 +7,38 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the live reference of the keyboard shortcuts
+
+- `apps/desktop/src/panels/shortcuts.rs` — a new panel that shows every
+  binding of the map the window read: the key combination on the left, the
+  name of the action on the right and the intent string of the binding
+  behind it.  The bindings are grouped the way a DJ works — deck A, deck B,
+  sampler, mixer & view — and a group without a binding is not shown, so
+  the reference never carries an empty heading.  The panel scrolls
+  (`theme::scrollable_style()`), so all 61 bindings of the shipped map fit
+  into the smallest window of the shell (1024 × 700).
+- `apps/desktop/src/app.rs`, `apps/desktop/src/app/boot.rs` — the state of
+  the window carries the live key map (`AppState::keymap`): the shipped map
+  with the copy of the user on top of it.  The reference therefore shows
+  the bindings that are really in force and not a second copy of them.
+- `apps/desktop/src/app/panel.rs`, `apps/desktop/src/app/shortcuts.rs`,
+  `apps/desktop/src/app/message.rs`, `apps/desktop/src/app/update.rs` — the
+  panel `Panel::Shortcuts`, the message `Message::ToggleShortcuts` and the
+  logic that opens and closes the reference.  The panel the DJ came from is
+  remembered, so the reference closes back to it.
+- `apps/desktop/src/view.rs` — the `KEYS` button in the header of the
+  window opens and closes the reference; it is lit while the reference is
+  open.
+- `core/phairdj-core/src/config/keymap.rs` — the intent
+  `Intent::ToggleShortcutsHelp` (intent string `view.toggle_shortcuts`),
+  its reading, its writing and its place in the vocabulary of the keymap.
+  It is the one intent the window answers itself: it opens and closes the
+  reference and never reaches the studio.
+- `config/keymap.toml` — the binding `Ctrl+/` opens and closes the
+  reference of the shortcuts.  The key carried no binding of the shipped
+  map, so there is no collision; it is a character key and carries a
+  modifier, like every other character key of the map.
+
 ### Added — the performance shortcuts of the studio: the loop of four beats and the pads of the sampler
 
 - `core/phairdj-core/src/config/keymap.rs` — two new intents of the vocabulary

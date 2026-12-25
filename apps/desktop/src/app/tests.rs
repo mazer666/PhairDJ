@@ -524,10 +524,10 @@ fn the_beat_jump_keys_of_the_two_decks_are_different() {
             .expect("the key is a shortcut");
 
         match crate::app::keymap::intent_message(intent) {
-            crate::dj::DjMessage::BeatJump {
+            Some(crate::dj::DjMessage::BeatJump {
                 deck: got,
                 beats: got_beats,
-            } => {
+            }) => {
                 assert_eq!(got, deck, "the key {key:?} belongs to deck {deck}");
                 assert_eq!(got_beats, beats, "the key {key:?} moves {beats} beats");
             }

@@ -92,6 +92,10 @@
 "Ctrl+Shift+M"    = "mixer.toggle_cue_split"
 "Ctrl+="          = "view.zoom_phase_in"
 "Ctrl+-"          = "view.zoom_phase_out"
+# The reference of the shortcuts: the DJ opens it with the keyboard
+# and closes it with the same key.  The key is a character, so it
+# carries a modifier like every other character key of the map.
+"Ctrl+/"          = "view.toggle_shortcuts"
 
 # --- The pads of the performance sampler -------------------------------------
 # The pads are counted from one; the keys stand right above the sampler
