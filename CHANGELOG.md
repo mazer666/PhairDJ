@@ -7,6 +7,46 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the library preview: a track of the library is auditioned on the cue bus
+
+The engine can now audition a track of the library without loading it onto
+a deck.  The preview plays on the cue bus — the headphones — and on
+nothing else: the house output never carries the audition, and neither deck
+is disturbed by it.
+
+The decoding happens on the control thread, so the audio callback stays
+free of allocation, of locks and of system calls; the mixing function of
+the player joined the audited list of the realtime check.  Only the
+beginning of the track is decoded (30 seconds): a preview is an audition,
+not a playback, and a whole track would cost far more memory than the
+audition needs.  A preview that is already running is replaced by a new
+one, and a stop silences the cue bus at once.
+
+The C interface carries `phairdj_engine_start_preview()`,
+`phairdj_engine_stop_preview()` and `phairdj_engine_is_previewing()`; the
+façade of the bridge carries `Engine::start_preview()`,
+`Engine::stop_preview()` and `Engine::is_previewing()`.
+
+Known limitation: the preview follows the fate of the cue bus — it is heard
+through the cue output stream, the second output device of the engine.  An
+engine that opens no cue device carries the cue bus in the offline cue
+render only, so the preview is silent there in realtime.
+
+- `engines/phairdj-audio/native/src/preview.cpp` — the player: the decode,
+  the publication of the decoded audio and the mixing into the cue bus.
+- `engines/phairdj-audio/native/src/preview.hpp` — the thread model and
+  the handoff between the control thread and the audio callback.
+- `engines/phairdj-audio/native/src/mixer.cpp` — the place where the
+  preview joins the cue bus.
+- `engines/phairdj-audio/native/include/phairdj_engine_preview.h` — the C
+  interface of the preview.
+- `engines/phairdj-audio/src/preview.rs` — the façade of the preview.
+- `engines/phairdj-audio/native/tests/preview_test.cpp` — the tests of the
+  player and of the C interface.
+- `engines/phairdj-audio/tests/preview.rs` — the tests of the façade.
+- `scripts/check-rt-safety.sh` — `PreviewPlayer::mix_into` is audited as a
+  realtime function.
+
 ### Added — the keyboard map of the studio is read from `config/keymap.toml`
 
 The shipped key map is read at the start of the application now.  The

@@ -227,6 +227,16 @@ void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
         sampler_->mix_into(sampler_buf_, safe_frames);
     }
 
+    // The library preview is rendered into its own buffer as well.  It joins
+    // the cue bus below and nothing else: the house output never carries the
+    // audition of a library track.
+    const bool has_preview = preview_ != nullptr;
+    if (has_preview) {
+        std::memset(preview_buf_, 0,
+                    static_cast<std::size_t>(safe_frames) * 2 * sizeof(float));
+        preview_->mix_into(preview_buf_, safe_frames);
+    }
+
     // Crossfader and master gain are ramped per sample (MIXER-006).
     float gain_a = smoothed_cross_a_;
     float gain_b = smoothed_cross_b_;
@@ -280,6 +290,11 @@ void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
     // The cue bus blends the cue signal with the master signal and scales
     // the result with the cue gain.  Both parameters are ramped per sample,
     // so a change of the cue source never clicks.
+    //
+    // The library preview joins the cue bus: it is an audition in the
+    // headphones and never reaches the house output.  It is added after the
+    // blend, so the blend of the cue bus does not dim the audition; the cue
+    // gain scales it like the rest of the cue bus.
     const float target_cue_mix = cue_mix_.load(std::memory_order_relaxed);
     const float target_cue_gain = cue_gain_.load(std::memory_order_relaxed);
     float cue_mix = smoothed_cue_mix_;
@@ -294,10 +309,14 @@ void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
         const uint32_t idx = i * 2;
         const float mix_master = cue_mix;
         const float mix_cue = 1.0f - cue_mix;
+        const float preview = has_preview ? preview_buf_[idx] : 0.0f;
         cue_out_buf_[idx] =
-            (mix_cue * cue_scratch_[idx] + mix_master * master_out[idx]) * cue_gain;
+            (mix_cue * cue_scratch_[idx] + mix_master * master_out[idx] + preview) *
+            cue_gain;
         cue_out_buf_[idx + 1] =
-            (mix_cue * cue_scratch_[idx + 1] + mix_master * master_out[idx + 1]) * cue_gain;
+            (mix_cue * cue_scratch_[idx + 1] + mix_master * master_out[idx + 1] +
+             (has_preview ? preview_buf_[idx + 1] : 0.0f)) *
+            cue_gain;
     }
 
     smoothed_cue_mix_ = cue_mix;

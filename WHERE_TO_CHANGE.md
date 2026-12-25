@@ -867,6 +867,52 @@ Architect and the Security Engineer
 
 ---
 
+## I want to change the library preview (the audition on the cue bus)
+
+**Where**
+
+- `engines/phairdj-audio/native/src/preview.cpp` — the player itself: the
+  decode on the control thread, the publication of the decoded audio and
+  the mixing into the cue bus
+- `engines/phairdj-audio/native/src/preview.hpp` — the thread model of the
+  player and the handoff between the control thread and the callback
+- `engines/phairdj-audio/native/src/mixer.cpp` — the place where the
+  preview joins the cue bus
+- `engines/phairdj-audio/native/src/engine_defaults.hpp` — the length of
+  the preview (`PREVIEW_MAX_SECONDS`)
+- `engines/phairdj-audio/native/include/phairdj_engine_preview.h` — the C
+  interface of the preview
+- `engines/phairdj-audio/src/preview.rs` — the façade of the preview
+- `engines/phairdj-audio/native/tests/preview_test.cpp` — the tests of the
+  player and of the C interface
+- `engines/phairdj-audio/tests/preview.rs` — the tests of the façade
+- `scripts/check-rt-safety.sh` — the audited list of the realtime
+  functions (`PreviewPlayer::mix_into`)
+
+**Mandatory steps**
+
+1. The preview is mixed into the cue bus and into nothing else: the house
+   output never carries the audition of a library track, and neither deck
+   is disturbed by it.
+2. The decoding happens on the control thread. The audio callback
+   allocates nothing, locks nothing and calls no system
+   (`QUALITY.md`, section 1); the new mixing function therefore belongs
+   to the audited list of `scripts/check-rt-safety.sh`.
+3. The preview plays the beginning of the track only — an audition is not
+   a playback, and a whole track would cost far more memory than the
+   audition needs.
+4. A preview that is already running is replaced by a new one, and a stop
+   silences the cue bus at once.
+5. Add the test: the preview is audible in the cue bus, the house output
+   stays silent, a stop silences the preview, a new preview replaces the
+   running one, and an invalid path is reported instead of crashing.
+
+**Gates**
+
+`make ci-rust` · `make structure`
+
+---
+
 ## I want to change the recording of the master mix
 
 **Where**

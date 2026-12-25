@@ -8,13 +8,14 @@
 //! modules of this crate, which wrap them in a Rust facade.
 //!
 //! The FFI layer of this crate consists of this file, `ffi_analysis.rs`,
-//! `cue.rs`, `fx.rs`, `tempo.rs`, `devices.rs`, `slip.rs`, `sampler.rs` and
-//! `recorder.rs`; the bindings of the analysis (tempo, key, waveform) live in
-//! `ffi_analysis.rs`, the bindings of the cue bus live in `cue.rs`, the
-//! bindings of the DJ effects in `fx.rs`, the bindings of the key lock in
-//! `tempo.rs`, the bindings of the output devices in `devices.rs`, the
-//! bindings of the slip mode in `slip.rs`, the bindings of the sampler in
-//! `sampler.rs` and the bindings of the master mix recorder in `recorder.rs`,
+//! `cue.rs`, `fx.rs`, `tempo.rs`, `devices.rs`, `slip.rs`, `sampler.rs`,
+//! `recorder.rs` and `preview.rs`; the bindings of the analysis (tempo, key,
+//! waveform) live in `ffi_analysis.rs`, the bindings of the cue bus live in
+//! `cue.rs`, the bindings of the DJ effects in `fx.rs`, the bindings of the
+//! key lock in `tempo.rs`, the bindings of the output devices in `devices.rs`,
+//! the bindings of the slip mode in `slip.rs`, the bindings of the sampler in
+//! `sampler.rs`, the bindings of the master mix recorder in `recorder.rs` and
+//! the bindings of the library preview in `preview.rs`,
 //! to keep every file readable.
 //! No other module contains `unsafe`.
 
@@ -260,7 +261,8 @@ unsafe impl Sync for crate::Engine {}
 // Safe wrappers
 //
 // Every `unsafe` block of this crate lives in this file, in `cue.rs`,
-// in `fx.rs`, in `tempo.rs`, in `devices.rs` and in `slip.rs`.
+// in `fx.rs`, in `tempo.rs`, in `devices.rs`, in `slip.rs`, in `sampler.rs`,
+// in `recorder.rs` and in `preview.rs`.
 // The wrappers below encapsulate the raw calls so that the other modules stay
 // free of `unsafe` and cannot misuse the C ABI.  Each wrapper mirrors
 // exactly one function of `phairdj_engine.h`; the header holds the

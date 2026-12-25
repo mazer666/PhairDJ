@@ -19,6 +19,7 @@
 #include "dsp.hpp"
 #include "engine_defaults.hpp"
 #include "limiter.hpp"
+#include "preview.hpp"
 #include "ringbuffer.hpp"
 #include "sampler.hpp"
 
@@ -123,6 +124,15 @@ public:
      * limiter.  The mixer does not own the sampler; the engine does.
      */
     void set_sampler(Sampler* sampler) noexcept { sampler_ = sampler; }
+
+    /**
+     * Attach the library preview player to the mixer.
+     *
+     * The preview is mixed into the cue bus and into nothing else: the house
+     * output never carries the audition of a library track, and neither deck
+     * is disturbed by it.  The mixer does not own the player; the engine does.
+     */
+    void set_preview(PreviewPlayer* preview) noexcept { preview_ = preview; }
 
     /**
      * Attach the master mix recorder to the mixer.
@@ -330,6 +340,8 @@ private:
 
     /** The performance sampler (may be null — no sampler attached). */
     Sampler*                     sampler_{nullptr};
+    /** The library preview player (may be null — no preview attached). */
+    PreviewPlayer*               preview_{nullptr};
     /** The master mix recorder (may be null — no recorder attached). */
     Recorder*                    recorder_{nullptr};
     std::atomic<float>           crossfader_{0.5f};
@@ -374,6 +386,10 @@ private:
 
     // The signal of the performance sampler (no alloc in callback).
     float sampler_buf_[SCRATCH * 2]{};
+
+    // The signal of the library preview (no alloc in callback).  It reaches
+    // the cue bus only.
+    float preview_buf_[SCRATCH * 2]{};
 
     // Cue bus buffers (no alloc in callback).
     //   cue_scratch_  — sum of the pre-fader signals of the cued decks.

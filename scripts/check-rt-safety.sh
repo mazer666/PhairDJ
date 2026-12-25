@@ -46,7 +46,8 @@ ok() {
 # starts; the audit follows the braces from there to the end of the body.
 #
 # The list covers the entry points of the callback, the mixer chain, the
-# deck chain, the DJ effects, the sampler, the recorder and the cue bus.
+# deck chain, the DJ effects, the sampler, the library preview, the recorder
+# and the cue bus.
 # The class names differ from the domain names: the limiter of the mixer is
 # `PeakLimiter` and the DJ effects of a deck are `DeckFx`.
 rt_functions=(
@@ -66,6 +67,7 @@ rt_functions=(
   "limiter.cpp|PeakLimiter::process|^void PeakLimiter::process\("
   "fx.cpp|DeckFx::process|^void DeckFx::process\("
   "sampler.cpp|Sampler::mix_into|^void Sampler::mix_into\("
+  "preview.cpp|PreviewPlayer::mix_into|^void PreviewPlayer::mix_into\("
   "recorder.cpp|Recorder::push|^void Recorder::push\("
   "recorder.cpp|CaptureRing::push|^std::size_t CaptureRing::push\("
   "time_stretch.cpp|TimeStretch::push|^uint32_t TimeStretch::push\("

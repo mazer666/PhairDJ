@@ -19,6 +19,7 @@
 #include "decoder.hpp"
 #include "mixer.hpp"
 #include "portaudio_backend.hpp"
+#include "preview.hpp"
 #include "recorder.hpp"
 #include "sampler.hpp"
 
@@ -43,6 +44,10 @@ struct PhairdjEngine {
 
     // Performance sampler with four sample pads (SAMPLER-001).
     std::unique_ptr<phairdj::Sampler> sampler;
+
+    // Library preview player: auditions a track of the library on the cue
+    // bus.  It is mixed into the cue bus and into nothing else.
+    std::unique_ptr<phairdj::PreviewPlayer> preview;
 
     // Master mix recorder: captures the master output into a WAV file.
     //

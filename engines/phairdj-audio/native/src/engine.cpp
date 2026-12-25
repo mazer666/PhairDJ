@@ -22,6 +22,7 @@
 #include "mixer.hpp"
 #include "portaudio_backend.hpp"
 #include "portaudio_runtime.hpp"
+#include "preview.hpp"
 #include "recorder.hpp"
 #include "sampler.hpp"
 #include "waveform.hpp"
@@ -78,6 +79,11 @@ PhairdjEngine* phairdj_engine_create_with_devices(const PhairdjEngineConfig* con
     // bus before the peak limiter.
     e->sampler = std::make_unique<phairdj::Sampler>(config->sample_rate);
     e->mixer->set_sampler(e->sampler.get());
+
+    // Library preview: auditions a track of the library on the cue bus.  It
+    // never reaches the house output.
+    e->preview = std::make_unique<phairdj::PreviewPlayer>(config->sample_rate);
+    e->mixer->set_preview(e->preview.get());
 
     // Master mix recorder: it captures the master output behind the peak
     // limiter and writes it to a WAV file.
@@ -526,4 +532,31 @@ int phairdj_engine_is_sample_playing(PhairdjEngine* engine, uint32_t slot) {
         return 0;
     }
     return engine->sampler->is_playing(static_cast<int>(slot)) ? 1 : 0;
+}
+
+// ---------------------------------------------------------------------------
+// Library preview
+//
+// The preview auditions a track of the library on the cue bus.  The decoding
+// happens on the calling thread; the audio callback picks the result up
+// without a lock and mixes it into the cue bus only.
+// ---------------------------------------------------------------------------
+
+PhairdjResult phairdj_engine_start_preview(PhairdjEngine* engine,
+                                            const char*   utf8_path) {
+    if (!engine || !engine->preview) return PhairdjResult_InvalidArg;
+    if (!utf8_path) return PhairdjResult_InvalidArg;
+
+    const bool ok = engine->preview->start(std::string(utf8_path));
+    return ok ? PhairdjResult_Ok : PhairdjResult_Io;
+}
+
+void phairdj_engine_stop_preview(PhairdjEngine* engine) {
+    if (!engine || !engine->preview) return;
+    engine->preview->stop();
+}
+
+int phairdj_engine_is_previewing(const PhairdjEngine* engine) {
+    if (!engine || !engine->preview) return 0;
+    return engine->preview->is_previewing() ? 1 : 0;
 }

@@ -19,6 +19,7 @@
  *   phairdj_engine_types.h    — result codes, configuration, enumerations.
  *   phairdj_engine_analysis.h — tempo, key and waveform analysis.
  *   phairdj_engine_sampler.h  — performance sampler and mix recording.
+ *   phairdj_engine_preview.h  — the library preview on the cue bus.
  */
 
 #pragma once
@@ -29,6 +30,7 @@
 #include "phairdj_engine_types.h"
 #include "phairdj_engine_analysis.h"
 #include "phairdj_engine_sampler.h"
+#include "phairdj_engine_preview.h"
 
 #ifdef __cplusplus
 extern "C" {

@@ -161,6 +161,21 @@ constexpr float SAMPLER_GAIN_MAX = 2.0f;
 constexpr float SAMPLER_GAIN_DEFAULT = 1.0f;
 
 // ---------------------------------------------------------------------------
+// Library preview: the audition of a track from the library
+//
+// The preview is mixed into the cue bus and into nothing else.
+// ---------------------------------------------------------------------------
+
+/**
+ * Length of the preview of a library track, in seconds.
+ *
+ * The preview decodes the beginning of the track only: an audition has to
+ * show the intro of a track, and a whole track would cost far more memory
+ * than the audition needs.
+ */
+constexpr float PREVIEW_MAX_SECONDS = 30.0f;
+
+// ---------------------------------------------------------------------------
 // DJ effects: stereo echo/delay and Schroeder reverb
 //
 // The effects are per deck and sit behind the equaliser and the channel
