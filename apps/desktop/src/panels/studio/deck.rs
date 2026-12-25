@@ -453,6 +453,13 @@ fn waveform_view(state: &AppState, index: u32) -> Element<'_, Message> {
         // The sections of the track, drawn as flags along the top
         // edge of the waveform (BPM-004).
         phrases: state.dj.phrases(index).to_vec(),
+        // The loop that runs on the deck: its region is shaded on the
+        // waveform, so the DJ sees the loop without reading the pads.
+        loop_region: state.dj.active_loop_region(index),
+        loop_enabled: deck.loop_enabled,
+        // A beat-roll is a loop as well, but it wears another colour on
+        // the waveform.
+        is_beat_roll: deck.beat_roll_beats.is_some(),
     };
 
     container(

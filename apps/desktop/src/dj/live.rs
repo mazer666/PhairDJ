@@ -60,7 +60,9 @@ impl DjState {
 
         // Every channel holds a peak of its own: the held peak of a
         // deck follows the level of that deck and falls slowly when the
-        // level falls below it.
+        // level falls below it.  The left and the right channel of a
+        // deck hold their peak apart, so the meter of the deck shows
+        // two markers of their own.
         self.refresh_channel_peak_hold();
         self.underruns = engine.underrun_count();
 

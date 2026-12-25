@@ -185,6 +185,13 @@ pub struct DeckState {
     pub hot_cue_meta: HotCueMeta,
     /// True while the loop region is active.
     pub loop_enabled: bool,
+    /// The region of the loop that runs, in frames.
+    ///
+    /// The region is the pair of the frame the loop starts at and the
+    /// frame it ends at; it is remembered when the loop is placed, so
+    /// that the interface can show the region even when the deck runs
+    /// inside of it.  A deck without a running loop holds no region.
+    pub loop_region: Option<(u64, u64)>,
     /// The size of the auto loop in beats.
     pub loop_beats: u32,
     /// True while the slip mode of the deck is engaged.
@@ -335,6 +342,7 @@ impl DeckState {
             hot_cues: [None; HOT_CUE_SLOTS],
             hot_cue_meta: HotCueMeta::default(),
             loop_enabled: false,
+            loop_region: None,
             loop_beats: DEFAULT_LOOP_BEATS,
             slip_enabled: false,
             slip_frame: 0,

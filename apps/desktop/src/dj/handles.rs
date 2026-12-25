@@ -78,6 +78,9 @@ impl DjState {
             slot.cue_enabled = !cue_released;
             slot.hot_cues = [None; HOT_CUE_SLOTS];
             slot.loop_enabled = false;
+            // The loop of the old track belongs to the old track: the
+            // new one starts without a region.
+            slot.loop_region = None;
             slot.stem_gains = [1.0; STEM_COUNT];
             slot.stem_mutes = [false; STEM_COUNT];
             // A new track has no separated stems: the mixer strip goes

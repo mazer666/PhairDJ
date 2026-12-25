@@ -113,15 +113,19 @@ pub struct MixerState {
     pub channel_clip_active: [bool; 2],
     /// The peak each channel holds, as a linear amplitude.
     ///
-    /// The first entry belongs to deck A, the second one to deck B.  The
-    /// value is the loudest peak the channel of the deck has seen since
-    /// the signal fell below it; the peak is kept for a moment and then
-    /// falls slowly, exactly like the peak of the master output.
-    pub channel_peak_hold: [f32; 2],
+    /// The first entry belongs to deck A, the second one to deck B; the
+    /// inner pair belongs to the left and to the right channel of the
+    /// deck.  The two channels hold their peak apart: a peak in the
+    /// left channel never lifts the marker of the right one, and a
+    /// quiet left channel never lets the peak of the right channel
+    /// fall.
+    pub channel_peak_hold: [[f32; 2]; 2],
     /// The number of seconds the held peak of each channel has been held.
     ///
-    /// The first entry belongs to deck A, the second one to deck B.
-    pub channel_peak_hold_age: [f32; 2],
+    /// The first entry belongs to deck A, the second one to deck B; the
+    /// inner pair belongs to the left and to the right channel of the
+    /// deck.
+    pub channel_peak_hold_age: [[f32; 2]; 2],
 }
 
 impl MixerState {
@@ -146,8 +150,8 @@ impl MixerState {
             channel_clip_latch: [0.0; 2],
             channel_clip_events: [0; 2],
             channel_clip_active: [false; 2],
-            channel_peak_hold: [0.0; 2],
-            channel_peak_hold_age: [0.0; 2],
+            channel_peak_hold: [[0.0; 2]; 2],
+            channel_peak_hold_age: [[0.0; 2]; 2],
         }
     }
 }

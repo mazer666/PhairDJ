@@ -7,6 +7,11 @@
 //! of the level of the channel: the left channel and the right channel,
 //! the peak that was held and the colours of the zones of the scale.
 //!
+//! The two channels hold their peak apart: every bar carries the marker
+//! of its own channel, so a peak in the left channel never stands on
+//! the right one.  The readout names the louder of the two peaks, for
+//! that is the peak the DJ has to react to.
+//!
 //! The bars stand next to the channel fader of the deck, because that
 //! is where the DJ looks when the level gets too high: the fader is
 //! what he moves, the meter is what tells him why.
@@ -25,7 +30,7 @@ use iced::{
 };
 
 use crate::app::{AppState, Message};
-use crate::dj::{linear_to_dbfs, DjMessage};
+use crate::dj::{linear_to_dbfs, DjMessage, MixerState};
 use crate::theme::{self, TOKENS};
 
 use super::super::level_bars::{BarDirection, LevelBar};
@@ -63,7 +68,8 @@ pub(super) fn channel_meters(state: &AppState, index: u32) -> Element<'_, Messag
     let program = ChannelMeterProgram {
         left: deck.levels.left,
         right: deck.levels.right,
-        peak_hold: mixer.channel_peak_hold.get(channel).copied().unwrap_or(0.0),
+        peak_hold_left: held_peak(mixer, channel, 0),
+        peak_hold_right: held_peak(mixer, channel, 1),
         meter: mixer.meter,
     };
 
@@ -83,6 +89,20 @@ pub(super) fn channel_meters(state: &AppState, index: u32) -> Element<'_, Messag
     .spacing(6)
     .align_y(iced::Alignment::Center)
     .into()
+}
+
+/// The peak that a channel of a deck holds.
+///
+/// The channel is the deck of the strip, the side is the left channel
+/// or the right one.  The two sides hold their peak apart, so the
+/// marker of one of them never stands for the other.
+fn held_peak(mixer: &MixerState, channel: usize, side: usize) -> f32 {
+    mixer
+        .channel_peak_hold
+        .get(channel)
+        .and_then(|sides| sides.get(side))
+        .copied()
+        .unwrap_or(0.0)
 }
 
 /// The badge of the clip of the channel of the deck.
@@ -116,13 +136,13 @@ fn clip_badge(state: &AppState, index: u32) -> Element<'_, Message> {
 ///
 /// The number is the held peak in dBFS; it is the peak the DJ has to
 /// react to, even when the level of the channel is already back down.
+/// The two channels of the deck hold their peak apart, so the readout
+/// names the louder of the two — the peak the DJ has to react to is the
+/// one that is the highest.
 fn peak_hold_readout(state: &AppState, index: u32) -> Element<'_, Message> {
     let mixer = state.dj.mixer();
-    let hold = mixer
-        .channel_peak_hold
-        .get(index as usize)
-        .copied()
-        .unwrap_or(0.0);
+    let channel = index as usize;
+    let hold = held_peak(mixer, channel, 0).max(held_peak(mixer, channel, 1));
     let decibels = linear_to_dbfs(hold, &mixer.meter);
 
     column![
@@ -140,10 +160,26 @@ struct ChannelMeterProgram {
     left: f32,
     /// The level of the right channel, as a linear amplitude.
     right: f32,
-    /// The peak the channel holds, as a linear amplitude.
-    peak_hold: f32,
+    /// The peak the left channel holds, as a linear amplitude.
+    peak_hold_left: f32,
+    /// The peak the right channel holds, as a linear amplitude.
+    peak_hold_right: f32,
     /// The settings of the meter: the floor of the scale and the rest.
     meter: phairdj_core::config::MeterSettings,
+}
+
+impl ChannelMeterProgram {
+    /// The peak that a bar holds.
+    ///
+    /// The left bar follows the left channel and the right bar the
+    /// right one: the two markers stand for their own channel and never
+    /// for the other one.
+    fn peak_hold(&self, side: usize) -> f32 {
+        match side {
+            0 => self.peak_hold_left,
+            _ => self.peak_hold_right,
+        }
+    }
 }
 
 impl canvas::Program<Message> for ChannelMeterProgram {
@@ -175,6 +211,10 @@ impl canvas::Program<Message> for ChannelMeterProgram {
 
             bar.draw_level(&mut frame, rect, *level);
 
+            // The peak that was held stands over its own bar: the left
+            // channel and the right channel hold their peak apart.
+            bar.draw_peak_hold(&mut frame, rect, self.peak_hold(index));
+
             // The name of the channel, under its bar.
             frame.fill_text(CanvasText {
                 content: if index == 0 { "L" } else { "R" }.to_string(),
@@ -188,11 +228,6 @@ impl canvas::Program<Message> for ChannelMeterProgram {
                 shaping: Shaping::default(),
             });
         }
-
-        // The peak that was held stands over both bars: the channel
-        // holds the louder of its two peaks.
-        let hold_rect = Rectangle::new(Point::ORIGIN, Size::new(bounds.width, BAR_HEIGHT));
-        bar.draw_peak_hold(&mut frame, hold_rect, self.peak_hold);
 
         vec![frame.into_geometry()]
     }

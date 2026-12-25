@@ -178,6 +178,9 @@ impl DjState {
             slot.beat_roll_beats = Some(beats);
             slot.loop_enabled = true;
             slot.slip_enabled = true;
+            // The region of the roll is remembered: the deck runs inside
+            // of it, and the interface shows the region that runs.
+            slot.loop_region = Some((start, end));
         }
 
         if self.deck(deck).bpm <= 0.0 {
@@ -216,6 +219,7 @@ impl DjState {
             slot.beat_roll_beats = None;
             slot.slip_before_roll = false;
             slot.loop_enabled = false;
+            slot.loop_region = None;
             slot.slip_enabled = restore;
             // The engine snapped the deck to the hidden playhead: the
             // track continues where it was.

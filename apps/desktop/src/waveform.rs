@@ -21,6 +21,10 @@ use crate::app::Message;
 use crate::dj::{DjMessage, PhraseMarker, DECK_A, HOT_CUE_SLOTS};
 use crate::theme::TOKENS;
 
+mod loop_overlay;
+
+use loop_overlay::loop_overlay_bounds;
+
 // The text of a canvas is the text of the graphics of the renderer; the
 // name of the widget of the same purpose would shadow it.
 use iced::advanced::graphics::core::text::{LineHeight, Shaping};
@@ -71,6 +75,18 @@ pub struct WaveformProgram {
     /// The markers stand on the downbeats of the phrases; the waveform
     /// draws a tick for every phrase and a flag for every section.
     pub phrases: Vec<PhraseMarker>,
+    /// The region of the loop that runs on the deck, in frames.
+    ///
+    /// The region is the pair of the frame the loop starts at and the
+    /// frame it ends at.  It is empty while no loop runs.
+    pub loop_region: Option<(u64, u64)>,
+    /// True while a loop runs on the deck.
+    pub loop_enabled: bool,
+    /// True while the loop of the deck is a beat-roll.
+    ///
+    /// A beat-roll is a loop of a fraction of a beat; it is shaded in
+    /// another colour, so the DJ tells it apart from an auto loop.
+    pub is_beat_roll: bool,
 }
 
 impl WaveformProgram {
@@ -150,6 +166,23 @@ impl canvas::Program<Message> for WaveformProgram {
         // waveform: the DJ sees the form of the track at a glance
         // (BPM-004).
         self.draw_phrase_flags(&mut frame, bounds);
+
+        // The region of the loop that runs: a shaded field with the in
+        // point and the out point of the loop as brackets.  A beat-roll
+        // wears another colour than an auto loop.
+        if self.loop_enabled {
+            if let Some(overlay) =
+                loop_overlay_bounds(self.loop_region, self.total_frames, bounds.width)
+            {
+                let color = if self.is_beat_roll {
+                    TOKENS.info
+                } else {
+                    self.accent()
+                };
+
+                loop_overlay::draw_loop_overlay(&mut frame, overlay, bounds.height, color);
+            }
+        }
 
         // The cue marker.
         if let Some(cue) = self.cue_frame {
@@ -493,5 +526,34 @@ mod tests {
             let x = x_at_frame(frame, total, width);
             assert_eq!(frame_at_x(x, width, total), frame);
         }
+    }
+
+    #[test]
+    fn the_shaded_region_of_a_loop_stays_inside_the_waveform() {
+        let width = 640.0;
+        let total = 44_100 * 180;
+
+        // The region in the middle of the file.
+        let bounds =
+            loop_overlay_bounds(Some((total / 4, total / 2)), total, width).expect("a region");
+        assert!(bounds.start_x >= 0.0 && bounds.end_x <= width, "{bounds:?}");
+        assert_eq!(bounds.start_x, 160.0);
+        assert_eq!(bounds.end_x, 320.0);
+    }
+
+    #[test]
+    fn the_shaded_region_of_a_loop_that_leaves_the_file_is_clamped() {
+        let width = 640.0;
+        let total = 44_100 * 180;
+
+        let bounds = loop_overlay_bounds(Some((total - 100, total + 1_000)), total, width)
+            .expect("a region");
+        assert!(bounds.start_x >= 0.0 && bounds.end_x <= width, "{bounds:?}");
+        assert_eq!(bounds.end_x, width);
+    }
+
+    #[test]
+    fn a_deck_without_a_loop_shows_no_shaded_region() {
+        assert!(loop_overlay_bounds(None, 44_100 * 180, 640.0).is_none());
     }
 }

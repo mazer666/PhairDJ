@@ -35,6 +35,11 @@
 //! master, so the meter of a channel and the meter of the master never
 //! disagree about how long a peak stays visible.
 //!
+//! The two channels of a deck hold their peak apart: the left channel
+//! and the right channel of a deck carry two markers of their own, and
+//! each of them follows its own channel.  A peak in the left channel
+//! never lifts the marker of the right one.
+//!
 //! The four numbers that describe this behaviour are settings of the
 //! user and live in [`phairdj_core::config::MeterSettings`]; the studio
 //! carries no second copy of them.
@@ -325,21 +330,31 @@ impl DjState {
     /// helper, the same decay and the same time of the peak hold from
     /// the settings of the user — so a channel and the master can never
     /// disagree about how a peak is held.
+    ///
+    /// The left and the right channel of a deck hold their peak apart:
+    /// the two markers of the meter of the deck follow their own
+    /// channel, so a peak in the left channel never lifts the marker of
+    /// the right one, and a quiet channel never lets the marker of the
+    /// other one fall.
     pub(super) fn refresh_channel_peak_hold(&mut self) {
         let hold_seconds = self.mixer.meter.peak_hold_seconds;
 
         for index in 0..DECK_COUNT {
-            let peak = self.decks[index].levels.peak();
-            let (hold, age) = peak_hold_next(
-                self.mixer.channel_peak_hold[index],
-                self.mixer.channel_peak_hold_age[index],
-                peak,
-                tick_seconds(),
-                hold_seconds,
-            );
+            let levels = self.decks[index].levels;
+            let channels = [levels.left, levels.right];
 
-            self.mixer.channel_peak_hold[index] = hold;
-            self.mixer.channel_peak_hold_age[index] = age;
+            for channel in 0..channels.len() {
+                let (hold, age) = peak_hold_next(
+                    self.mixer.channel_peak_hold[index][channel],
+                    self.mixer.channel_peak_hold_age[index][channel],
+                    channels[channel],
+                    tick_seconds(),
+                    hold_seconds,
+                );
+
+                self.mixer.channel_peak_hold[index][channel] = hold;
+                self.mixer.channel_peak_hold_age[index][channel] = age;
+            }
         }
     }
 

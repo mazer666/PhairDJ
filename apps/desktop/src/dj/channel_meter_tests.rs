@@ -12,8 +12,10 @@
 //! Every channel holds a peak of its own as well: the held peak of a
 //! deck follows the level of that deck, falls slowly when the level
 //! falls below it and uses the time of the peak hold from the settings
-//! of the user.  The tests cover the hold of the two channels apart,
-//! the fall of the peak and the settings the hold works with.
+//! of the user.  The left and the right channel of a deck hold their
+//! peak apart, so the marker of one of them never stands for the other
+//! one.  The tests cover the hold of the two channels apart, the fall
+//! of the peak and the settings the hold works with.
 
 use phairdj_audio::StereoLevels;
 use phairdj_core::config::MeterSettings;
@@ -244,8 +246,8 @@ fn a_channel_holds_the_peak_of_its_own_deck() {
 
     state.refresh_channel_peak_hold();
 
-    assert_eq!(state.mixer().channel_peak_hold[0], 0.8);
-    assert_eq!(state.mixer().channel_peak_hold_age[0], 0.0);
+    assert_eq!(state.mixer().channel_peak_hold[0][0], 0.8);
+    assert_eq!(state.mixer().channel_peak_hold_age[0][0], 0.0);
 }
 
 #[test]
@@ -260,8 +262,47 @@ fn the_two_channels_hold_their_peaks_apart() {
 
     state.refresh_channel_peak_hold();
 
-    assert_eq!(state.mixer().channel_peak_hold[0], 0.8);
-    assert_eq!(state.mixer().channel_peak_hold[1], 0.5);
+    assert_eq!(state.mixer().channel_peak_hold[0][0], 0.8);
+    assert_eq!(state.mixer().channel_peak_hold[1][0], 0.5);
+}
+
+#[test]
+fn the_left_and_the_right_channel_hold_their_own_peak() {
+    let mut state = with_deck_levels(0, 0.8, 0.2);
+
+    state.refresh_channel_peak_hold();
+
+    // The two channels of the deck hold their peak apart: the peak of
+    // the left channel never stands for the right one.
+    assert_eq!(state.mixer().channel_peak_hold[0][0], 0.8);
+    assert_eq!(state.mixer().channel_peak_hold[0][1], 0.2);
+}
+
+#[test]
+fn a_quiet_channel_lets_only_its_own_peak_fall() {
+    let mut state = with_deck_levels(0, 0.8, 0.2);
+    state.refresh_channel_peak_hold();
+
+    // The left channel falls silent, the right one keeps its level.
+    if let Some(deck) = state.deck_mut(0) {
+        deck.levels = StereoLevels {
+            left: 0.1,
+            right: 0.2,
+        };
+    }
+
+    for _ in 0..200 {
+        state.refresh_channel_peak_hold();
+    }
+
+    // The peak of the left channel fell; the one of the right channel
+    // stands, because its own channel is still as loud as the peak.
+    assert!(
+        state.mixer().channel_peak_hold[0][0] < 0.8,
+        "the peak of the left channel did not fall: {}",
+        state.mixer().channel_peak_hold[0][0]
+    );
+    assert_eq!(state.mixer().channel_peak_hold[0][1], 0.2);
 }
 
 #[test]
@@ -272,8 +313,8 @@ fn a_channel_keeps_its_peak_when_the_signal_falls() {
     quiet(&mut state, 0);
     state.refresh_channel_peak_hold();
 
-    assert_eq!(state.mixer().channel_peak_hold[0], 0.8);
-    assert!(state.mixer().channel_peak_hold_age[0] > 0.0);
+    assert_eq!(state.mixer().channel_peak_hold[0][0], 0.8);
+    assert!(state.mixer().channel_peak_hold_age[0][0] > 0.0);
 }
 
 #[test]
@@ -287,9 +328,9 @@ fn a_channel_lets_its_peak_fall_again() {
     }
 
     assert!(
-        state.mixer().channel_peak_hold[0] < 0.8,
+        state.mixer().channel_peak_hold[0][0] < 0.8,
         "the peak of the channel did not fall: {}",
-        state.mixer().channel_peak_hold[0]
+        state.mixer().channel_peak_hold[0][0]
     );
 }
 
@@ -304,7 +345,8 @@ fn the_peak_of_a_channel_falls_only_on_its_own_deck() {
     }
 
     // The second deck never saw a peak: it holds nothing.
-    assert_eq!(state.mixer().channel_peak_hold[1], 0.0);
+    assert_eq!(state.mixer().channel_peak_hold[1][0], 0.0);
+    assert_eq!(state.mixer().channel_peak_hold[1][1], 0.0);
 }
 
 #[test]
@@ -319,7 +361,7 @@ fn the_time_of_the_hold_of_a_channel_comes_from_the_settings_of_the_user() {
         state.refresh_channel_peak_hold();
     }
 
-    assert_eq!(state.mixer().channel_peak_hold[0], 0.8);
+    assert_eq!(state.mixer().channel_peak_hold[0][0], 0.8);
 
     // A hold of half a second lets the peak of the channel fall
     // earlier, exactly like the peak of the master output.
@@ -333,9 +375,9 @@ fn the_time_of_the_hold_of_a_channel_comes_from_the_settings_of_the_user() {
     }
 
     assert!(
-        state.mixer().channel_peak_hold[0] < 0.8,
+        state.mixer().channel_peak_hold[0][0] < 0.8,
         "the peak of the channel did not fall: {}",
-        state.mixer().channel_peak_hold[0]
+        state.mixer().channel_peak_hold[0][0]
     );
 }
 
@@ -345,6 +387,8 @@ fn the_peak_of_a_channel_survives_a_level_that_is_not_a_number() {
 
     state.refresh_channel_peak_hold();
 
-    assert!(state.mixer().channel_peak_hold[0].is_finite());
-    assert!(state.mixer().channel_peak_hold_age[0].is_finite());
+    assert!(state.mixer().channel_peak_hold[0][0].is_finite());
+    assert!(state.mixer().channel_peak_hold_age[0][0].is_finite());
+    assert!(state.mixer().channel_peak_hold[0][1].is_finite());
+    assert!(state.mixer().channel_peak_hold_age[0][1].is_finite());
 }

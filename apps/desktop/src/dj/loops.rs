@@ -129,6 +129,9 @@ impl DjState {
         if let Some(deck_state) = self.deck_mut(deck) {
             deck_state.loop_beats = beats;
             deck_state.loop_enabled = true;
+            // The region is remembered: the deck runs inside of it, and
+            // the interface shows the region that runs (DECK-001).
+            deck_state.loop_region = Some((start, end));
         }
     }
 
@@ -147,6 +150,16 @@ impl DjState {
 
         if let Some(deck_state) = self.deck_mut(deck) {
             deck_state.loop_enabled = false;
+            deck_state.loop_region = None;
         }
+    }
+
+    /// The region of the loop that runs on a deck, when one runs.
+    ///
+    /// The region is the pair of the frame the loop starts at and the
+    /// frame it ends at.  A deck without a running loop holds no region,
+    /// and the interface shows nothing.
+    pub fn active_loop_region(&self, deck: u32) -> Option<(u64, u64)> {
+        self.deck(deck).loop_region
     }
 }
