@@ -457,6 +457,29 @@ void phairdj_engine_set_cue_mix(PhairdjEngine* engine, float value);
 void phairdj_engine_set_cue_gain(PhairdjEngine* engine, float value);
 
 /**
+ * Engage or release the split cue (Wave 19A).
+ *
+ * Released (the default): the cue bus plays the normal blend of the cue
+ * signal and the master signal on both channels of the headphones.
+ *
+ * Engaged: the left channel carries the cue bus (the cued decks and the
+ * library preview) and the right channel carries the master bus.  Both are
+ * folded to mono and scaled with the cue gain; the cue blend is not used in
+ * this mode.
+ *
+ * The flag is read from an atomic inside the audio callback, so the switch
+ * allocates nothing and locks nothing.
+ */
+void phairdj_engine_set_cue_split(PhairdjEngine* engine, int enabled);
+
+/**
+ * Returns 1 if the split cue is engaged, 0 otherwise.
+ *
+ * A null handle returns 0.
+ */
+int phairdj_engine_is_cue_split(const PhairdjEngine* engine);
+
+/**
  * Render `num_frames` frames of the cue bus into `interleaved_out`
  * (interleaved stereo float).
  *

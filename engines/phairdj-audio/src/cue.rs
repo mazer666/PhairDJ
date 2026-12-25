@@ -25,6 +25,8 @@ extern "C" {
     pub fn phairdj_engine_is_deck_cue(engine: *mut PhairdjEngine, deck_index: u32) -> c_int;
     pub fn phairdj_engine_set_cue_mix(engine: *mut PhairdjEngine, value: c_float);
     pub fn phairdj_engine_set_cue_gain(engine: *mut PhairdjEngine, value: c_float);
+    pub fn phairdj_engine_set_cue_split(engine: *mut PhairdjEngine, enabled: c_int);
+    pub fn phairdj_engine_is_cue_split(engine: *const PhairdjEngine) -> c_int;
     pub fn phairdj_engine_render_cue_block(
         engine: *mut PhairdjEngine,
         interleaved_out: *mut c_float,
@@ -54,6 +56,16 @@ fn set_cue_mix(engine: *mut PhairdjEngine, value: c_float) {
 fn set_cue_gain(engine: *mut PhairdjEngine, value: c_float) {
     // SAFETY: handle non-null.
     unsafe { phairdj_engine_set_cue_gain(engine, value) }
+}
+
+fn set_cue_split(engine: *mut PhairdjEngine, enabled: bool) {
+    // SAFETY: handle non-null.
+    unsafe { phairdj_engine_set_cue_split(engine, c_int::from(enabled)) }
+}
+
+fn is_cue_split(engine: *const PhairdjEngine) -> bool {
+    // SAFETY: handle non-null.
+    unsafe { phairdj_engine_is_cue_split(engine) != 0 }
 }
 
 /// Render `num_frames` interleaved stereo frames of the cue bus into `out`.
@@ -96,6 +108,27 @@ impl Engine {
     /// Set the gain of the cue bus (0.0 = muted, 1.0 = unity).
     pub fn set_cue_gain(&self, value: f32) {
         set_cue_gain(self.handle, value.clamp(0.0, 1.5))
+    }
+
+    /// Engage or release the split cue (Wave 19A).
+    ///
+    /// Released (the default): the cue bus plays the normal blend of the cue
+    /// signal and the master signal on both channels.
+    ///
+    /// Engaged: the left channel carries the cue bus (the cued decks and the
+    /// library preview), the right channel carries the master bus.  Both are
+    /// folded to mono and scaled with the cue gain; the cue blend is not
+    /// used in this mode.
+    ///
+    /// The switch happens inside the audio callback and costs no allocation
+    /// and no lock.
+    pub fn set_cue_split(&self, enabled: bool) {
+        set_cue_split(self.handle, enabled)
+    }
+
+    /// True while the split cue is engaged.
+    pub fn is_cue_split(&self) -> bool {
+        is_cue_split(self.handle as *const PhairdjEngine)
     }
 
     /// Render `num_frames` frames of the cue bus.

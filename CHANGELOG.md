@@ -7,6 +7,10 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — RT-safe headphone Split Cue in `phairdj-audio` (`Mixer::process_cue_block`)
+
+- `engines/phairdj-audio/native/src/mixer.{hpp,cpp}`, `engine_dsp.cpp`, `phairdj_engine.h`, and `src/cue.rs` add `phairdj_engine_set_cue_split` / `phairdj_engine_is_cue_split` (`Engine::set_cue_split` / `Engine::is_cue_split`), routing mono Cue Bus (incl. preview) to the left headphone channel and mono Master Bus to the right channel without allocations or locks (`218/218` C++ tests + `tests/cue_split.rs` passing).
+
 ### Changed — the acceptance record carries the counts of the full workspace run
 
 - `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` §11.2.4 (new) — the run of

@@ -129,6 +129,15 @@ constexpr float CUE_MIX_MAX = 1.0f;
 constexpr float CUE_GAIN_MIN = 0.0f;
 constexpr float CUE_GAIN_MAX = 1.5f;
 
+/**
+ * Default state of the split cue (Wave 19A).
+ *
+ * false = the normal cue bus: the cue signal and the master signal are
+ * blended and play on both channels of the headphones.  true = the split
+ * cue: the cue bus plays on the left channel, the master bus on the right.
+ */
+constexpr bool CUE_SPLIT_DEFAULT = false;
+
 // ---------------------------------------------------------------------------
 // Crossfader curve (MIXER-003)
 //

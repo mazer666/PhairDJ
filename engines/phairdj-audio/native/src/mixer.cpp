@@ -295,8 +295,12 @@ void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
     // headphones and never reaches the house output.  It is added after the
     // blend, so the blend of the cue bus does not dim the audition; the cue
     // gain scales it like the rest of the cue bus.
+    //
+    // With the split cue engaged (Wave 19A) there is no blend: the cue bus
+    // plays on the left channel and the master bus on the right channel.
     const float target_cue_mix = cue_mix_.load(std::memory_order_relaxed);
     const float target_cue_gain = cue_gain_.load(std::memory_order_relaxed);
+    const bool split = cue_split_enabled_.load(std::memory_order_relaxed);
     float cue_mix = smoothed_cue_mix_;
     float cue_gain = smoothed_cue_gain_;
 
@@ -307,15 +311,32 @@ void Mixer::render_block(float* master_out, uint32_t frames) noexcept {
         if (i >= safe_frames) continue;
 
         const uint32_t idx = i * 2;
+        const float preview_left  = has_preview ? preview_buf_[idx] : 0.0f;
+        const float preview_right = has_preview ? preview_buf_[idx + 1] : 0.0f;
+
+        if (split) {
+            // Split cue: the left channel carries the cue bus (the cued
+            // decks and the library preview), the right channel the master
+            // bus.  Both are folded to mono, so a difference between the
+            // channels of a source does not leak into the other ear.  The
+            // cue gain scales both sides, so the switch of the mode does not
+            // change the loudness of the headphones.
+            const float cue_mono = 0.5f * (cue_scratch_[idx] + preview_left +
+                                            cue_scratch_[idx + 1] + preview_right);
+            const float master_mono = 0.5f * (master_out[idx] + master_out[idx + 1]);
+            cue_out_buf_[idx]     = cue_mono * cue_gain;
+            cue_out_buf_[idx + 1] = master_mono * cue_gain;
+            continue;
+        }
+
         const float mix_master = cue_mix;
         const float mix_cue = 1.0f - cue_mix;
-        const float preview = has_preview ? preview_buf_[idx] : 0.0f;
         cue_out_buf_[idx] =
-            (mix_cue * cue_scratch_[idx] + mix_master * master_out[idx] + preview) *
+            (mix_cue * cue_scratch_[idx] + mix_master * master_out[idx] + preview_left) *
             cue_gain;
         cue_out_buf_[idx + 1] =
             (mix_cue * cue_scratch_[idx + 1] + mix_master * master_out[idx + 1] +
-             (has_preview ? preview_buf_[idx + 1] : 0.0f)) *
+             preview_right) *
             cue_gain;
     }
 

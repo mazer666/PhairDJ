@@ -161,6 +161,9 @@ public:
     // decks whose cue source is selected, taken BEFORE the channel fader, so
     // a deck can be cued while its fader is closed.  The cue blend mixes the
     // cue signal with the master signal and the cue gain scales the result.
+    //
+    // The split cue (Wave 19A) replaces the blend: the cue signal plays on
+    // the left channel and the master signal on the right channel.
 
     /**
      * Select or deselect the cue source of a deck.
@@ -184,6 +187,30 @@ public:
      * The value is clamped to the range the gain accepts.
      */
     void set_cue_gain(float v) noexcept;
+
+    /**
+     * Engage or release the split cue (Wave 19A).
+     *
+     * Released (the default): the cue bus is the normal blend of the cue
+     * signal and the master signal and plays on both channels.
+     *
+     * Engaged: the left channel carries the cue bus (the cued decks and the
+     * library preview) and the right channel carries the master bus.  Both
+     * are folded to mono and scaled with the cue gain.  The blend of the cue
+     * bus is not used in this mode — the two signals are separated, not
+     * mixed.
+     *
+     * The flag is read from an atomic inside the audio callback, so the
+     * switch costs no allocation and no lock.
+     */
+    void set_cue_split(bool enabled) noexcept {
+        cue_split_enabled_.store(enabled, std::memory_order_relaxed);
+    }
+
+    /** True while the split cue is engaged. */
+    bool is_cue_split() const noexcept {
+        return cue_split_enabled_.load(std::memory_order_relaxed);
+    }
 
     // ------------------------------------------------------------------
     // Audio callback
@@ -354,6 +381,10 @@ private:
     std::atomic<bool>            deck_cue_[MAX_DECKS]{false, false};
     std::atomic<float>           cue_mix_{defaults::CUE_MIX_DEFAULT};
     std::atomic<float>           cue_gain_{defaults::CUE_GAIN_DEFAULT};
+
+    // The split cue (Wave 19A) — the flag is written by the control thread
+    // and read once per block by the audio callback.
+    std::atomic<bool>            cue_split_enabled_{defaults::CUE_SPLIT_DEFAULT};
 
     // Ramp state — only touched by the audio callback.
     std::atomic<double>          sample_rate_{44100.0};

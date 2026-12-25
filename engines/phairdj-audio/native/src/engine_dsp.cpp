@@ -392,6 +392,16 @@ void phairdj_engine_set_cue_gain(PhairdjEngine* engine, float value) {
     engine->mixer->set_cue_gain(value);
 }
 
+void phairdj_engine_set_cue_split(PhairdjEngine* engine, int enabled) {
+    if (!engine || !engine->mixer) return;
+    engine->mixer->set_cue_split(enabled != 0);
+}
+
+int phairdj_engine_is_cue_split(const PhairdjEngine* engine) {
+    if (!engine || !engine->mixer) return 0;
+    return engine->mixer->is_cue_split() ? 1 : 0;
+}
+
 PhairdjResult phairdj_engine_render_cue_block(PhairdjEngine* engine,
                                           float*     interleaved_out,
                                           uint32_t   num_frames) {
