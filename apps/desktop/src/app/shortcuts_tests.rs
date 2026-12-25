@@ -322,8 +322,9 @@ fn the_search_narrows_the_reference_down() {
         Message::ShortcutsSearchChanged("hot cue".to_string()),
     );
 
-    assert!(
-        state.shortcuts_search_focused,
+    assert_eq!(
+        state.typing_field,
+        Some(crate::app::TextField::ShortcutsSearch),
         "the keyboard belongs to the search field"
     );
 

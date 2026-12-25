@@ -435,7 +435,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // The reference of the shortcuts opens with an empty search and
         // with no binding that waits for a new key.
         shortcuts_search: String::new(),
-        shortcuts_search_focused: false,
+        // No text field has the keyboard of the DJ when the window
+        // opens.
+        typing_field: None,
         shortcuts_rebind: None,
         shortcuts_filter: crate::app::ShortcutsFilter::All,
         pending_shortcut_conflict: None,

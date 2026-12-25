@@ -124,6 +124,10 @@ fn main() -> iced::Result {
                 // The mouse button that is let go of ends the drag of a
                 // track of the library into a crate (LIB-010).
                 iced::event::listen_with(app::library_drag::window_event_message),
+                // The mouse that is used means that the DJ does
+                // something else than typing: the keyboard belongs to
+                // the studio again (see `app/typing.rs`).
+                iced::event::listen_with(app::typing_window_event_message),
                 // The end of the session: the window is closed and the
                 // controls of the mixer that still wait are written right
                 // away (MIXER-011).  The write of the state of the window

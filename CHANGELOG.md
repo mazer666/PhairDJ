@@ -7,6 +7,58 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — Wave 36: a typing guard for every text field and a window that answers in parts
+
+- `apps/desktop/src/app/typing.rs` — the guard that keeps the keyboard
+  with the DJ while he types.  Every text field of the shell is named in
+  the new `TextField` enum: the search field of the quick library, the
+  search field of the library panel, the name of a manual crate, the
+  name of a macro, the name of a hot cue, the lower and the upper bound
+  of the tempo, the editor of the music folder and the search field of
+  the reference of the shortcuts.  While the DJ types, the keys belong
+  to his field: `F5`, `Escape`, `Ctrl+1` and every other key that the
+  text field of `iced` does not swallow never reach the studio, so
+  typing in a search field can no longer start a deck, place a hot cue,
+  fire a pad of the sampler or silence the mixer.
+- `apps/desktop/src/app/typing.rs` — the guard stands from the first
+  character of the DJ and stands no more when he leaves the field: the
+  escape key gives the keyboard back to the studio (without silencing
+  the mixer), a field that is sent gives it back, a panel that is
+  changed gives it back and the mouse gives it back.  The guard is a
+  heuristic and not the focus of a widget, because `iced` keeps the
+  focus of a text field inside the tree of its widgets and the window
+  cannot ask it — the window knows the field from the message of the
+  field itself.
+- `apps/desktop/src/app/hotkeys.rs` — the module carries the rules of
+  the keyboard now: a binding that waits for a new key takes the key
+  first, a question that waits for the decision of the DJ stands in the
+  way of the studio, and a text field that has the keyboard keeps it.
+  The answer of a key press is the intent of the studio or nothing at
+  all.
+- `apps/desktop/src/app/shortcuts.rs` — the search field of the
+  reference of the shortcuts no longer carries a flag of its own; it
+  shares the guard of the typing with every other text field.  The
+  field `shortcuts_search_focused` is gone from the state of the
+  window.
+- `apps/desktop/src/app/update.rs` and `apps/desktop/src/app/update/` —
+  the answer to a message of the window is split into parts: the
+  dispatcher in `update.rs` (220 lines) and the answers themselves in
+  `update/shortcuts.rs` (the keyboard and the reference of the
+  shortcuts), `update/library.rs` (the filters, the crates and the scan
+  of the music folder), `update/settings.rs` (the settings of the user,
+  the cache and the bridge of the agent) and `update/studio.rs` (the
+  studio, the controller and the files that are dropped onto the
+  window).  No file of the window stands above 600 lines any more.
+- `apps/desktop/src/app/hotkeys_tests.rs` — the proof of the guard: the
+  search field of the quick library, the search field of the library
+  panel, the name of a manual crate, the name of a macro, the name of a
+  hot cue, the bounds of the tempo and the music folder keep the
+  keyboard, and the studio answers again as soon as the DJ leaves the
+  field.
+- `apps/desktop/src/main.rs` — the window listens for the mouse now: a
+  DJ who takes the mouse does something else than typing, and the
+  keyboard belongs to the studio again.
+
 ### Changed — Wave 35: a width-aware studio that fits a laptop and loses no edge
 
 - `apps/desktop/src/main.rs` — the window opens at 1360 × 840 now, so the

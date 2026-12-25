@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+//
+//! app/update/library.rs — the answers to the messages of the library.
+//!
+//! The module carries the filters of the list, the crates (the smart
+//! ones of the library and the manual ones of the user), the scan of
+//! the music folder and the drag of a track into a crate.
+//!
+//! The search field of the list is a text field of the DJ: the
+//! keyboard belongs to him while he types, and the shortcuts of the
+//! studio wait (see `app/typing.rs`).
+
+use iced::Task;
+
+use crate::app::{
+    library_drag, library_filter, manual_crates, smart_crates, typing, AppState, Message,
+};
+use crate::model::SortKey;
+
+/// The search field of the list changed.
+///
+/// The keyboard belongs to the field from the first character of the
+/// DJ: the shortcuts of the studio wait until he leaves the field.
+pub fn set_filter(state: &mut AppState, text: String) -> Task<Message> {
+    let field = typing::search_field(state.panel);
+    state.set_filter(text);
+    typing::begin(state, field);
+    Task::none()
+}
+
+/// The search field was cleared.
+pub fn clear_search(state: &mut AppState) -> Task<Message> {
+    typing::end(state);
+    library_filter::clear_search(state)
+}
+
+/// The harmonic filter was switched on or off.
+pub fn toggle_harmonic_filter(state: &mut AppState) -> Task<Message> {
+    library_filter::toggle_harmonic_filter(state)
+}
+
+/// The filter by the key of the focused deck was switched on or off.
+pub fn toggle_focused_key_filter(state: &mut AppState) -> Task<Message> {
+    library_filter::toggle_focused_key_filter(state)
+}
+
+/// A smart crate was chosen.
+pub fn select_smart_crate(state: &mut AppState, id: Option<i64>) -> Task<Message> {
+    smart_crates::select(state, id)
+}
+
+/// Every crate filter was taken away.
+pub fn select_all_tracks(state: &mut AppState) -> Task<Message> {
+    library_filter::select_all_tracks(state)
+}
+
+/// The current filters were saved as a new smart crate.
+pub fn save_smart_crate(state: &mut AppState) -> Task<Message> {
+    smart_crates::save(state)
+}
+
+/// A smart crate was deleted.
+pub fn delete_smart_crate(state: &mut AppState, id: i64) -> Task<Message> {
+    smart_crates::delete(state, id)
+}
+
+/// The crates of the library were read again.
+pub fn take_smart_crates(state: &mut AppState, crates: Vec<phairdj_library::SmartCrate>) {
+    smart_crates::take_crates(state, crates);
+}
+
+/// The lower bound of the tempo changed.
+pub fn set_bpm_min(state: &mut AppState, text: String) -> Task<Message> {
+    smart_crates::set_bpm_min(state, text);
+    typing::begin(state, typing::TextField::BpmMin);
+    Task::none()
+}
+
+/// The upper bound of the tempo changed.
+pub fn set_bpm_max(state: &mut AppState, text: String) -> Task<Message> {
+    smart_crates::set_bpm_max(state, text);
+    typing::begin(state, typing::TextField::BpmMax);
+    Task::none()
+}
+
+/// The name of the manual crate that is about to be written changed.
+pub fn set_manual_crate_name(state: &mut AppState, text: String) -> Task<Message> {
+    manual_crates::set_name(state, text);
+    typing::begin(state, typing::TextField::ManualCrateName);
+    Task::none()
+}
+
+/// A manual crate was written with the name of the field.
+///
+/// The field is sent: the keyboard belongs to the studio again.
+pub fn create_manual_crate(state: &mut AppState) -> Task<Message> {
+    typing::end(state);
+    manual_crates::create(state)
+}
+
+/// A manual crate was chosen.
+pub fn select_manual_crate(state: &mut AppState, id: Option<i64>) -> Task<Message> {
+    manual_crates::select(state, id)
+}
+
+/// A manual crate was deleted.
+pub fn delete_manual_crate(state: &mut AppState, id: i64) -> Task<Message> {
+    manual_crates::delete(state, id)
+}
+
+/// A track was added to a manual crate.
+pub fn add_track(state: &mut AppState, track_id: phairdj_core::TrackId) -> Task<Message> {
+    manual_crates::add_track(state, track_id)
+}
+
+/// A track was removed from a manual crate.
+pub fn remove_track(state: &mut AppState, track_id: phairdj_core::TrackId) -> Task<Message> {
+    manual_crates::remove_track(state, track_id)
+}
+
+/// A manual crate was written and the crates were read again.
+pub fn take_created_crates(state: &mut AppState, crates: Vec<phairdj_library::ManualCrate>) {
+    manual_crates::take_created_crates(state, crates);
+}
+
+/// The manual crates of the library were read again.
+pub fn take_manual_crates(state: &mut AppState, crates: Vec<phairdj_library::ManualCrate>) {
+    manual_crates::take_crates(state, crates);
+}
+
+/// The members of a manual crate were read again.
+pub fn take_crate_members(
+    state: &mut AppState,
+    crate_id: i64,
+    members: Vec<phairdj_core::TrackId>,
+) {
+    manual_crates::take_members(state, crate_id, members);
+}
+
+/// The list was sorted by another column.
+pub fn set_sort(state: &mut AppState, key: SortKey) -> Task<Message> {
+    state.set_sort(key);
+    Task::none()
+}
+
+/// The track list was read.
+pub fn take_tracks(state: &mut AppState, loaded: crate::app::LoadedTracks) {
+    state.tracks = loaded.tracks;
+    state.track_count = loaded.count;
+    state.recompute_visible();
+}
+
+/// The music folder was scanned.
+pub fn scan_music_folder(state: &mut AppState) -> Task<Message> {
+    let root = state.music_root.clone();
+    if !root.exists() {
+        state.last_error = Some(format!(
+            "The music folder {} does not exist.",
+            root.display()
+        ));
+        return Task::none();
+    }
+
+    let options = state.scan_options();
+    let path = state.library_path.clone();
+    state.busy = true;
+    Task::perform(
+        async move { crate::app::scan_music_folder(&path, &root, &options) },
+        Message::ScanFinished,
+    )
+}
+
+/// The scan finished.
+///
+/// The track list is read again: the scan has brought new tracks into
+/// the library.
+pub fn scan_finished(state: &mut AppState, report: phairdj_library::ScanReport) -> Task<Message> {
+    state.busy = false;
+    state.last_scan_at_ms = Some(crate::model::now_unix_ms());
+    state.last_scan_summary = Some(crate::model::scan_summary(&report));
+    state.last_scan_failures = crate::model::scan_failure_lines(&report);
+    state.last_error = if report.has_failures() {
+        Some(format!(
+            "{} file(s) could not be imported.",
+            report.failed.len()
+        ))
+    } else {
+        None
+    };
+
+    let path = state.library_path.clone();
+    Task::perform(
+        async move { crate::app::load_tracks(&path) },
+        Message::TracksLoaded,
+    )
+}
+
+/// The track list is read again.
+pub fn reload_library(state: &mut AppState) -> Task<Message> {
+    let path = state.library_path.clone();
+    let crates_path = path.clone();
+    let manual_path = path.clone();
+    Task::batch([
+        Task::perform(
+            async move { crate::app::load_tracks(&path) },
+            Message::TracksLoaded,
+        ),
+        // The crates are read again: a library that was created by the
+        // scan carries the shipped crates from now on.
+        Task::perform(
+            async move { crate::app::io::load_smart_crates(&crates_path) },
+            Message::SmartCratesLoaded,
+        ),
+        // The manual crates belong to the user and are read from the
+        // same database.
+        Task::perform(
+            async move { crate::app::io::load_manual_crates(&manual_path) },
+            Message::ManualCratesLoaded,
+        ),
+    ])
+}
+
+/// The DJ wants to hear a track of the library.
+pub fn preview_track(
+    state: &mut AppState,
+    track_id: phairdj_core::TrackId,
+    path: std::path::PathBuf,
+) {
+    // The studio owns the preview: the button starts it, and the
+    // button of the track that runs stops it again.
+    state.dj.toggle_preview(track_id, path);
+}
+
+/// The mouse entered the row of a track.
+pub fn hover_track_entered(state: &mut AppState, track_id: phairdj_core::TrackId) {
+    state.hovered_track = Some(track_id);
+}
+
+/// The mouse left the row of a track.
+pub fn hover_track_left(state: &mut AppState, track_id: phairdj_core::TrackId) {
+    // The row is only cleared when it is still the hovered one: moving
+    // up the list enters the next row before it leaves the previous
+    // one.
+    if state.hovered_track == Some(track_id) {
+        state.hovered_track = None;
+    }
+}
+
+/// The DJ took a track of the library in his hand.
+pub fn drag_track_started(state: &mut AppState, track_id: phairdj_core::TrackId) {
+    library_drag::start(state, track_id);
+}
+
+/// The mouse button was let go of.
+pub fn drag_track_released(state: &mut AppState) -> Option<(phairdj_core::TrackId, i64)> {
+    library_drag::release(state)
+}
+
+/// A manual crate is under the mouse while a track is dragged.
+pub fn crate_drop_target_entered(state: &mut AppState, crate_id: i64) {
+    library_drag::enter_crate(state, crate_id);
+}
+
+/// The manual crate is not under the mouse any more.
+pub fn crate_drop_target_left(state: &mut AppState, crate_id: i64) {
+    library_drag::leave_crate(state, crate_id);
+}

@@ -377,4 +377,9 @@ pub enum Message {
     /// The drawer opens when it stands closed and closes when it is the
     /// drawer that already stands open.
     ToggleStudioDrawer(StudioDrawer),
+    /// The mouse button was pressed.
+    ///
+    /// The message says that the DJ does something else than typing:
+    /// the keyboard belongs to the studio again.
+    MousePressed,
 }

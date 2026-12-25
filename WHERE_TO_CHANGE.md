@@ -264,6 +264,8 @@ a latency measurement on the reference machine
   shell and its behaviour: `apps/desktop/src/app/boot.rs` (start-up),
   `apps/desktop/src/app/io.rs` (reads and writes),
   `apps/desktop/src/app/hotkeys.rs` (the shortcuts),
+  `apps/desktop/src/app/typing.rs` (the guard that keeps the keyboard
+  with the DJ while he types in a text field),
   `apps/desktop/src/app/drop.rs` (a dropped file),
   `apps/desktop/src/app/midi.rs` (the events of the controller),
   `apps/desktop/src/app/library_filter.rs` (the filters of the list: the
@@ -274,6 +276,14 @@ a latency measurement on the reference machine
   `apps/desktop/src/app/analysis.rs`,
   `apps/desktop/src/app/paths.rs` (where the shipped configuration files are
   looked up), `apps/desktop/src/app/report.rs` (the diagnostic report)
+- `apps/desktop/src/app/update.rs` and `apps/desktop/src/app/update/` — the
+  answer to a message of the window: `update.rs` is the dispatcher and
+  `update/shortcuts.rs` (the keyboard and the reference of the
+  shortcuts), `update/library.rs` (the filters, the crates and the scan),
+  `update/settings.rs` (the settings of the user) and `update/studio.rs`
+  (the studio, the controller and the files that are dropped) carry the
+  answers themselves.  A new message of the window gets its answer in the
+  module that owns its topic
 - `apps/desktop/src/model.rs` — the pure part of the shell (the sorting and
   the formatting of the track list)
 - `apps/desktop/src/theme.rs`, `apps/desktop/src/theme/tokens.rs` and
@@ -1493,6 +1503,17 @@ in the same change
   (`Message::KeyPressed`): the window reads the map that is in force at
   the moment of the key press, and the keys of a search field or of a
   binding that waits for a new key never reach the studio
+- `apps/desktop/src/app/typing.rs` — the guard that keeps the keyboard
+  with the DJ while he types.  Every text field of the shell is named in
+  `TextField` (the search fields of the quick library and of the library
+  panel, the name of a manual crate, the name of a macro, the name of a
+  hot cue, the bounds of the tempo, the music folder and the search field
+  of the reference of the shortcuts).  The guard stands from the first
+  character of the DJ until he leaves the field: the escape key, a field
+  that is sent, a panel that is changed or the mouse give the keyboard
+  back to the studio.  A new text field of the shell gets its name here
+  and the guard follows it; the tests live in
+  `apps/desktop/src/app/hotkeys_tests.rs`
 - `apps/desktop/src/panels/settings.rs` — the presentation of the mapping
   and the MIDI learn action
 - `apps/desktop/src/panels/settings/midi.rs` — the mapping table, the learn

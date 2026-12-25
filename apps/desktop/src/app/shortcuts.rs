@@ -27,6 +27,7 @@ use iced::keyboard::{key::Named, Key, Modifiers};
 use phairdj_core::config::keymap::{Intent, KeySpec, RevertOutcome};
 
 use super::keymap;
+use super::typing::{self, TextField};
 use super::{AppState, Panel};
 
 /// The filter of the reference of the shortcuts.
@@ -78,14 +79,20 @@ pub struct ShortcutConflict {
 pub fn toggle(state: &mut AppState) {
     if state.panel.is_shortcuts() {
         state.panel = state.panel_before_shortcuts;
-        state.shortcuts_search_focused = false;
         state.shortcuts_rebind = None;
         state.pending_shortcut_conflict = None;
+        // The reference is closed: the keyboard belongs to the studio
+        // again.
+        typing::end(state);
         return;
     }
 
     state.panel_before_shortcuts = state.panel;
     state.panel = Panel::Shortcuts;
+    // The reference is open: the field that stood open is gone, and
+    // the keyboard belongs to the studio until the DJ types in the
+    // search field of the reference.
+    typing::end(state);
 }
 
 /// Open the reference of the keyboard shortcuts.
@@ -99,6 +106,9 @@ pub fn open(state: &mut AppState) {
 
     state.panel_before_shortcuts = state.panel;
     state.panel = Panel::Shortcuts;
+    // The panel that stood open is gone: the keyboard belongs to the
+    // studio again.
+    typing::end(state);
 }
 
 /// The text of the search field changed.
@@ -107,7 +117,7 @@ pub fn open(state: &mut AppState) {
 /// types: the shortcuts of the studio wait until he leaves the field.
 pub fn set_search(state: &mut AppState, text: String) {
     state.shortcuts_search = text;
-    state.shortcuts_search_focused = true;
+    typing::begin(state, TextField::ShortcutsSearch);
 }
 
 /// The search field was cleared.
@@ -115,7 +125,7 @@ pub fn set_search(state: &mut AppState, text: String) {
 /// The field is empty and the keyboard belongs to the DJ again.
 pub fn clear_search(state: &mut AppState) {
     state.shortcuts_search.clear();
-    state.shortcuts_search_focused = false;
+    typing::end(state);
 }
 
 /// The filter of the summary bar changed.
@@ -131,7 +141,7 @@ pub fn set_filter(state: &mut AppState, filter: ShortcutsFilter) {
 /// next key press becomes its key.
 pub fn arm_rebind(state: &mut AppState, intent: Intent) {
     state.shortcuts_rebind = Some(intent);
-    state.shortcuts_search_focused = false;
+    typing::end(state);
     state.shortcuts_notice = None;
     state.pending_shortcut_conflict = None;
 }

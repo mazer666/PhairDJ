@@ -27,9 +27,9 @@ use phairdj_core::config::{Diagnostics, Settings};
 use phairdj_core::TrackId;
 use phairdj_library::{LibraryCacheStats, ManualCrate, ScanOptions, SmartCrate, Track};
 
-use crate::dj::{DjMessage, DjState};
+use crate::dj::DjState;
 use crate::midi::MidiHub;
-use crate::model::{self, SortKey};
+use crate::model::SortKey;
 
 mod analysis;
 mod audio_devices;
@@ -57,6 +57,7 @@ mod shortcuts;
 mod smart_crates;
 pub mod stems_model;
 mod time_display;
+mod typing;
 mod update;
 
 pub use analysis::PendingAnalysis;
@@ -74,6 +75,8 @@ pub use paths::locate_config_file;
 pub use report::{diagnostic_report, status_summary, write_diagnostic_dump};
 pub use shortcuts::{ShortcutConflict, ShortcutsFilter};
 pub use stems_model::StemsModelUpdate;
+pub use typing::window_event_message as typing_window_event_message;
+pub use typing::TextField;
 pub use update::update;
 
 /// How many tracks the shell loads into the list.
@@ -215,13 +218,12 @@ pub struct AppState {
     /// to the text: the key combination, the name of the action or the
     /// intent string.
     pub shortcuts_search: String,
-    /// True while the keyboard belongs to the search field of the
-    /// reference.
+    /// The text field that has the keyboard of the DJ.
     ///
     /// The DJ types in the field, so the keys are his and not the
     /// studio's: the shortcuts of the studio wait until he leaves the
-    /// field.
-    pub shortcuts_search_focused: bool,
+    /// field.  The value is `None` when no field has the keyboard.
+    pub typing_field: Option<TextField>,
     /// The action that waits for a new key.
     ///
     /// The value is `None` when no binding waits to be rebound.
@@ -470,3 +472,5 @@ mod smart_crates_tests;
 mod tests;
 #[cfg(test)]
 mod time_display_tests;
+#[cfg(test)]
+mod typing_tests;

@@ -17,14 +17,27 @@
 //!
 //! The key press comes into the window as a message and not as an
 //! action: the window knows the map that is in force, and it knows
-//! whether the keys belong to a search field or to a binding that waits
+//! whether the keys belong to a text field or to a binding that waits
 //! for a new key.  The map of the window is therefore read at the
 //! moment of the key press, and a key the DJ has just rebound is in
 //! force at once.
+//!
+//! Three things stand between the key and the studio, and they are
+//! checked in this order:
+//!
+//!   * a binding that waits for a new key takes the key first;
+//!   * a question that waits for the decision of the DJ stands in the
+//!     way of the studio;
+//!   * a text field that has the keyboard keeps it: the keys are the
+//!     DJ's and not the studio's, until he leaves the field.
 
-use iced::keyboard::{Key, Modifiers};
+use iced::keyboard::{key::Named, Key, Modifiers};
+use phairdj_core::config::keymap::Intent;
 
 use crate::app::Message;
+
+use super::typing;
+use super::{shortcuts, AppState};
 
 /// The message of a key press.
 ///
@@ -33,4 +46,38 @@ use crate::app::Message;
 /// press comes into the window; the window decides what it means.
 pub fn key_press_message(key: Key, modifiers: Modifiers) -> Option<Message> {
     Some(Message::KeyPressed(key, modifiers))
+}
+
+/// Answer a key press.
+///
+/// The answer is the intent of the studio that the key stands for, or
+/// `None` when the key means nothing for the studio.  The window asks
+/// the map that is in force at this very moment, so a key the DJ has
+/// just rebound is in force at once.
+///
+/// A key that belongs to a text field never reaches the studio: the
+/// keys are the DJ's while he types.  The escape key is the way out of
+/// the field — it gives the keyboard back to the studio without
+/// silencing the mixer.
+pub fn handle_key_press(state: &mut AppState, key: Key, modifiers: Modifiers) -> Option<Intent> {
+    // A binding that waits for a new key takes the key first: the key
+    // the DJ presses becomes the key of the action.  A key that waits
+    // for the decision of the DJ takes it as well: the question stands
+    // in the way of the studio.
+    if state.shortcuts_rebind.is_some() || state.pending_shortcut_conflict.is_some() {
+        shortcuts::capture_rebind(state, key, modifiers);
+        return None;
+    }
+
+    // The keyboard belongs to a text field of the DJ: the keys are his
+    // and not the studio's.  The escape key gives the keyboard back.
+    if typing::active(state) {
+        if matches!(key, Key::Named(Named::Escape)) {
+            typing::end(state);
+        }
+        return None;
+    }
+
+    // The map of the window decides what the key means.
+    state.keymap.resolve(key, modifiers)
 }
