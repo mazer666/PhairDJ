@@ -44,16 +44,37 @@ const EQ_COLUMN_SPACING: f32 = 3.0;
 const STRIP_SPACING: f32 = 3.0;
 
 /// The height of a fader of the strip.
-const FADER_HEIGHT: f32 = 118.0;
+///
+/// The faders of the equaliser, of the filter and of the channel are as
+/// high as each other, so that their labels stand on one line and never
+/// crowd the platter or the transport of the deck.
+pub(crate) const FADER_HEIGHT: f32 = 88.0;
 
 /// The height of the fader of the filter.
 ///
 /// The filter shares its column with the resonance of the filter, so its
-/// fader is shorter than the faders of the equaliser.
-const FILTER_FADER_HEIGHT: f32 = 92.0;
+/// fader is as high as the faders of the equaliser.
+pub(crate) const FILTER_FADER_HEIGHT: f32 = 88.0;
 
 /// The height of the fader of the resonance of the filter.
-const RESONANCE_FADER_HEIGHT: f32 = 54.0;
+const RESONANCE_FADER_HEIGHT: f32 = 34.0;
+
+/// The height of the channel strip.
+///
+/// The strip is as high as its tallest column, the column of the filter:
+/// its fader, its label, its read-out, the fader of the resonance, its
+/// label and the button that puts the resonance back.
+///
+/// The heights of the rows of text and of the buttons are estimates:
+/// they guard the budget of the studio, they do not measure the window.
+pub(crate) const CHANNEL_STRIP_HEIGHT: f32 = FILTER_FADER_HEIGHT
+    + crate::panels::studio::layout::SMALL_TEXT_HEIGHT
+    + crate::panels::studio::layout::SMALL_TEXT_HEIGHT
+    + RESONANCE_FADER_HEIGHT
+    + crate::panels::studio::layout::SMALL_TEXT_HEIGHT
+    + crate::panels::studio::layout::SMALL_TEXT_HEIGHT
+    + crate::panels::studio::layout::SMALL_BUTTON_HEIGHT
+    + 2.0 * 2.0;
 
 /// The width of one fader of the strip.
 const FADER_WIDTH: f32 = 20.0;
@@ -181,7 +202,7 @@ pub(super) fn channel_strip(state: &AppState, index: u32) -> Element<'_, Message
         super::level_meters::channel_meters(state, index),
     ]
     .spacing(STRIP_SPACING)
-    .align_y(Alignment::End)
+    .align_y(Alignment::Start)
     .width(Length::Fixed(CHANNEL_STRIP_WIDTH))
     .into()
 }
@@ -278,7 +299,7 @@ fn stems_strip(state: &AppState, index: u32) -> Element<'_, Message> {
 
     row![row(faders).spacing(3)]
         .spacing(4)
-        .align_y(Alignment::End)
+        .align_y(Alignment::Start)
         .width(Length::Fixed(CHANNEL_STRIP_WIDTH))
         .into()
 }

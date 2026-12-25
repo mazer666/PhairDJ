@@ -407,6 +407,18 @@ a latency measurement on the reference machine
   sideways when the window is narrower, so the outer edge of a deck is never
   cut away; the width of the row, the width of the mixer and the gaps of the
   row live in this file
+- `apps/desktop/src/panels/studio/layout.rs` — the vertical budget of the
+  studio: every part of the studio has its share of the height of the window
+  of 840 pixels, and the sum of the shares stays inside the panel of the
+  window, so the quick library stands above the lower edge of the window and
+  the studio never scrolls; the heights of the rows of text and of the
+  buttons are estimates that guard the budget, they do not measure the
+  window
+- `apps/desktop/src/panels/studio/mixer.rs` — the mixer column of the
+  studio: the meter of the master output, the crossfader with the curve of
+  the session, the gain of the master, the blend and the gain of the cue bus
+  side by side, and the panic mute; the column is wide enough for its two
+  halves and low enough for the quick library
 - `apps/desktop/src/panels/studio.rs` — the mixer column of the studio:
   the blend of the cue bus (*CUE MIX*), the gain of the cue bus (*CUE
   GAIN*) and the **SPLIT** button next to them, the switch that sends the
@@ -417,7 +429,10 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/studio/deck.rs` — one deck of the studio; the
   width of a deck (`DECK_WIDTH`) is the sum of its tempo strip, its platter,
   its channel strip, the gaps between them and the padding of its card, so a
-  deck is never squeezed until a label of it breaks
+  deck is never squeezed until a label of it breaks; the height of the card
+  (`DECK_CARD_HEIGHT`) is the sum of the same parts in the other direction,
+  and the waveform of a deck is a slim overview bar of 34 px
+  (`WAVEFORM_HEIGHT`)
 - `apps/desktop/src/panels/studio/deck/fx.rs` — the effect rack of a deck:
   the pills of the four effects, the controls of the effect in front and
   the mix of the rack
@@ -434,12 +449,14 @@ a latency measurement on the reference machine
   of a deck and the body of the open drawer
 - `apps/desktop/src/panels/studio/deck/tempo.rs` — the tempo strip of a deck:
   the pitch fader, the range of the pitch and the readouts of the tempo;
-  the strip is wide enough for its longest label (**KEY LOCK**) and the
-  tap, the half and the double of the tempo stand in rows of their own
+  the strip is wide enough for its longest label (**KEY LOCK**), the sync
+  button and the range of the pitch share a row, and the tap stands next to
+  the half and the double of the tempo, so that the strip stays low
 - `apps/desktop/src/panels/studio/deck/channel.rs` — the channel strip of a
   deck: the equaliser, the filter with its resonance and the fader of the
-  channel; every column of the strip has the same width, so the labels
-  under the faders stand under each other; the gaps between the columns
+  channel; every column of the strip has the same width and its fader the
+  same height (`FADER_HEIGHT`), so the labels under the faders stand under
+  each other on one line; the gaps between the columns
   (`EQ_COLUMN_SPACING`, `STRIP_SPACING`) are the room the strip takes from
   the mixer
 - `apps/desktop/src/panels/studio/crossfader.rs` — the pills of the curve of
@@ -454,9 +471,14 @@ a latency measurement on the reference machine
   `apps/desktop/src/panels/studio/deck/mixer.rs` — the cue
   pads, the beat-roll pads, the auto loop and the mixer strip of a deck
 - `apps/desktop/src/panels/studio/deck/header.rs` — the readouts above the
-  platter of a deck: the beat counter, the time of the track, the pill
-  that names the deck with the focus and the **CLONE** button that puts the
-  track of the deck onto the other one
+  platter of a deck: the beat counter, the time of the track, the remaining
+  time and the length of the track, the pill that names the deck with the
+  focus and the **CLONE** button that puts the track of the deck onto the
+  other one
+- `apps/desktop/src/platter.rs` — the vinyl jog wheel of a deck: the disc of
+  vinyl, its grooves, the bezel in the colour of the deck, the label of the
+  spindle and the marker of the playhead; the radii of the parts of the
+  wheel (`platter_geometry`) are a pure function of the size of the wheel
 - `apps/desktop/src/panels/studio/ending_alert.rs` — the alert of the mixer
   about the deck whose track ends soon, and the gesture that rescues the set
 - `apps/desktop/src/panels/studio/master_meter.rs` — the level meter of the

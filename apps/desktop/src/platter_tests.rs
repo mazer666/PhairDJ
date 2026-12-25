@@ -17,8 +17,8 @@ use iced::{Point, Rectangle};
 use crate::app::Message;
 use crate::dj::DjMessage;
 use crate::platter::{
-    format_time, platter_angle_rad, PlatterProgram, PlatterState, PLATTER_REVOLUTION_SECONDS,
-    PLATTER_SIZE,
+    format_time, platter_angle_rad, platter_geometry, PlatterProgram, PlatterState,
+    PLATTER_REVOLUTION_SECONDS, PLATTER_SIZE,
 };
 
 /// The sample rate of the tests.
@@ -385,4 +385,61 @@ fn a_mouse_that_moves_without_a_press_bends_nothing() {
 
     assert_eq!(status, canvas::event::Status::Ignored);
     assert!(message.is_none(), "{message:?}");
+}
+
+// ---------------------------------------------------------------------------
+// The geometry of the wheel
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_wheel_always_has_a_disc() {
+    // The wheel draws its disc, also when the deck stands still and
+    // carries no track: the DJ must always see the record of the deck.
+    let geometry = platter_geometry(PLATTER_SIZE);
+
+    assert!(
+        geometry.disc_radius > 40.0,
+        "the disc of the wheel is {} px wide, so it is no disc",
+        geometry.disc_radius * 2.0
+    );
+}
+
+#[test]
+fn the_label_of_the_record_lies_inside_its_disc() {
+    // The label in the middle of the record is the spindle of the
+    // turntable; it lies inside the disc and never outside of it.
+    let geometry = platter_geometry(PLATTER_SIZE);
+
+    assert!(geometry.label_radius < geometry.disc_radius);
+    assert!(geometry.label_radius > 0.0);
+}
+
+#[test]
+fn the_bezel_of_the_wheel_lies_around_the_record() {
+    // The bezel of the wheel is the ring around the record; it lies
+    // outside of the disc and inside of the square of the wheel.
+    let geometry = platter_geometry(PLATTER_SIZE);
+
+    assert!(geometry.bezel_radius > geometry.disc_radius);
+    assert!(geometry.bezel_radius <= PLATTER_SIZE / 2.0);
+}
+
+#[test]
+fn the_marker_of_the_record_lies_between_the_label_and_the_bezel() {
+    // The marker turns on the record: it starts at the label and ends
+    // before the bezel.
+    let geometry = platter_geometry(PLATTER_SIZE);
+
+    assert!(geometry.marker_radius > geometry.label_radius);
+    assert!(geometry.marker_radius < geometry.bezel_radius);
+}
+
+#[test]
+fn a_smaller_wheel_keeps_its_parts_in_the_same_order() {
+    // The parts of the wheel keep their order, also when the wheel is
+    // smaller: the disc, the label, the marker and the bezel.
+    let geometry = platter_geometry(PLATTER_SIZE / 2.0);
+
+    assert!(geometry.label_radius < geometry.disc_radius);
+    assert!(geometry.marker_radius < geometry.bezel_radius);
 }

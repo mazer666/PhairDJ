@@ -46,7 +46,7 @@ pub(crate) const STUDIO_ROW_WIDTH: f32 = 2.0 * super::deck::DECK_WIDTH
 ///
 /// The scrollbar of the row floats over the content, so the band keeps
 /// it away from the controls of the decks.
-const DECKS_SCROLLBAR_BAND: f32 = 14.0;
+pub(crate) const DECKS_SCROLLBAR_BAND: f32 = 14.0;
 
 /// The row of the decks: deck A, the mixer and deck B.
 ///
@@ -71,12 +71,16 @@ pub(super) fn view(state: &AppState) -> Element<'_, Message> {
         .padding(iced::padding::Padding::new(0.0).bottom(DECKS_SCROLLBAR_BAND))
         .width(Length::Fixed(STUDIO_ROW_WIDTH));
 
+    // The row keeps the height of its budget: the quick library of the
+    // studio stands above the lower edge of the window.  A deck that is
+    // taller than its budget scrolls inside the row.
     scrollable(content)
         .direction(Direction::Both {
             horizontal: Scrollbar::new().spacing(4.0),
             vertical: Scrollbar::new(),
         })
         .width(Length::Fill)
+        .height(Length::Fixed(super::layout::decks_row_height()))
         .style(theme::scrollable_style())
         .into()
 }

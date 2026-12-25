@@ -7,6 +7,70 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Fixed — Wave 43: the platter is a record again, and the studio fits into the window
+
+- `apps/desktop/src/platter.rs` — the platter draws a real record, also
+  when the deck stands still and carries no track: a dark disc of vinyl
+  (`surface_pressed`), the grooves of the record in `border_focus`, the
+  rim of the vinyl, the bezel of the wheel in the colour of the deck
+  (cyan for deck A, amber for deck B) and the label of the spindle in
+  the middle of the record.  The dot of the marker is the brightest
+  point of the wheel, so the DJ reads the place of the record without
+  looking at the time.  The new `platter_geometry` and the new
+  `PlatterGeometry` hold the radii of the parts of the wheel; they are a
+  pure function of the size of the wheel, and the tests read them.
+- `apps/desktop/src/platter.rs` — the wheel keeps its own size
+  (`Length::Fixed(PLATTER_SIZE)`), so the channel strip next to it
+  never squishes the record.  The remaining time and the length of the
+  track moved into the row of the readouts of the deck
+  (`platter_times`), which frees the height of the column of the
+  platter.
+- `apps/desktop/src/panels/studio.rs` — the strip of the phase waveform
+  is slim again (`PHASE_STRIP_HEIGHT`, 96 px to 64 px): it is a reading
+  of the two playheads and not a second waveform.  The gaps between the
+  parts of the studio are 6 px (`STUDIO_SPACING`).
+- `apps/desktop/src/panels/studio/layout.rs` — the new module of the
+  vertical budget of the studio: every part of the studio has its share
+  of the height of the window of 840 pixels, and the sum of the shares
+  stays inside the panel of the window.  The quick library therefore
+  stands above the lower edge of the window, and the DJ never has to
+  scroll to reach it.
+- `apps/desktop/src/panels/studio/deck.rs` — the waveform of a deck is
+  an overview: a slim bar of 34 px (`WAVEFORM_HEIGHT`) that shows the
+  whole track with its playhead, its cue points and its loops.
+- `apps/desktop/src/panels/studio/deck/tempo.rs` — the tempo strip is
+  low: the sync button and the range of the pitch share a row, the
+  tempo and its percentage stand next to each other, the tap stands
+  next to the half and the double of the tempo, and the fader of the
+  pitch is 60 px high (`TEMPO_FADER_HEIGHT`).
+- `apps/desktop/src/panels/studio/deck/channel.rs` — the faders of the
+  equaliser, of the filter and of the channel are as high as each other
+  (`FADER_HEIGHT`), so that the labels **LOW**, **MID**, **HIGH**,
+  **FLT** and **CH** stand on one line and never crowd the platter or
+  the transport of the deck.  The strip aligns at the top of its row.
+- `apps/desktop/src/panels/studio/mixer.rs` — the mixer moved into its
+  own file.  The column is wider (`MIXER_BODY_WIDTH`, 240 px) and
+  lower: the blend and the gain of the cue bus stand next to each
+  other, and the curve of the crossfader stands next to the button that
+  centres it.
+- `apps/desktop/src/panels/studio/quick_library/table.rs` — the count
+  of the tracks keeps its own room (`COUNT_WIDTH`) and stands on one
+  line, so that it is never cut at the right edge of the window.
+- `apps/desktop/src/panels/studio/quick_library/crates.rs` — the column
+  of the crates never grows higher than the table of the tracks: the
+  crates of the user scroll inside the column, so the quick library
+  keeps its height.
+- `apps/desktop/src/panels/studio/layout_tests.rs` — the tests of the
+  vertical budget: the studio fits into the window of 840 pixels with a
+  margin, the phase strip is slim, the waveform of a deck is an
+  overview, the row of the decks stays low, the parts of the
+  performance row fit into it, the labels of the channel strip stand on
+  one line, and the count of the tracks keeps its room.
+- `apps/desktop/src/platter_tests.rs` — the tests of the geometry of
+  the wheel: the wheel always has a disc, the label of the record lies
+  inside it, the bezel lies around the record, and the marker of the
+  record lies between the label and the bezel.
+
 ### Added — Wave 42: the keyboard walks the list a page at a time, and the list follows the selection
 
 - `apps/desktop/src/app/library_selection.rs` — the navigation of the list

@@ -48,7 +48,94 @@ mod mixer_tests;
 use header::{beat_and_time_row, deck_header};
 
 /// The height of the waveform of a deck.
-const WAVEFORM_HEIGHT: f32 = 84.0;
+///
+/// The waveform of a deck is an overview: a slim bar that shows the
+/// whole track with its playhead, its cue points and its loops.  The
+/// DJ reads the place of the track in the bar, and the bar leaves the
+/// room of the deck to the controls that the DJ plays with.
+pub(crate) const WAVEFORM_HEIGHT: f32 = 34.0;
+
+/// The padding of the frame of the waveform of a deck.
+const WAVEFORM_PADDING: f32 = 2.0;
+
+/// The height of the header of a deck.
+///
+/// The header carries the name of the deck, the pill of the focus, the
+/// button of the clone and the button of the transport.
+const DECK_HEADER_HEIGHT: f32 = 24.0;
+
+/// The height of the row with the beat counter and the time of a deck.
+const DECK_READOUT_HEIGHT: f32 = 27.0;
+
+/// The height of the row with the buttons of the transport.
+const TRANSPORT_HEIGHT: f32 = 24.0;
+
+/// The height of the tabs of the drawer of a deck.
+const DRAWER_TABS_HEIGHT: f32 = 21.0;
+
+/// The gap between the parts of a deck.
+const DECK_SPACING: f32 = 6.0;
+
+/// The number of gaps between the parts of a deck.
+///
+/// The column of a deck carries nine parts: the banner of a dropped
+/// file, the header, the readouts of the deck, the performance row, the
+/// transport, the overview of the waveform, the tabs of the drawer and
+/// the body of the drawer.  Eight gaps stand between them.
+const DECK_GAPS: f32 = 8.0;
+
+/// The height of the column with the platter of a deck.
+///
+/// The column carries the title of the track and the wheel.  The times of
+/// the track stand in the row of the readouts of the deck, so the column
+/// keeps the height of the wheel alone.
+pub(crate) const PLATTER_COLUMN_HEIGHT: f32 =
+    TRACK_LINE_HEIGHT + DECK_SPACING + crate::platter::PLATTER_SIZE;
+
+/// The height of the title of the track of a deck.
+///
+/// The title and the artist stand on one line each; the badge of the
+/// key stands beside them.
+const TRACK_LINE_HEIGHT: f32 = 36.0;
+
+/// The height of the performance row of a deck.
+///
+/// The row is as high as the tallest of its parts: the tempo strip, the
+/// column of the platter and the channel strip.  The row is the part of
+/// the deck that the DJ plays with, so the parts beside it are built to
+/// fit into it.
+pub(crate) const PERFORMANCE_HEIGHT: f32 = taller(
+    taller(PLATTER_COLUMN_HEIGHT, tempo::TEMPO_STRIP_HEIGHT),
+    channel::CHANNEL_STRIP_HEIGHT,
+);
+
+/// The taller of two heights.
+///
+/// The helper keeps the budget of the studio readable and works in a
+/// constant, which the method `max` of the standard library does not do
+/// on every version of the compiler the project supports.
+const fn taller(one: f32, other: f32) -> f32 {
+    if one > other {
+        one
+    } else {
+        other
+    }
+}
+
+/// The height of the card of a deck.
+///
+/// The card is the sum of its parts: the header, the readouts of the
+/// deck, the performance row, the transport, the overview of the
+/// waveform and the tabs of the drawer.
+pub(crate) const DECK_CARD_HEIGHT: f32 = DECK_CARD_PADDING * 2.0
+    + DECK_HEADER_HEIGHT
+    + DECK_READOUT_HEIGHT
+    + PERFORMANCE_HEIGHT
+    + TRANSPORT_HEIGHT
+    + WAVEFORM_HEIGHT
+    + WAVEFORM_PADDING * 2.0
+    + DRAWER_TABS_HEIGHT
+    + DECK_SPACING * DECK_GAPS;
 
 /// The padding of the card of a deck.
 pub(crate) const DECK_CARD_PADDING: f32 = 6.0;

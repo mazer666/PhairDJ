@@ -13,7 +13,7 @@
 //! The entry **All Tracks** takes both kinds of crate away: it is the
 //! one entry that leads back to every track of the library.
 
-use iced::widget::{button, column, container, row, text, text_input};
+use iced::widget::{button, column, container, row, scrollable, text, text_input};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message, TextField};
@@ -23,6 +23,14 @@ use crate::theme::{self, TOKENS};
 
 /// The width of the crate column beside the track table.
 const SIDEBAR_WIDTH: f32 = 210.0;
+
+/// The height of the crate column beside the track table.
+///
+/// The column never grows higher than the table of the tracks: the
+/// crates of the user scroll inside the column, so the quick library of
+/// the studio keeps its height and stands above the lower edge of the
+/// window.
+const SIDEBAR_HEIGHT: f32 = super::table::TABLE_HEIGHT + super::table::TABLE_PADDING * 2.0;
 
 /// The width of the button that deletes a crate.
 const DELETE_WIDTH: f32 = 22.0;
@@ -43,10 +51,11 @@ pub(super) fn crate_sidebar(state: &AppState) -> Element<'_, Message> {
     .spacing(6)
     .align_x(Alignment::Start);
 
-    container(body)
+    container(scrollable(body).height(Length::Fixed(SIDEBAR_HEIGHT)))
         .padding(8)
         .style(theme::toolbar_style())
         .width(Length::Fixed(SIDEBAR_WIDTH))
+        .height(Length::Fixed(SIDEBAR_HEIGHT))
         .into()
 }
 

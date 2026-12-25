@@ -8,7 +8,7 @@
 //! the fader.  The fader stands upright, so the strip reads like the
 //! pitch fader of a turntable and the two decks mirror each other.
 
-use iced::widget::{button, column, row, vertical_slider};
+use iced::widget::{button, column, horizontal_space, row, vertical_slider};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
@@ -28,7 +28,26 @@ use super::deck_accent;
 pub(crate) const TEMPO_STRIP_WIDTH: f32 = 72.0;
 
 /// The height of the tempo fader.
-const TEMPO_FADER_HEIGHT: f32 = 126.0;
+const TEMPO_FADER_HEIGHT: f32 = 60.0;
+
+/// The gap between the rows of the tempo strip.
+const TEMPO_SPACING: f32 = 4.0;
+
+/// The height of the tempo strip.
+///
+/// The strip is the sum of its rows: the sync button and the range of
+/// the pitch, the readouts of the tempo, the fader, the nudges, the tap
+/// with the half and the double of the tempo, and the key lock.
+///
+/// The heights of the rows of text and of the buttons are estimates:
+/// they guard the budget of the studio, they do not measure the window.
+pub(crate) const TEMPO_STRIP_HEIGHT: f32 = crate::panels::studio::layout::BUTTON_HEIGHT
+    + crate::panels::studio::layout::TEXT_HEIGHT
+    + TEMPO_FADER_HEIGHT
+    + crate::panels::studio::layout::BUTTON_HEIGHT
+    + crate::panels::studio::layout::SMALL_BUTTON_HEIGHT
+    + crate::panels::studio::layout::SMALL_BUTTON_HEIGHT
+    + TEMPO_SPACING * 5.0;
 
 /// The tempo strip of a deck.
 pub(super) fn tempo_strip(state: &AppState, index: u32) -> Element<'_, Message> {
@@ -89,8 +108,8 @@ pub(super) fn tempo_strip(state: &AppState, index: u32) -> Element<'_, Message> 
         .width(Length::Fill);
 
     // The half and the double of the tempo: the two ways to reach a
-    // tempo without touching the beatgrid.  They stand next to each
-    // other, so neither of them is broken.
+    // tempo without touching the beatgrid.  They stand next to the tap,
+    // so the strip stays low.
     let halve = button(one_line("\u{00bd}\u{00d7}").size(9))
         .on_press(Message::Dj(DjMessage::HalveBpm { deck: index }))
         .style(theme::secondary_button_style())
@@ -148,18 +167,22 @@ pub(super) fn tempo_strip(state: &AppState, index: u32) -> Element<'_, Message> 
     };
 
     column![
-        sync,
-        one_line(bpm).size(12).color(TOKENS.text_bright),
-        one_line(percentage).size(10).color(TOKENS.text_muted),
+        // The sync button and the range of the pitch share a row: the
+        // strip is the outer edge of a deck and stays low.
+        row![sync, range].spacing(4),
+        row![
+            one_line(bpm).size(12).color(TOKENS.text_bright),
+            horizontal_space(),
+            one_line(percentage).size(9).color(TOKENS.text_muted),
+        ]
+        .spacing(4),
         fader,
         row![nudge_down, nudge_up].spacing(4),
         beyond,
-        tap,
-        row![halve, double].spacing(4),
+        row![tap, halve, double].spacing(4),
         key_lock,
-        range,
     ]
-    .spacing(4)
+    .spacing(TEMPO_SPACING)
     .align_x(Alignment::Center)
     .width(Length::Fixed(TEMPO_STRIP_WIDTH))
     .into()

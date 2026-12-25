@@ -15,9 +15,7 @@
 
 use std::path::Path;
 
-use iced::widget::{
-    button, canvas, column, container, horizontal_space, row, scrollable, slider, text, Space,
-};
+use iced::widget::{button, canvas, column, container, row, scrollable, text, Space};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
@@ -31,35 +29,69 @@ mod deck;
 mod decks_row;
 mod ending_alert;
 mod harmonic_badge;
+pub(crate) mod layout;
 mod level_bars;
 mod macros;
 mod master_meter;
+mod mixer;
 pub(crate) mod quick_library;
 mod sampler;
 
 #[cfg(test)]
 mod layout_tests;
 
-use ending_alert::ending_alerts;
 use macros::macro_strip;
-use master_meter::master_meter;
+use mixer::mixer_view;
 use quick_library::quick_library;
 use sampler::sampler_strip;
 
 /// The height of the zoomed waveform strip.
 ///
 /// The strip is compact: it shows a few seconds of both decks at once,
-/// so it does not take the room the decks need.
-const PHASE_STRIP_HEIGHT: f32 = 96.0;
+/// so it does not take the room the decks need.  The strip is a reading
+/// of the two playheads and not a second waveform; the whole waveform
+/// of a deck stands in its deck.
+pub(crate) const PHASE_STRIP_HEIGHT: f32 = 64.0;
+
+/// The padding of the frame of the strip of the phase waveform.
+pub(crate) const PHASE_STRIP_PADDING: f32 = 2.0;
+
+/// The gap between the parts of the studio.
+///
+/// The studio is a column of parts: the strip of the phase waveform, the
+/// row of the decks, the tabs of the studio and the quick library.  The
+/// gap between them is small, so that the whole studio stands inside
+/// the window of 840 pixels without a scrollbar.
+pub(crate) const STUDIO_SPACING: f32 = 6.0;
+
+/// The number of gaps between the parts of the studio.
+///
+/// The column of the studio carries seven parts: the row of the
+/// recorder, the strip of the phase waveform, the notice of the engine,
+/// the row of the decks, the tabs of the studio, the body of the drawer
+/// of the studio and the quick library.  Six gaps stand between them.
+pub(crate) const STUDIO_GAPS: f32 = 6.0;
 
 /// The width of the body of the mixer.
 ///
 /// The mixer stands in the middle of the studio; its width is the room
-/// of its faders, of its meters and of the words beside them.
-const MIXER_BODY_WIDTH: f32 = 174.0;
+/// of its faders, of its meters and of the words beside them.  The room
+/// is wide enough for the blend and the gain of the cue bus side by
+/// side, so that the mixer stays low.
+pub(crate) const MIXER_BODY_WIDTH: f32 = 240.0;
 
 /// The padding of the card of the mixer.
 const MIXER_CARD_PADDING: f32 = 10.0;
+
+/// The gap between the parts of the mixer.
+const MIXER_SPACING: f32 = 6.0;
+
+/// The width of the column of the blend of the cue bus.
+///
+/// The column carries the word *CUE MIX*, the button of the split and
+/// the number of the blend, so it needs more room than the column of the
+/// gain.
+const CUE_MIX_COLUMN_WIDTH: f32 = 132.0;
 
 /// The studio panel.
 ///
@@ -68,6 +100,16 @@ const MIXER_CARD_PADDING: f32 = 10.0;
 /// library do not fit on one screen.  The scrollbar of the panel keeps
 /// every part of the studio reachable (S1).
 pub fn view(state: &AppState) -> Element<'_, Message> {
+    // The budget of the studio is a fact of the layout: the parts of the
+    // studio fit into the panel of the window of 840 pixels, so the
+    // quick library stands above the lower edge of the window.
+    debug_assert!(
+        layout::studio_height() <= layout::panel_height(),
+        "the studio takes {} px, but the panel of the window offers {} px",
+        layout::studio_height(),
+        layout::panel_height()
+    );
+
     let body = column![
         recording_row(state),
         phase_strip_view(state),
@@ -77,7 +119,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         studio_drawer_body(state),
         quick_library(state)
     ]
-    .spacing(12)
+    .spacing(STUDIO_SPACING)
     .width(Length::Fill);
 
     scrollable(body)
@@ -126,6 +168,7 @@ fn studio_drawer_bar(state: &AppState) -> Element<'_, Message> {
         .spacing(6)
         .align_y(Alignment::Center)
         .width(Length::Fill)
+        .height(Length::Fixed(layout::drawer_bar_height()))
         .into()
 }
 
@@ -258,13 +301,14 @@ fn phase_strip_view(state: &AppState) -> Element<'_, Message> {
             .width(Length::Fill)
             .height(Length::Fixed(PHASE_STRIP_HEIGHT)),
     )
-    .padding(2)
+    .padding(PHASE_STRIP_PADDING)
     .style(theme::meter_style())
     .width(Length::Fill);
 
     row![strip, phase_zoom_controls(state)]
         .spacing(8)
         .align_y(Alignment::Center)
+        .height(Length::Fixed(layout::phase_strip_height()))
         .into()
 }
 
@@ -370,208 +414,4 @@ fn engine_notice(state: &AppState) -> Element<'_, Message> {
     let takeover = crate::panels::takeover::badge(state);
 
     row![notice, status, error, takeover].spacing(8).into()
-}
-
-// ---------------------------------------------------------------------------
-// Mixer
-// ---------------------------------------------------------------------------
-
-/// The mixer in the middle of the studio.
-fn mixer_view(state: &AppState) -> Element<'_, Message> {
-    let body = column![
-        container(text("MIXER").size(12).color(TOKENS.accent))
-            .padding(4)
-            .style(theme::deck_chip_style(TOKENS.accent)),
-        harmonic_badge::harmonic_badge(state),
-        harmonic_badge::match_button(state),
-        ending_alerts(state),
-        master_meter(state),
-        crossfader_row(state),
-        master_gain_row(state),
-        cue_mix_row(state),
-        cue_gain_row(state),
-        panic_button(state),
-    ]
-    .spacing(10)
-    .width(Length::Fixed(MIXER_BODY_WIDTH));
-
-    container(body)
-        .padding(MIXER_CARD_PADDING)
-        .style(theme::deck_card_style(TOKENS.accent))
-        .into()
-}
-
-/// The blend of the cue bus of the mixer.
-///
-/// The fader mixes what the headphones carry between the cued decks and
-/// the master output: at the left the headphones carry the cue signal
-/// only, at the right the master output only.
-///
-/// The button next to the fader splits the cue bus: the left channel of
-/// the headphones carries the cue signal and the right channel carries
-/// the master output, so that the DJ hears the cued deck and the room at
-/// the same time.
-fn cue_mix_row(state: &AppState) -> Element<'_, Message> {
-    let mixer = state.dj.mixer();
-
-    let blend = slider(0.0..=1.0, mixer.cue_mix, move |value| {
-        Message::Dj(DjMessage::SetCueMix(value))
-    })
-    .step(0.01_f32)
-    .style(theme::slider_style(TOKENS.info))
-    .width(Length::Fill);
-
-    column![
-        row![
-            text("CUE MIX").size(9).color(TOKENS.text_muted),
-            horizontal_space(),
-            cue_split_button(state),
-            text(format!("{:.0} %", mixer.cue_mix * 100.0))
-                .size(9)
-                .color(TOKENS.text_muted),
-        ]
-        .spacing(6),
-        blend,
-        // The direction of the fader: at the left the headphones carry
-        // the cue signal only, at the right the master output only.
-        text("CUE ↔ MST").size(8).color(TOKENS.text_subtle),
-    ]
-    .spacing(4)
-    .width(Length::Fill)
-    .into()
-}
-
-/// The button that splits the cue bus.
-///
-/// The button sits next to the fader of the cue blend: it is lit while
-/// the split runs and quiet while the headphones carry the normal blend
-/// of the cue signal and the master signal.
-fn cue_split_button(state: &AppState) -> Element<'_, Message> {
-    let enabled = state.dj.mixer().cue_split_enabled;
-
-    button(text("SPLIT").size(9).color(if enabled {
-        TOKENS.background
-    } else {
-        TOKENS.text_muted
-    }))
-    .on_press(Message::Dj(DjMessage::ToggleCueSplit))
-    .style(theme::cue_split_button_style(enabled))
-    .width(Length::Fixed(56.0))
-    .into()
-}
-
-/// The gain of the cue bus of the mixer.
-///
-/// The gain scales the cue bus, so the headphones can be turned down
-/// without touching the master output of the room.
-fn cue_gain_row(state: &AppState) -> Element<'_, Message> {
-    let mixer = state.dj.mixer();
-
-    let gain = slider(
-        0.0..=crate::dj::MAX_CUE_GAIN,
-        mixer.cue_gain,
-        move |value| Message::Dj(DjMessage::SetCueGain(value)),
-    )
-    .step(0.01_f32)
-    .style(theme::slider_style(TOKENS.info))
-    .width(Length::Fill);
-
-    column![
-        row![
-            text("CUE GAIN").size(9).color(TOKENS.text_muted),
-            horizontal_space(),
-            text(format!("{:.0} %", mixer.cue_gain * 100.0))
-                .size(9)
-                .color(TOKENS.text_muted),
-        ]
-        .spacing(6),
-        gain,
-    ]
-    .spacing(4)
-    .width(Length::Fill)
-    .into()
-}
-
-/// The crossfader of the mixer and the button that centres it.
-fn crossfader_row(state: &AppState) -> Element<'_, Message> {
-    let mixer = state.dj.mixer();
-
-    let crossfader = slider(0.0..=1.0, mixer.crossfader, move |value| {
-        Message::Dj(DjMessage::SetCrossfader { value })
-    })
-    .step(0.01_f32)
-    .style(theme::slider_style(TOKENS.accent))
-    .width(Length::Fill);
-
-    let centre = button(text("CENTRE").size(9).color(TOKENS.text_muted))
-        .on_press(Message::Dj(DjMessage::ResetCrossfader))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(62.0));
-
-    column![
-        row![
-            text("A").size(10).color(TOKENS.deck_a),
-            horizontal_space(),
-            text("CROSSFADER").size(10).color(TOKENS.text_muted),
-            horizontal_space(),
-            text("B").size(10).color(TOKENS.deck_b),
-        ]
-        .spacing(6),
-        crossfader,
-        crossfader::curve_selector(state),
-        centre,
-    ]
-    .spacing(4)
-    .width(Length::Fill)
-    .into()
-}
-
-/// The master gain of the mixer.
-fn master_gain_row(state: &AppState) -> Element<'_, Message> {
-    let mixer = state.dj.mixer();
-
-    let gain = slider(0.0..=1.0, mixer.master_gain, move |value| {
-        Message::Dj(DjMessage::SetMasterGain { value })
-    })
-    .step(0.01_f32)
-    .style(theme::slider_style(TOKENS.accent))
-    .width(Length::Fill);
-
-    column![
-        row![
-            text("MASTER").size(10).color(TOKENS.text_muted),
-            horizontal_space(),
-            text(format!("{:.0} %", mixer.master_gain * 100.0))
-                .size(10)
-                .color(TOKENS.text_muted),
-        ]
-        .spacing(6),
-        gain,
-    ]
-    .spacing(4)
-    .width(Length::Fill)
-    .into()
-}
-
-/// The panic mute button.
-fn panic_button(state: &AppState) -> Element<'_, Message> {
-    let mixer = state.dj.mixer();
-
-    button(
-        text(if mixer.panic_mute {
-            "PANIC MUTE ON"
-        } else {
-            "PANIC MUTE"
-        })
-        .size(12)
-        .color(if mixer.panic_mute {
-            TOKENS.background
-        } else {
-            TOKENS.danger
-        }),
-    )
-    .on_press(Message::Dj(DjMessage::TogglePanicMute))
-    .style(theme::panic_button_style(mixer.panic_mute))
-    .width(Length::Fill)
-    .into()
 }

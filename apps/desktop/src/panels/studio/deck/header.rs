@@ -128,16 +128,37 @@ fn focus_pill(state: &AppState, index: u32) -> Element<'_, Message> {
 }
 
 /// The row with the beat counter, the bar number and the time of a deck.
+///
+/// The row carries the times of the track as well: the time that is
+/// left and the length of the track.  They stand next to the time of
+/// the deck, so the DJ reads the end of the track without looking away
+/// from the controls.
 pub(super) fn beat_and_time_row(state: &AppState, index: u32) -> Element<'_, Message> {
     row![
         beat_led_strip(state, index),
         bar_readout(state, index),
+        track_times(state, index),
         horizontal_space(),
         time_button(state, index),
     ]
     .spacing(8)
     .align_y(Alignment::Center)
     .width(Length::Fill)
+    .into()
+}
+
+/// The remaining time of the track and its length.
+///
+/// A deck without a track shows two dashes: the deck claims no time it
+/// does not know.
+fn track_times(state: &AppState, index: u32) -> Element<'_, Message> {
+    let (remaining, total) = crate::platter::platter_times(state, index);
+
+    row![
+        text(remaining).size(10).color(TOKENS.text_muted),
+        text(total).size(10).color(TOKENS.text_subtle),
+    ]
+    .spacing(6)
     .into()
 }
 

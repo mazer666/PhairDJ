@@ -24,7 +24,7 @@ use crate::theme::{self, TOKENS};
 /// The pill carries a word, so it gets the narrow padding of a label
 /// (`label_padding`): the three pills stand next to each other inside
 /// the mixer without reaching over its edge.
-const PILL_WIDTH: f32 = 46.0;
+const PILL_WIDTH: f32 = 44.0;
 
 /// The selector of the curve of the crossfader.
 ///

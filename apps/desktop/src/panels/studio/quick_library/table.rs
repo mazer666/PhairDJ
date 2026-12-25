@@ -31,7 +31,23 @@ use crate::panels::labels::{label_padding, one_line};
 use crate::theme::{self, TOKENS};
 
 /// The height of the table of the tracks.
-const TABLE_HEIGHT: f32 = 180.0;
+///
+/// The table is an overview of the library: it shows the tracks that
+/// fit into the window of the studio, and the list of the tracks scrolls
+/// inside it.
+pub(crate) const TABLE_HEIGHT: f32 = 150.0;
+
+/// The padding of the frame of the table of the tracks.
+pub(crate) const TABLE_PADDING: f32 = 8.0;
+
+/// The height of the row with the search field of the quick library.
+pub(crate) const SEARCH_ROW_HEIGHT: f32 = 30.0;
+
+/// The width of the count of the tracks.
+///
+/// The count keeps its own room, so that it is never cut at the right
+/// edge of the window.
+pub(crate) const COUNT_WIDTH: f32 = 132.0;
 
 /// The width of the column with the artist of a track.
 const ARTIST_WIDTH: f32 = 140.0;
@@ -87,18 +103,28 @@ pub(super) fn track_search_row(state: &AppState) -> Element<'_, Message> {
         );
     }
 
+    // The count of the tracks keeps its own room and stands on one
+    // line: a count that is cut at the edge of the window tells the DJ
+    // nothing.
     widgets.push(
-        text(format!(
-            "{} of {} track(s)",
+        one_line(format!(
+            "{} of {} tracks",
             state.visible_tracks.len(),
             state.track_count
         ))
         .size(11)
         .color(TOKENS.text_muted)
+        .width(Length::Fixed(COUNT_WIDTH))
         .into(),
     );
 
-    row(widgets).spacing(8).align_y(Alignment::Center).into()
+    // The row keeps the height of its budget, so that the table of the
+    // tracks always starts at the same place.
+    row(widgets)
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .height(Length::Fixed(SEARCH_ROW_HEIGHT))
+        .into()
 }
 
 /// The table of the tracks of the quick library.
@@ -129,7 +155,7 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
             })
             .height(Length::Fixed(TABLE_HEIGHT)),
     )
-    .padding(8)
+    .padding(TABLE_PADDING)
     .style(theme::toolbar_style())
     .width(Length::Fill)
     .into()

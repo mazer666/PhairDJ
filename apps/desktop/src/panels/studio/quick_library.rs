@@ -32,15 +32,32 @@ pub(crate) mod table;
 
 use crates::crate_sidebar;
 
+/// The height of the quick library.
+///
+/// The quick library is the row of the search field and the table of the
+/// tracks.  The column of the crates stands beside them and never grows
+/// higher than the table, so the quick library keeps its height.
+pub(crate) const HEIGHT: f32 = table::SEARCH_ROW_HEIGHT
+    + QUICK_LIBRARY_SPACING
+    + table::TABLE_HEIGHT
+    + table::TABLE_PADDING * 2.0;
+
+/// The gap between the search field and the table of the tracks.
+const QUICK_LIBRARY_SPACING: f32 = 6.0;
+
 /// The compact library at the bottom of the studio.
 pub(super) fn quick_library(state: &AppState) -> Element<'_, Message> {
     let table = column![table::track_search_row(state), table::track_table(state)]
-        .spacing(6)
+        .spacing(QUICK_LIBRARY_SPACING)
         .width(Length::Fill);
 
+    // The quick library keeps the height of its budget: the column of
+    // the crates and the table of the tracks stand beside each other
+    // inside it, and the studio keeps the room for the decks.
     row![crate_sidebar(state), table]
         .spacing(10)
         .align_y(Alignment::Start)
         .width(Length::Fill)
+        .height(Length::Fixed(HEIGHT))
         .into()
 }

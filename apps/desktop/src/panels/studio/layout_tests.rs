@@ -22,10 +22,11 @@ const MINIMUM_WINDOW_WIDTH: f32 = 1024.0;
 
 /// The width of the window the studio fits into without being cut.
 ///
-/// The studio stands in a window of 1280 px with room to spare: the
-/// decks, the mixer and the library fit side by side, and the DJ does
-/// not have to scroll to see the whole performance surface.
-const COMFORTABLE_WINDOW_WIDTH: f32 = 1280.0;
+/// The studio stands in the window it opens with, 1360 px wide, with
+/// room to spare: the decks, the mixer and the library fit side by
+/// side, and the DJ does not have to scroll to see the whole
+/// performance surface.
+const COMFORTABLE_WINDOW_WIDTH: f32 = 1360.0;
 
 /// The width the window takes for its own frame.
 const WINDOW_PADDINGS: f32 = 16.0;
@@ -118,9 +119,9 @@ fn a_deck_keeps_room_for_the_platter_and_for_its_strips() {
 }
 
 #[test]
-fn the_studio_fits_into_a_window_of_1280_pixels() {
+fn the_studio_fits_into_the_window_it_opens_with() {
     // The rule of the width: the whole studio — the two decks, the
-    // mixer and the library — stands in a window of 1280 px with room
+    // mixer and the library — stands in the window of 1360 px with room
     // to spare.  Nothing of the performance surface is cut away.
     let needed = studio_width();
 
@@ -266,4 +267,117 @@ fn a_drawer_of_a_deck_opens_and_closes_again() {
 
     state.deck_drawer[0] = None;
     assert_eq!(state.deck_drawer[0], None);
+}
+
+// ---------------------------------------------------------------------------
+// The vertical budget of the studio (Wave 43)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_studio_fits_into_the_window_without_a_scroll() {
+    // The studio is built for a window of 1360 x 840 pixels.  The sum
+    // of its parts and of the gaps between them stays inside the panel
+    // of that window, so the quick library stands above the lower edge
+    // of the window and the DJ never has to scroll to reach it.
+    let studio = super::layout::studio_height();
+    let panel = super::layout::panel_height();
+
+    assert!(
+        studio <= panel,
+        "the studio takes {studio} px, but the panel of the window offers {panel} px"
+    );
+}
+
+#[test]
+fn the_studio_keeps_a_margin_in_the_window() {
+    // The budget keeps a margin: a label that is a little taller than
+    // its estimate still fits, and the studio does not scroll.
+    let studio = super::layout::studio_height();
+    let panel = super::layout::panel_height();
+
+    assert!(
+        panel - studio >= 10.0,
+        "the studio takes {studio} px of the {panel} px of the panel, so it has no margin left"
+    );
+}
+
+#[test]
+fn the_phase_strip_is_slim() {
+    // The strip of the phase waveform is a reading of the two playheads
+    // and not a second waveform: it stays low, so that the decks and the
+    // quick library have the room.
+    assert_eq!(super::PHASE_STRIP_HEIGHT, 64.0);
+}
+
+#[test]
+fn the_waveform_of_a_deck_is_an_overview() {
+    // The waveform of a deck is a slim bar: the whole track with its
+    // playhead, its cue points and its loops.
+    let waveform = super::deck::WAVEFORM_HEIGHT;
+
+    assert!(
+        waveform <= 40.0,
+        "the waveform of a deck is {waveform} px high, so it is no longer an overview"
+    );
+}
+
+#[test]
+fn the_row_of_the_decks_stays_low() {
+    // The row of the decks is the part of the studio that the DJ plays
+    // with; it stays low enough for the quick library to stand above
+    // the lower edge of the window.
+    let row = super::layout::decks_row_height();
+
+    assert!(
+        row <= 420.0,
+        "the row of the decks is {row} px high, so the quick library is pushed off the window"
+    );
+}
+
+#[test]
+fn the_parts_of_the_performance_row_fit_into_it() {
+    // The performance row of a deck is as high as the tallest of its
+    // three parts: the tempo strip, the column of the platter and the
+    // channel strip.  No part grows above the row.
+    let (tempo, platter, channel) = super::layout::strip_heights();
+    let row = super::layout::performance_height();
+
+    assert!(
+        tempo <= row,
+        "the tempo strip is {tempo} px, the row is {row} px"
+    );
+    assert!(
+        platter <= row,
+        "the column of the platter is {platter} px, the row is {row} px"
+    );
+    assert!(
+        channel <= row,
+        "the channel strip is {channel} px, the row is {row} px"
+    );
+}
+
+#[test]
+fn the_labels_of_the_channel_strip_stand_on_one_line() {
+    // The faders of the equaliser, of the filter and of the channel are
+    // as high as each other, so that their labels stand on one line and
+    // never crowd the platter or the transport of the deck.
+    assert_eq!(
+        super::deck::channel::FADER_HEIGHT,
+        super::deck::channel::FILTER_FADER_HEIGHT,
+        "the fader of the filter is not as high as the faders of the equaliser"
+    );
+}
+
+#[test]
+fn the_count_of_the_tracks_keeps_its_room() {
+    // The count of the tracks keeps its own room and stands on one
+    // line: a count that is cut at the edge of the window tells the DJ
+    // nothing.
+    let width = super::quick_library::table::COUNT_WIDTH;
+    let needed = "0 of 0 tracks".chars().count() as f32 * 6.0 + 8.0;
+
+    assert!(
+        width >= needed,
+        "the count of the tracks is {width} px wide, but the words need {needed} px"
+    );
 }

@@ -25,7 +25,18 @@ use crate::theme::{self, TOKENS};
 ///
 /// The bar carries one row of controls; it stays slim, so that the panel
 /// below it gets the room.
-const TOOLBAR_HEIGHT: f32 = 44.0;
+pub const TOOLBAR_HEIGHT: f32 = 44.0;
+
+/// The padding of the window around its parts.
+///
+/// The padding keeps the bar and the panel off the edge of the screen.
+pub const WINDOW_PADDING: f32 = 8.0;
+
+/// The gap between the toolbar and the panel.
+pub const PANEL_SPACING: f32 = 8.0;
+
+/// The padding of the panel around its content.
+pub const PANEL_PADDING: f32 = 10.0;
 
 /// The whole window.
 pub fn view(state: &AppState) -> Element<'_, Message> {
@@ -36,13 +47,13 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         .height(Length::Fixed(TOOLBAR_HEIGHT));
 
     let content = container(panel_content(state))
-        .padding(10)
+        .padding(PANEL_PADDING)
         .style(theme::card_style())
         .width(Length::Fill)
         .height(Length::Fill);
 
-    container(column![toolbar, content].spacing(8))
-        .padding(8)
+    container(column![toolbar, content].spacing(PANEL_SPACING))
+        .padding(WINDOW_PADDING)
         .width(Length::Fill)
         .height(Length::Fill)
         .into()
