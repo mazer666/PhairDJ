@@ -18,20 +18,19 @@
 //!
 //! The angle of the marker is a pure function of the playhead.  A
 //! record turns 33 1/3 times per minute, so one revolution takes 1.8
-//! seconds; the helper [`platter_angle_rad`] carries that rule and is
-//! covered by unit tests.  The rule of the bend lives in the module
-//! `platter_bend`.
+//! seconds; the helper [`platter_angle_rad`] carries that rule.  The
+//! rule of the bend lives in the module `platter_bend`.
 //!
 //! The colours come from the token set of the `theme` module; this
 //! module never names a colour of its own.
 
 use std::f32::consts::TAU;
 
+use iced::advanced::graphics::core::text::{LineHeight, Shaping};
 use iced::mouse;
 use iced::widget::canvas;
 use iced::widget::canvas::{Path, Stroke};
-use iced::widget::{column, stack, text, vertical_space};
-use iced::{Alignment, Color, Element, Length, Point, Rectangle, Renderer, Theme};
+use iced::{alignment, Color, Element, Font, Length, Pixels, Point, Rectangle, Renderer, Theme};
 
 use crate::app::{AppState, Message};
 use crate::dj::{DjMessage, DECK_A};
@@ -42,8 +41,7 @@ use crate::theme::TOKENS;
 ///
 /// The wheel is as big as a real jog wheel: the record fills the square
 /// almost completely, so the DJ reads the state of the deck from the
-/// corner of his eye.  The size is a fixed value, because the platter is
-/// the one part of a deck that never shrinks.
+/// corner of his eye.  The size never changes.
 pub const PLATTER_SIZE: f32 = 156.0;
 
 /// The time one revolution of the platter takes.
@@ -68,14 +66,23 @@ const BEZEL_SHARE: f32 = 0.97;
 const MARKER_SHARE: f32 = 0.90;
 
 /// The opacity of the grooves on the vinyl.
-const GROOVE_ALPHA: f32 = 0.55;
+const GROOVE_ALPHA: f32 = 0.75;
 
 /// The opacity of the bezel of a wheel that stands still.
 ///
-/// The bezel of a wheel that plays burns at full brightness; the bezel
-/// of a wheel that stands still stays visible, so that the DJ always
-/// sees the disc of the deck, also when no track is loaded.
-const IDLE_BEZEL_ALPHA: f32 = 0.9;
+/// The bezel of a wheel that plays burns at full brightness; the bezel of
+/// a wheel that stands still stays visible, so that the DJ always sees
+/// the disc of the deck, also when no track is loaded.
+const IDLE_BEZEL_ALPHA: f32 = 1.0;
+
+/// The opacity of the marker of a wheel that stands still.
+///
+/// The marker is dimmer than the bezel while the deck stands still, so
+/// that the bezel stays the brightest ring of the wheel.
+const IDLE_MARKER_ALPHA: f32 = 0.85;
+
+/// The size of the time on the label of the record.
+const TIME_SIZE: f32 = 13.0;
 
 /// The angle of the marker of the platter, in radians.
 ///
@@ -110,8 +117,7 @@ pub fn platter_angle_rad(position_frames: u64, sample_rate: u32) -> f32 {
 /// The geometry of the wheel is a pure function of the size of the
 /// square it is drawn in: the disc, the label, the bezel and the marker
 /// are always there, also when the deck stands still and carries no
-/// track.  The tests read the geometry, so the wheel can never lose its
-/// disc or its bezel.
+/// track.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PlatterGeometry {
     /// The radius of the vinyl disc.
@@ -126,8 +132,7 @@ pub struct PlatterGeometry {
 
 /// The geometry of the platter in a square of the given edge length.
 ///
-/// The wheel keeps a small rim of free space around the record, so the
-/// bezel never touches the edge of the square.
+/// The wheel keeps a small rim of free space around the record.
 pub fn platter_geometry(size: f32) -> PlatterGeometry {
     let radius = (size / 2.0 - 2.0).max(1.0);
 
@@ -162,6 +167,12 @@ pub struct PlatterProgram {
     pub jog_bend: f32,
     /// True while the vinyl brake of the deck runs.
     pub braking: bool,
+    /// The elapsed time of the track, as it is shown on the label.
+    ///
+    /// The wheel draws the time into its own canvas: a read-out that
+    /// stands beside the wheel can be covered by it, and the DJ would
+    /// read the time of the wrong deck.
+    pub elapsed_text: String,
 }
 
 /// The state of the platter while the hand is on it.
@@ -187,6 +198,19 @@ impl PlatterProgram {
             TOKENS.deck_a
         } else {
             TOKENS.deck_b
+        }
+    }
+
+    /// The colour of the time on the label of the record.
+    ///
+    /// The time is dark on the bright label of a playing deck and bright
+    /// on the quiet label of a stopped one: the read-out is read in both
+    /// states.
+    pub(crate) fn time_color(&self) -> Color {
+        if self.playing {
+            TOKENS.background
+        } else {
+            TOKENS.text_bright
         }
     }
 }
@@ -324,7 +348,7 @@ impl canvas::Program<Message> for PlatterProgram {
         // visible while it stands still: the DJ always sees the disc of
         // the deck, also when no track is loaded.
         let ring = fade(accent, if self.playing { 1.0 } else { IDLE_BEZEL_ALPHA });
-        let marker = fade(accent, if self.playing { 1.0 } else { 0.75 });
+        let marker = fade(accent, if self.playing { 1.0 } else { IDLE_MARKER_ALPHA });
 
         // The label in the middle of the record: it wears the colour of
         // the deck while the deck plays and stays quiet while it stands
@@ -359,21 +383,20 @@ impl canvas::Program<Message> for PlatterProgram {
             );
         }
 
-        // The rim of the vinyl: a thin bright edge between the disc and
-        // the bezel.
+        // The rim of the vinyl: a bright edge between the disc and the
+        // bezel, so that the disc of the wheel is seen even on a dark
+        // card.
         frame.stroke(
             &Path::circle(centre, geometry.disc_radius * 0.99),
             Stroke::default()
-                .with_color(fade(TOKENS.surface_hover, 0.9))
-                .with_width(1.0),
+                .with_color(fade(TOKENS.border_focus, 1.0))
+                .with_width(1.5),
         );
 
         // The bezel of the wheel, in the colour of the deck.
         frame.stroke(
             &Path::circle(centre, geometry.bezel_radius),
-            Stroke::default()
-                .with_color(ring)
-                .with_width(if self.playing { 3.0 } else { 2.5 }),
+            Stroke::default().with_color(ring).with_width(3.0),
         );
 
         // The label in the middle of the record, with the spindle of the
@@ -383,6 +406,22 @@ impl canvas::Program<Message> for PlatterProgram {
             &Path::circle(centre, geometry.label_radius),
             Stroke::default().with_color(ring).with_width(1.5),
         );
+
+        // The time of the track stands in the middle of the label.  The
+        // wheel draws it itself: a read-out that stands beside the wheel
+        // can be covered by it, and the DJ would read the time of the
+        // wrong deck.
+        frame.fill_text(canvas::Text {
+            content: self.elapsed_text.clone(),
+            position: centre,
+            color: self.time_color(),
+            size: Pixels(TIME_SIZE),
+            line_height: LineHeight::from(Pixels(TIME_SIZE + 2.0)),
+            font: Font::DEFAULT,
+            horizontal_alignment: alignment::Horizontal::Center,
+            vertical_alignment: alignment::Vertical::Center,
+            shaping: Shaping::default(),
+        });
 
         // The marker that turns with the record.
         let angle = platter_angle_rad(self.position_frames, self.sample_rate);
@@ -441,8 +480,7 @@ impl canvas::Program<Message> for PlatterProgram {
 
 /// An arc of the circle around a centre.
 ///
-/// The arc is drawn as a line of short segments; the canvas of the
-/// interface has no arc of its own.
+/// The arc is drawn as a line of short segments; the canvas has no arc.
 fn arc(centre: Point, radius: f32, from: f32, to: f32) -> Path {
     const SEGMENTS: f32 = 32.0;
 
@@ -481,8 +519,11 @@ fn bend_color(bend: f32) -> Color {
 /// remaining time and the length of the track stand in the row of the
 /// readouts of the deck, next to the time of the track.
 ///
-/// The wheel keeps its own size: the channel strip next to it never
-/// squishes the record, and the record never crowds the faders.
+/// The wheel is one canvas and nothing else: the disc, its label and the
+/// time of the track are drawn into it.  A read-out that stands beside
+/// the wheel can be covered by it — on macOS the stack of a canvas and a
+/// column lost the geometry of the canvas, and the DJ saw the time of a
+/// deck without its record.
 pub fn platter_view(state: &AppState, index: u32) -> Element<'_, Message> {
     let deck = state.dj.deck(index);
     let sample_rate = state.dj.sample_rate();
@@ -490,11 +531,7 @@ pub fn platter_view(state: &AppState, index: u32) -> Element<'_, Message> {
     let elapsed = deck.position_seconds(sample_rate);
 
     // An empty deck has no time to show.
-    let elapsed_text = if deck.is_loaded() {
-        format_time(elapsed)
-    } else {
-        "--:--".to_string()
-    };
+    let elapsed_text = elapsed_label(deck.is_loaded(), elapsed);
 
     let program = PlatterProgram {
         deck: index,
@@ -503,36 +540,27 @@ pub fn platter_view(state: &AppState, index: u32) -> Element<'_, Message> {
         playing: deck.playing,
         jog_bend: deck.jog_bend,
         braking: deck.vinyl_braking,
-    };
-
-    // The elapsed time stands on the label of the record: dark on the
-    // bright label of a playing deck, bright on the quiet label of a
-    // stopped one.
-    let time_color = if deck.playing {
-        TOKENS.background
-    } else {
-        TOKENS.text_bright
+        elapsed_text,
     };
 
     // The wheel keeps its own size: the channel strip next to it never
     // squishes the record, and the record never crowds the faders.
-    let wheel = stack![
-        canvas(program)
-            .width(Length::Fixed(PLATTER_SIZE))
-            .height(Length::Fixed(PLATTER_SIZE)),
-        column![
-            vertical_space(),
-            text(elapsed_text).size(13).color(time_color),
-            vertical_space(),
-        ]
+    canvas(program)
         .width(Length::Fixed(PLATTER_SIZE))
         .height(Length::Fixed(PLATTER_SIZE))
-        .align_x(Alignment::Center),
-    ]
-    .width(Length::Fixed(PLATTER_SIZE))
-    .height(Length::Fixed(PLATTER_SIZE));
+        .into()
+}
 
-    wheel.into()
+/// The time that is shown on the label of the record.
+///
+/// An empty deck shows two dashes: the studio claims no time it does not
+/// know.
+pub fn elapsed_label(loaded: bool, elapsed: f32) -> String {
+    if loaded {
+        format_time(elapsed)
+    } else {
+        "--:--".to_string()
+    }
 }
 
 /// The remaining time of a track and its length.

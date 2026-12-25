@@ -10,7 +10,7 @@
 //!
 //! Every colour comes from the token set of the `theme` module.
 
-use iced::widget::{button, column, row, text};
+use iced::widget::{button, row, text};
 use iced::{Alignment, Element, Length};
 
 use phairdj_audio::CrossfaderCurve;
@@ -31,6 +31,10 @@ const PILL_WIDTH: f32 = 44.0;
 /// The selector shows the curve of the session; a click hands the new
 /// curve to the studio, which gives it to the engine and writes it into
 /// the settings of the user.
+///
+/// The name of the curve stands beside the pills and not above them: the
+/// row of the mixer keeps its height, and the mixer stands between the
+/// two decks.
 pub fn curve_selector(state: &AppState) -> Element<'_, Message> {
     let current = state.dj.crossfader_curve();
 
@@ -41,8 +45,9 @@ pub fn curve_selector(state: &AppState) -> Element<'_, Message> {
     .spacing(4)
     .align_y(Alignment::Center);
 
-    column![text("CURVE").size(9).color(TOKENS.text_muted), pills,]
+    row![text("CURVE").size(9).color(TOKENS.text_muted), pills,]
         .spacing(4)
+        .align_y(Alignment::Center)
         .width(Length::Fill)
         .into()
 }

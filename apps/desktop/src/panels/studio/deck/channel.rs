@@ -83,8 +83,10 @@ const FADER_WIDTH: f32 = 20.0;
 ///
 /// The column is wide enough for the label of its fader: **LOW**, **MID**,
 /// **HIGH**, **FLT** and **CH** stand on one line and never touch each
-/// other.
-const COLUMN_WIDTH: f32 = 34.0;
+/// other.  The column is as narrow as its longest label allows: the
+/// strip stands at the inner edge of a deck, next to the mixer, and every
+/// pixel of it belongs to the mixer.
+const COLUMN_WIDTH: f32 = 32.0;
 
 /// The largest linear gain of a band of the equaliser.
 ///

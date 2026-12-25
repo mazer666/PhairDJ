@@ -467,3 +467,67 @@ fn the_compact_studio_fits_into_the_window_and_the_expanded_one_scrolls() {
         "the expanded studio fits into the panel, so the quick library does not grow"
     );
 }
+
+// ---------------------------------------------------------------------------
+// The row of the decks (Wave 50)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_row_of_the_decks_stands_in_the_window_without_a_scrollbar() {
+    // The row of the decks is as wide as the two decks and the mixer.  It
+    // stands in the window the studio opens with, so the row never needs a
+    // scrollbar of its own at that size.
+    let row = super::decks_row::STUDIO_ROW_WIDTH;
+    let viewport = viewport_width(COMFORTABLE_WINDOW_WIDTH);
+
+    assert!(
+        row <= viewport,
+        "the row of the decks is {row} px wide, but the window offers {viewport} px"
+    );
+}
+
+#[test]
+fn the_width_of_the_row_of_the_decks_stays_tight() {
+    // The row keeps the room of its parts and nothing more: every pixel
+    // that the row does not need belongs to the panels beside it.
+    let row = super::decks_row::STUDIO_ROW_WIDTH;
+
+    assert!(
+        (1220.0..=1260.0).contains(&row),
+        "the row of the decks is {row} px wide, so it does not keep its width tight"
+    );
+}
+
+#[test]
+fn the_row_of_the_decks_is_never_cut_away() {
+    // The row takes the height of its content: the card of a deck and the
+    // column of the mixer both fit into it, so no control of a deck and no
+    // button of the mixer is cut away.
+    let row = super::layout::decks_row_height();
+    let cards = super::deck::DECK_CARD_HEIGHT.max(super::mixer::MIXER_COLUMN_HEIGHT);
+
+    assert!(
+        row >= cards,
+        "the row of the decks is {row} px high, but its cards need {cards} px"
+    );
+    const {
+        assert!(super::mixer::MIXER_COLUMN_HEIGHT <= super::deck::DECK_CARD_HEIGHT);
+    }
+}
+
+#[test]
+fn the_tempo_strip_keeps_the_words_of_its_buttons() {
+    // The tap stands on a row of its own and the half and the double of
+    // the tempo share the row under it: no word of the strip is broken.
+    let strip = super::deck::tempo::TEMPO_STRIP_WIDTH;
+
+    assert!(
+        strip >= "TAP".chars().count() as f32 * 6.0 + 8.0,
+        "the tempo strip is {strip} px wide, but the word of the tap needs 26 px"
+    );
+    assert!(
+        strip
+            >= "1/2x".chars().count() as f32 * 6.0 + "2x".chars().count() as f32 * 6.0 + 8.0 + 4.0,
+        "the tempo strip is {strip} px wide, but the two words need 56 px"
+    );
+}

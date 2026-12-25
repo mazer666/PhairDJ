@@ -28,16 +28,21 @@ use super::deck_accent;
 pub(crate) const TEMPO_STRIP_WIDTH: f32 = 72.0;
 
 /// The height of the tempo fader.
-const TEMPO_FADER_HEIGHT: f32 = 60.0;
+///
+/// The fader is the control the DJ works with the most, but it does not
+/// have to be longer than the column of the platter: the strip keeps the
+/// height of the platter, and the fader takes the room that is left.
+const TEMPO_FADER_HEIGHT: f32 = 52.0;
 
 /// The gap between the rows of the tempo strip.
 const TEMPO_SPACING: f32 = 4.0;
 
 /// The height of the tempo strip.
 ///
-/// The strip is the sum of its rows: the sync button and the range of
+/// The strip is the sum of its rows: the sync button with the range of
 /// the pitch, the readouts of the tempo, the fader, the nudges, the tap
-/// with the half and the double of the tempo, and the key lock.
+/// on a row of its own, the half and the double of the tempo next to
+/// each other, and the key lock.
 ///
 /// The heights of the rows of text and of the buttons are estimates:
 /// they guard the budget of the studio, they do not measure the window.
@@ -47,7 +52,8 @@ pub(crate) const TEMPO_STRIP_HEIGHT: f32 = crate::panels::studio::layout::BUTTON
     + crate::panels::studio::layout::BUTTON_HEIGHT
     + crate::panels::studio::layout::SMALL_BUTTON_HEIGHT
     + crate::panels::studio::layout::SMALL_BUTTON_HEIGHT
-    + TEMPO_SPACING * 5.0;
+    + crate::panels::studio::layout::SMALL_BUTTON_HEIGHT
+    + TEMPO_SPACING * 6.0;
 
 /// The tempo strip of a deck.
 pub(super) fn tempo_strip(state: &AppState, index: u32) -> Element<'_, Message> {
@@ -108,15 +114,16 @@ pub(super) fn tempo_strip(state: &AppState, index: u32) -> Element<'_, Message> 
         .width(Length::Fill);
 
     // The half and the double of the tempo: the two ways to reach a
-    // tempo without touching the beatgrid.  They stand next to the tap,
-    // so the strip stays low.
-    let halve = button(one_line("\u{00bd}\u{00d7}").size(9))
+    // tempo without touching the beatgrid.  They stand next to each other
+    // on the row under the tap, so that the word of the tap keeps its
+    // room and the strip stays low.
+    let halve = button(one_line("1/2x").size(9))
         .on_press(Message::Dj(DjMessage::HalveBpm { deck: index }))
         .style(theme::secondary_button_style())
         .padding(label_padding())
         .width(Length::Fill);
 
-    let double = button(one_line("2\u{00d7}").size(9))
+    let double = button(one_line("2x").size(9))
         .on_press(Message::Dj(DjMessage::DoubleBpm { deck: index }))
         .style(theme::secondary_button_style())
         .padding(label_padding())
@@ -155,15 +162,14 @@ pub(super) fn tempo_strip(state: &AppState, index: u32) -> Element<'_, Message> 
         .padding(label_padding())
         .width(Length::Fill);
 
-    // A speed outside of the pitch range is shown at the end of the
-    // fader; the label says so, so the position is never a surprise.
-    let beyond: Element<'_, Message> = if deck.is_outside_pitch_range() {
-        one_line(format!("±{:.0}%", deck.pitch_range_pct))
-            .size(8)
-            .color(TOKENS.warning)
-            .into()
+    // A speed outside of the pitch range wears the colour of a warning:
+    // the DJ sees at a glance that the deck plays faster or slower than
+    // the range of the fader allows.  The range itself stands on the
+    // button at the top of the strip, so it is never named twice.
+    let percentage_color = if deck.is_outside_pitch_range() {
+        TOKENS.warning
     } else {
-        one_line("").size(8).into()
+        TOKENS.text_muted
     };
 
     column![
@@ -173,13 +179,13 @@ pub(super) fn tempo_strip(state: &AppState, index: u32) -> Element<'_, Message> 
         row![
             one_line(bpm).size(12).color(TOKENS.text_bright),
             horizontal_space(),
-            one_line(percentage).size(9).color(TOKENS.text_muted),
+            one_line(percentage).size(9).color(percentage_color),
         ]
         .spacing(4),
         fader,
         row![nudge_down, nudge_up].spacing(4),
-        beyond,
-        row![tap, halve, double].spacing(4),
+        tap,
+        row![halve, double].spacing(4),
         key_lock,
     ]
     .spacing(TEMPO_SPACING)
@@ -223,6 +229,32 @@ mod tests {
         assert!(
             TEMPO_STRIP_WIDTH >= needed,
             "the tempo strip is {TEMPO_STRIP_WIDTH} px wide, but the two buttons need {needed} px"
+        );
+    }
+
+    #[test]
+    fn the_tap_stands_on_a_row_of_its_own() {
+        // The tap shares its row with nobody: the word stays on one line
+        // and is never broken into three lines.
+        let needed = "TAP".chars().count() as f32 * CHARACTER_WIDTH + LABEL_PADDING;
+
+        assert!(
+            TEMPO_STRIP_WIDTH >= needed,
+            "the tempo strip is {TEMPO_STRIP_WIDTH} px wide, but the word of the tap needs {needed} px"
+        );
+    }
+
+    #[test]
+    fn the_half_and_the_double_keep_their_words_on_one_line() {
+        // The two buttons share a row of the strip, so both of their
+        // words need to fit into it.
+        let half = "1/2x".chars().count() as f32 * CHARACTER_WIDTH + LABEL_PADDING;
+        let double = "2x".chars().count() as f32 * CHARACTER_WIDTH + LABEL_PADDING;
+        let needed = half + double + 4.0;
+
+        assert!(
+            TEMPO_STRIP_WIDTH >= needed,
+            "the tempo strip is {TEMPO_STRIP_WIDTH} px wide, but the two words need {needed} px"
         );
     }
 }

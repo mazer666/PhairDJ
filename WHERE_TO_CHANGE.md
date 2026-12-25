@@ -450,6 +450,11 @@ a latency measurement on the reference machine
   sideways when the window is narrower, so the outer edge of a deck is never
   cut away; the width of the row, the width of the mixer and the gaps of the
   row live in this file
+- `apps/desktop/src/panels/studio/decks_row.rs` — the row of the decks: it
+  keeps the height of its content (a deck is never cut, the mixer keeps its
+  panic mute, and the tabs of the drawer of a deck stay whole) and it
+  scrolls **sideways only** — the wheel of the mouse moves the studio and
+  not the row; the band under the row belongs to the scrollbar
 - `apps/desktop/src/panels/studio/layout.rs` — the vertical budget of the
   studio: every part of the studio has its share of the height of the window
   of 840 pixels, and the sum of the shares stays inside the panel of the
@@ -459,12 +464,21 @@ a latency measurement on the reference machine
   window; the budget is asked for with the flag of the expanded quick
   library (`studio_height(expanded)`), because an expanded quick library is
   taller than the panel on purpose: the studio scrolls then and the decks
-  stay at the top of it
+  stay at the top of it; the budget of the row of the decks
+  (`decks_row_height()`) is the taller of the card of a deck and the column
+  of the mixer, plus the band of the scrollbar
 - `apps/desktop/src/panels/studio/mixer.rs` — the mixer column of the
   studio: the meter of the master output, the crossfader with the curve of
   the session, the gain of the master, the blend and the gain of the cue bus
   side by side, and the panic mute; the column is wide enough for its two
-  halves and low enough for the quick library
+  halves and low enough for the quick library; the height of the column
+  (`MIXER_COLUMN_HEIGHT`) is the estimate that guards the budget of the row
+  of the decks — the column has to stay lower than the card of a deck, or
+  the row of the decks grows and the studio scrolls
+- `apps/desktop/src/panels/studio/crossfader.rs` — the pills of the curve of
+  the crossfader (*POWER*, *LINEAR*, *CUT*); they stand in the row of the
+  mixer next to the name of the curve, and they keep the narrow padding of a
+  label, so they stay inside the card
 - `apps/desktop/src/panels/studio.rs` — the mixer column of the studio:
   the blend of the cue bus (*CUE MIX*), the gain of the cue bus (*CUE
   GAIN*) and the **SPLIT** button next to them, the switch that sends the
@@ -501,8 +515,9 @@ a latency measurement on the reference machine
 - `apps/desktop/src/panels/studio/deck/tempo.rs` — the tempo strip of a deck:
   the pitch fader, the range of the pitch and the readouts of the tempo;
   the strip is wide enough for its longest label (**KEY LOCK**), the sync
-  button and the range of the pitch share a row, and the tap stands next to
-  the half and the double of the tempo, so that the strip stays low
+  button and the range of the pitch share a row, and the tap stands on a
+  row of its own above the half and the double of the tempo, so that no
+  word of the strip is broken (`TAP` was broken into *TA* / *P*)
 - `apps/desktop/src/panels/studio/deck/channel.rs` — the channel strip of a
   deck: the equaliser, the filter with its resonance and the fader of the
   channel; every column of the strip has the same width and its fader the
@@ -510,9 +525,6 @@ a latency measurement on the reference machine
   each other on one line; the gaps between the columns
   (`EQ_COLUMN_SPACING`, `STRIP_SPACING`) are the room the strip takes from
   the mixer
-- `apps/desktop/src/panels/studio/crossfader.rs` — the pills of the curve of
-  the crossfader (*POWER*, *LINEAR*, *CUT*); they stand in the row of the
-  mixer and keep the narrow padding of a label, so they stay inside the card
 - `apps/desktop/src/panels/shortcuts/summary.rs` — the summary bar of the
   reference of the shortcuts (the pills *All*, *Custom* and *Unbound*) and
   the prompt that asks what shall happen to a key that another action holds
@@ -529,7 +541,12 @@ a latency measurement on the reference machine
 - `apps/desktop/src/platter.rs` — the vinyl jog wheel of a deck: the disc of
   vinyl, its grooves, the bezel in the colour of the deck, the label of the
   spindle and the marker of the playhead; the radii of the parts of the
-  wheel (`platter_geometry`) are a pure function of the size of the wheel
+  wheel (`platter_geometry`) are a pure function of the size of the wheel;
+  the wheel is **one canvas**: the disc, the label and the time of the
+  track are drawn into it (`PlatterProgram::draw`), because a read-out
+  that stands beside the wheel can be covered by it — on macOS the stack of
+  a canvas and a column lost the geometry of the canvas, and the DJ saw
+  the time of a deck without its record
 - `apps/desktop/src/panels/studio/ending_alert.rs` — the alert of the mixer
   about the deck whose track ends soon, and the gesture that rescues the set
 - `apps/desktop/src/panels/studio/master_meter.rs` — the level meter of the

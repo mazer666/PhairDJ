@@ -7,6 +7,64 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Fixed — Wave 50: three visual regressions of the studio on macOS
+
+- `apps/desktop/src/platter.rs` — the wheel of a deck is **one canvas**
+  again: the disc of vinyl, its grooves, the bezel in the colour of the
+  deck, the label of the spindle, the marker with its dot and the time of
+  the track are drawn into the canvas itself
+  (`PlatterProgram::draw`).  The stack of a canvas and a column of text is
+  gone (`platter_view`): on macOS the stack lost the geometry of the
+  canvas, and the DJ saw the floating time of a deck **without** its
+  record.  The bezel of the wheel now burns at full brightness while the
+  deck stands still, the grooves carry more light, and the rim of the
+  vinyl has a bright edge, so the disc is read in every state.  The new
+  helper `elapsed_label(loaded, elapsed)` names the time of the label.
+- `apps/desktop/src/platter_tests.rs` — the tests of the read-out of the
+  wheel: an empty deck claims no time, a loaded deck shows its time, the
+  wheel carries the time of its deck, and the time keeps its contrast
+  while the deck plays and while it stands still.
+- `apps/desktop/src/panels/studio/decks_row.rs` — the row of the decks
+  keeps the height of its content and scrolls **sideways only**.  The
+  vertical clamp is gone: a deck is never cut, the mixer keeps its panic
+  mute, and the tabs of the drawer of a deck (*CUES*, *FX*, *LOOPS*,
+  *GRID*, *STEMS*) stay whole.  The scrollbar appears only when the row
+  is wider than the window; the gap between the decks and the mixer is
+  narrower (`STUDIO_COLUMN_SPACING`), so the row keeps its width tight
+  (1258 px for the two decks and the mixer) and stands in the window of
+  1360 pixels without a scrollbar.
+- `apps/desktop/src/panels/studio/layout.rs` — the budget of the row of
+  the decks is the taller of the card of a deck and the column of the
+  mixer, plus the band of the scrollbar (`decks_row_height()`).
+- `apps/desktop/src/panels/studio/deck/tempo.rs` — the tap of the tempo
+  stands on a row of its own (`TAP`), the half and the double of the
+  tempo share the row under it (*1/2x*, *2x*): the word of the tap is
+  never broken into *TA* / *P*.  The tempo fader is shorter
+  (`TEMPO_FADER_HEIGHT`), so the strip keeps the height of the column of
+  the platter.  The separate row of the pitch range is gone: a tempo
+  outside of the range wears the colour of a warning in the read-out of
+  the tempo, and the range itself stands on the button at the top of the
+  strip.
+- `apps/desktop/src/panels/studio/mixer.rs` — the column of the mixer is
+  lower: the gaps between its parts are narrower (`MIXER_SPACING`), the
+  badge of the harmonic relation and the alert of a track that ends soon
+  take no room while they have nothing to say, and the new estimate
+  `MIXER_COLUMN_HEIGHT` guards the budget of the row of the decks.
+- `apps/desktop/src/panels/studio/crossfader.rs` — the name of the curve
+  stands beside the pills of the curve instead of above them, and the
+  button that centres the crossfader stands next to the fader itself: the
+  block of the crossfader keeps its height and the mixer stays low.
+- `apps/desktop/src/panels/studio/harmonic_badge.rs`,
+  `apps/desktop/src/panels/studio/ending_alert.rs` — the badge and the
+  alert stand for nothing while they have nothing to say.
+- `apps/desktop/src/panels/studio/deck/channel.rs` — the columns of the
+  channel strip are two pixels narrower (`COLUMN_WIDTH`), so the row of
+  the decks keeps its width tight.
+- `apps/desktop/src/panels/studio/layout_tests.rs` — the tests of the row
+  of the decks: it stands in the window without a scrollbar, its width
+  stays tight, it is never cut away (the mixer fits into the card of a
+  deck), and the words of the tempo strip keep their room.
+
 ### Added — Wave 49: the answers of the writes keep their order
 
 - `apps/desktop/src/app/message.rs` — the answer of a write of the

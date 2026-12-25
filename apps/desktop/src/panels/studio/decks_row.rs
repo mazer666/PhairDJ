@@ -10,10 +10,16 @@
 //!
 //! When the window is narrower than the row, the row scrolls sideways
 //! instead of being cut away: the tempo strip of the second deck stays
-//! reachable.  The row scrolls in both directions, so the wheel of the
-//! mouse still moves the studio up and down; the row moves sideways with
-//! a swipe of the trackpad, with the shift key and with the scrollbar
-//! under it.
+//! reachable.  The row scrolls sideways only — the wheel of the mouse
+//! still moves the studio up and down, and the row moves sideways with a
+//! swipe of the trackpad, with the shift key and with the scrollbar under
+//! it.
+//!
+//! The row keeps the height of its content: a deck is never cut, the
+//! mixer keeps its panic mute, and the tabs of the drawer of a deck
+//! (CUES, FX, LOOPS, GRID, STEMS) stay whole.  A row that is taller than
+//! the window scrolls with the studio around it; a row that is cut would
+//! hide a control of the DJ (Wave 50).
 //!
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
@@ -30,7 +36,10 @@ use super::deck::deck_view;
 use super::mixer_view;
 
 /// The space between a deck and the mixer.
-pub(crate) const STUDIO_COLUMN_SPACING: f32 = 10.0;
+///
+/// The gap keeps the decks and the mixer apart: the parts of a deck that
+/// stand at its inner edge stay clear of the mixer.
+pub(crate) const STUDIO_COLUMN_SPACING: f32 = 8.0;
 
 /// The width of the row of the decks.
 ///
@@ -54,6 +63,10 @@ pub(crate) const DECKS_SCROLLBAR_BAND: f32 = 14.0;
 /// the studio, the row scrolls sideways instead of being cut away: the
 /// tempo strip of the second deck stays reachable, and no label of a
 /// deck is broken by the edge of the window.
+///
+/// The row keeps the height of its content as well: nothing of a deck
+/// and nothing of the mixer is cut away.  The row only scrolls sideways,
+/// so the wheel of the mouse moves the studio and not the row.
 pub(super) fn view(state: &AppState) -> Element<'_, Message> {
     let decks = row![
         deck_view(state, DECK_A),
@@ -71,16 +84,13 @@ pub(super) fn view(state: &AppState) -> Element<'_, Message> {
         .padding(iced::padding::Padding::new(0.0).bottom(DECKS_SCROLLBAR_BAND))
         .width(Length::Fixed(STUDIO_ROW_WIDTH));
 
-    // The row keeps the height of its budget: the quick library of the
-    // studio stands above the lower edge of the window.  A deck that is
-    // taller than its budget scrolls inside the row.
+    // The row scrolls sideways only, and it keeps the height of its
+    // content: a deck is never cut, and the mixer keeps its panic mute.
+    // The scrollbar appears only when the row is wider than the window.
     scrollable(content)
-        .direction(Direction::Both {
-            horizontal: Scrollbar::new().spacing(4.0),
-            vertical: Scrollbar::new(),
-        })
+        .direction(Direction::Horizontal(Scrollbar::new()))
         .width(Length::Fill)
-        .height(Length::Fixed(super::layout::decks_row_height()))
+        .height(Length::Shrink)
         .style(theme::scrollable_style())
         .into()
 }

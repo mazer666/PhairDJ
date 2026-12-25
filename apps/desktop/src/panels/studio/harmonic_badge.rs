@@ -17,7 +17,7 @@
 //! the quick library by the key of the deck that has the focus, so that
 //! the DJ sees the tracks that go with the track he mixes with.
 
-use iced::widget::{button, column, container, text};
+use iced::widget::{button, column, container, text, Space};
 use iced::{Alignment, Color, Element, Length};
 
 use crate::app::{AppState, Message};
@@ -28,10 +28,12 @@ use crate::theme::{self, TOKENS};
 /// The badge of the harmonic relation between the two decks.
 ///
 /// The badge is empty when one of the decks has no track with a known
-/// key.
+/// key: the studio never claims a relation it cannot know.
 pub fn harmonic_badge(state: &AppState) -> Element<'_, Message> {
     let Some(badge) = state.dj.harmonic_badge() else {
-        return container(text("").size(10)).into();
+        // No relation and no badge: the row of the mixer keeps the room
+        // of the badge for the button of the match.
+        return Space::with_height(0.0).into();
     };
 
     let color = relation_color(badge.relation);

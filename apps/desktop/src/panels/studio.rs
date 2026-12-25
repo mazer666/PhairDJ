@@ -84,7 +84,11 @@ pub(crate) const MIXER_BODY_WIDTH: f32 = 240.0;
 const MIXER_CARD_PADDING: f32 = 10.0;
 
 /// The gap between the parts of the mixer.
-const MIXER_SPACING: f32 = 6.0;
+///
+/// The gap is small: the mixer stands between the two decks, and the row
+/// of the decks has to keep the height of a deck.  Every part of the
+/// mixer stands closer to its neighbour than to the edge of the window.
+const MIXER_SPACING: f32 = 4.0;
 
 /// The width of the column of the blend of the cue bus.
 ///

@@ -20,7 +20,7 @@
 //!
 //! Every colour comes from the token set of the `theme` module.
 
-use iced::widget::{button, column, container, text};
+use iced::widget::{button, column, container, text, Space};
 use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
@@ -44,7 +44,9 @@ pub(super) fn ending_alerts(state: &AppState) -> Element<'_, Message> {
     }
 
     if badges.is_empty() {
-        return container(text("").size(11)).width(Length::Fill).into();
+        // No alert and no row: the mixer keeps the room of the alert for
+        // the parts that always stand there.
+        return Space::with_height(0.0).into();
     }
 
     // The badges stand above each other: the mixer column is narrow, and

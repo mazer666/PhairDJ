@@ -42,10 +42,21 @@ pub fn phase_strip_height() -> f32 {
 
 /// The height of the row of the decks.
 ///
-/// The row is as high as the deck card, and the card is as high as its
-/// parts.  The band under the row belongs to its scrollbar.
+/// The row takes the height of its content: a deck is never cut, and the
+/// mixer keeps its panic mute.  The budget of the row is the taller of
+/// its two cards — the card of a deck and the column of the mixer — plus
+/// the band that belongs to the scrollbar of the row.
+///
+/// The row scrolls sideways only: the wheel of the mouse moves the studio
+/// and not the row, so nothing of a deck is ever cut away (Wave 50).
 pub fn decks_row_height() -> f32 {
-    deck::DECK_CARD_HEIGHT + super::decks_row::DECKS_SCROLLBAR_BAND
+    let cards = if deck::DECK_CARD_HEIGHT > super::mixer::MIXER_COLUMN_HEIGHT {
+        deck::DECK_CARD_HEIGHT
+    } else {
+        super::mixer::MIXER_COLUMN_HEIGHT
+    };
+
+    cards + super::decks_row::DECKS_SCROLLBAR_BAND
 }
 
 /// The height of the row of the tabs of the studio.

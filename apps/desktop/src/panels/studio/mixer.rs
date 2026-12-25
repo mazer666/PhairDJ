@@ -29,6 +29,68 @@ use super::master_meter::master_meter;
 use super::{CUE_MIX_COLUMN_WIDTH, MIXER_BODY_WIDTH, MIXER_CARD_PADDING, MIXER_SPACING};
 
 // ---------------------------------------------------------------------------
+// The height of the mixer
+// ---------------------------------------------------------------------------
+
+/// The height of the chip that names the mixer.
+const CHIP_HEIGHT: f32 = crate::panels::studio::layout::TEXT_HEIGHT + 8.0;
+
+/// The height of the row that carries the badge of the harmonic relation.
+///
+/// The row carries the badge and the button of the match; the badge is
+/// the taller of the two, because it carries a word under its button.
+const BADGE_ROW_HEIGHT: f32 = crate::panels::studio::layout::SMALL_BUTTON_HEIGHT
+    + crate::panels::studio::layout::SMALL_TEXT_HEIGHT
+    + 3.0
+    + 8.0;
+
+/// The height of the meter of the master output.
+///
+/// The meter carries the row of its headline, the two bars with their
+/// scale and the row of its LEDs.
+const METER_HEIGHT: f32 = 16.0 + 40.0 + 14.0 + 8.0;
+
+/// The height of the crossfader of the mixer.
+///
+/// The block carries the row of its labels, the row of the fader with
+/// the button that centres it, and the row of the curve of the session.
+const CROSSFADER_HEIGHT: f32 = 12.0 + 21.0 + 21.0 + 8.0;
+
+/// The height of the gain of the master.
+const MASTER_GAIN_HEIGHT: f32 = 12.0 + 16.0 + 4.0;
+
+/// The height of the row of the cue bus.
+const CUE_ROW_HEIGHT: f32 = 11.0 + 16.0 + 3.0;
+
+/// The height of the panic mute.
+const PANIC_HEIGHT: f32 = crate::panels::studio::layout::BUTTON_HEIGHT;
+
+/// The height of the mixer column.
+///
+/// The estimate is the sum of the parts of the column: the chip that
+/// names the mixer, the badge of the harmonic relation, the button of
+/// the match, the meter of the master output, the crossfader, the gain
+/// of the master, the row of the cue bus and the panic mute, with the
+/// gaps between them and the padding of the card.
+///
+/// The estimate does not count the alert of a track that ends soon: the
+/// alert stands for a few seconds, and the studio grows with it and
+/// scrolls then.
+///
+/// The heights of the rows of text and of the buttons are estimates:
+/// they guard the budget of the studio, they do not measure the window.
+pub(crate) const MIXER_COLUMN_HEIGHT: f32 = CHIP_HEIGHT
+    + BADGE_ROW_HEIGHT
+    + BADGE_ROW_HEIGHT
+    + METER_HEIGHT
+    + CROSSFADER_HEIGHT
+    + MASTER_GAIN_HEIGHT
+    + CUE_ROW_HEIGHT
+    + PANIC_HEIGHT
+    + MIXER_SPACING * 8.0
+    + MIXER_CARD_PADDING * 2.0;
+
+// ---------------------------------------------------------------------------
 // Mixer
 // ---------------------------------------------------------------------------
 
@@ -169,14 +231,14 @@ pub(super) fn crossfader_row(state: &AppState) -> Element<'_, Message> {
             text("B").size(10).color(TOKENS.deck_b),
         ]
         .spacing(6),
-        crossfader,
-        // The curve of the crossfader and the button that centres it
-        // stand next to each other: the mixer stays low, and the quick
-        // library of the studio stands above the lower edge of the
-        // window.
-        row![crossfader::curve_selector(state), centre,]
+        // The button that centres the crossfader stands next to the
+        // fader itself, and the curve of the session gets the row under
+        // it: the mixer stays low, and the quick library of the studio
+        // stands above the lower edge of the window.
+        row![centre, crossfader]
             .spacing(8)
             .align_y(Alignment::Center),
+        crossfader::curve_selector(state),
     ]
     .spacing(4)
     .width(Length::Fill)

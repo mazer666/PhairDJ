@@ -17,7 +17,7 @@ use iced::{Point, Rectangle};
 use crate::app::Message;
 use crate::dj::DjMessage;
 use crate::platter::{
-    format_time, platter_angle_rad, platter_geometry, PlatterProgram, PlatterState,
+    elapsed_label, format_time, platter_angle_rad, platter_geometry, PlatterProgram, PlatterState,
     PLATTER_REVOLUTION_SECONDS, PLATTER_SIZE,
 };
 
@@ -33,6 +33,7 @@ fn program(deck: u32) -> PlatterProgram {
         playing: false,
         jog_bend: 1.0,
         braking: false,
+        elapsed_text: "--:--".to_string(),
     }
 }
 
@@ -390,7 +391,6 @@ fn a_mouse_that_moves_without_a_press_bends_nothing() {
 // ---------------------------------------------------------------------------
 // The geometry of the wheel
 // ---------------------------------------------------------------------------
-
 #[test]
 fn the_wheel_always_has_a_disc() {
     // The wheel draws its disc, also when the deck stands still and
@@ -442,4 +442,43 @@ fn a_smaller_wheel_keeps_its_parts_in_the_same_order() {
 
     assert!(geometry.label_radius < geometry.disc_radius);
     assert!(geometry.marker_radius < geometry.bezel_radius);
+}
+
+// ---------------------------------------------------------------------------
+// The read-out of the wheel (Wave 50)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn an_empty_deck_shows_no_time_on_its_wheel() {
+    // A deck without a track claims no time: the wheel shows two dashes.
+    assert_eq!(elapsed_label(false, 61.0), "--:--");
+}
+
+#[test]
+fn a_loaded_deck_shows_its_time_on_its_wheel() {
+    // The wheel carries the time of the track in its own canvas.
+    assert_eq!(elapsed_label(true, 61.0), "01:01");
+}
+
+#[test]
+fn the_wheel_carries_the_time_of_its_deck() {
+    // The wheel draws the time itself: a read-out that stands beside the
+    // wheel can be covered by it.
+    let mut program = program(0);
+    program.elapsed_text = elapsed_label(true, 9.0);
+
+    assert_eq!(program.elapsed_text, "00:09");
+}
+
+#[test]
+fn the_time_of_the_wheel_is_read_while_the_deck_plays_and_while_it_stands_still() {
+    // The time is dark on the bright label of a playing deck and bright
+    // on the quiet label of a stopped one: it is read in both states.
+    let mut program = program(0);
+
+    let idle = program.time_color();
+    program.playing = true;
+    let playing = program.time_color();
+
+    assert_ne!(idle, playing, "the time of the wheel keeps its contrast");
 }
