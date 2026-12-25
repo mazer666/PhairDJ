@@ -7,6 +7,26 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the library preview and the drag into a crate (LIB-010)
+
+The track list of the library carries a new button: it auditions the track
+on the cue bus of the engine, so that the DJ hears it in the headphones
+without loading it onto a deck.  The button of the track that runs wears
+the accent of the interface and stops the preview again; the preview also
+ends when a track is loaded onto a deck, when the window leaves the panel
+of the library and when the engine says that the preview ended by itself
+— the button then wears no accent any more.
+
+Every row of the list carries a grip as well: the DJ takes a track in his
+hand with it and drops it onto a manual crate.  The manual crates are the
+targets of the drag and they wear the accent while the track is in the
+hand.  A mouse button that is let go of anywhere else cancels the drag
+and writes nothing.
+
+The requirement of the behaviour is `LIB-010`: the identifier `LIB-007`
+was already taken by the backup and the integrity check of the library and
+was not renumbered.
+
 ### Added — the library preview: a track of the library is auditioned on the cue bus
 
 The engine can now audition a track of the library without loading it onto

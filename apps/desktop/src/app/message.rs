@@ -247,4 +247,28 @@ pub enum Message {
     FileHovered(PathBuf),
     /// The dragged files left the window.
     FilesHoveredLeft,
+    /// The user wants to hear a track of the library (LIB-010).
+    ///
+    /// The message carries the file of the track: the engine previews it
+    /// on the cue bus.  The button of the track that is previewed stops
+    /// the preview again.
+    PreviewTrack {
+        /// The track that is previewed.
+        track_id: TrackId,
+        /// The file of the track.
+        path: PathBuf,
+    },
+    /// The user took a track of the library in his hand (LIB-010).
+    ///
+    /// The manual crates of the library become the targets of the drag.
+    DragTrackStarted(TrackId),
+    /// The mouse button was let go of (LIB-010).
+    ///
+    /// The track in the hand goes into the crate under the mouse; a
+    /// mouse button that is let go of anywhere else cancels the drag.
+    DragTrackReleased,
+    /// The mouse entered a manual crate while a track is dragged.
+    CrateDropTargetEntered(i64),
+    /// The mouse left a manual crate.
+    CrateDropTargetLeft(i64),
 }

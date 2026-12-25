@@ -447,6 +447,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         cache_clear_confirmed: false,
         stems_cache_clear_confirmed: false,
         cache_notice: None,
+        // Nothing is dragged and no crate is a target when the window
+        // opens (LIB-010).
+        dragged_track: None,
+        crate_drop_target: None,
     };
 
     // The studio reads and writes the beatgrids of the library.

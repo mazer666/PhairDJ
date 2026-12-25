@@ -16,7 +16,12 @@ use super::*;
 /// Answer a message of the studio.
 pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
     match message {
-        DjMessage::LoadTrack { deck, track } => state.load_track(deck, track),
+        DjMessage::LoadTrack { deck, track } => {
+            // A track that is loaded onto a deck stops the preview: the
+            // headphones belong to the deck now (LIB-010).
+            state.stop_preview();
+            state.load_track(deck, track)
+        }
         DjMessage::WaveformReady { request, peaks } => {
             // The waveform is only filled when the deck still holds the
             // track it was measured for; a waveform of a track that was

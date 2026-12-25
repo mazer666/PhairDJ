@@ -53,6 +53,10 @@ const LOAD_FOCUS_WIDTH: f32 = 40.0;
 const CRATE_WIDTH: f32 = 58.0;
 /// The width of the column with the buttons of the sampler pads.
 const PAD_COLUMN_WIDTH: f32 = 116.0;
+/// The width of the column with the button of the preview.
+const PREVIEW_WIDTH: f32 = 72.0;
+/// The width of the column with the grip of the drag.
+const GRIP_WIDTH: f32 = 26.0;
 
 /// The library panel.
 pub fn view(state: &AppState) -> Element<'_, Message> {
@@ -256,6 +260,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
         header_cell(state, SortKey::Key, KEY_WIDTH),
         header_cell(state, SortKey::Loudness, LOUDNESS_WIDTH),
         cell("Analysis".to_string(), STATE_WIDTH, TOKENS.text_muted),
+        cell("Audition".to_string(), PREVIEW_WIDTH, TOKENS.text_muted),
         cell(
             "Deck".to_string(),
             LOAD_A_WIDTH + LOAD_B_WIDTH + LOAD_FOCUS_WIDTH + 16.0,
@@ -276,6 +281,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
         let hovered = state.hovered_track == Some(track.id);
         let compatible = fits_to_a_deck(state, track);
         let row = row![
+            grip_cell(track),
             cell(model::track_title(track), TITLE_WIDTH, TOKENS.text_bright),
             cell(model::track_artist(track), ARTIST_WIDTH, TOKENS.text),
             cell(model::track_album(track), ALBUM_WIDTH, TOKENS.text_muted),
@@ -292,6 +298,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
                 TOKENS.text,
             ),
             badge_cell(track.analysis_state, STATE_WIDTH),
+            preview_cell(state, track),
             load_cell(track, state.dj.focused_deck()),
             crate::panels::sampler_pads::pad_buttons(&track.path),
             crate_cell(state, track),
@@ -312,6 +319,38 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
     }
 
     column(rows).spacing(0).into()
+}
+
+/// The cell that holds the grip of the drag (LIB-010).
+///
+/// The grip takes the track in the hand of the DJ: the manual crates
+/// become the targets of the drop.
+fn grip_cell(track: &Track) -> Element<'static, Message> {
+    let grip = container(text("\u{2261}").size(12).color(TOKENS.text_subtle))
+        .width(Length::Fixed(GRIP_WIDTH));
+
+    mouse_area(grip)
+        .on_press(Message::DragTrackStarted(track.id))
+        .into()
+}
+
+/// The cell that holds the button of the preview (LIB-010).
+///
+/// The button starts the preview of the track on the cue bus; the
+/// button of the track that is previewed stops it again.  The running
+/// preview wears the accent of the interface.
+fn preview_cell(state: &AppState, track: &Track) -> Element<'static, Message> {
+    let running = state.dj.previewing_track() == Some(track.id);
+    let label = state.dj.preview_button_label(track.id);
+
+    button(text(label).size(10).color(TOKENS.text_muted))
+        .on_press(Message::PreviewTrack {
+            track_id: track.id,
+            path: PathBuf::from(track.path.clone()),
+        })
+        .style(theme::toggle_button_style(running, TOKENS.accent))
+        .width(Length::Fixed(PREVIEW_WIDTH))
+        .into()
 }
 
 /// The cell that holds the buttons that load the track onto a deck.

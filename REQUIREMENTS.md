@@ -592,6 +592,19 @@ Downstream traceability rules:
 - **Verification.** Unit-Test (query round-trip) plus Integrationstest (crate membership).
 - **Depends on.** LIB-001, LIB-005.
 
+### LIB-010 — Preview and drag-to-crate in the library
+- **Statement.** The library panel shall let the DJ audition a track of the library on the cue bus of the engine and shall let the DJ drag a track of the library into a manual crate.
+- **Priority.** Optional
+- **Acceptance criteria.**
+  1. The row of a track carries a button that previews the track on the cue bus; the preview never reaches the house output.
+  2. The button of the track that is previewed stops the preview; the second click on the same button ends it.
+  3. A preview stops when a track is loaded onto a deck and when the window leaves the panel of the library.
+  4. A preview that ends by itself clears the state of the interface: the button of the track wears no accent any more.
+  5. A track can be taken in the hand with the grip of its row and dropped onto a manual crate; the crate holds the track afterwards.
+  6. A drag that is released anywhere else writes nothing: the library stays as it was.
+- **Verification.** Integrationstest (preview on the cue bus against the real engine) plus Unit-Test (drag state and crate membership).
+- **Depends on.** LIB-001, LIB-006.
+
 ### LIB-007 — Backup and integrity
 - **Statement.** The library shall provide a scheduled snapshot backup with a rolling retention of seven copies, and an integrity check that verifies the database and the existence of every referenced file, flagging missing files without deleting their rows.
 - **Priority.** Preset

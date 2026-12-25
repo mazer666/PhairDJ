@@ -115,6 +115,11 @@ pub struct EngineSnapshot {
     /// `None` means that the engine could not report the position: the
     /// studio keeps the value it holds.
     pub crossfader: Option<f32>,
+    /// True while the engine previews a track on the cue bus.
+    ///
+    /// The engine owns the preview: it says whether one runs, so that
+    /// the studio clears its own state when the preview ends by itself.
+    pub previewing: bool,
 }
 
 impl EngineSnapshot {
@@ -134,6 +139,7 @@ impl EngineSnapshot {
             recorded_frames: 0,
             sample_rate: 0,
             crossfader: None,
+            previewing: false,
         }
     }
 }
@@ -163,6 +169,7 @@ impl EngineTelemetrySource for Engine {
             recorded_frames: self.recorded_frames(),
             sample_rate: self.sample_rate(),
             crossfader: self.crossfader().ok(),
+            previewing: self.is_previewing(),
         }
     }
 }
@@ -223,6 +230,12 @@ impl DjState {
         // the exported report show the truth of the engine, not the truth
         // of the interface about the engine.
         self.latest_snapshot = snapshot.clone();
+
+        // A preview that ended by itself leaves no accent behind: the
+        // engine is the truth about the preview (LIB-010).
+        if !snapshot.previewing {
+            self.previewing_track = None;
+        }
 
         if !snapshot.engine_present {
             self.apply_silence_without_engine(snapshot);

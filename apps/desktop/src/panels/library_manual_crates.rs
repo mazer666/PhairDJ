@@ -11,7 +11,7 @@
 //! The colours come from the token set of the `theme` module.
 
 use iced::widget::scrollable::{Direction, Scrollbar};
-use iced::widget::{button, row, scrollable, text, text_input};
+use iced::widget::{button, mouse_area, row, scrollable, text, text_input};
 use iced::{Alignment, Element, Length};
 
 use phairdj_library::ManualCrate;
@@ -62,12 +62,33 @@ fn all_tracks_chip(state: &AppState) -> Element<'_, Message> {
 }
 
 /// The chip of one manual crate.
+///
+/// While a track is dragged the chip is a target of the drop: it wears
+/// the accent of the interface and the mouse under it is remembered, so
+/// that the track lands in this crate and not in another one.
 fn crate_chip<'a>(state: &'a AppState, crate_: &'a ManualCrate) -> Element<'a, Message> {
     let selected = state.selected_manual_crate == Some(crate_.id);
+    let dragging = state.dragged_track.is_some();
 
-    button(text(crate_.name.as_str()).size(11))
-        .on_press(Message::SelectManualCrate(Some(crate_.id)))
-        .style(theme::chip_button_style(selected))
+    // A crate that is the target of a drag does not change the filter
+    // of the list: the mouse button is let go of, and that ends the
+    // drag.
+    let message = if dragging {
+        Message::DragTrackReleased
+    } else {
+        Message::SelectManualCrate(Some(crate_.id))
+    };
+
+    let chip = button(text(crate_.name.as_str()).size(11)).on_press(message);
+    let chip = if dragging {
+        chip.style(theme::drop_target_chip_style())
+    } else {
+        chip.style(theme::chip_button_style(selected))
+    };
+
+    mouse_area(chip)
+        .on_enter(Message::CrateDropTargetEntered(crate_.id))
+        .on_exit(Message::CrateDropTargetLeft(crate_.id))
         .into()
 }
 

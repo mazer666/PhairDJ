@@ -13,6 +13,13 @@ use super::*;
 pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
     match message {
         Message::SelectPanel(panel) => {
+            // The preview belongs to the panel it was started in: a
+            // panel that is left silences the cue bus (LIB-010).
+            state.dj.stop_preview();
+
+            // A drag that is not finished belongs to the panel as well.
+            library_drag::cancel(state);
+
             state.panel = panel;
             Task::none()
         }
@@ -423,5 +430,27 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::FileDropped(path) => drop::handle_drop(state, path),
         Message::FileHovered(path) => drop::handle_file_hovered(state, path),
         Message::FilesHoveredLeft => drop::handle_files_hovered_left(state),
+        Message::PreviewTrack { track_id, path } => {
+            // The studio owns the preview: the button starts it, and the
+            // button of the track that runs stops it again.
+            state.dj.toggle_preview(track_id, path);
+            Task::none()
+        }
+        Message::DragTrackStarted(track) => {
+            library_drag::start(state, track);
+            Task::none()
+        }
+        Message::DragTrackReleased => match library_drag::release(state) {
+            Some((track, crate_id)) => manual_crates::add_track_to_crate(state, crate_id, track),
+            None => Task::none(),
+        },
+        Message::CrateDropTargetEntered(crate_id) => {
+            library_drag::enter_crate(state, crate_id);
+            Task::none()
+        }
+        Message::CrateDropTargetLeft(crate_id) => {
+            library_drag::leave_crate(state, crate_id);
+            Task::none()
+        }
     }
 }

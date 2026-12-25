@@ -227,6 +227,12 @@ a latency measurement on the reference machine
 - `apps/desktop/src/theme.rs`, `apps/desktop/src/theme/tokens.rs` and
   `apps/desktop/src/theme/studio.rs` — the colour tokens and the widget
   styles of the interface; no colour is named outside this module
+- `apps/desktop/src/dj/preview.rs` — the preview of a track of the library on
+  the cue bus: the button that starts it, the button that stops it and the
+  state that is cleared when the preview ends by itself
+- `apps/desktop/src/app/library_drag.rs` — the drag of a track of the library
+  into a manual crate: the track in the hand, the crate under the mouse and
+  the cancellation of a drag that ends anywhere else
 - `apps/desktop/src/panels/library.rs` — the track list, the search field and
   the import
 - `apps/desktop/src/panels/studio/deck/filter.rs` — the filter of a deck and

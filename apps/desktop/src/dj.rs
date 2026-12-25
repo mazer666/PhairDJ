@@ -28,7 +28,7 @@ use std::time::Duration;
 use iced::Task;
 use phairdj_audio::{CrossfaderCurve, Engine, EqBand, StereoLevels};
 use phairdj_core::config::AutoGainSettings;
-use phairdj_core::StemsSettings;
+use phairdj_core::{StemsSettings, TrackId};
 
 pub use audio_config::{
     audio_configuration, configured_cue_device, configured_output_device, stream_settings,
@@ -186,6 +186,13 @@ pub struct DjState {
     /// and the exported report can show what the engine really said — not
     /// what the interface believes about it (DECK-001, DOC-004).
     latest_snapshot: EngineSnapshot,
+    /// The track that is previewed on the cue bus (LIB-010).
+    ///
+    /// The studio holds the track the engine previews, so that the
+    /// button of the track knows that it has to stop the preview.  The
+    /// value is cleared when the engine says that no preview runs any
+    /// more: a preview that ends by itself leaves no accent behind.
+    previewing_track: Option<TrackId>,
     /// The output device the engine plays through.
     ///
     /// `None` means the device of the system.
@@ -530,6 +537,7 @@ mod mixer_state;
 mod phrase_store;
 mod phrases;
 mod pitch;
+mod preview;
 mod quantize;
 mod readback;
 mod recorder;

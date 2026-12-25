@@ -222,6 +222,32 @@ pub fn chip_button_style(
     }
 }
 
+/// The style of a chip that is the target of a drop (LIB-010).
+///
+/// A chip that takes a track wears the accent of the interface: the DJ
+/// sees where the track lands before he lets the mouse go of.
+pub fn drop_target_chip_style() -> impl Fn(&Theme, button::Status) -> button::Style + 'static {
+    move |_theme, status| {
+        let background = match status {
+            button::Status::Active => TOKENS.accent,
+            button::Status::Hovered => TOKENS.accent_hover,
+            button::Status::Pressed => TOKENS.accent_pressed,
+            button::Status::Disabled => TOKENS.surface_raised,
+        };
+
+        button::Style {
+            background: Some(Background::Color(background)),
+            text_color: TOKENS.background,
+            border: Border {
+                color: TOKENS.accent,
+                width: 1.0,
+                radius: iced::border::radius(12.0),
+            },
+            shadow: Shadow::default(),
+        }
+    }
+}
+
 /// The style of the head of a column that sorts the table.
 ///
 /// The head of the column the list is sorted by wears the accent, so

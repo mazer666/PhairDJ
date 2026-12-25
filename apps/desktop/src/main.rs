@@ -106,6 +106,9 @@ fn main() -> iced::Result {
                 // goes onto a deck of the studio; a dragged file shows
                 // the deck it would land on.
                 iced::event::listen_with(drop::window_event_message),
+                // The mouse button that is let go of ends the drag of a
+                // track of the library into a crate (LIB-010).
+                iced::event::listen_with(app::library_drag::window_event_message),
             ])
         })
         // The dark studio look: the theme is built from the token set of

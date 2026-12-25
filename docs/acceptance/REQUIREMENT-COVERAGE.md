@@ -71,6 +71,7 @@ Rules:
 | `LIB-007` | Backup and integrity | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
 | `LIB-008` | Scale | LIB | Preset | docs/acceptance/M1.md | **pending** | Benchmark - not measured in M1 |
 | `LIB-009` | Analysis state persistence | LIB | Preset | docs/acceptance/M1.md | **partially accepted** | Integration test (M1) - partial |
+| `LIB-010` | Preview and drag-to-crate in the library | LIB | Optional | none | **pending** | No acceptance record - not measured on hardware |
 | `BPM-001` | Tempo detection | BPM | Preset | — | **pending** | Integration test, Benchmark |
 | `BPM-002` | Beatgrid | BPM | Preset | — | **pending** | Unit test, Integration test |
 | `BPM-003` | Manual beatgrid override | BPM | Preset | — | **pending** | Integration test, Manual acceptance |

@@ -40,6 +40,7 @@ mod drop;
 mod hotkeys;
 mod io;
 mod keymap;
+pub(crate) mod library_drag;
 mod library_filter;
 mod manual_crates;
 mod mcp;
@@ -248,6 +249,16 @@ pub struct AppState {
     pub stems_cache_clear_confirmed: bool,
     /// The message of the last action about the cache of the library.
     pub cache_notice: Option<String>,
+    /// The track of the library that is in the hand of the DJ (LIB-010).
+    ///
+    /// The track is dragged into a manual crate of the library.  The
+    /// value is `None` when no drag runs.
+    pub dragged_track: Option<TrackId>,
+    /// The manual crate under the mouse while a track is dragged.
+    ///
+    /// The crate is the target of the drop; the mouse that is let go of
+    /// over it puts the track into it.
+    pub crate_drop_target: Option<i64>,
 }
 
 impl AppState {
@@ -334,6 +345,8 @@ mod drop_tests;
 mod hotkeys_tests;
 #[cfg(test)]
 mod keymap_tests;
+#[cfg(test)]
+mod library_drag_tests;
 #[cfg(test)]
 mod library_filter_tests;
 #[cfg(test)]

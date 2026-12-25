@@ -116,6 +116,27 @@ pub fn add_track(state: &mut AppState, track_id: TrackId) -> Task<Message> {
     )
 }
 
+/// Add a track to the crate it was dropped onto.
+///
+/// The drop names the crate: the track goes into the crate under the
+/// mouse, not into the crate the list is filtered by.  The write goes
+/// through the same pipeline as the button of the row, so that a crate
+/// holds a track exactly once.
+pub fn add_track_to_crate(state: &mut AppState, crate_id: i64, track_id: TrackId) -> Task<Message> {
+    // The crate the track landed in is the crate the list is filtered by
+    // from now on: the DJ sees what he just filled.
+    state.selected_manual_crate = Some(crate_id);
+    let path = state.library_path.clone();
+
+    Task::perform(
+        async move {
+            crate::app::io::add_track_to_manual_crate(&path, crate_id, track_id)
+                .map(|members| (crate_id, members))
+        },
+        Message::ManualCrateMembersLoaded,
+    )
+}
+
 /// Remove a track from the chosen crate.
 ///
 /// Only the crate the user is in can lose a track; without a chosen

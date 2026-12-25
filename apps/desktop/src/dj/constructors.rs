@@ -19,7 +19,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use phairdj_audio::{CrossfaderCurve, EngineConfig};
+use phairdj_audio::{CrossfaderCurve, Engine, EngineConfig};
 
 use super::audio_config::{start_engine, AudioConfiguration, EngineStart};
 use super::engine_status::EngineStatus;
@@ -135,6 +135,8 @@ impl DjState {
             // The tick of the studio reads the engine; until it does, the
             // studio knows nothing about the state of the engine.
             latest_snapshot: super::readback::EngineSnapshot::absent(),
+            // Nothing is previewed until the DJ asks for it.
+            previewing_track: None,
             // The macros of the user live in the application-support
             // area; the studio does not touch the disk until the user
             // records or replays a macro.
@@ -170,6 +172,22 @@ impl DjState {
             recording: super::recorder::RecordingState::default(),
             recordings_dir: None,
         }
+    }
+
+    /// A studio around an engine the caller created.
+    ///
+    /// The caller owns the engine: the studio uses it and never closes
+    /// it.  The engine may run without an audio device, so that the
+    /// behaviour of the studio can be checked on a machine that has no
+    /// sound card.
+    #[allow(dead_code)]
+    pub fn around(engine: Engine) -> Self {
+        let mut state = Self::without_engine();
+
+        state.status = EngineStatus::Ready;
+        state.engine = Some(Arc::new(engine));
+
+        state
     }
 
     /// A studio without an engine.
@@ -227,6 +245,8 @@ impl DjState {
             // The tick of the studio reads the engine; until it does, the
             // studio knows nothing about the state of the engine.
             latest_snapshot: super::readback::EngineSnapshot::absent(),
+            // Nothing is previewed until the DJ asks for it.
+            previewing_track: None,
             macros: super::macros::MacroState::new(),
             // No macro waits for a phrase until the user arms one.
             armed_macro: None,

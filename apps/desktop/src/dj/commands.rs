@@ -92,6 +92,13 @@ pub enum EngineCommand {
         /// The new speed, 0.5 … 2.0.
         ratio: f32,
     },
+    /// A preview of a track was started on the cue bus.
+    StartPreview {
+        /// The file that is previewed.
+        path: PathBuf,
+    },
+    /// The preview of a track was stopped.
+    StopPreview,
     /// A cue point was stored.
     SetCue {
         /// The deck the cue point belongs to.
