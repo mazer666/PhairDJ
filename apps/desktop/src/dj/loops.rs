@@ -162,38 +162,4 @@ impl DjState {
     pub fn active_loop_region(&self, deck: u32) -> Option<(u64, u64)> {
         self.deck(deck).loop_region
     }
-
-    /// Read the loop of every deck back from the engine.
-    ///
-    /// The engine is the one that knows whether a loop runs: the end of
-    /// a beat-roll and the release of the slip mode clear the loop in
-    /// the engine, and the interface has to follow it (DECK-001).
-    ///
-    /// A deck whose loop the engine holds runs that loop; the region of
-    /// the deck is the region of the engine.  A deck whose loop the
-    /// engine does not hold runs no loop: the region is gone, the flag
-    /// of the loop is down, and the beat-roll is over as well — a
-    /// beat-roll runs on a loop of the engine.
-    pub(super) fn refresh_loop_regions(&mut self, engine: &Engine) {
-        for index in 0..self.decks.len() {
-            let deck = index as u32;
-            let region = engine.loop_region(deck);
-
-            let Some(slot) = self.deck_mut(deck) else {
-                continue;
-            };
-
-            match region {
-                Some((start, end)) => {
-                    slot.loop_enabled = true;
-                    slot.loop_region = Some((start, end));
-                }
-                None => {
-                    slot.loop_enabled = false;
-                    slot.loop_region = None;
-                    slot.beat_roll_beats = None;
-                }
-            }
-        }
-    }
 }

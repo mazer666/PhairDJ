@@ -7,6 +7,46 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — the read-back of the engine is one pass and one place
+
+The tick of the studio read the engine in five places: the playhead and
+the transport of the decks in `dj/live.rs`, the loop of a deck in
+`dj/loops.rs`, the hidden playhead of the slip mode in `dj/slip.rs`, the
+timer of the recorder in `dj/recorder.rs` and the pads of the performance
+sampler in `dj/sampler.rs`.  Every one of them asked the engine on its
+own, so the interface could show a playhead of one moment next to a
+level of another moment.
+
+The read-back is now one pass over the engine and one place that applies
+the answer:
+
+- **The unified read-back**
+  - `apps/desktop/src/dj/readback.rs` — the new module.  `DeckTelemetry`
+    is the truth of one deck, `EngineSnapshot` is the whole truth of the
+    engine at one moment, and `EngineTelemetrySource` is the narrow door
+    the studio reads the engine through.  `sync_from_engine_snapshot()`
+    applies the snapshot to the studio: the playhead, the transport, the
+    loop that runs on a deck, the hidden playhead of the slip mode, the
+    level meters and their clip latches, the pads of the sampler, the
+    underruns and the timer of the master mix recorder — all at once.
+  - `apps/desktop/src/dj/live.rs` — `refresh()` is the entry point of the
+    tick and nothing else; it delegates to the read-back.
+  - `apps/desktop/src/dj/loops.rs`, `dj/slip.rs`, `dj/recorder.rs` and
+    `dj/sampler.rs` — the four read-backs that lived here are gone; the
+    modules keep the writes they do.
+  - `apps/desktop/src/dj/readback_tests.rs` — the new tests: the truth of
+    the engine reaches every deck at once, the decks keep their truth
+    apart, a loop that the engine dropped is gone, the slip mode follows
+    the engine, the clip latch counts the clips of the engine, the timer
+    of the recorder counts the frames of the engine, a studio without an
+    engine invents nothing, and a stopped engine shows stopped decks.
+  - `WHERE_TO_CHANGE.md` — the read-back is named in the sections of the
+    behaviour of a deck and of the recording of the master mix.
+
+The behaviour of the studio does not change: a studio without an engine
+still keeps the state it holds, the master still falls back to silence
+and the pads of the sampler are still quiet.
+
 ### Added — the read-back of the loop of a deck from the engine
 
 The engine is the one that knows whether a loop runs: the end of a
@@ -18,11 +58,11 @@ is gone, the flag of the loop is down, and the beat-roll on it is over as
 well — a beat-roll runs on a loop of the engine.
 
 - **The read-back of the loop in the tick of the studio**
-  - `apps/desktop/src/dj/loops.rs` — the new `refresh_loop_regions()`:
-    it asks the engine for the region of every deck and moves the state
-    of the deck with the answer.  A deck whose region the engine holds
-    runs that loop; a deck without a region runs no loop and no
-    beat-roll.
+  - `apps/desktop/src/dj/readback.rs` — the read-back of the loop of every
+    deck, together with the rest of the truth of the engine: it asks the
+    engine for the region of every deck and moves the state of the deck
+    with the answer.  A deck whose region the engine holds runs that
+    loop; a deck without a region runs no loop and no beat-roll.
   - `apps/desktop/src/dj/live.rs` — `refresh()` reads the loop of every
     deck back from the engine with every tick of the studio (every 33 ms).
   - `apps/desktop/src/dj/loop_tests.rs` — the new tests of the read-back:

@@ -69,6 +69,8 @@ mod phrases_tests;
 #[cfg(test)]
 mod quantize_tests;
 #[cfg(test)]
+mod readback_tests;
+#[cfg(test)]
 mod recorder_tests;
 #[cfg(test)]
 mod reopen_tests;

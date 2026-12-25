@@ -207,29 +207,6 @@ impl DjState {
         self.notice = Some(notice.clone());
         Some(notice)
     }
-
-    /// Read the running time of the recording.
-    ///
-    /// The tick of the studio asks the engine how many frames the
-    /// recorder has captured; the timer of the button is that number
-    /// divided by the sample rate of the engine.
-    pub(super) fn refresh_recording(&mut self) {
-        if !self.recording.active {
-            return;
-        }
-
-        let Some(engine) = self.engine.clone() else {
-            return;
-        };
-
-        let rate = engine.sample_rate();
-
-        if rate == 0 {
-            return;
-        }
-
-        self.recording.elapsed_seconds = engine.recorded_frames() / u64::from(rate);
-    }
 }
 
 // ---------------------------------------------------------------------------

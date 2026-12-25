@@ -502,6 +502,7 @@ mod phrase_store;
 mod phrases;
 mod pitch;
 mod quantize;
+mod readback;
 mod recorder;
 mod reopen;
 mod sampler;

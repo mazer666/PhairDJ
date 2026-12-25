@@ -359,23 +359,6 @@ impl DjState {
         Task::batch(tasks)
     }
 
-    /// Read the state of the pads from the engine.
-    ///
-    /// The tick of the interface calls it: the engine knows whether a
-    /// sample still sounds, the studio only asks.
-    pub(super) fn refresh_sampler(&mut self) {
-        let Some(engine) = self.engine.clone() else {
-            for pad in self.sampler.pads.iter_mut() {
-                pad.playing = false;
-            }
-            return;
-        };
-
-        for (index, pad) in self.sampler.pads.iter_mut().enumerate() {
-            pad.playing = engine.is_sample_playing(index as u32);
-        }
-    }
-
     /// Stop a pad and tell the engine about it.
     fn stop_pad(&mut self, index: usize, engine: &Engine) {
         let slot = index as u8;

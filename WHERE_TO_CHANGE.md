@@ -285,6 +285,10 @@ a latency measurement on the reference machine
   master: the decibel scale, the peak hold and the clip latch, and the
   same peak hold for every channel of a deck
   (`refresh_channel_peak_hold()`)
+- `apps/desktop/src/dj/readback.rs` — the one pass that reads the engine:
+  the snapshot of the truth of the engine, the narrow door it is read
+  through (`EngineTelemetrySource`) and the one place that applies it to
+  the studio (`sync_from_engine_snapshot()`)
 - `apps/desktop/src/dj/mixer_state.rs` — the state of the mixer, among them
   the settings of the meter, the state of the clip latch and the held
   peak of every channel: `master_peak_hold` and `master_peak_hold_age`
@@ -431,16 +435,27 @@ accessibility review
   apart, and a reset clears both sides of a deck
 - `apps/desktop/src/dj/hot_cues.rs` — the eight hot cue pads of a deck, in
   two banks of four
-- `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes, and the
-  read-back of the loop of every deck from the engine
-  (`refresh_loop_regions()`): the engine is the one that knows whether a
-  loop runs, so the region that the interface shows is the region that
-  runs
+- `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes; the
+  read-back of the loop of every deck lives in `dj/readback.rs`
 - `apps/desktop/src/dj/loop_tests.rs` — the tests of the read-back of the
   loop: the loop of the engine reaches the deck, and the deck follows the
   engine when it drops the loop
+- `apps/desktop/src/dj/readback.rs` — the one pass that reads the engine:
+  `EngineSnapshot` is the whole truth of the engine at one moment,
+  `EngineTelemetrySource` is the narrow door it is read through, and
+  `sync_from_engine_snapshot()` is the one place that applies it to the
+  studio (the playhead and the transport of a deck, the loop that runs on
+  it, the hidden playhead of the slip mode, the level meters and their
+  latches, the pads of the sampler, the underruns and the timer of the
+  recorder).  The engine is the one that knows whether a loop runs, so
+  the region that the interface shows is the region that runs (DECK-001)
+- `apps/desktop/src/dj/readback_tests.rs` — the tests of the read-back: the
+  truth of the engine reaches every deck at once, the decks keep their
+  truth apart, a loop that the engine dropped is gone, a studio without an
+  engine invents nothing, and the clip latch counts the clips of the
+  engine
 - `apps/desktop/src/dj/live.rs` — the tick of the studio, which reads the
-  loop of every deck back from the engine (`refresh()`)
+  engine through the read-back (`refresh()`)
 - `engines/phairdj-audio/src/mixer.rs` — `Engine::loop_region()`: the
   in-point and the out-point of the loop of a deck, `None` when the deck
   holds no loop
@@ -456,7 +471,8 @@ accessibility review
   the curve that follows a curve in the cycle of the mixer
 - `apps/desktop/src/dj/stems.rs` — the stem mixer of a deck
 - `apps/desktop/src/dj/sampler.rs` — the four pads of the performance
-  sampler and the choke group that lives in the studio
+  sampler and the choke group that lives in the studio; the state of the
+  pads is read back from the engine in `dj/readback.rs`
 - `apps/desktop/src/dj/sampler_kit.rs` — the persistence of the kit of the
   performance sampler (the file `sampler_kit.json`)
 - `apps/desktop/src/panels/studio/sampler.rs` — the pads of the
@@ -786,8 +802,9 @@ Architect and the Security Engineer
   name of a recording file, the timer of the button and the start and
   the stop of a recording
 - `apps/desktop/src/dj/recorder_tests.rs` — the tests of the recorder
-- `apps/desktop/src/dj/live.rs` — the tick of the studio, which reads
-  the running time from the engine
+- `apps/desktop/src/dj/readback.rs` — the tick of the studio reads the
+  running time of the recorder from the engine, together with the rest of
+  the truth of the engine, in one pass
 - `apps/desktop/src/dj/reopen.rs` — the reopening of the audio streams,
   which closes a running recording first
 - `apps/desktop/src/dj/messages.rs` — the message `ToggleRecording`

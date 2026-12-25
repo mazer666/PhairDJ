@@ -310,26 +310,4 @@ impl DjState {
 
         (end - start) as f32 / self.sample_rate as f32
     }
-
-    /// Read the hidden playhead of the decks that run in the slip mode.
-    ///
-    /// The tick of the interface calls it; the hidden playhead is the
-    /// place where the deck resumes, so the interface shows it.
-    pub(super) fn refresh_slip_frames(&mut self) {
-        let Some(engine) = self.engine.clone() else {
-            return;
-        };
-
-        for index in 0..self.decks.len() {
-            let deck = index as u32;
-            if !self.deck(deck).slip_enabled {
-                continue;
-            }
-
-            let frame = engine.slip_frame(deck);
-            if let Some(slot) = self.deck_mut(deck) {
-                slot.slip_frame = frame;
-            }
-        }
-    }
 }
