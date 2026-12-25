@@ -39,6 +39,7 @@ mod crossfader;
 mod drop;
 mod hotkeys;
 mod io;
+mod keymap;
 mod library_filter;
 mod manual_crates;
 mod mcp;
@@ -58,9 +59,7 @@ pub use auto_gain::AutoGainChange;
 pub use boot::{bootstrap, fallback_state};
 #[cfg(test)]
 pub use boot::{bootstrap_with, BootstrapPaths};
-#[cfg(test)]
-pub use hotkeys::hotkey_for;
-pub use hotkeys::{hotkey_from_key, hotkey_message};
+pub use hotkeys::hotkey_from_key;
 pub use io::{load_tracks, save_settings, scan_music_folder};
 pub use message::Message;
 pub use midi::MidiMappingAction;
@@ -333,6 +332,8 @@ mod crossfader_tests;
 mod drop_tests;
 #[cfg(test)]
 mod hotkeys_tests;
+#[cfg(test)]
+mod keymap_tests;
 #[cfg(test)]
 mod library_filter_tests;
 #[cfg(test)]

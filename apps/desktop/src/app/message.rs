@@ -10,12 +10,12 @@
 use std::path::PathBuf;
 
 use iced::futures::channel::mpsc::UnboundedSender;
+use phairdj_core::config::keymap::Intent;
 use phairdj_core::config::Settings;
 use phairdj_core::TrackId;
 use phairdj_library::{ManualCrate, ScanReport, SmartCrate};
 
 use crate::analysis::AnalysisOutcome;
-use crate::app::hotkeys::Hotkey;
 use crate::app::panel::Panel;
 use crate::app::stems_model::StemsModelUpdate;
 use crate::app::{AutoGainChange, LoadedTracks, MidiMappingAction};
@@ -205,7 +205,10 @@ pub enum Message {
     /// message of the window stays small.
     Dj(DjMessage),
     /// A shortcut of the studio was pressed.
-    Hotkey(Hotkey),
+    ///
+    /// The message carries the intent the key stands for; the map
+    /// that binds the key lives in `config/keymap.toml`.
+    Hotkey(Intent),
     /// A command of the MIDI hub.
     Midi(MidiCommand),
     /// The mapping of the controller changed.

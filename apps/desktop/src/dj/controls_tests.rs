@@ -10,7 +10,7 @@
 
 use super::*;
 
-use super::types::DEFAULT_PITCH_RANGE_PCT;
+use crate::dj::DEFAULT_PITCH_RANGE_PCT;
 use phairdj_audio::EngineConfig;
 use phairdj_core::config::Settings;
 
@@ -114,12 +114,11 @@ fn the_default_range_of_the_tempo_fader_is_eight_percent() {
 fn the_tempo_fader_covers_the_range_of_the_deck() {
     let mut state = DjState::without_engine();
 
-    // The four ranges of the cycle and the bounds they give.
+    // The ranges of the cycle and the bounds they give.
     let expected = [
-        (4.0, 0.96, 1.04),
         (8.0, 0.92, 1.08),
         (16.0, 0.84, 1.16),
-        (50.0, 0.5, 1.5),
+        (100.0, 0.5, 2.0),
     ];
 
     for (percent, min, max) in expected {
@@ -131,23 +130,20 @@ fn the_tempo_fader_covers_the_range_of_the_deck() {
 }
 
 #[test]
-fn the_range_of_the_tempo_fader_cycles_through_the_four_ranges() {
+fn the_range_of_the_tempo_fader_cycles_through_the_three_ranges() {
     let mut state = DjState::without_engine();
 
-    state.set_pitch_range(DECK_A, 4.0);
-    assert_eq!(state.deck(DECK_A).pitch_range_pct, 4.0);
-
-    let _ = update(&mut state, DjMessage::CyclePitchRange { deck: DECK_A });
+    state.set_pitch_range(DECK_A, 8.0);
     assert_eq!(state.deck(DECK_A).pitch_range_pct, 8.0);
 
     let _ = update(&mut state, DjMessage::CyclePitchRange { deck: DECK_A });
     assert_eq!(state.deck(DECK_A).pitch_range_pct, 16.0);
 
     let _ = update(&mut state, DjMessage::CyclePitchRange { deck: DECK_A });
-    assert_eq!(state.deck(DECK_A).pitch_range_pct, 50.0);
+    assert_eq!(state.deck(DECK_A).pitch_range_pct, 100.0);
 
     let _ = update(&mut state, DjMessage::CyclePitchRange { deck: DECK_A });
-    assert_eq!(state.deck(DECK_A).pitch_range_pct, 4.0);
+    assert_eq!(state.deck(DECK_A).pitch_range_pct, 8.0);
 }
 
 #[test]
@@ -155,7 +151,7 @@ fn a_narrower_range_brings_the_playback_speed_back_into_it() {
     let mut state = DjState::without_engine();
 
     // The wide range reaches the speed.
-    state.set_pitch_range(DECK_A, 50.0);
+    state.set_pitch_range(DECK_A, 100.0);
     let _ = update(
         &mut state,
         DjMessage::SetTempo {
@@ -167,9 +163,9 @@ fn a_narrower_range_brings_the_playback_speed_back_into_it() {
 
     // The narrow range cannot hold the speed any more.
     let _ = update(&mut state, DjMessage::CyclePitchRange { deck: DECK_A });
-    assert_eq!(state.deck(DECK_A).pitch_range_pct, 4.0);
+    assert_eq!(state.deck(DECK_A).pitch_range_pct, 8.0);
     assert!(
-        (state.deck(DECK_A).tempo_ratio - 1.04).abs() < 1e-6,
+        (state.deck(DECK_A).tempo_ratio - 1.08).abs() < 1e-6,
         "{}",
         state.deck(DECK_A).tempo_ratio
     );

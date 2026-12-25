@@ -17,6 +17,7 @@ use phairdj_core::config::{self, Diagnostics, DirectoryPurpose, ResolvedDirector
 use phairdj_library::{Library, ManualCrate, Query, SmartCrate, Track};
 
 use super::{locate_config_file, AppState, Panel, TRACK_LIST_LIMIT};
+use crate::app::keymap::Keymap;
 use crate::dj::{audio_configuration, engine_curve, DjState};
 use crate::model::SortKey;
 
@@ -164,6 +165,22 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         }
     }
 
+    // --- keyboard map ----------------------------------------------------
+    // The shipped map is embedded in the application; the file on the
+    // disk and the copy of the user are read on top of it.
+    let user_keymap = paths
+        .settings_file
+        .parent()
+        .map(|directory| directory.join("keymap.toml"));
+    let (keymap, keymap_warnings) = Keymap::load(
+        locate_config_file("keymap.toml").as_deref(),
+        user_keymap.as_deref(),
+    );
+    warnings.extend(keymap_warnings);
+    // The keyboard subscription of the window asks for a plain function;
+    // the map of the window is installed here for the session.
+    crate::app::keymap::install(keymap);
+
     // --- library --------------------------------------------------------
     let database_present = paths.library_db.exists();
     let mut tracks: Vec<Track> = Vec::new();
@@ -251,6 +268,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     warnings.extend(audio.warnings.iter().cloned());
     let pitch_range_pct = settings.audio.pitch_range_pct;
     let mut dj = DjState::with_audio(&audio, pitch_range_pct);
+    // The ranges the tempo fader of a deck can be switched to come
+    // from the settings of the user (DECK-006).
+    dj.set_pitch_range_options(settings.audio.pitch_range_options());
     warnings.extend(dj.warnings().iter().cloned());
 
     // The curve of the crossfader belongs to the settings of the user

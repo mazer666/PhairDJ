@@ -25,7 +25,7 @@ impl DjState {
         let Some(current) = self.deck_at(deck as usize) else {
             return;
         };
-        let next = current.next_pitch_range();
+        let next = next_pitch_range(current.pitch_range_pct, &self.pitch_range_options);
         self.set_pitch_range(deck, next);
     }
 

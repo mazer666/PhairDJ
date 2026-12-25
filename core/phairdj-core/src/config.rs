@@ -24,8 +24,10 @@ pub mod auto_gain;
 pub mod crossfader_curve;
 pub mod diagnostics;
 pub mod fallback_bpm;
+pub mod keymap;
 pub mod meters;
 pub mod paths;
+pub mod pitch_range;
 pub mod schema;
 pub mod time_display;
 
@@ -51,6 +53,7 @@ pub use diagnostics::{
 pub use fallback_bpm::{
     clamp_fallback_bpm, FALLBACK_BPM_DEFAULT, FALLBACK_BPM_MAX, FALLBACK_BPM_MIN,
 };
+pub use keymap::{Binding, Deck, Intent, KeySpec, Keymap, EMBEDDED_KEYMAP};
 pub use meters::{
     clamp_clip_latch_seconds, clamp_limiter_threshold_dbfs, clamp_meter_floor_dbfs,
     clamp_peak_hold_seconds, MeterSettings, CLIP_LATCH_SECONDS_DEFAULT, CLIP_LATCH_SECONDS_MAX,
@@ -62,6 +65,10 @@ pub use meters::{
 pub use paths::{
     expand_home, library_database_path, user_config_file_path, user_recordings_dir,
     user_settings_path,
+};
+pub use pitch_range::{
+    next_pitch_range, sanitize_pitch_range, DEFAULT_PITCH_RANGE_PCT, MAX_PITCH_RANGE_PCT,
+    MIN_PITCH_RANGE_PCT, PITCH_RANGE_OPTIONS,
 };
 pub use schema::{Schema, SchemaViolation, ValidationMode};
 pub use time_display::{
@@ -174,7 +181,7 @@ impl Default for AudioSettings {
             buffer_size: 128,
             output_device: String::new(),
             cue_device: String::new(),
-            pitch_range_pct: 8.0,
+            pitch_range_pct: DEFAULT_PITCH_RANGE_PCT,
             auto_gain_enabled: true,
             auto_gain_target_lufs: AUTO_GAIN_DEFAULT_TARGET_LUFS,
             auto_gain_headroom_dbfs: AUTO_GAIN_DEFAULT_HEADROOM_DBFS,

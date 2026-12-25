@@ -22,4 +22,4 @@ pub use config::{
     LyricsSettings, NetworkSettings, ResolvedDirectory, Settings, StemsSettings, UiSettings,
 };
 pub use error::{Error, Result};
-pub use types::TrackId;
+pub use types::{TrackId, DECK_A, DECK_B, DECK_COUNT, HOT_CUE_SLOT_COUNT};

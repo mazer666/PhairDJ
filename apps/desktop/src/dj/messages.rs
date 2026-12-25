@@ -125,8 +125,8 @@ pub enum DjMessage {
         /// The step, negative for slower.
         delta: f32,
     },
-    /// The range of the tempo fader of a deck was switched: the message switches
-    /// to the next range: ±4 %, ±8 %, ±16 %, ±50 %.
+    /// The range of the tempo fader of a deck was switched: the message
+    /// switches to the next range of the settings: ±8 %, ±16 %, ±100 %.
     CyclePitchRange {
         /// The deck.
         deck: u32,

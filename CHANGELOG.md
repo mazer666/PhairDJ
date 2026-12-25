@@ -7,6 +7,48 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the keyboard map of the studio is read from `config/keymap.toml`
+
+The shipped key map is read at the start of the application now.  The
+bindings live in `config/keymap.toml` and the intent vocabulary lives in
+the code, so a binding that names an action the build does not know is
+refused when the file is read — no dead binding can reach the studio.
+
+The map covers the transport, the cue point, the sync, the auto loop, the
+slip mode, the quantize mode, the eight hot cue pads and the four beat
+jumps of both decks, plus the panic mute, the centre of the crossfader
+and the switch of the focus from one deck to the other.  A binding on a
+character key always carries a modifier, so the search field of the
+library keeps every character the DJ types.
+
+The user copy of the map lives next to the settings; its bindings win over
+the shipped ones key by key.
+
+- `core/phairdj-core/src/config/keymap.rs` — the intent vocabulary
+  (`Intent`), the key of a binding (`KeySpec`), the reading of the file
+  (`Keymap`) and the embedded default of the map.
+- `apps/desktop/src/app/keymap.rs` — the map of the window: the load of
+  the shipped file and of the copy of the user, the resolution of a key
+  press and the message of the studio every intent stands for.
+- `apps/desktop/src/app/hotkeys.rs` — the adapter of the keyboard
+  subscription; it no longer carries a binding of its own.
+- `config/keymap.toml` — the shipped bindings, written anew.
+
+### Changed — the ranges of the tempo fader follow DECK-006
+
+The ranges of the tempo fader of a deck are ±8 %, ±16 % and ±100 % now, as
+DECK-006 asks for.  They lived in two places before: the requirement and a
+constant of the desktop shell, and the shell carried two ranges the
+requirement does not name.  The list lives in `phairdj-core::config` now, and
+the shell reads it from there; the range a deck starts with is read from the
+settings of the user as before.
+
+- `core/phairdj-core/src/config/pitch_range.rs` — the ranges and the
+  helpers of the cycle.
+- `apps/desktop/src/dj/types.rs` — the hard-coded ranges are gone.
+- `apps/desktop/src/dj/pitch.rs` — the cycle uses the ranges of the
+  settings.
+
 ### Changed — the studio follows the mixer state of the engine
 
 The read-back of the mixer chain of a deck and of the crossfader reached the

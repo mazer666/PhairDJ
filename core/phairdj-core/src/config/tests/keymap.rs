@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+
+//! Tests of the keyboard map.
+
+use super::super::keymap::{Deck, Intent, Keymap};
+
+#[test]
+fn the_shipped_key_map_is_read() {
+    let keymap = Keymap::embedded().expect("the shipped key map must parse");
+    assert!(!keymap.bindings().is_empty(), "the map must not be empty");
+}
+
+#[test]
+fn every_intent_string_of_the_shipped_map_names_an_action() {
+    let keymap = Keymap::embedded().expect("the shipped key map must parse");
+
+    for binding in keymap.bindings() {
+        assert!(
+            Intent::parse(&binding.intent_text).is_some(),
+            "the intent '{}' is unknown to the build",
+            binding.intent_text
+        );
+        assert_eq!(
+            Intent::parse(&binding.intent_text),
+            Some(binding.intent),
+            "the intent '{}' must read back as it is written",
+            binding.intent_text
+        );
+    }
+}
+
+#[test]
+fn every_action_of_the_vocabulary_has_a_binding() {
+    let keymap = Keymap::embedded().expect("the shipped key map must parse");
+    let intents = keymap.intents();
+
+    for intent in Intent::all() {
+        assert!(
+            intents.contains(&intent),
+            "the action '{}' has no binding",
+            intent.as_string()
+        );
+    }
+}
+
+#[test]
+fn an_unknown_intent_is_refused() {
+    assert!(Intent::parse("deck.A.does_not_exist").is_none());
+    assert!(Intent::parse("deck.C.toggle_play").is_none());
+    assert!(Intent::parse("deck.A.hot_cue.0").is_none());
+    assert!(Intent::parse("deck.A.beat_jump.2").is_none());
+}
+
+#[test]
+fn the_hot_cue_pads_are_counted_from_one() {
+    assert_eq!(
+        Intent::parse("deck.A.hot_cue.1"),
+        Some(Intent::HotCue {
+            deck: Deck::A,
+            slot: 0
+        })
+    );
+    assert_eq!(
+        Intent::parse("deck.A.hot_cue.8"),
+        Some(Intent::HotCue {
+            deck: Deck::A,
+            slot: 7
+        })
+    );
+}
+
+#[test]
+fn a_binding_with_an_unknown_intent_is_refused() {
+    let error = Keymap::parse("[keymap]\n\"F1\" = \"deck.A.does_not_exist\"\n")
+        .expect_err("the file must be refused");
+    assert!(
+        error.to_string().contains("does_not_exist"),
+        "the error must name the intent: {error}"
+    );
+}
+
+#[test]
+fn a_binding_with_an_unknown_modifier_is_refused() {
+    let error =
+        Keymap::parse("[keymap]\n\"Hyper+F1\" = \"deck.A.toggle_play\"\n").expect_err("refused");
+    assert!(
+        error.to_string().contains("Hyper"),
+        "the error must name the modifier: {error}"
+    );
+}
+
+#[test]
+fn the_copy_of_the_user_wins_over_the_shipped_bindings() {
+    let mut shipped = Keymap::embedded().expect("the shipped key map must parse");
+    let user = Keymap::parse("[keymap]\n\"F1\" = \"deck.B.toggle_play\"\n").expect("parse");
+
+    shipped.merge(user);
+
+    let binding = shipped
+        .bindings()
+        .iter()
+        .find(|binding| binding.key.key == "F1")
+        .expect("the binding must stay");
+    assert_eq!(binding.intent, Intent::TogglePlay { deck: Deck::B });
+    // The bindings the copy does not mention stay in place.
+    assert!(shipped
+        .bindings()
+        .iter()
+        .any(|binding| binding.key.key == "F2"));
+}

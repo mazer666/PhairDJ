@@ -9,6 +9,22 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 // ---------------------------------------------------------------------------
+// The decks of the studio
+// ---------------------------------------------------------------------------
+
+/// The index of deck A — the left-hand side of the studio.
+pub const DECK_A: u32 = 0;
+
+/// The index of deck B — the right-hand side of the studio.
+pub const DECK_B: u32 = 1;
+
+/// The number of decks of the studio.
+pub const DECK_COUNT: usize = 2;
+
+/// The number of hot cue pads of a deck.
+pub const HOT_CUE_SLOT_COUNT: usize = 8;
+
+// ---------------------------------------------------------------------------
 // Identifiers
 // ---------------------------------------------------------------------------
 

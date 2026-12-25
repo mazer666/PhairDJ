@@ -7,6 +7,7 @@ use super::*;
 
 mod crossfader_curve;
 mod fallback_bpm;
+mod keymap;
 mod paths;
 mod time_display;
 mod version;

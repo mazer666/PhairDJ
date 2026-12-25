@@ -45,7 +45,10 @@ impl DjState {
             warnings: Vec::new(),
         };
 
-        Self::with_audio(&audio, super::types::DEFAULT_PITCH_RANGE_PCT)
+        Self::with_audio(
+            &audio,
+            phairdj_core::config::pitch_range::DEFAULT_PITCH_RANGE_PCT,
+        )
     }
 
     /// Build the studio with the audio configuration of the settings.
@@ -158,6 +161,10 @@ impl DjState {
             // threshold until the application hands over the threshold of
             // the settings of the user.
             ending_soon_seconds: phairdj_core::config::ENDING_SOON_SECONDS_DEFAULT,
+            // The ranges of the tempo fader work with the shipped
+            // ranges until the application hands over the list of the
+            // settings of the user.
+            pitch_range_options: phairdj_core::config::PITCH_RANGE_OPTIONS.to_vec(),
             // The master mix recorder is idle, and the folder of the
             // recordings of the user is set by the application.
             recording: super::recorder::RecordingState::default(),
@@ -187,8 +194,14 @@ impl DjState {
             has_cue_output: false,
             warnings: Vec::new(),
             decks: [
-                DeckState::with_pitch_range(DECK_A, super::types::DEFAULT_PITCH_RANGE_PCT),
-                DeckState::with_pitch_range(DECK_B, super::types::DEFAULT_PITCH_RANGE_PCT),
+                DeckState::with_pitch_range(
+                    DECK_A,
+                    phairdj_core::config::pitch_range::DEFAULT_PITCH_RANGE_PCT,
+                ),
+                DeckState::with_pitch_range(
+                    DECK_B,
+                    phairdj_core::config::pitch_range::DEFAULT_PITCH_RANGE_PCT,
+                ),
             ],
             // The focus starts on deck A; the DJ moves it during the
             // set.
@@ -230,6 +243,10 @@ impl DjState {
             // threshold until the application hands over the threshold of
             // the settings of the user.
             ending_soon_seconds: phairdj_core::config::ENDING_SOON_SECONDS_DEFAULT,
+            // The ranges of the tempo fader work with the shipped
+            // ranges until the application hands over the list of the
+            // settings of the user.
+            pitch_range_options: phairdj_core::config::PITCH_RANGE_OPTIONS.to_vec(),
             // The master mix recorder is idle, and the folder of the
             // recordings of the user is set by the application.
             recording: super::recorder::RecordingState::default(),

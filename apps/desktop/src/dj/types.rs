@@ -21,6 +21,8 @@ use super::hot_cue_state::HotCueMeta;
 use super::loudness::LoudnessMeasurement;
 use super::mixer_state::MixerMode;
 use super::trim::DEFAULT_TRIM;
+use phairdj_core::config::pitch_range::{sanitize_pitch_range, DEFAULT_PITCH_RANGE_PCT};
+
 use super::{DECK_A, DECK_B, TEMPO_MAX, TEMPO_MIN};
 use phairdj_core::config::TIME_REMAINING_BY_DEFAULT;
 
@@ -59,25 +61,6 @@ pub const LOOP_BEAT_SIZES: [u32; 4] = [1, 2, 4, 8];
 
 /// The size of the auto loop a deck starts with.
 pub const DEFAULT_LOOP_BEATS: u32 = 4;
-
-/// The range of the tempo fader a deck starts with, in percent.
-///
-/// The value is the half of the range: 8.0 means ±8 %.  It is the
-/// default of `settings.audio.pitch_range_pct`.
-pub const DEFAULT_PITCH_RANGE_PCT: f32 = 8.0;
-
-/// The ranges the tempo fader of a deck can be switched to.
-///
-/// The four values are the ranges of the pitch faders of the turntables
-/// a DJ works with: a narrow range for the fine beatmatching, a wide
-/// range for the tracks that are far apart in tempo.
-pub const PITCH_RANGE_OPTIONS: [f32; 4] = [4.0, 8.0, 16.0, 50.0];
-
-/// The smallest range the tempo fader can have, in percent.
-pub const MIN_PITCH_RANGE_PCT: f32 = 1.0;
-
-/// The largest range the tempo fader can have, in percent.
-pub const MAX_PITCH_RANGE_PCT: f32 = 100.0;
 
 /// The notice that tells the user that a deck has no separated stems.
 ///
@@ -527,33 +510,4 @@ impl DeckState {
         let (min, max) = self.fader_bounds();
         self.tempo_ratio < min || self.tempo_ratio > max
     }
-
-    /// The range the tempo fader gets when the range is switched.
-    ///
-    /// The cycle runs through the four ranges a DJ works with; a range
-    /// that is not one of them is left behind for the next range that
-    /// is wider.
-    pub fn next_pitch_range(&self) -> f32 {
-        for option in PITCH_RANGE_OPTIONS {
-            if option > self.pitch_range_pct + f32::EPSILON {
-                return option;
-            }
-        }
-        PITCH_RANGE_OPTIONS[0]
-    }
-}
-
-// ---------------------------------------------------------------------------
-// The pitch range
-// ---------------------------------------------------------------------------
-
-/// Bring a pitch range into the range the engine and the schema allow.
-///
-/// A range outside of the limits would give the tempo fader bounds
-/// that the engine refuses, so the value is limited instead.
-pub fn sanitize_pitch_range(percent: f32) -> f32 {
-    if !percent.is_finite() {
-        return DEFAULT_PITCH_RANGE_PCT;
-    }
-    percent.clamp(MIN_PITCH_RANGE_PCT, MAX_PITCH_RANGE_PCT)
 }

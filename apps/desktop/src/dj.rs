@@ -59,6 +59,11 @@ pub use meters::{
     MeterZone, METER_AMBER_DBFS, METER_RED_DBFS, METER_SCALE_LABELS,
 };
 pub use mixer_state::{MixerMode, MixerState, MAX_CUE_GAIN};
+#[allow(unused_imports)]
+pub use phairdj_core::config::{
+    next_pitch_range, sanitize_pitch_range, DEFAULT_PITCH_RANGE_PCT, MAX_PITCH_RANGE_PCT,
+    MIN_PITCH_RANGE_PCT, PITCH_RANGE_OPTIONS,
+};
 pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
 pub use readback::EngineSnapshot;
 pub use recorder::{recording_button_label, RecordingState};
@@ -71,17 +76,15 @@ pub use telemetry::TelemetryRow;
 pub use time_display::time_label;
 pub use trim::{trim_label, MAX_TRIM, MIN_TRIM};
 pub use types::{
-    sanitize_pitch_range, DeckState, HOT_CUE_SLOTS, LOOP_BEAT_SIZES, NO_LOCAL_LYRICS_NOTICE,
-    NO_STEMS_NOTICE, STEM_COUNT, STEM_NAMES,
+    DeckState, HOT_CUE_SLOTS, LOOP_BEAT_SIZES, NO_LOCAL_LYRICS_NOTICE, NO_STEMS_NOTICE, STEM_COUNT,
+    STEM_NAMES,
 };
 pub use update::update;
 pub use waveform::WaveformRequest;
 
-/// The index of deck A.
-pub const DECK_A: u32 = 0;
-
-/// The index of deck B.
-pub const DECK_B: u32 = 1;
+/// The index of deck A and the index of deck B are the ones of the
+/// shared vocabulary; the studio names its decks the same way.
+pub use phairdj_core::{DECK_A, DECK_B, DECK_COUNT};
 
 /// The interval of the tick of the studio.
 ///
@@ -89,9 +92,6 @@ pub const DECK_B: u32 = 1;
 /// meters fall.  The clock of the studio is the one place that knows
 /// how often that happens.
 pub const TICK_INTERVAL: Duration = Duration::from_millis(33);
-
-/// The number of decks of the studio.
-pub const DECK_COUNT: usize = 2;
 
 /// The number of waveform bins that are computed for a deck.
 ///
@@ -258,6 +258,11 @@ pub struct DjState {
     /// The threshold comes from the settings of the user; the readout of
     /// a deck and the alert of the mixer share it.
     ending_soon_seconds: f32,
+    /// The ranges the tempo fader of a deck can be switched to.
+    ///
+    /// The list comes from the settings of the user (DECK-006); the
+    /// shipped ranges are +-8 %, +-16 % and +-100 %.
+    pitch_range_options: Vec<f32>,
 }
 
 impl DjState {
@@ -408,6 +413,14 @@ impl DjState {
     /// True when the engine is running.
     pub fn is_ready(&self) -> bool {
         self.status.is_ready()
+    }
+
+    /// The ranges the tempo fader of a deck can be switched to.
+    ///
+    /// The list is the one of the settings of the user; a list without a
+    /// usable value falls back to the shipped ranges.
+    pub fn set_pitch_range_options(&mut self, options: Vec<f32>) {
+        self.pitch_range_options = options;
     }
 
     /// The library database the beatgrids are read from and written to.

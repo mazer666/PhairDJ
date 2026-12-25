@@ -58,7 +58,7 @@ Rules:
 | `DECK-003` | Cue points | DECK | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test, Integration test (M2-M7) - partial |
 | `DECK-004` | Loops | DECK | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test (M2-M7) - partial |
 | `DECK-005` | Synchronisation between decks | DECK | Preset | — | **pending** | Integration test, Benchmark |
-| `DECK-006` | Pitch control and key lock | DECK | Preset | — | **pending** | Unit test, Manual acceptance |
+| `DECK-006` | Pitch control and key lock | DECK | Preset | `apps/desktop/src/dj/controls_tests.rs`, `core/phairdj-core/src/config/pitch_range.rs` | **partially accepted** | Unit test - partial (the measurable criteria of the key lock still need hardware) |
 | `DECK-007` | Waveform display | DECK | Preset | — | **pending** | Integration test, Benchmark |
 | `DECK-008` | Track information display | DECK | Preset | — | **pending** | Integration test, Manual acceptance |
 | `DECK-009` | Quantize mode per deck | DECK | Preset | docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md | **partially accepted** | Unit test, Integration test (M2-M7) - partial |

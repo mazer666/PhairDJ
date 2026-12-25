@@ -352,10 +352,11 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
 
             Task::batch([task, agent, saved])
         }
-        Message::Hotkey(hotkey) => {
+        Message::Hotkey(intent) => {
             // A shortcut is only a shortcut of the studio; the window
-            // forwards it and forgets about it.
-            let message = hotkey_message(hotkey);
+            // forwards it and forgets about it.  The intent of the key
+            // map names the message of the studio.
+            let message = crate::app::keymap::intent_message(intent);
 
             crate::dj::update(&mut state.dj, message).map(Message::Dj)
         }

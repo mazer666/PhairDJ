@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 mazer666
+
+//! Tests of the keyboard map of the window.
+//!
+//! The map is read from `config/keymap.toml`; the tests prove that
+//! every binding of the shipped map names an action the studio can
+//! carry out, and that a key press finds the binding it belongs to.
+
+use iced::keyboard::{key::Named, Key, Modifiers};
+use phairdj_core::config::keymap::{Deck, Intent};
+
+use super::keymap::{intent_message, key_of, Keymap};
+use crate::dj::DjMessage;
+
+/// The shipped map, without any file of the user.
+fn shipped_map() -> Keymap {
+    let (keymap, warnings) = Keymap::load(None, None);
+    assert!(
+        warnings.is_empty(),
+        "the shipped map must load without a warning: {warnings:?}"
+    );
+    keymap
+}
+
+#[test]
+fn every_binding_of_the_shipped_map_names_a_key_the_window_knows() {
+    let keymap = shipped_map();
+
+    for binding in keymap.bindings() {
+        assert!(
+            key_of(&binding.key).is_some(),
+            "the binding '{}' names a key the window does not know",
+            binding.key.key
+        );
+    }
+}
+
+#[test]
+fn every_binding_of_the_shipped_map_names_an_action() {
+    let keymap = shipped_map();
+
+    assert!(!keymap.bindings().is_empty(), "the map must not be empty");
+
+    for binding in keymap.bindings() {
+        assert!(
+            Intent::parse(&binding.intent_text).is_some(),
+            "the intent '{}' is unknown to the build",
+            binding.intent_text
+        );
+    }
+}
+
+#[test]
+fn the_shipped_map_binds_every_action_of_the_vocabulary() {
+    let keymap = shipped_map();
+    let intents = keymap
+        .bindings()
+        .iter()
+        .map(|binding| binding.intent)
+        .collect::<Vec<_>>();
+
+    for intent in Intent::all() {
+        assert!(
+            intents.contains(&intent),
+            "the action '{}' has no binding",
+            intent.as_string()
+        );
+    }
+}
+
+#[test]
+fn a_key_press_finds_the_binding_of_the_key() {
+    let keymap = shipped_map();
+
+    assert_eq!(
+        keymap.resolve(Key::Named(Named::F1), Modifiers::default()),
+        Some(Intent::TogglePlay { deck: Deck::A })
+    );
+    assert_eq!(
+        keymap.resolve(Key::Named(Named::F2), Modifiers::default()),
+        Some(Intent::TogglePlay { deck: Deck::B })
+    );
+    assert_eq!(
+        keymap.resolve(Key::Named(Named::Escape), Modifiers::default()),
+        Some(Intent::TogglePanicMute)
+    );
+    assert_eq!(
+        keymap.resolve(Key::Named(Named::Tab), Modifiers::default()),
+        Some(Intent::ToggleFocusedDeck)
+    );
+}
+
+#[test]
+fn a_character_key_without_a_modifier_is_not_bound() {
+    let keymap = shipped_map();
+
+    // The search field of the library needs every character key, so no
+    // binding may sit on one without a modifier.
+    for binding in keymap.bindings() {
+        let is_character = binding.key.key.trim().chars().count() == 1;
+        assert!(
+            !is_character || binding.key.control || binding.key.command,
+            "the binding '{}' sits on a character key without a modifier",
+            binding.key.key
+        );
+    }
+
+    assert_eq!(
+        keymap.resolve(Key::Character("q".into()), Modifiers::default()),
+        None,
+        "a character key must not trigger an action of the studio"
+    );
+}
+
+#[test]
+fn the_modifiers_of_a_binding_have_to_match_exactly() {
+    let keymap = shipped_map();
+
+    let control = Modifiers::CTRL;
+    let control_and_shift = Modifiers::CTRL.union(Modifiers::SHIFT);
+
+    assert_eq!(
+        keymap.resolve(Key::Character("1".into()), control),
+        Some(Intent::HotCue {
+            deck: Deck::B,
+            slot: 0
+        })
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("!".into()), control_and_shift),
+        Some(Intent::HotCue {
+            deck: Deck::A,
+            slot: 0
+        })
+    );
+}
+
+#[test]
+fn every_action_carries_exactly_one_message_of_the_studio() {
+    let keymap = shipped_map();
+
+    for binding in keymap.bindings() {
+        let message = intent_message(binding.intent);
+        assert!(
+            !matches!(message, DjMessage::LoadTrack { .. }),
+            "the action '{}' has no message of the studio",
+            binding.intent_text
+        );
+    }
+}
+
+#[test]
+fn the_copy_of_the_user_wins_over_the_shipped_bindings() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("keymap.toml");
+    std::fs::write(&path, "[keymap]\n\"F1\" = \"deck.B.toggle_play\"\n").unwrap();
+
+    let (keymap, warnings) = Keymap::load(None, Some(&path));
+    assert!(warnings.is_empty(), "{warnings:?}");
+
+    assert_eq!(
+        keymap.resolve(Key::Named(Named::F1), Modifiers::default()),
+        Some(Intent::TogglePlay { deck: Deck::B })
+    );
+    // The bindings the copy does not mention stay in place.
+    assert_eq!(
+        keymap.resolve(Key::Named(Named::F2), Modifiers::default()),
+        Some(Intent::TogglePlay { deck: Deck::B })
+    );
+}
+
+#[test]
+fn a_broken_copy_of_the_user_is_reported_and_the_shipped_map_stays() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("keymap.toml");
+    std::fs::write(&path, "[keymap]\n\"F1\" = \"deck.A.does_not_exist\"\n").unwrap();
+
+    let (keymap, warnings) = Keymap::load(None, Some(&path));
+
+    assert_eq!(warnings.len(), 1, "the broken copy must be reported");
+    assert_eq!(
+        keymap.resolve(Key::Named(Named::F1), Modifiers::default()),
+        Some(Intent::TogglePlay { deck: Deck::A }),
+        "the shipped binding must stay in place"
+    );
+}

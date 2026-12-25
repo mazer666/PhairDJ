@@ -36,7 +36,9 @@ output_device = ""
 cue_device = ""
 
 # Vinyl-style pitch fader range in percent (symmetric around 0).
+# The value is the half of the range: 8.0 means +-8 %.
 pitch_range_pct = 8.0
+
 
 # The curve the crossfader follows (MIXER-003):
 #   constant_power - the perceived volume stays constant (the default)

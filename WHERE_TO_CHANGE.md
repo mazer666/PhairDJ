@@ -996,6 +996,15 @@ in the same change
 - `engines/phairdj-midi/src/parser.rs` — the raw MIDI bytes and the
   semantic events they carry
 - `config/keymap.toml` — the shipped bindings and the intent-string format
+- `core/phairdj-core/src/config/keymap.rs` — the intent vocabulary, the
+  reading of the file and the refusal of a binding that names an unknown
+  intent (the loader of the file; the file itself is the source of truth
+  of the bindings)
+- `core/phairdj-core/src/config/pitch_range.rs` — the ranges of the tempo
+  fader of a deck (±8 %, ±16 %, ±100 %) and the helpers of the cycle
+- `apps/desktop/src/app/keymap.rs` — the keyboard map of the window: the
+  resolution of a key press to an intent and the message of the studio
+  every intent stands for
 - `apps/desktop/src/midi.rs` — the MIDI hub of the shell
 - `apps/desktop/src/midi/controls.rs` — the controls a MIDI control drives
   and the takeover behaviour (among them `FocusDeckToggle`, the target that
@@ -1019,7 +1028,9 @@ in the same change
 - `apps/desktop/src/app/midi.rs` — what the window does with the events of
   the controller
 - `apps/desktop/src/app/hotkeys.rs` — the keyboard shortcuts of the studio
-  (among them `Tab`, which moves the focus from one deck to the other)
+  (the adapter of the keyboard subscription; the bindings live in
+  `config/keymap.toml`, among them `Tab`, which moves the focus from one
+  deck to the other)
 - `apps/desktop/src/panels/settings.rs` — the presentation of the mapping
   and the MIDI learn action
 - `apps/desktop/src/panels/settings/midi.rs` — the mapping table, the learn

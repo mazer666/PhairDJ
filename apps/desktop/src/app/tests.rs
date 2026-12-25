@@ -7,10 +7,10 @@
 //! and readable; the behaviour they cover is the behaviour of the
 //! application module.
 
-use super::hotkeys::Hotkey;
 use super::*;
 use std::path::Path;
 
+use phairdj_core::config::keymap::{Deck, Intent};
 use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, Library, StemsState};
 
@@ -344,62 +344,58 @@ fn the_hovered_row_is_cleared_only_when_it_is_the_hovered_one() {
 #[test]
 fn the_shortcuts_of_the_studio_are_the_keys_of_a_deck() {
     use iced::keyboard::key::Named;
-    use iced::keyboard::Key;
+    use iced::keyboard::{Key, Modifiers};
+
+    let (keymap, _) = crate::app::keymap::Keymap::load(None, None);
 
     assert_eq!(
-        hotkey_for(Key::Named(Named::F1)),
-        Some(Hotkey::TogglePlayDeckA)
+        keymap.resolve(Key::Named(Named::F1), Modifiers::default()),
+        Some(Intent::TogglePlay { deck: Deck::A })
     );
     assert_eq!(
-        hotkey_for(Key::Named(Named::F2)),
-        Some(Hotkey::TogglePlayDeckB)
+        keymap.resolve(Key::Named(Named::F2), Modifiers::default()),
+        Some(Intent::TogglePlay { deck: Deck::B })
     );
     assert_eq!(
-        hotkey_for(Key::Named(Named::F3)),
-        Some(Hotkey::BeatJumpDeckABack)
+        keymap.resolve(Key::Named(Named::F3), Modifiers::default()),
+        Some(Intent::BeatJump {
+            deck: Deck::A,
+            beats: -1
+        })
     );
     assert_eq!(
-        hotkey_for(Key::Named(Named::F4)),
-        Some(Hotkey::BeatJumpDeckAForward)
-    );
-    assert_eq!(
-        hotkey_for(Key::Named(Named::F5)),
-        Some(Hotkey::JumpToCueDeckA)
-    );
-    assert_eq!(
-        hotkey_for(Key::Named(Named::F6)),
-        Some(Hotkey::JumpToCueDeckB)
-    );
-    assert_eq!(
-        hotkey_for(Key::Named(Named::F7)),
-        Some(Hotkey::BeatJumpDeckBBack)
-    );
-    assert_eq!(
-        hotkey_for(Key::Named(Named::F8)),
-        Some(Hotkey::BeatJumpDeckBForward)
-    );
-    assert_eq!(
-        hotkey_for(Key::Named(Named::Escape)),
-        Some(Hotkey::TogglePanicMute)
+        keymap.resolve(Key::Named(Named::F4), Modifiers::default()),
+        Some(Intent::BeatJump {
+            deck: Deck::A,
+            beats: 1
+        })
     );
 }
 
 #[test]
 fn no_character_key_is_a_shortcut() {
-    use iced::keyboard::Key;
+    use iced::keyboard::{Key, Modifiers};
 
     // A character key belongs to the search field; it never carries a
     // shortcut, so typing in the search field has no side effect.
-    assert_eq!(hotkey_for(Key::Character("a".into())), None);
-    assert_eq!(hotkey_for(Key::Character("1".into())), None);
-    assert_eq!(hotkey_for(Key::Character(" ".into())), None);
+    let (keymap, _) = crate::app::keymap::Keymap::load(None, None);
+
+    assert_eq!(
+        keymap.resolve(Key::Character("a".into()), Modifiers::default()),
+        None
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("1".into()), Modifiers::default()),
+        None
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character(" ".into()), Modifiers::default()),
+        None
+    );
 }
 
 #[test]
 fn the_beat_jump_keys_move_the_decks_by_one_beat() {
-    use iced::keyboard::key::Named;
-    use iced::keyboard::Key;
-
     let directory = tempfile::tempdir().unwrap();
     let mut state = bootstrap_with(&temp_paths(directory.path()));
 
@@ -408,16 +404,22 @@ fn the_beat_jump_keys_move_the_decks_by_one_beat() {
     // move it — the deck it names is the proof that the key arrived.
     let _ = update(
         &mut state,
-        Message::Hotkey(hotkey_for(Key::Named(Named::F4)).expect("F4 is a shortcut")),
+        Message::Hotkey(Intent::BeatJump {
+            deck: Deck::A,
+            beats: 1,
+        }),
     );
 
     let notice = state.dj.last_notice().unwrap_or_default();
     assert!(notice.contains("deck A"), "the notice was: {notice}");
 
-    // F8 belongs to deck B.
+    // The arrow keys with the control key belong to deck B.
     let _ = update(
         &mut state,
-        Message::Hotkey(hotkey_for(Key::Named(Named::F8)).expect("F8 is a shortcut")),
+        Message::Hotkey(Intent::BeatJump {
+            deck: Deck::B,
+            beats: -1,
+        }),
     );
 
     let notice = state.dj.last_notice().unwrap_or_default();
@@ -427,21 +429,45 @@ fn the_beat_jump_keys_move_the_decks_by_one_beat() {
 #[test]
 fn the_beat_jump_keys_of_the_two_decks_are_different() {
     use iced::keyboard::key::Named;
-    use iced::keyboard::Key;
+    use iced::keyboard::{Key, Modifiers};
 
-    // F3 and F4 belong to deck A, F7 and F8 to deck B: a DJ never
-    // reaches for the same key twice in a row.
+    // F3 and F4 belong to deck A, the arrow keys with the control key
+    // to deck B: a DJ never reaches for the same key twice in a row.
     let jumps = [
-        (Named::F3, crate::dj::DECK_A as usize, -1),
-        (Named::F4, crate::dj::DECK_A as usize, 1),
-        (Named::F7, crate::dj::DECK_B as usize, -1),
-        (Named::F8, crate::dj::DECK_B as usize, 1),
+        (
+            Key::Named(Named::F3),
+            Modifiers::default(),
+            crate::dj::DECK_A as usize,
+            -1,
+        ),
+        (
+            Key::Named(Named::F4),
+            Modifiers::default(),
+            crate::dj::DECK_A as usize,
+            1,
+        ),
+        (
+            Key::Named(Named::ArrowUp),
+            Modifiers::CTRL,
+            crate::dj::DECK_B as usize,
+            -1,
+        ),
+        (
+            Key::Named(Named::ArrowDown),
+            Modifiers::CTRL,
+            crate::dj::DECK_B as usize,
+            1,
+        ),
     ];
 
-    for (key, deck, beats) in jumps {
-        let hotkey = hotkey_for(Key::Named(key)).expect("the key is a shortcut");
+    let (keymap, _) = crate::app::keymap::Keymap::load(None, None);
 
-        match hotkey_message(hotkey) {
+    for (key, modifiers, deck, beats) in jumps {
+        let intent = keymap
+            .resolve(key.clone(), modifiers)
+            .expect("the key is a shortcut");
+
+        match crate::app::keymap::intent_message(intent) {
             crate::dj::DjMessage::BeatJump {
                 deck: got,
                 beats: got_beats,
@@ -459,10 +485,10 @@ fn a_shortcut_reaches_the_studio() {
     let directory = tempfile::tempdir().unwrap();
     let mut state = bootstrap_with(&temp_paths(directory.path()));
 
-    let _ = update(&mut state, Message::Hotkey(Hotkey::TogglePanicMute));
+    let _ = update(&mut state, Message::Hotkey(Intent::TogglePanicMute));
     assert!(state.dj.mixer().panic_mute);
 
-    let _ = update(&mut state, Message::Hotkey(Hotkey::TogglePanicMute));
+    let _ = update(&mut state, Message::Hotkey(Intent::TogglePanicMute));
     assert!(!state.dj.mixer().panic_mute);
 }
 
