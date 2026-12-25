@@ -10,7 +10,8 @@
 //!
 //! The button that opens the native dialog of the system lives next to
 //! the pills; the dialog itself is the work of the application module
-//! (see `app/folder_picker.rs`).
+//! (see `app/folder_picker.rs`).  The button **Clean orphans** removes
+//! the tracks that no folder of the library covers any more (Wave 52).
 //!
 //! The colours and the widget styles come from the token set of the
 //! `theme` module.
@@ -34,16 +35,32 @@ pub fn add_folder_button() -> Element<'static, Message> {
         .into()
 }
 
+/// The button that removes the tracks no music folder covers.
+///
+/// The button is a small one: it sits in the row of the folders and
+/// must not draw the eye away from them.  It carries the name of the
+/// action, so that the DJ knows that the tracks leave the library — the
+/// audio files stay where they are.
+pub fn clean_orphans_button() -> Element<'static, Message> {
+    button(text("Clean orphans").size(11).color(TOKENS.text_muted))
+        .on_press(Message::CleanOrphanTracks)
+        .style(theme::secondary_button_style())
+        .into()
+}
+
 /// The row of the music folders of the library.
 ///
-/// The row carries the button that opens the dialog and one pill for
-/// every folder of the library.
+/// The row carries the button that opens the dialog, one pill for
+/// every folder of the library and the button that removes the tracks
+/// no folder covers.
 pub fn folders_row(state: &AppState) -> Element<'_, Message> {
     let mut widgets: Vec<Element<'_, Message>> = vec![add_folder_button()];
 
     for folder in state.music_folders() {
         widgets.push(folder_pill(&folder));
     }
+
+    widgets.push(clean_orphans_button());
 
     row(widgets).spacing(6).align_y(Alignment::Center).into()
 }

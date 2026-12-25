@@ -483,18 +483,61 @@ fn the_diagnostics_use_the_platform_directories() {
     assert_eq!(report.cache_root, dirs.cache_dir());
 }
 
+/// The loader reads the file it is pointed at and names it.
+///
+/// The test is hermetic: the user file is a file of the test, so the
+/// settings of the machine the test runs on are never read.  Before
+/// Wave 52 the loader read the file of the user of the host, and the
+/// test failed as soon as PhairDJ had been started on that machine.
 #[test]
 fn the_config_loader_still_provides_the_user_path() {
     let directory = tempfile::tempdir().expect("tmpdir");
     let defaults_path = directory.path().join("defaults.toml");
     std::fs::write(&defaults_path, "[library]\nbackup_count = 3\n").expect("write defaults");
+    let user_path = directory.path().join("settings.toml");
 
-    let config = Config::load(Some(&defaults_path)).expect("load");
+    let config = Config::load_with_user_file(Some(&defaults_path), &user_path).expect("load");
+
     assert_eq!(
-        config.user_path,
-        user_settings_path().expect("user settings path")
+        config.user_path, user_path,
+        "the loader names the file it read"
     );
     assert_eq!(config.settings.library.backup_count, 3);
+}
+
+/// The file of the user overrides the shipped defaults.
+///
+/// The test is hermetic in the same way: the file of the user is a file
+/// of the test, never the one of the host.
+#[test]
+fn the_user_file_of_the_test_overrides_the_shipped_defaults() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let defaults_path = directory.path().join("defaults.toml");
+    std::fs::write(&defaults_path, "[library]\nbackup_count = 3\n").expect("write defaults");
+    let user_path = directory.path().join("settings.toml");
+    std::fs::write(&user_path, "[library]\nbackup_count = 5\n").expect("write user file");
+
+    let config = Config::load_with_user_file(Some(&defaults_path), &user_path).expect("load");
+
+    assert_eq!(config.settings.library.backup_count, 5);
+}
+
+/// The path of the settings of the user is the one of the platform.
+///
+/// The path is only resolved: the directory of the host is neither read
+/// nor written, so the test says the same thing on every machine.
+#[test]
+fn the_user_settings_path_is_resolved_without_touching_the_host() {
+    let dirs = directories::ProjectDirs::from("io", "PhairDJ", "PhairDJ").expect("dirs");
+    let path = resolve_user_settings_path().expect("user settings path");
+
+    assert_eq!(path.parent(), Some(dirs.config_local_dir()));
+    assert_eq!(path.file_name().expect("file name"), "settings.toml");
+    assert_eq!(
+        path,
+        resolve_user_settings_path().expect("user settings path"),
+        "the path of the settings is resolved the same way every time"
+    );
 }
 
 #[test]

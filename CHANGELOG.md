@@ -7,6 +7,67 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 52: the hermetic config loader and the cleanup of the orphan tracks
+
+- `core/phairdj-core/src/config/paths.rs` — the paths of the user are
+  resolved in one place and in two ways: `user_config_directory()` and
+  `resolve_user_settings_path()` resolve the path without writing
+  anything into the directory of the host, `user_settings_path()` keeps
+  creating that directory.  The name of the settings file lives in the
+  constant `SETTINGS_FILE_NAME`, so that the loader, the diagnostics and
+  the shell always talk about the same file.
+- `core/phairdj-core/src/config.rs` — `Config::load_with_user_file()`
+  loads the settings from a user file the caller names.  A caller that
+  must not read the configuration of the host — a test — points the
+  loader at a file of its own.
+- `core/phairdj-core/src/config/tests.rs` — the test
+  `the_config_loader_still_provides_the_user_path` is **hermetic**:
+  the user file is a file of the test, so the settings of the machine
+  the test runs on are never read.  Before Wave 52 the loader read the
+  file of the user of the host, and the test failed as soon as
+  PhairDJ had been started on that machine (the host file overrode the
+  value of the test).  Two tests were added: the user file of the test
+  overrides the shipped defaults, and the path of the settings of the
+  user is the one of the platform — resolved without touching the disk.
+- `core/phairdj-library/src/cleanup.rs` — the cleanup of the library:
+  `Library::remove_tracks_in_folder()` removes the tracks that live
+  under a folder the DJ took out of the library, and
+  `Library::remove_tracks_outside_roots()` removes the tracks that no
+  folder of the library covers any more.  A track that another folder
+  still covers stays, and a track that is loaded on a deck stays as
+  well — the set of the DJ is never broken while it plays.  The answer
+  is a `RemovalReport` that names the tracks that left the library and
+  the tracks that stayed, with the reason.  **The audio files of the
+  user are never touched**: only the rows of the library go, and with
+  them the rows that belong to them (the beatgrid, the phrases, the
+  waveform and the cue points leave with the track).
+- `core/phairdj-library/src/lib.rs` — the module `cleanup` and the
+  re-export of `RemovalReport`.
+- `apps/desktop/src/app/io.rs` — `clean_orphan_tracks()` opens the
+  database of the user and runs the cleanup with the folders of the
+  library and the tracks that are protected.
+- `apps/desktop/src/app/message.rs` — the new messages
+  `CleanOrphanTracks` and `OrphanTracksCleaned(Result<RemovalReport, String>)`.
+- `apps/desktop/src/app/update/library.rs` — the answers: the cleanup
+  runs in a thread of its own (the window keeps painting), the folders
+  of the library are the roots of the cleanup, the tracks on the decks
+  and the track of the preview are protected, and the notice of the
+  cleanup names the tracks that left the library and the tracks that
+  stayed.  A library without a folder is not cleaned: the DJ is told
+  that there is nothing to clean.
+- `apps/desktop/src/app.rs` — the state carries the message of the last
+  cleanup (`cleanup_notice`).
+- `apps/desktop/src/panels/music_folders.rs` — the row of the folders
+  carries the button **Clean orphans** next to the button that opens the
+  dialog of the system.
+- `apps/desktop/src/panels/library/actions.rs` — the report of the last
+  cleanup stands below the report of the last scan.
+- `core/phairdj-library/src/cleanup.rs` (tests),
+  `apps/desktop/src/app/orphan_tests.rs` — the tests of the cleanup: an
+  orphan leaves the library, a track of another folder stays, a track
+  that a deck plays stays, a library without a folder keeps every
+  track, and no dangling row is left behind.
+
 ### Added — Wave 51: the native folder dialog and more than one music folder
 
 - `core/phairdj-core/src/config/sections.rs` — `LibrarySettings` holds the

@@ -193,6 +193,17 @@ pub enum Message {
     /// The tracks of the folder stay in the library; only the folder is
     /// taken out of the list of the folders that are scanned.
     RemoveMusicFolder(PathBuf),
+    /// The DJ wants to remove the tracks that no music folder covers.
+    ///
+    /// The cleanup removes the orphans of the library: the tracks that
+    /// live in a folder the DJ took out of the library.  The tracks
+    /// that a deck plays stay in the library.
+    CleanOrphanTracks,
+    /// The cleanup of the orphan tracks finished.
+    ///
+    /// The answer carries the report of the cleanup: the tracks that
+    /// left the library and the tracks that stayed.
+    OrphanTracksCleaned(Result<phairdj_library::RemovalReport, String>),
     /// The music root field changed.
     MusicRootChanged(String),
     /// The sample rate of the audio stream was chosen.

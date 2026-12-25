@@ -74,7 +74,16 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
   module.  The shell maps the states onto the drawers of the session
   (see `apps/desktop/src/drawers.rs`)
 - `core/phairdj-core/src/config/` — the directory lookup and the
-  diagnostics of the resolved paths
+  diagnostics of the resolved paths.  `config/paths.rs` resolves the
+  paths of the user in two ways: `user_config_directory()` and
+  `resolve_user_settings_path()` resolve the path **without** writing
+  anything into the directory of the host, `user_settings_path()` keeps
+  creating that directory.  The name of the settings file lives in the
+  constant `SETTINGS_FILE_NAME`.  A test that must not read the
+  configuration of the machine it runs on uses
+  `Config::load_with_user_file()` (`core/phairdj-core/src/config.rs`):
+  the loader then reads the file the caller names, and the file of the
+  host is never touched (Wave 52).
 - `core/phairdj-core/src/config/time_display.rs` — the settings of the
   time readout of a deck: the threshold of the warning about the end of a
   track and the mode the readout starts in
@@ -115,7 +124,9 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
 - `apps/desktop/src/panels/music_folders.rs` — the pills of the music
   folders: the button that opens the native dialog of the system
   (**+ Add Folder**) and one pill per folder, with the button that
-  takes the folder out of the library again (Wave 51)
+  takes the folder out of the library again (Wave 51).  The row
+  carries the button **Clean orphans** as well (Wave 52): it removes
+  the tracks that no folder of the library covers any more
 - `apps/desktop/src/app/folder_picker.rs` — the native dialog of the
   system that picks a music folder (Wave 51): `/usr/bin/osascript` on
   macOS, `zenity` or `kdialog` on Linux.  The dialog blocks, so it runs
@@ -1350,6 +1361,9 @@ Architect and the Security Engineer
   duplicate
 - `core/phairdj-library/src/maintenance.rs` — the backup snapshot and the
   integrity check
+- `core/phairdj-library/src/cleanup.rs` — the cleanup of the library: the
+  removal of the tracks that no folder of the library covers any more
+  (Wave 52)
 - `engines/phairdj-stems/src/paths.rs` — the layout of the stem cache
 - `apps/desktop/src/dj/waveform_store.rs` — the waveform of a loaded track:
   the cache of the library and its invalidation when the file changed
@@ -1383,6 +1397,52 @@ Architect and the Security Engineer
 
 `make ci-rust` · a migration test on a copy of a real library ·
 `make structure`
+
+---
+
+## I want to remove the tracks of a folder that is no longer there
+
+**Where**
+
+- `core/phairdj-library/src/cleanup.rs` — the cleanup of the library:
+  `Library::remove_tracks_in_folder()` (the tracks under a folder that
+  the DJ took out of the library) and
+  `Library::remove_tracks_outside_roots()` (the tracks that no folder of
+  the library covers any more).  Both answer with a `RemovalReport`
+  that names the tracks that left the library and the tracks that
+  stayed, with the reason why they stayed.
+- `apps/desktop/src/app/io.rs` — `clean_orphan_tracks()`: the shell
+  opens the database of the user and runs the cleanup
+- `apps/desktop/src/app/update/library.rs` — the answers of the shell:
+  `cleanup_roots()` (the folders of the library, resolved),
+  `protected_tracks()` (the tracks on the decks and the track of the
+  preview) and `clean_orphan_tracks()` / `orphan_tracks_cleaned()`
+- `apps/desktop/src/app/message.rs` — the messages `CleanOrphanTracks`
+  and `OrphanTracksCleaned(Result<RemovalReport, String>)`
+- `apps/desktop/src/app.rs` — the state carries the message of the last
+  cleanup (`cleanup_notice`)
+- `apps/desktop/src/panels/music_folders.rs` — the button
+  **Clean orphans** in the row of the folders
+- `apps/desktop/src/panels/library/actions.rs` — the report of the last
+  cleanup in the panel of the library
+- `apps/desktop/src/app/orphan_tests.rs` — the tests of the cleanup
+
+**Mandatory steps**
+
+1. The audio files of the user are **never** touched: the cleanup only
+   removes rows of the library.  The rows that belong to a track (the
+   beatgrid, the phrases, the waveform, the cue points, the membership
+   of the manual crates) leave with it.
+2. A track that is loaded on a deck (or that the preview plays) stays
+   in the library: the set of the DJ is never broken while it plays.
+3. A track that another folder of the library still covers stays as
+   well.
+4. A library without a folder is never cleaned: without a folder of its
+   own the library knows nothing about its tracks.
+
+**Gates**
+
+`make ci-rust` · a test with a track on a deck · `make structure`
 
 ---
 

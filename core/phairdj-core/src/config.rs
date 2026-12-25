@@ -76,8 +76,8 @@ pub use mixer::{
     MIXER_MASTER_GAIN_MIN,
 };
 pub use paths::{
-    expand_home, library_database_path, user_config_file_path, user_recordings_dir,
-    user_settings_path,
+    expand_home, library_database_path, resolve_user_settings_path, user_config_directory,
+    user_config_file_path, user_recordings_dir, user_settings_path, SETTINGS_FILE_NAME,
 };
 pub use phase_zoom::{
     clamp_zoom_factor, zoom_in, zoom_label, zoom_out, zoom_window_seconds, PHASE_ZOOM_BASE_SECONDS,
@@ -280,6 +280,22 @@ impl Config {
         Ok(Config {
             settings,
             user_path,
+        })
+    }
+
+    /// Load the settings from the shipped defaults and from a user file
+    /// the caller names.
+    ///
+    /// The file is given by the caller, so that a caller that must not
+    /// read the configuration of the host — a test, for example — can
+    /// point the loader at a file of its own.  The file is read the
+    /// same way `load` reads the file of the user: it may be missing,
+    /// and it may be sparse.
+    pub fn load_with_user_file(defaults_path: Option<&Path>, user_path: &Path) -> Result<Self> {
+        let settings = Settings::load_with_user_file(defaults_path, user_path)?;
+        Ok(Config {
+            settings,
+            user_path: user_path.to_path_buf(),
         })
     }
 

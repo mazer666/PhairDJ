@@ -381,6 +381,9 @@ pub struct AppState {
     pub stems_cache_clear_confirmed: bool,
     /// The message of the last action about the cache of the library.
     pub cache_notice: Option<String>,
+    /// The message of the last cleanup of the orphan tracks: how many
+    /// tracks left the library and how many stayed.
+    pub cleanup_notice: Option<String>,
     /// The track of the library that is in the hand of the DJ (LIB-010).
     ///
     /// The track is dragged into a manual crate of the library.  The
@@ -574,6 +577,8 @@ mod midi_tests;
 mod mixer_session_tests;
 #[cfg(test)]
 mod music_folder_tests;
+#[cfg(test)]
+mod orphan_tests;
 #[cfg(test)]
 mod phase_zoom_tests;
 #[cfg(test)]

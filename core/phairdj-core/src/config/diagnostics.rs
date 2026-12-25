@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 
 use directories::ProjectDirs;
 
+use crate::config::paths::SETTINGS_FILE_NAME;
 use crate::config::Settings;
 use crate::{Error, Result};
 
@@ -109,7 +110,7 @@ pub fn diagnostics() -> Result<Diagnostics> {
     ensure_private_dir(&user_data_dir)?;
 
     let cache_root = library_cache_root()?;
-    let settings_path = user_config_dir.join("settings.toml");
+    let settings_path = user_config_dir.join(SETTINGS_FILE_NAME);
     let library_database_path = user_data_dir.join("library.db");
 
     let directories = vec![

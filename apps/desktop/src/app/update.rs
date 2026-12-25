@@ -108,6 +108,13 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::ChooseMusicFolder => library::choose_music_folder(state),
         Message::MusicFolderChosen(answer) => library::music_folder_chosen(state, answer),
         Message::RemoveMusicFolder(path) => library::remove_music_folder(state, path),
+        Message::CleanOrphanTracks => library::clean_orphan_tracks(state),
+        Message::OrphanTracksCleaned(Ok(report)) => library::orphan_tracks_cleaned(state, report),
+        Message::OrphanTracksCleaned(Err(error)) => {
+            state.busy = false;
+            state.last_error = Some(error);
+            Task::none()
+        }
         Message::ScanFinished(Ok(report)) => library::scan_finished(state, report),
         Message::ScanFinished(Err(error)) => {
             state.busy = false;

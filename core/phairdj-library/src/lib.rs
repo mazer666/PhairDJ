@@ -68,10 +68,20 @@
 //!   - The waveform cache can be cleared explicitly.  A clear touches
 //!     the waveforms and nothing else: the tracks, the crates, the
 //!     phrases, the beatgrids and the measurements of the user stay.
+//!
+//! The cleanup of the library (Wave 52):
+//!   - A folder that the DJ takes out of the library leaves its tracks
+//!     behind in the database.  The cleanup removes those orphans.
+//!   - A track that another folder of the library still covers stays,
+//!     and a track that is loaded on a deck stays as well: the set of
+//!     the DJ is never broken while it plays.
+//!   - The audio files of the user are never touched: only the rows of
+//!     the library go, and with them the rows that belong to them.
 
 pub mod beatgrid;
 pub mod cache;
 pub mod camelot;
+pub mod cleanup;
 pub mod connect;
 pub mod glob;
 pub mod hash;
@@ -92,6 +102,7 @@ pub mod waveforms;
 pub use beatgrid::BeatgridRecord;
 pub use cache::LibraryCacheStats;
 pub use camelot::{CamelotKey, CamelotLetter};
+pub use cleanup::RemovalReport;
 pub use connect::{Library, LibraryError};
 pub use hot_cues::{
     apply_v10, apply_v9, StoredHotCue, DEFAULT_CUE_SAMPLE_RATE, HOT_CUE_SLOTS, SCHEMA_V10,

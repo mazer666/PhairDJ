@@ -263,6 +263,8 @@ fn add_music_folder(state: &mut AppState, path: std::path::PathBuf) -> Task<Mess
 ///
 /// The tracks of the folder stay in the database of the user; only the
 /// folder is taken out of the list of the folders that are scanned.
+/// The DJ can remove the tracks that the folder left behind with the
+/// cleanup of the orphan tracks.
 pub fn remove_music_folder(state: &mut AppState, path: std::path::PathBuf) -> Task<Message> {
     if !state.settings.library.remove_music_root(&path) {
         return Task::none();
@@ -273,6 +275,101 @@ pub fn remove_music_folder(state: &mut AppState, path: std::path::PathBuf) -> Ta
     state.last_error = None;
 
     crate::app::settings_writer::persist(state)
+}
+
+/// The DJ wants to remove the tracks that no music folder covers.
+///
+/// The cleanup runs in a thread of its own: it opens the database of
+/// the user and reads every row of it, and the window keeps painting
+/// while it runs.
+pub fn clean_orphan_tracks(state: &mut AppState) -> Task<Message> {
+    let roots = cleanup_roots(state);
+    let protected = protected_tracks(state);
+    let path = state.library_path.clone();
+
+    if roots.is_empty() {
+        state.last_error = Some("The library has no music folder.".to_string());
+        return Task::none();
+    }
+
+    state.busy = true;
+    Task::perform(
+        async move { crate::app::io::clean_orphan_tracks(&path, &roots, &protected) },
+        Message::OrphanTracksCleaned,
+    )
+}
+
+/// The cleanup of the orphan tracks finished.
+///
+/// The list of the library is read again: the tracks that left the
+/// library must not stand in the list any more.
+pub fn orphan_tracks_cleaned(
+    state: &mut AppState,
+    report: phairdj_library::RemovalReport,
+) -> Task<Message> {
+    state.busy = false;
+    state.last_error = None;
+    state.cleanup_notice = Some(cleanup_notice(&report));
+
+    let path = state.library_path.clone();
+    Task::perform(
+        async move { crate::app::load_tracks(&path) },
+        Message::TracksLoaded,
+    )
+}
+
+/// The folders the cleanup compares the tracks of the library with.
+///
+/// The folders are the ones of the settings, with the home directory
+/// expanded: the paths of the tracks in the database are absolute.
+pub(crate) fn cleanup_roots(state: &AppState) -> Vec<std::path::PathBuf> {
+    state
+        .settings
+        .resolved_music_roots()
+        .unwrap_or_else(|_| state.music_folders())
+}
+
+/// The tracks that a deck plays — and the track the preview plays.
+///
+/// They stay in the library: the set of the DJ is never broken while it
+/// plays.
+pub(crate) fn protected_tracks(state: &AppState) -> Vec<phairdj_core::TrackId> {
+    let mut protected: Vec<phairdj_core::TrackId> = state
+        .dj
+        .decks()
+        .iter()
+        .filter_map(|deck| deck.track_id)
+        .collect();
+
+    if let Some(preview) = state.dj.previewing_track() {
+        protected.push(preview);
+    }
+
+    protected
+}
+
+/// The sentence that tells the DJ what the cleanup did.
+fn cleanup_notice(report: &phairdj_library::RemovalReport) -> String {
+    let mut notice = format!(
+        "{} orphan track(s) removed from the library.",
+        report.removed_count()
+    );
+
+    if !report.kept_on_deck.is_empty() {
+        notice.push_str(&format!(
+            " {} track(s) stayed, because a deck plays them.",
+            report.kept_on_deck.len()
+        ));
+    }
+
+    if !report.kept_covered.is_empty() {
+        notice.push_str(&format!(
+            " {} track(s) stayed, because another folder covers them.",
+            report.kept_covered.len()
+        ));
+    }
+
+    notice
 }
 
 /// The scan finished.

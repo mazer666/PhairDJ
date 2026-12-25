@@ -175,6 +175,9 @@ pub(super) fn harmonic_filter_row(state: &AppState) -> Element<'_, Message> {
 }
 
 /// The report of the last scan.
+///
+/// The report of the last cleanup of the orphan tracks stands below it:
+/// the DJ must see what the cleanup did before he scans again.
 pub(super) fn scan_report(state: &AppState) -> Element<'_, Message> {
     let mut parts: Vec<Element<'_, Message>> = Vec::new();
 
@@ -183,6 +186,15 @@ pub(super) fn scan_report(state: &AppState) -> Element<'_, Message> {
     } else {
         parts.push(
             text("No scan has been run yet.")
+                .size(12)
+                .color(TOKENS.text_muted)
+                .into(),
+        );
+    }
+
+    if let Some(notice) = state.cleanup_notice.as_ref() {
+        parts.push(
+            text(notice.as_str())
                 .size(12)
                 .color(TOKENS.text_muted)
                 .into(),

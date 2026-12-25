@@ -507,6 +507,9 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         cache_clear_confirmed: false,
         stems_cache_clear_confirmed: false,
         cache_notice: None,
+        // No cleanup has run yet: the library has no orphans that the
+        // DJ knows of.
+        cleanup_notice: None,
         // Nothing is dragged and no crate is a target when the window
         // opens (LIB-010).
         dragged_track: None,

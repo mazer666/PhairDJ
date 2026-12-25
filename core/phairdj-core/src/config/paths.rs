@@ -16,13 +16,39 @@ use directories::UserDirs;
 use super::diagnostics;
 use crate::{Error, Result};
 
+/// The name of the file the settings of the user live in.
+///
+/// The name lives here, so that the loader, the diagnostics and the
+/// shell always talk about the same file.
+pub const SETTINGS_FILE_NAME: &str = "settings.toml";
+
 /// Return the path to the user settings file, creating the parent
 /// directory if needed.
 pub fn user_settings_path() -> Result<PathBuf> {
-    let dirs = diagnostics::project_dirs()?;
-    let directory = dirs.config_local_dir().to_path_buf();
+    let directory = user_config_directory()?;
     diagnostics::ensure_private_dir(&directory)?;
-    Ok(directory.join("settings.toml"))
+    Ok(directory.join(SETTINGS_FILE_NAME))
+}
+
+/// The directory that holds the settings of the user.
+///
+/// The directory is resolved but not created: a caller that only needs
+/// the path writes nothing into the directory of the host.
+pub fn user_config_directory() -> Result<PathBuf> {
+    Ok(diagnostics::project_dirs()?
+        .config_local_dir()
+        .to_path_buf())
+}
+
+/// The path of the user settings file, without touching the disk.
+///
+/// The loader resolves the path of the settings file before it reads
+/// it.  A caller that only needs the path — a test that must not read
+/// the configuration of the machine it runs on, for example — uses
+/// this function instead of `user_settings_path`, which creates the
+/// directory of the user.
+pub fn resolve_user_settings_path() -> Result<PathBuf> {
+    Ok(user_config_directory()?.join(SETTINGS_FILE_NAME))
 }
 
 /// Return the path to a file of the user configuration directory.
@@ -39,8 +65,7 @@ pub fn user_config_file_path(name: &str) -> Result<PathBuf> {
         )));
     }
 
-    let dirs = diagnostics::project_dirs()?;
-    let directory = dirs.config_local_dir().to_path_buf();
+    let directory = user_config_directory()?;
     diagnostics::ensure_private_dir(&directory)?;
     Ok(directory.join(name))
 }

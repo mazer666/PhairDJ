@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use phairdj_core::config::Settings;
 use phairdj_core::TrackId;
 use phairdj_library::{
-    Library, LibraryCacheStats, ManualCrate, Query, ScanOptions, ScanReport, SmartCrate,
-    SmartCrateFilter,
+    Library, LibraryCacheStats, ManualCrate, Query, RemovalReport, ScanOptions, ScanReport,
+    SmartCrate, SmartCrateFilter,
 };
 
 use super::{LoadedTracks, TRACK_LIST_LIMIT};
@@ -189,6 +189,25 @@ fn add_report(report: &mut ScanReport, one: ScanReport) {
     report.skipped += one.skipped;
     report.duplicates += one.duplicates;
     report.failed.extend(one.failed);
+}
+
+/// Remove the tracks that no folder of the library covers any more.
+///
+/// The tracks that a deck plays are protected: they stay in the
+/// library, so that the set of the DJ keeps playing while the cleanup
+/// runs.  The audio files of the user are never touched.
+///
+/// The answer is the report of the cleanup: it names the tracks that
+/// left the library and the tracks that stayed.
+pub fn clean_orphan_tracks(
+    library_path: &Path,
+    roots: &[PathBuf],
+    protected: &[TrackId],
+) -> Result<RemovalReport, String> {
+    let library = Library::open(library_path).map_err(|error| error.to_string())?;
+    library
+        .remove_tracks_outside_roots(roots, protected)
+        .map_err(|error| error.to_string())
 }
 
 /// Write the settings to the user settings file.
