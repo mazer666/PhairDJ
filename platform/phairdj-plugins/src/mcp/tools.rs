@@ -254,13 +254,15 @@ impl McpToolKind {
                                 "channel": {
                                     "type": "string",
                                     "description": "The control the change drives.",
-                                    "enum": crate::mcp::macro_channels::all(),
+                                    "enum": crate::mcp::macro_channels::names(),
                                 },
                                 "value": {
                                     "type": "number",
-                                    "description": "The value the control is set to.",
-                                    "minimum": crate::mcp::arguments::MIN_CONTROL_VALUE,
-                                    "maximum": crate::mcp::arguments::MAX_CONTROL_VALUE,
+                                    "description": format!(
+                                        "The value the control is set to. The range depends on the \
+                                         channel: {}.",
+                                        crate::mcp::macro_channels::value_ranges_description()
+                                    ),
                                 },
                             },
                             "required": ["beat_offset", "channel", "value"],

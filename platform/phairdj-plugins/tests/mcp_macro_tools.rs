@@ -111,6 +111,81 @@ fn the_server_writes_a_macro_into_the_store_of_the_user() {
 }
 
 #[test]
+fn the_server_writes_a_macro_that_drives_the_resonance_of_the_filter() {
+    // The resonance of the filter is a control of the studio, so an agent
+    // may drive it through the bridge; the range of the value is the one of
+    // the engine, 0.5 to 10.0 (PLUG-007, MIXER-002).
+    let root = tempfile::tempdir().expect("a temporary directory");
+    let options = HeadlessServerOptions::new(root.path().join("library.db"), root.path())
+        .with_macro_writes(true);
+
+    let arguments = json!({
+        "name": "Resonance sweep",
+        "duration_beats": 16,
+        "steps": [
+            { "beat_offset": 0, "channel": "deck.0.filter_resonance", "value": 0.5 },
+            { "beat_offset": 8, "channel": "deck.1.filter_resonance", "value": 10.0 },
+        ],
+    })
+    .to_string();
+
+    let answers = run_session(
+        &options,
+        &[
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize"}"#,
+            &format!(
+                r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"create_macro","arguments":{}}}}}"#,
+                arguments
+            ),
+        ],
+    );
+
+    let answer = &answers[1];
+    assert!(!is_refusal(answer), "the call must be accepted");
+
+    let text = tool_text(answer);
+    let value: Value = serde_json::from_str(&text).expect("the answer carries a document");
+    assert_eq!(value["name"], "Resonance sweep");
+}
+
+#[test]
+fn the_server_refuses_a_resonance_outside_the_range_of_the_engine() {
+    let root = tempfile::tempdir().expect("a temporary directory");
+    let options = HeadlessServerOptions::new(root.path().join("library.db"), root.path())
+        .with_macro_writes(true);
+
+    let arguments = json!({
+        "name": "Too resonant",
+        "duration_beats": 16,
+        "steps": [
+            { "beat_offset": 0, "channel": "deck.0.filter_resonance", "value": 12.0 },
+        ],
+    })
+    .to_string();
+
+    let answers = run_session(
+        &options,
+        &[
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize"}"#,
+            &format!(
+                r#"{{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{{"name":"create_macro","arguments":{}}}}}"#,
+                arguments
+            ),
+        ],
+    );
+
+    let answer = &answers[1];
+    assert!(is_refusal(answer), "the value is out of range");
+    assert!(
+        std::fs::read_dir(root.path())
+            .expect("the store is readable")
+            .next()
+            .is_none(),
+        "the refused call must not leave a document behind"
+    );
+}
+
+#[test]
 fn the_server_refuses_to_write_a_macro_without_the_permission() {
     let root = tempfile::tempdir().expect("a temporary directory");
     let options = HeadlessServerOptions::new(root.path().join("library.db"), root.path());

@@ -16,6 +16,8 @@
 //! The wet mix of an effect is the share of the effect that is added to
 //! the dry signal: a wet mix of zero leaves the deck dry.
 
+use phairdj_core::macro_channels;
+
 use super::*;
 
 // ---------------------------------------------------------------------------
@@ -131,7 +133,7 @@ pub fn delay_ms_for_division(bpm: f32, tempo_ratio: f32, division: EchoDivision)
 impl DjState {
     /// Set the wet mix of the echo of a deck.
     pub(super) fn set_fx_echo_wet(&mut self, deck: u32, value: f32) {
-        let value = value.clamp(0.0, 1.0);
+        let value = value.clamp(macro_channels::ECHO_WET_MIN, macro_channels::ECHO_WET_MAX);
 
         if let Some(slot) = self.deck_mut(deck) {
             slot.echo_wet = value;
@@ -141,10 +143,7 @@ impl DjState {
 
         // The macro engine sees every move of the user: a recording
         // takes the change, a running macro loses the channel.
-        self.note_macro_control(
-            &phairdj_macros::transition::echo_wet_channel(deck as u8),
-            value,
-        );
+        self.note_macro_control(&macro_channels::echo_wet(deck), value);
     }
 
     /// Set the feedback of the echo of a deck.

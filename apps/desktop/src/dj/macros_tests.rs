@@ -12,8 +12,8 @@
 //!   * a control the user grabs during the replay is not driven by the
 //!     macro any more (MACRO-007).
 
-use super::macro_controls::{eq_channel, fader_channel, filter_channel, CHANNEL_CROSSFADER};
 use super::*;
+use phairdj_core::macro_channels;
 use phairdj_macros::MacroSummary;
 
 use tempfile::TempDir;
@@ -364,13 +364,35 @@ fn a_macro_that_is_not_in_the_store_is_reported() {
 
 #[test]
 fn the_name_of_a_channel_names_the_deck_and_the_control() {
-    assert_eq!(fader_channel(DECK_A), "deck.0.fader");
-    assert_eq!(fader_channel(DECK_B), "deck.1.fader");
-    assert_eq!(eq_channel(DECK_A, 0), "deck.0.eq.low");
-    assert_eq!(eq_channel(DECK_B, 1), "deck.1.eq.mid");
-    assert_eq!(eq_channel(DECK_B, 2), "deck.1.eq.high");
-    assert_eq!(filter_channel(DECK_A), "deck.0.filter");
-    assert_eq!(CHANNEL_CROSSFADER, "crossfader");
+    // The names of the channels live in the core crate, so that the
+    // studio, the bridge of the agents and the schema of the tool
+    // `create_macro` cannot disagree about them (PLUG-007, MACRO-008).
+    assert_eq!(macro_channels::fader(DECK_A), "deck.0.fader");
+    assert_eq!(macro_channels::fader(DECK_B), "deck.1.fader");
+    assert_eq!(macro_channels::eq_band(DECK_A, 0), "deck.0.eq.low");
+    assert_eq!(macro_channels::eq_band(DECK_B, 1), "deck.1.eq.mid");
+    assert_eq!(macro_channels::eq_band(DECK_B, 2), "deck.1.eq.high");
+    assert_eq!(macro_channels::filter(DECK_A), "deck.0.filter");
+    assert_eq!(macro_channels::CROSSFADER, "crossfader");
+}
+
+#[test]
+fn the_resonance_of_the_filter_of_a_deck_is_a_channel_of_the_studio() {
+    // The resonance is a control of the studio since the mixer of the
+    // engine carries it; the channel that drives it has to be the one of
+    // the core crate, or the bridge would refuse a macro that drives it
+    // (PLUG-007).
+    assert_eq!(
+        macro_channels::filter_resonance(DECK_A),
+        "deck.0.filter_resonance"
+    );
+    assert_eq!(
+        macro_channels::filter_resonance(DECK_B),
+        "deck.1.filter_resonance"
+    );
+    assert!(macro_channels::is_curated(&macro_channels::filter_resonance(
+        DECK_A
+    )));
 }
 
 // ---------------------------------------------------------------------------

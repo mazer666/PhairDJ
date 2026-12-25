@@ -18,17 +18,18 @@
 //! One concept, one name, one place: the constants, the clamp and the
 //! label live here, and every other module reads them from here.
 
-use super::macro_controls;
+use phairdj_core::macro_channels;
+
 use super::{deck_label, DjState, EngineCommand};
 
 /// The channel trim a deck starts with: 1.0 is 0 dB.
-pub const DEFAULT_TRIM: f32 = 1.0;
+pub const DEFAULT_TRIM: f32 = macro_channels::TRIM_DEFAULT;
 
 /// The smallest channel trim a deck accepts (about −12 dB).
-pub const MIN_TRIM: f32 = 0.25;
+pub const MIN_TRIM: f32 = macro_channels::TRIM_MIN;
 
 /// The largest channel trim a deck accepts (about +6 dB).
-pub const MAX_TRIM: f32 = 2.0;
+pub const MAX_TRIM: f32 = macro_channels::TRIM_MAX;
 
 /// The number of decimals of the decibel label of a trim.
 const TRIM_LABEL_DECIMALS: usize = 1;
@@ -98,7 +99,7 @@ impl DjState {
 
         // The macro engine sees every move of the user: a recording
         // takes the change, a running macro loses the channel.
-        self.note_macro_control(&macro_controls::trim_channel(deck), applied);
+        self.note_macro_control(&macro_channels::trim(deck), applied);
     }
 
     /// Put the channel trim of a deck back to 0 dB.

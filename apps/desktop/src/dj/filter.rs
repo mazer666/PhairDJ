@@ -19,11 +19,17 @@
 //!   * `FILTER_DEFAULT_Q` = 0.7071 — the Butterworth value: the filter
 //!     rings not at all, so it is the value a deck starts with.
 //!
+//! Those numbers live in `phairdj-core::macro_channels`, together with
+//! the channel `deck.N.filter_resonance` that the macros of the studio
+//! and the bridge of the agents drive: the studio and the bridge must
+//! not disagree about the value a control accepts (PLUG-007, MACRO-008).
+//!
 //! One concept, one name, one place: the constants, the clamp, the label
 //! and the handlers live here, and every other module reads them from
 //! here.
 
-use super::macro_controls;
+use phairdj_core::macro_channels;
+
 use super::{deck_label, DjState, EngineCommand};
 
 /// The resonance a deck starts with: the Butterworth value.
@@ -31,13 +37,13 @@ use super::{deck_label, DjState, EngineCommand};
 /// The value is `1 / √2`, the resonance of a Butterworth filter, which
 /// is the default of the engine
 /// (`FILTER_DEFAULT_Q` in `engine_defaults.hpp`).
-pub const DEFAULT_FILTER_RESONANCE: f32 = std::f32::consts::FRAC_1_SQRT_2;
+pub const DEFAULT_FILTER_RESONANCE: f32 = macro_channels::FILTER_RESONANCE_DEFAULT;
 
 /// The smallest resonance the engine accepts.
-pub const MIN_FILTER_RESONANCE: f32 = 0.5;
+pub const MIN_FILTER_RESONANCE: f32 = macro_channels::FILTER_RESONANCE_MIN;
 
 /// The largest resonance the engine accepts.
-pub const MAX_FILTER_RESONANCE: f32 = 10.0;
+pub const MAX_FILTER_RESONANCE: f32 = macro_channels::FILTER_RESONANCE_MAX;
 
 /// The number of decimals of the readout of the resonance.
 const RESONANCE_LABEL_DECIMALS: usize = 2;
@@ -75,7 +81,10 @@ impl DjState {
     /// engine: −1.0 is a low-pass at the bottom of the sweep, 1.0 is a
     /// high-pass at the top of the sweep and 0.0 bypasses the filter.
     pub(super) fn set_filter(&mut self, deck: u32, value: f32) {
-        let value = value.clamp(-1.0, 1.0);
+        let value = value.clamp(
+            macro_channels::FILTER_SWEEP_MIN,
+            macro_channels::FILTER_SWEEP_MAX,
+        );
 
         if let Some(engine) = self.engine.clone() {
             match engine.set_filter(deck, value) {
@@ -96,7 +105,7 @@ impl DjState {
 
         // The macro engine sees every move of the user: a recording
         // takes the change, a running macro loses the channel.
-        self.note_macro_control(&macro_controls::filter_channel(deck), value);
+        self.note_macro_control(&macro_channels::filter(deck), value);
     }
 
     /// Set the resonance of the filter of a deck.
@@ -126,7 +135,7 @@ impl DjState {
 
         // The macro engine sees every move of the user: a recording
         // takes the change, a running macro loses the channel.
-        self.note_macro_control(&macro_controls::filter_resonance_channel(deck), resonance);
+        self.note_macro_control(&macro_channels::filter_resonance(deck), resonance);
     }
 
     /// Put the filter of a deck back into the bypass position.

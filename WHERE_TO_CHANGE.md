@@ -357,6 +357,13 @@ a latency measurement on the reference machine
 - `apps/desktop/src/drop.rs` — the audio files the user drops on the window
 - `core/phairdj-core/src/types.rs` — shared value types that the interface
   uses (identifier types, normalised values)
+- `core/phairdj-core/src/macro_channels.rs` — the single source of truth of
+  the channels a transition macro may drive: the names of the channels, the
+  control each of them drives, whether it belongs to the mixer or to a
+  deck, and the range of the values it accepts.  The studio
+  (`apps/desktop/src/dj/macro_controls.rs`), the bridge of the agents
+  (`platform/phairdj-plugins/src/mcp/`) and the schema of the tool
+  `create_macro` read the table from there
 - `config/keymap.toml` — the keyboard and controller bindings
 - `config/defaults.toml` → `[ui]` — display-related defaults, the
   threshold of the warning about the end of a track
@@ -568,11 +575,16 @@ walkthrough with a real audio device and a second pair of ears
   studio
 - `apps/desktop/src/dj/macro_controls.rs` — the controls that a macro drives;
   the channel of the resonance of the filter of a deck is
-  `deck.N.filter_resonance` and lives here.  A macro that an agent writes
-  may only name the channels of the curated set, and that set lives in
-  `platform/phairdj-plugins/src/mcp/macro_channels.rs`: a new channel of the
-  studio has to be added there as well, or the bridge refuses the step
-  (PLUG-007).
+  `deck.N.filter_resonance`.  A macro that an agent writes may only name the
+  channels of the curated set, and that set lives in
+  `core/phairdj-core/src/macro_channels.rs`: **the names of the channels,
+  the scope of every channel (mixer or deck) and the range of its values
+  live in the core crate** — the studio, the bridge of the agents and the
+  schema of the tool `create_macro` read them from there, so that they
+  cannot disagree about a name or about a range.  A new channel of the
+  studio has to be added there; the bridge refuses a step that names a
+  channel outside the set, and the studio replays only the steps it
+  knows (PLUG-007, MACRO-008).
 - `apps/desktop/src/dj/macro_transition.rs` — the built-in transitions of the
   mixer and the **rescue blend**: the blend into the other deck that the
   track-ending alert offers
@@ -1024,8 +1036,11 @@ malformed messages
 - `platform/phairdj-plugins/src/mcp/macro_arguments.rs`,
   `platform/phairdj-plugins/src/mcp/macro_documents.rs` and
   `platform/phairdj-plugins/src/mcp/macro_channels.rs` — the arguments of
-  the macro tools, the document format of a macro and the channels a macro
-  may drive
+  the macro tools, the document format of a macro and the door the bridge
+  uses to the channels a macro may drive.  The **definitions** of the
+  channels live in `core/phairdj-core/src/macro_channels.rs` — the bridge
+  reads the names and the ranges of the values from there and refuses
+  every step outside them
 - `platform/phairdj-plugins/src/bin/phairdj-mcp.rs` — the standalone server
   that speaks the transport to an external agent
 - `apps/desktop/src/mcp.rs` — the agent bridge of the shell: the access the

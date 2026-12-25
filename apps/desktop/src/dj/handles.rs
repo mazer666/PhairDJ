@@ -8,9 +8,10 @@
 //! interface and it forwards the change to the engine.  A command the
 //! engine refuses is reported in the errors of the state.
 
+use phairdj_core::macro_channels;
+
 use super::auto_gain;
 use super::beatgrid;
-use super::macro_controls;
 use super::stems;
 use super::*;
 
@@ -278,7 +279,7 @@ impl DjState {
 
     /// Set the channel fader of a deck.
     pub(super) fn set_fader(&mut self, deck: u32, value: f32) {
-        let value = value.clamp(0.0, 1.0);
+        let value = value.clamp(macro_channels::FADER_MIN, macro_channels::FADER_MAX);
 
         if let Some(engine) = self.engine.clone() {
             engine.set_fader(deck, value);
@@ -292,12 +293,12 @@ impl DjState {
 
         // The macro engine sees every move of the user: a recording
         // takes the change, a running macro loses the channel.
-        self.note_macro_control(&macro_controls::fader_channel(deck), value);
+        self.note_macro_control(&macro_channels::fader(deck), value);
     }
 
     /// Set a band of the equaliser of a deck.
     pub(super) fn set_eq(&mut self, deck: u32, band: u32, gain: f32) {
-        let gain = gain.clamp(0.0, 2.0);
+        let gain = gain.clamp(macro_channels::EQ_GAIN_MIN, macro_channels::EQ_GAIN_MAX);
         let Some(eq_band) = EqBand::from_index(band) else {
             return;
         };
@@ -325,7 +326,7 @@ impl DjState {
 
         // The macro engine sees every move of the user: a recording
         // takes the change, a running macro loses the channel.
-        self.note_macro_control(&macro_controls::eq_channel(deck, band), gain);
+        self.note_macro_control(&macro_channels::eq_band(deck, band), gain);
     }
 
     /// Kill or release a band of the equaliser of a deck.
@@ -356,7 +357,10 @@ impl DjState {
 
     /// Move the crossfader.
     pub(super) fn set_crossfader(&mut self, value: f32) {
-        let value = value.clamp(0.0, 1.0);
+        let value = value.clamp(
+            macro_channels::CROSSFADER_MIN,
+            macro_channels::CROSSFADER_MAX,
+        );
 
         if let Some(engine) = self.engine.clone() {
             engine.set_crossfader(value);
@@ -367,7 +371,7 @@ impl DjState {
 
         // The macro engine sees every move of the user: a recording
         // takes the change, a running macro loses the channel.
-        self.note_macro_control(macro_controls::CHANNEL_CROSSFADER, value);
+        self.note_macro_control(macro_channels::CROSSFADER, value);
     }
 
     /// Set the master gain.

@@ -8,10 +8,12 @@
 ///   - `Error` / `Result` — project-wide error types
 ///   - `config` — settings loader (reads TOML, merges user overrides)
 ///   - `types` — shared IDs and value types (TrackId, etc.)
+///   - `macro_channels` — the curated channels a transition macro may drive
 ///
 /// Nothing in this crate may depend on audio, UI, or network code.
 pub mod config;
 pub mod error;
+pub mod macro_channels;
 pub mod types;
 
 // Re-export the most common items at the crate root for convenience.

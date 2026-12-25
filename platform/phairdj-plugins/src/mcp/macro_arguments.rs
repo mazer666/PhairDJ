@@ -34,12 +34,6 @@ pub const MAX_DURATION_BEATS: f64 = 64.0;
 /// The largest number of steps a macro an agent wrote may have.
 pub const MAX_STEPS: usize = 64;
 
-/// The smallest value a control may be set to.
-pub const MIN_CONTROL_VALUE: f64 = 0.0;
-
-/// The largest value a control may be set to.
-pub const MAX_CONTROL_VALUE: f64 = 1.0;
-
 /// The arguments of `create_macro`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CreateMacroArguments {
@@ -204,20 +198,25 @@ fn parse_step(
             )
         })?
         .to_string();
-    if !macro_channels::is_curated(&channel) {
+    // The curated set of the core crate knows the channel, its scope and
+    // the range of its values: the bridge and the studio read the same
+    // table, so a step an agent writes can always be replayed
+    // (PLUG-007, MACRO-008).
+    let Some(range) = macro_channels::range_of(&channel) else {
         return Err(invalid_arguments(
             tool,
             format!("the 'channel' of the step {index} is not one of the curated controls"),
         ));
-    }
+    };
 
     let value = step_number(tool, object, index, "value")?;
-    if !(MIN_CONTROL_VALUE..=MAX_CONTROL_VALUE).contains(&value) {
+    if !range.contains(value) {
         return Err(invalid_arguments(
             tool,
             format!(
-                "the 'value' of the step {index} must be between {MIN_CONTROL_VALUE} and \
-                 {MAX_CONTROL_VALUE}, but is {value}"
+                "the 'value' of the step {index} must be between {} and {} for the channel \
+                 '{channel}', but is {value}",
+                range.min, range.max
             ),
         ));
     }
@@ -456,6 +455,66 @@ mod tests {
             &object(r#"{"name": "Loud", "duration_beats": 16, "steps": [ {"beat_offset": 0, "channel": "crossfader", "value": 4.0}]}"#),
         )
         .expect_err("the value is out of range");
+        assert!(matches!(error, McpError::InvalidArgs { .. }));
+    }
+
+    #[test]
+    fn a_macro_that_drives_the_resonance_of_the_filter_is_accepted() {
+        // The resonance of the filter is a control of the studio, so an
+        // agent may drive it; its range is the one of the engine, 0.5 to
+        // 10.0 (PLUG-007, MIXER-002).
+        for channel in ["deck.0.filter_resonance", "deck.1.filter_resonance"] {
+            for value in [0.5, std::f64::consts::FRAC_1_SQRT_2, 10.0] {
+                let arguments = parse_create_macro(&object(&format!(
+                    r#"{{"name": "Resonance", "duration_beats": 16, "steps": [ {{"beat_offset": 0, "channel": "{channel}", "value": {value}}}]}}"#
+                )))
+                .expect("the arguments are valid");
+
+                assert_eq!(arguments.steps[0].channel, channel);
+                assert_eq!(arguments.steps[0].value, value);
+            }
+        }
+    }
+
+    #[test]
+    fn a_resonance_outside_the_range_of_the_engine_is_refused() {
+        for value in [0.4, 10.1, -1.0] {
+            let error = parse_create_macro(&object(&format!(
+                r#"{{"name": "Resonance", "duration_beats": 16, "steps": [ {{"beat_offset": 0, "channel": "deck.0.filter_resonance", "value": {value}}}]}}"#
+            )))
+            .expect_err("the resonance is out of range");
+            assert!(matches!(error, McpError::InvalidArgs { .. }));
+        }
+    }
+
+    #[test]
+    fn the_range_of_a_value_is_the_one_of_its_channel() {
+        // The trim of a deck runs from 0.25 to 2.0 and the sweep of the
+        // filter is bipolar; a value that belongs to another channel is
+        // refused, and a value inside the range of its own channel is
+        // accepted.
+        let accepted = parse_create_macro(&object(
+            r#"{"name": "Trim", "duration_beats": 16, "steps": [ {"beat_offset": 0, "channel": "deck.0.trim", "value": 1.5}]}"#,
+        ))
+        .expect("the trim accepts 1.5");
+        assert_eq!(accepted.steps[0].value, 1.5);
+
+        let accepted = parse_create_macro(&object(
+            r#"{"name": "Low-pass", "duration_beats": 16, "steps": [ {"beat_offset": 0, "channel": "deck.0.filter", "value": -0.5}]}"#,
+        ))
+        .expect("the sweep of the filter is bipolar");
+        assert_eq!(accepted.steps[0].value, -0.5);
+
+        let error = parse_create_macro(&object(
+            r#"{"name": "Loud trim", "duration_beats": 16, "steps": [ {"beat_offset": 0, "channel": "deck.0.trim", "value": 0.1}]}"#,
+        ))
+        .expect_err("the trim does not go below 0.25");
+        assert!(matches!(error, McpError::InvalidArgs { .. }));
+
+        let error = parse_create_macro(&object(
+            r#"{"name": "Loud fader", "duration_beats": 16, "steps": [ {"beat_offset": 0, "channel": "deck.0.fader", "value": 1.5}]}"#,
+        ))
+        .expect_err("the fader stops at 1.0");
         assert!(matches!(error, McpError::InvalidArgs { .. }));
     }
 

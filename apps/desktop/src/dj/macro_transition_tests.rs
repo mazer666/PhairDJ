@@ -12,8 +12,8 @@
 //!     late tick, a busy machine or a moved pitch fader cannot take
 //!     the macro off the beat (MACRO-004).
 
-use super::macro_controls;
 use super::*;
+use phairdj_core::macro_channels;
 use phairdj_macros::TransitionMode;
 
 /// The tempo of the decks of the tests.
@@ -58,19 +58,24 @@ fn advance(state: &mut DjState, frames: u64) {
 
 #[test]
 fn the_transition_channels_are_the_channels_of_the_studio() {
-    // The names of the built-in transitions are the names of the
-    // curated channel set of the bridge (MACRO-008).
+    // The names of the built-in transitions are the names of the curated
+    // channel set of the core crate, which the studio and the bridge of
+    // the agents share (MACRO-008).
     assert_eq!(
         phairdj_macros::transition::CHANNEL_CROSSFADER,
-        macro_controls::CHANNEL_CROSSFADER
+        macro_channels::CROSSFADER
     );
     assert_eq!(
         phairdj_macros::transition::eq_low_channel(0),
-        macro_controls::eq_channel(0, 0)
+        macro_channels::eq_band(0, 0)
     );
     assert_eq!(
         phairdj_macros::transition::eq_low_channel(1),
-        macro_controls::eq_channel(1, 0)
+        macro_channels::eq_band(1, 0)
+    );
+    assert_eq!(
+        phairdj_macros::transition::echo_wet_channel(0),
+        macro_channels::echo_wet(0)
     );
 }
 

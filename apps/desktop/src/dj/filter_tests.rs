@@ -18,12 +18,13 @@
 //!     resonance of the deck.
 
 use phairdj_audio::{Engine, EngineConfig};
+use phairdj_core::macro_channels;
 
 use super::filter::{
     clamp_filter_resonance, filter_resonance_label, DEFAULT_FILTER_RESONANCE,
     MAX_FILTER_RESONANCE, MIN_FILTER_RESONANCE,
 };
-use super::macro_controls::{apply_event, filter_resonance_channel};
+use super::macro_controls::apply_event;
 use super::update::update;
 use super::{DjMessage, DjState, DECK_A, DECK_B};
 
@@ -228,15 +229,51 @@ fn a_reset_of_a_deck_that_does_not_exist_changes_nothing() {
 
 #[test]
 fn the_channel_of_the_resonance_names_the_deck() {
-    assert_eq!(filter_resonance_channel(DECK_A), "deck.0.filter_resonance");
-    assert_eq!(filter_resonance_channel(DECK_B), "deck.1.filter_resonance");
+    // The name lives in the core crate, so that the studio and the
+    // bridge of the agents drive the same control (PLUG-007, MACRO-008).
+    assert_eq!(
+        macro_channels::filter_resonance(DECK_A),
+        "deck.0.filter_resonance"
+    );
+    assert_eq!(
+        macro_channels::filter_resonance(DECK_B),
+        "deck.1.filter_resonance"
+    );
 }
 
 #[test]
 fn a_macro_that_drives_the_channel_moves_the_resonance() {
     let mut state = DjState::without_engine();
 
-    apply_event(&mut state, &filter_resonance_channel(DECK_B), 5.0);
+    apply_event(&mut state, &macro_channels::filter_resonance(DECK_B), 5.0);
 
     assert_eq!(state.deck(DECK_B).filter_resonance, 5.0);
+}
+
+#[test]
+fn a_macro_that_drives_the_channel_of_the_first_deck_moves_its_resonance() {
+    // Both decks carry the channel; the replay of a macro reaches the
+    // deck the name names (MACRO-003, MACRO-008).
+    let mut state = DjState::without_engine();
+
+    apply_event(&mut state, &macro_channels::filter_resonance(DECK_A), 4.5);
+
+    assert_eq!(state.deck(DECK_A).filter_resonance, 4.5);
+    assert_eq!(
+        state.deck(DECK_B).filter_resonance,
+        DEFAULT_FILTER_RESONANCE
+    );
+}
+
+#[test]
+fn a_macro_that_drives_an_unknown_channel_moves_nothing() {
+    let mut state = DjState::without_engine();
+
+    apply_event(&mut state, "deck.0.filter_resonances", 5.0);
+    apply_event(&mut state, "deck.9.filter_resonance", 5.0);
+
+    assert_eq!(
+        state.deck(DECK_A).filter_resonance,
+        DEFAULT_FILTER_RESONANCE
+    );
 }

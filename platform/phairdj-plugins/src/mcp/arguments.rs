@@ -26,8 +26,8 @@ use crate::mcp::tools::McpToolKind;
 use crate::mcp::McpError;
 
 pub use crate::mcp::macro_arguments::{
-    ApplyMacroArguments, CreateMacroArguments, MacroStep, MAX_CONTROL_VALUE, MAX_DURATION_BEATS,
-    MAX_MACRO_NAME_LENGTH, MAX_STEPS, MIN_CONTROL_VALUE, MIN_DURATION_BEATS,
+    ApplyMacroArguments, CreateMacroArguments, MacroStep, MAX_DURATION_BEATS,
+    MAX_MACRO_NAME_LENGTH, MAX_STEPS, MIN_DURATION_BEATS,
 };
 
 pub use crate::mcp::hot_cues::{cue_names, hot_cue_names, CuePoint, HotCueSlot, HOT_CUE_SLOTS};

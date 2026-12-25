@@ -7,6 +7,56 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — the channels of the macros have one home
+
+The names of the channels a transition macro may drive lived in two
+places: the plugin crate carried the curated set of the bridge, the
+desktop shell carried the same names again — and the studio had already
+added a channel the bridge did not know (`deck.N.filter_resonance`), so
+an agent could not write a macro that drives the resonance of the filter
+of a deck (PLUG-007).
+
+The vocabulary of the macros now lives in one place,
+`core/phairdj-core/src/macro_channels.rs`:
+
+- **The table of the curated channels**
+  - `core/phairdj-core/src/macro_channels.rs` — the new module.  It holds
+    the name of every channel, the control it drives, whether the channel
+    belongs to the mixer or to a deck, and the range of the values it
+    accepts.  The ranges mirror the defaults of the engine: the fader and
+    the crossfader 0 … 1, the trim 0.25 … 2, the sweep of the filter
+    −1 … 1, the resonance of the filter 0.5 … 10, a band of the
+    equaliser 0 … 2, the wet mix of the echo 0 … 1.
+  - `core/phairdj-core/src/lib.rs` — the module is part of the crate.
+- **The bridge of the agents**
+  - `platform/phairdj-plugins/src/mcp/macro_channels.rs` — the door to
+    the table of the core crate; it carries no definition of its own.
+  - `platform/phairdj-plugins/src/mcp/macro_arguments.rs` — a step is
+    refused when its value lies outside the range of **its own channel**,
+    instead of the single range 0 … 1 that fitted no control.  The
+    resonance of the filter (0.5 … 10), the trim (0.25 … 2), the bipolar
+    sweep of the filter (−1 … 1) and a band of the equaliser (0 … 2) are
+    therefore writable by an agent now.
+  - `platform/phairdj-plugins/src/mcp/tools.rs` — the schema of
+    `create_macro` lists the channels of the table and tells the agent the
+    range of each of them.
+- **The studio**
+  - `apps/desktop/src/dj/macro_controls.rs` — the module reads the names
+    of the channels from the core crate and turns the name of an event
+    into a control with the vocabulary of the core crate.
+  - `apps/desktop/src/dj/filter.rs`, `dj/trim.rs`, `dj/handles.rs` and
+    `dj/fx.rs` — the ranges of the controls and the clamps of the studio
+    read the constants of the core crate, so that the studio and the
+    bridge accept the same values.
+
+### Fixed — an agent may drive the resonance of the filter
+
+The channel `deck.0.filter_resonance` and `deck.1.filter_resonance`
+belongs to the curated set of the bridge now, so the tools `create_macro`
+and `apply_macro` accept it with a value between 0.5 and 10.0 — the
+range of the engine.  A value outside the range is refused with a message
+that names the range of the channel (PLUG-007, MIXER-002, MACRO-008).
+
 ### Added — the resonance of the filter of a deck
 
 The engine could set the resonance (Q) of the filter of a deck, but the
@@ -30,8 +80,9 @@ bindings (MIXER-002).
     new command `SetFilterResonance`.
   - `apps/desktop/src/dj/macro_controls.rs` — the channel of the resonance
     is `deck.N.filter_resonance`; a macro that drives it moves the
-    resonance of the deck.  The curated set of the bridge does not know the
-    channel yet, so an agent cannot write such a macro (PLUG-007).
+    resonance of the deck.  The curated set of the bridge knows the
+    channel as well (see *the channels of the macros have one home*
+    below), so an agent can write such a macro (PLUG-007).
 - **The interface**
   - `apps/desktop/src/panels/studio/deck/filter.rs` — the new module.  It
     holds the row of the sweep of the filter and the new `RES` row: the

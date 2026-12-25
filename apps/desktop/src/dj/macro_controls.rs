@@ -3,72 +3,29 @@
 
 //! dj/macro_controls.rs — the controls the transition macros drive.
 //!
-//! The module holds the names of the channels and the way an event of a
-//! macro reaches the studio:
+//! The names of the channels and the ranges of their values live in
+//! `phairdj-core::macro_channels`: the studio, the bridge of the agents
+//! and the schema of the tool `create_macro` read them from there, so that
+//! they cannot disagree about a name or about a range (PLUG-007,
+//! MACRO-008).
 //!
-//!   * the channel names are the names of the store: `crossfader`,
-//!     `deck.0.fader`, `deck.0.trim`, `deck.0.eq.low`, `deck.0.filter`
-//!     and the same for the second deck.  The name of a channel is the
-//!     one thing the recorder and the replay agree on,
+//! The module holds the way an event of a macro reaches the studio:
+//!
+//!   * the name of a channel is the one thing the recorder and the replay
+//!     agree on,
 //!   * the deck of the anchor is the deck the macro belongs to,
 //!   * an event of a macro is applied through the very handlers the
 //!     messages of the interface use, so that the engine and the
 //!     interface never disagree about the mixer (MACRO-008).
 
+use phairdj_core::macro_channels::{self, MacroControl};
 use phairdj_core::types::Deck;
-use phairdj_plugins::mcp::macro_channels;
 
 use super::{DjState, DECK_A, DECK_B};
 
 // ---------------------------------------------------------------------------
-// The channels
+// The deck the macro is anchored to
 // ---------------------------------------------------------------------------
-
-/// The channel of the crossfader of the mixer.
-///
-/// The name lives in the plugin crate, where the bridge validates the
-/// steps of a macro an agent writes; the studio and the bridge must not
-/// disagree about the name of a control (PLUG-007, MACRO-008).
-pub const CHANNEL_CROSSFADER: &str = macro_channels::CROSSFADER;
-
-/// The name of the channel of the channel fader of a deck.
-///
-/// The deck is named by its place in the studio: 0 = deck A, 1 = deck
-/// B.
-pub fn fader_channel(deck: u32) -> String {
-    macro_channels::fader(deck)
-}
-
-/// The name of the channel of the channel trim of a deck.
-///
-/// The trim is the gain in front of the fader; a macro that moves the
-/// trim moves the level of the whole channel.
-pub fn trim_channel(deck: u32) -> String {
-    macro_channels::trim(deck)
-}
-
-/// The name of the channel of a band of the equaliser of a deck.
-///
-/// The band is 0 = low, 1 = mid, 2 = high.
-pub fn eq_channel(deck: u32, band: u32) -> String {
-    macro_channels::eq_band(deck, band)
-}
-
-/// The name of the channel of the filter of a deck.
-pub fn filter_channel(deck: u32) -> String {
-    macro_channels::filter(deck)
-}
-
-/// The name of the channel of the resonance of the filter of a deck.
-///
-/// The name follows the convention of the other channels of a deck:
-/// `deck.0.filter_resonance`.  The studio records and replays the
-/// channel itself; the curated set of the bridge lives in the plugin
-/// crate and does not know the channel yet, so an agent cannot write a
-/// macro that drives the resonance (PLUG-007).
-pub fn filter_resonance_channel(deck: u32) -> String {
-    format!("deck.{deck}.filter_resonance")
-}
 
 /// The deck the macro is anchored to.
 ///
@@ -104,45 +61,29 @@ pub(super) fn deck_of(index: u32) -> Deck {
     }
 }
 
+// ---------------------------------------------------------------------------
+// The application of an event
+// ---------------------------------------------------------------------------
+
 /// Apply one event of a macro to the studio.
 ///
 /// The event goes through the handlers of the interface, so the engine
 /// receives the change and the state of the studio stays the truth.
+///
+/// The name of the channel is read with the vocabulary of the core crate:
+/// a name that names no control of the studio drives nothing, and a name
+/// that names a deck the studio does not have is refused as well.
 pub(super) fn apply_event(state: &mut DjState, channel: &str, value: f32) {
-    if channel == CHANNEL_CROSSFADER {
-        state.set_crossfader(value);
-        return;
-    }
-
-    let Some(rest) = channel.strip_prefix("deck.") else {
-        return;
-    };
-
-    let mut parts = rest.split('.');
-    let Some(index) = parts.next().and_then(|value| value.parse::<u32>().ok()) else {
-        return;
-    };
-
-    let Some(control) = parts.next() else {
-        return;
-    };
-
-    match control {
-        "fader" => state.set_fader(index, value),
-        "trim" => state.set_trim(index, value),
-        "filter" => state.set_filter(index, value),
-        "filter_resonance" => state.set_filter_resonance(index, value),
-        "fx" => {
-            if let (Some("echo"), Some("wet")) = (parts.next(), parts.next()) {
-                state.set_fx_echo_wet(index, value);
-            }
+    match macro_channels::parse_control(channel) {
+        Some(MacroControl::Crossfader) => state.set_crossfader(value),
+        Some(MacroControl::Fader { deck }) => state.set_fader(deck, value),
+        Some(MacroControl::Trim { deck }) => state.set_trim(deck, value),
+        Some(MacroControl::Filter { deck }) => state.set_filter(deck, value),
+        Some(MacroControl::FilterResonance { deck }) => {
+            state.set_filter_resonance(deck, value);
         }
-        "eq" => match parts.next() {
-            Some("low") => state.set_eq(index, 0, value),
-            Some("mid") => state.set_eq(index, 1, value),
-            Some("high") => state.set_eq(index, 2, value),
-            _ => {}
-        },
-        _ => {}
+        Some(MacroControl::EqBand { deck, band }) => state.set_eq(deck, band, value),
+        Some(MacroControl::EchoWet { deck }) => state.set_fx_echo_wet(deck, value),
+        None => {}
     }
 }
