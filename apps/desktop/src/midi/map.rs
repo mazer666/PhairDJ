@@ -112,7 +112,7 @@ impl MidiMap {
         let binding = MidiBinding::from_event(event)?;
 
         let expected = target.expected_binding();
-        if binding.kind() != expected {
+        if !target.accepts_binding_kind(binding.kind()) {
             self.notice = Some(format!(
                 "{} needs {}. The {} was ignored; the target is still learning.",
                 target.label(),

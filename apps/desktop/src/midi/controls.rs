@@ -29,7 +29,7 @@ pub use super::beat_roll::{beat_roll_beats, beat_roll_size_label, BEAT_ROLL_QUAR
 
 pub use super::control_map::MidiControlMap;
 pub use super::takeover::{SoftTakeover, TAKEOVER_TOLERANCE};
-pub use super::target::{MidiTarget, TargetGroup};
+pub use super::target::{MidiTarget, TargetGroup, WindowAction};
 
 /// The number of the band of the equaliser: 0 = low, 1 = mid, 2 = high.
 pub const EQ_BAND_COUNT: usize = 3;
@@ -113,7 +113,38 @@ impl MidiTarget {
             MidiTarget::JogBend { deck } => format!("Jog bend {}", deck_label(*deck)),
             MidiTarget::VinylBrake { deck } => format!("Vinyl brake {}", deck_label(*deck)),
             MidiTarget::CloneDeck { deck } => format!("Clone {}", deck_label(*deck)),
+            MidiTarget::QuickLibraryExpandToggle => "Quick library expand".to_string(),
+            MidiTarget::ShortcutsToggle => "Shortcuts reference".to_string(),
         }
+    }
+
+    /// The action of the window the target drives.
+    ///
+    /// The window actions change the window itself and not the studio:
+    /// the quick library of the library panel and the reference of the
+    /// keyboard shortcuts.  A target that drives the studio has no
+    /// window action.
+    pub fn window_action(&self) -> Option<WindowAction> {
+        match self {
+            MidiTarget::QuickLibraryExpandToggle => Some(WindowAction::QuickLibraryExpandToggle),
+            MidiTarget::ShortcutsToggle => Some(WindowAction::ShortcutsToggle),
+            _ => None,
+        }
+    }
+
+    /// True when the target accepts a binding of the given kind.
+    ///
+    /// A continuous control is moved by a continuous control change, a
+    /// button is pressed by a note.  The window actions are the
+    /// exception: they are buttons of the studio that a controller may
+    /// send as a key or as a button of a continuous control, so both
+    /// kinds fit them.
+    pub fn accepts_binding_kind(&self, kind: BindingKind) -> bool {
+        if self.window_action().is_some() {
+            return true;
+        }
+
+        kind == self.expected_binding()
     }
 
     /// True when the target carries a value that the hardware moves
@@ -201,7 +232,9 @@ impl MidiTarget {
             | MidiTarget::CueGain
             | MidiTarget::CueSplitToggle
             | MidiTarget::SamplerPad { .. }
-            | MidiTarget::FocusDeckToggle => None,
+            | MidiTarget::FocusDeckToggle
+            | MidiTarget::QuickLibraryExpandToggle
+            | MidiTarget::ShortcutsToggle => None,
         }
     }
 
@@ -241,6 +274,9 @@ impl MidiTarget {
             | MidiTarget::FxEchoFeedback { .. }
             | MidiTarget::FxReverbDecay { .. } => TargetGroup::CuesAndFx,
             MidiTarget::SamplerPad { .. } => TargetGroup::Sampler,
+            MidiTarget::QuickLibraryExpandToggle | MidiTarget::ShortcutsToggle => {
+                TargetGroup::Window
+            }
             _ => match self.deck() {
                 Some(0) => TargetGroup::DeckA,
                 Some(1) => TargetGroup::DeckB,
@@ -332,6 +368,11 @@ impl MidiTarget {
         // The focus belongs to the whole studio, not to a deck: it
         // moves to the other deck.
         targets.push(MidiTarget::FocusDeckToggle);
+
+        // The actions of the window: the quick library of the library
+        // panel and the reference of the keyboard shortcuts.
+        targets.push(MidiTarget::QuickLibraryExpandToggle);
+        targets.push(MidiTarget::ShortcutsToggle);
 
         targets
     }

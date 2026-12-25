@@ -422,6 +422,70 @@ fn the_learn_of_a_performance_target_can_be_cleared_again() {
 }
 
 // ---------------------------------------------------------------------------
+// The actions of the window
+// ---------------------------------------------------------------------------
+
+#[test]
+fn a_learned_quick_library_toggles_the_quick_library() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::QuickLibraryExpandToggle;
+
+    state.midi.arm_learn(target);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(5, 64)));
+
+    assert_eq!(
+        state.midi.binding_for(target),
+        Some(MidiBinding::Note {
+            channel: 5,
+            note: 64
+        })
+    );
+    assert!(!state.quick_library_expanded);
+
+    // The next press of the key expands the quick library.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(5, 64)));
+
+    assert!(state.quick_library_expanded);
+    assert!(
+        state.settings.ui.quick_library_expanded,
+        "the state of the quick library is a setting of the user"
+    );
+
+    // The next press compacts it again.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(note_on(5, 64)));
+
+    assert!(!state.quick_library_expanded);
+    assert!(!state.settings.ui.quick_library_expanded);
+}
+
+#[test]
+fn a_learned_shortcuts_toggles_the_reference_of_the_shortcuts() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = temp_state(directory.path());
+    let target = MidiTarget::ShortcutsToggle;
+
+    state.midi.arm_learn(target);
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(2, 44, 64)));
+
+    assert_eq!(
+        state.midi.binding_for(target),
+        Some(MidiBinding::ControlChange { channel: 2, cc: 44 })
+    );
+    assert_ne!(state.panel, Panel::Shortcuts);
+
+    // The next message opens the reference of the keyboard shortcuts.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(2, 44, 64)));
+
+    assert_eq!(state.panel, Panel::Shortcuts);
+
+    // The next message closes it again.
+    let _ = midi::handle_update(&mut state, MidiUpdate::Event(control_change(2, 44, 64)));
+
+    assert_ne!(state.panel, Panel::Shortcuts);
+}
+
+// ---------------------------------------------------------------------------
 // The visible state of the soft takeover
 // ---------------------------------------------------------------------------
 

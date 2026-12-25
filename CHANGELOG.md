@@ -7,6 +7,10 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 46: window-level MIDI Learn targets
+
+- `apps/desktop/src/midi/{target.rs, controls.rs, map.rs}`, `apps/desktop/src/app/midi.rs` — added `MidiTarget::QuickLibraryExpandToggle` (`view.toggle_quick_library`) and `MidiTarget::ShortcutsToggle` (`view.toggle_shortcuts`) so DJs can bind MIDI controller pads/buttons directly to expand/compact the Quick Library and open/close the Shortcuts Reference, with full MIDI Learn and mapping round-trip tests in `learn_targets_tests.rs` and `midi_tests.rs`.
+
 ### Added — Wave 45: the quick library keeps its state, and a key opens it
 
 - `core/phairdj-core/src/config/sections.rs` — the new field

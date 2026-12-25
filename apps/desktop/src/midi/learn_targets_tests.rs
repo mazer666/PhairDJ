@@ -13,7 +13,7 @@
 //! [`learn_tests`](super::learn_tests).
 
 use super::binding::MidiBinding;
-use super::controls::MidiTarget;
+use super::controls::{MidiControlMap, MidiTarget};
 use super::learn_tests::{control_change, note_on};
 use super::map::MidiMap;
 
@@ -257,6 +257,79 @@ fn the_slip_mode_of_a_deck_is_learned_from_a_note() {
 }
 
 // ---------------------------------------------------------------------------
+// The actions of the window
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_actions_of_the_window_are_in_the_list() {
+    let all = MidiTarget::all();
+
+    assert!(all.contains(&MidiTarget::QuickLibraryExpandToggle));
+    assert!(all.contains(&MidiTarget::ShortcutsToggle));
+}
+
+#[test]
+fn the_actions_of_the_window_belong_to_the_group_of_the_window() {
+    assert_eq!(
+        MidiTarget::QuickLibraryExpandToggle.group().label(),
+        "Window"
+    );
+    assert_eq!(MidiTarget::ShortcutsToggle.group().label(), "Window");
+}
+
+#[test]
+fn the_quick_library_is_learned_from_a_key() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::QuickLibraryExpandToggle;
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&note_on(3, 64));
+
+    assert_eq!(
+        learned,
+        Some((
+            target,
+            MidiBinding::Note {
+                channel: 3,
+                note: 64
+            }
+        ))
+    );
+}
+
+#[test]
+fn the_shortcuts_reference_is_learned_from_a_continuous_control() {
+    let mut map = MidiMap::shipped_defaults();
+    let target = MidiTarget::ShortcutsToggle;
+
+    map.arm_learn(target);
+    let learned = map.learn_from_message(&control_change(5, 21, 64));
+
+    assert_eq!(
+        learned,
+        Some((target, MidiBinding::ControlChange { channel: 5, cc: 21 }))
+    );
+}
+
+#[test]
+fn an_action_of_the_window_round_trips_through_the_profile() {
+    let target = MidiTarget::QuickLibraryExpandToggle;
+    let binding = MidiBinding::Note {
+        channel: 2,
+        note: 70,
+    };
+
+    let text = serde_json::to_string(&target).expect("the target is written");
+    assert!(text.contains("quick_library_expand_toggle"), "{text}");
+
+    let read: MidiTarget = serde_json::from_str(&text).expect("the target is read");
+    assert_eq!(read, target);
+
+    let map = MidiControlMap::from_assignments([(target, binding)]);
+    assert_eq!(map.binding_for(target), Some(binding));
+}
+
+// ---------------------------------------------------------------------------
 // The groups of the interface
 // ---------------------------------------------------------------------------
 
@@ -325,5 +398,7 @@ fn every_target_of_the_studio_is_in_the_list() {
     // feedback of the flanger and of the phaser, the feedback of the
     // echo and the decay of the reverb — nine targets for every deck.
     // The split of the cue bus belongs to the list as well.
-    assert_eq!(all.len(), 103);
+    // The two actions of the window belong to the list as well: the
+    // quick library and the reference of the keyboard shortcuts.
+    assert_eq!(all.len(), 105);
 }

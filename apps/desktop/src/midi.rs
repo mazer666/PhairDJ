@@ -391,6 +391,9 @@ pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Opti
         // The instant double: the track of the deck is put onto the
         // other one.  The button of the controller carries no value.
         MidiTarget::CloneDeck { deck } => Some(DjMessage::CloneDeckToOther(*deck)),
+        // The window actions change the window and not the studio:
+        // the window answers them itself (see `app/midi.rs`).
+        MidiTarget::QuickLibraryExpandToggle | MidiTarget::ShortcutsToggle => None,
     }
 }
 

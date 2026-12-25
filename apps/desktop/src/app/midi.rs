@@ -16,9 +16,10 @@
 use iced::Task;
 use phairdj_midi::MidiEvent;
 
+use crate::app::{quick_library, shortcuts};
 use crate::app::{AppState, Message};
 use crate::dj::DjState;
-use crate::midi::controls::MidiTarget;
+use crate::midi::controls::{MidiTarget, WindowAction};
 use crate::midi::profile::ControllerPreset;
 use crate::midi::{self, MidiCommand, MidiUpdate};
 
@@ -135,6 +136,13 @@ fn dispatch(state: &mut AppState, event: MidiEvent) -> Task<Message> {
 
     let hardware = event.normalized_value();
 
+    // The actions of the window change the window itself and not the
+    // studio: the quick library of the library panel and the reference
+    // of the keyboard shortcuts.
+    if let Some(action) = target.window_action() {
+        return apply_window_action(state, action);
+    }
+
     if target.is_continuous() {
         let software = software_value(&state.dj, &target);
 
@@ -159,6 +167,27 @@ fn dispatch(state: &mut AppState, event: MidiEvent) -> Task<Message> {
     // must not arm the takeover again, the hardware is already at the
     // value of the software.
     crate::dj::update(&mut state.dj, message).map(Message::Dj)
+}
+
+/// Let the controller change the window.
+///
+/// The actions of the window belong to the window and not to the
+/// studio: the quick library of the library panel is a state of the
+/// user and is written into the settings file, the reference of the
+/// keyboard shortcuts is a panel of the window.
+fn apply_window_action(state: &mut AppState, action: WindowAction) -> Task<Message> {
+    match action {
+        WindowAction::QuickLibraryExpandToggle => {
+            let expanded = !state.quick_library_expanded;
+            state.quick_library_expanded = expanded;
+
+            quick_library::persist_quick_library_expanded(state, expanded)
+        }
+        WindowAction::ShortcutsToggle => {
+            shortcuts::toggle(state);
+            Task::none()
+        }
+    }
 }
 
 /// The value the software shows for a target.

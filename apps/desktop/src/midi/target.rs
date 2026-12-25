@@ -330,6 +330,31 @@ pub enum MidiTarget {
         /// The deck the track is taken from: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// The quick library of the studio was expanded or compacted.
+    ///
+    /// The target belongs to the window and not to the studio: it opens
+    /// the quick library of the library panel and closes it again.  The
+    /// state is a setting of the user, so that the next start of the
+    /// application shows the quick library the way the DJ left it.
+    QuickLibraryExpandToggle,
+    /// The reference of the keyboard shortcuts was opened or closed.
+    ///
+    /// The target belongs to the window and not to the studio: it shows
+    /// the list of the keyboard shortcuts and hides it again.
+    ShortcutsToggle,
+}
+
+/// An action of the window that a MIDI message can drive.
+///
+/// The actions of the window are the ones that change the window
+/// itself and not the studio: the state of the panel and the state of
+/// the quick library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum WindowAction {
+    /// The quick library of the studio was expanded or compacted.
+    QuickLibraryExpandToggle,
+    /// The reference of the keyboard shortcuts was opened or closed.
+    ShortcutsToggle,
 }
 
 /// The group a target belongs to in the interface.
@@ -350,17 +375,21 @@ pub enum TargetGroup {
     CuesAndFx,
     /// The pads of the performance sampler.
     Sampler,
+    /// The actions of the window: the quick library and the reference
+    /// of the keyboard shortcuts.
+    Window,
 }
 
 impl TargetGroup {
     /// The groups in the order the interface shows them.
-    pub fn all() -> [TargetGroup; 5] {
+    pub fn all() -> [TargetGroup; 6] {
         [
             TargetGroup::Mixer,
             TargetGroup::DeckA,
             TargetGroup::DeckB,
             TargetGroup::CuesAndFx,
             TargetGroup::Sampler,
+            TargetGroup::Window,
         ]
     }
 
@@ -372,6 +401,7 @@ impl TargetGroup {
             TargetGroup::DeckB => "Deck B",
             TargetGroup::CuesAndFx => "Cues & FX",
             TargetGroup::Sampler => "Sampler",
+            TargetGroup::Window => "Window",
         }
     }
 }
