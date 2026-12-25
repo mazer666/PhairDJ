@@ -216,11 +216,18 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         }
         Message::ToggleStudioDrawer(drawer) => studio::toggle_studio_drawer(state, drawer),
         Message::MousePressed => studio::mouse_pressed(state),
+        Message::MouseReleased => {
+            // The mouse button was let go of: the gesture of the mouse
+            // is over (see `app/typing.rs`).
+            typing::mouse_released(state);
+            Task::none()
+        }
+        Message::TrackRowClicked(track) => library::track_row_clicked(state, track),
         Message::TextFieldClicked(field) => {
             // The DJ clicked into a text field: the field takes the
             // keyboard of the DJ from now on, even before the first
             // character is typed (see `app/typing.rs`).
-            typing::begin(state, field);
+            typing::field_clicked(state, field);
             Task::none()
         }
     }

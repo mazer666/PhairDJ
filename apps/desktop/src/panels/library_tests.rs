@@ -13,7 +13,7 @@ use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, StemsState, Track};
 
 use crate::app::{bootstrap_with, update, AppState, BootstrapPaths, Message};
-use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A};
+use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
 
 /// A track of the library.
 fn track(title: &str) -> Track {
@@ -134,4 +134,112 @@ fn the_clone_button_of_a_deck_builds_with_and_without_a_track() {
     {
         let _loaded = super::studio::view(&state);
     }
+}
+
+/// A double click loads the track onto the deck that has the focus.
+///
+/// The focus of the studio starts on deck A: the track lands there.
+#[test]
+fn a_double_click_loads_the_track_onto_deck_a() {
+    let track = track("Double Click");
+    let mut state = state_with_track(track.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(track.id));
+    let _ = update(&mut state, Message::TrackRowClicked(track.id));
+
+    assert_eq!(
+        state.dj.deck(DECK_A).track_id,
+        Some(track.id),
+        "the double click loads the track onto deck A"
+    );
+    assert_eq!(
+        state.dj.deck(DECK_B).track_id,
+        None,
+        "the deck without the focus stays empty"
+    );
+}
+
+/// A double click loads the track onto deck B when deck B has the
+/// focus.
+///
+/// The track lands where the DJ works.
+#[test]
+fn a_double_click_loads_the_track_onto_deck_b_when_deck_b_has_the_focus() {
+    let track = track("Deck B");
+    let mut state = state_with_track(track.clone());
+
+    state.dj.set_focused_deck(1);
+
+    let _ = update(&mut state, Message::TrackRowClicked(track.id));
+    let _ = update(&mut state, Message::TrackRowClicked(track.id));
+
+    assert_eq!(
+        state.dj.deck(DECK_B).track_id,
+        Some(track.id),
+        "the double click loads the track onto deck B"
+    );
+    assert_eq!(
+        state.dj.deck(DECK_A).track_id,
+        None,
+        "the deck without the focus stays empty"
+    );
+}
+
+/// A single click loads nothing.
+///
+/// The buttons of the row (preview, deck A, deck B, crate) are the way
+/// to the actions of a track; the click of the DJ on the title only
+/// counts when he clicks twice.
+#[test]
+fn a_single_click_does_not_load_the_track() {
+    let track = track("Single Click");
+    let mut state = state_with_track(track.clone());
+
+    let _ = update(&mut state, Message::TrackRowClicked(track.id));
+
+    assert_eq!(
+        state.dj.deck(DECK_A).track_id,
+        None,
+        "a single click loads nothing"
+    );
+    assert_eq!(
+        state.dj.deck(DECK_B).track_id,
+        None,
+        "a single click loads nothing"
+    );
+}
+
+/// Two clicks on two tracks are no double click.
+///
+/// The double click belongs to one track: the DJ that clicks another
+/// track in between meant something else.
+#[test]
+fn two_clicks_on_two_tracks_load_nothing() {
+    let first = track("First");
+    let second = track("Second");
+    let mut state = state_with_track(first.clone());
+    state.tracks.push(second.clone());
+    state.recompute_visible();
+
+    let _ = update(&mut state, Message::TrackRowClicked(first.id));
+    let _ = update(&mut state, Message::TrackRowClicked(second.id));
+
+    assert_eq!(
+        state.dj.deck(DECK_A).track_id,
+        None,
+        "two clicks on two tracks are no double click"
+    );
+}
+
+/// The row of the library and the row of the quick library carry the
+/// double click.
+///
+/// Both panels show the same tracks, and both load a track that the DJ
+/// clicks twice onto the deck that has the focus.
+#[test]
+fn the_library_and_the_quick_library_carry_the_double_click() {
+    let state = state_with_track(track("Double Click"));
+
+    let _library = super::library::view(&state);
+    let _studio = super::studio::view(&state);
 }

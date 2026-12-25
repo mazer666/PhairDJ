@@ -13,6 +13,10 @@ use phairdj_library::{AnalysisState, ScanReport, Track};
 
 use crate::camelot;
 
+mod loaded_track;
+
+pub use loaded_track::loaded_track;
+
 /// The column the track list is sorted by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SortKey {

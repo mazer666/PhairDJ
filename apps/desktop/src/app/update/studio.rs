@@ -252,8 +252,10 @@ pub fn toggle_studio_drawer(
 /// The mouse button was pressed.
 ///
 /// The DJ does something else than typing: the keyboard belongs to the
-/// studio again.
+/// studio again.  A press that answers the click of a text field
+/// belongs to that click and leaves the keyboard with the field (see
+/// `app/typing.rs`).
 pub fn mouse_pressed(state: &mut AppState) -> Task<Message> {
-    typing::end(state);
+    typing::mouse_pressed(state);
     Task::none()
 }

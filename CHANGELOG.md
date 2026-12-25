@@ -7,6 +7,55 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — Wave 38: a mouse gesture the window can trust and a double click that loads a track
+
+- `apps/desktop/src/app/typing.rs` — the window keeps the state of the
+  mouse gesture (`MouseGesture`: `Idle`, `Pressed`,
+  `ClickWaitingForPress`, `Released`) in its state.  A press of the
+  mouse and the click it causes travel over two different paths of
+  `iced` — the press over the subscription of the window, the click
+  over the tree of the widgets — and the window cannot know which of
+  the two arrives first.  The window therefore pairs the two voices
+  with the gesture instead of guessing their order:
+  - a press that answers the click of a text field belongs to that
+    click and leaves the keyboard with the field;
+  - a press on its own takes the keyboard back to the studio;
+  - a release ends the gesture and never takes the keyboard away from
+    a field on its own.
+  The guard of the typing may not depend on the order of the messages:
+  a DJ who clicks into the search field keeps the keyboard, whatever
+  the runtime does with the two messages.
+- `apps/desktop/src/app/message.rs`, `apps/desktop/src/app/update.rs`
+  and `apps/desktop/src/app/update/studio.rs` — the new message
+  `Message::MouseReleased` ends the gesture of the mouse, and the
+  message of the click of a field (`Message::TextFieldClicked`) arms
+  the guard through the gesture instead of overwriting it.
+- `apps/desktop/src/app/typing_tests.rs` — the tests of the gesture:
+  the press and the release in a field give the keyboard to the field,
+  the press and the release outside a field give it back to the
+  studio, the press that answers the click keeps the keyboard with the
+  field, the click of a field waits for the press that belongs to it,
+  and the keyboard belongs to the studio again when the DJ clicks
+  somewhere else.
+- `apps/desktop/src/app/double_click.rs` — the new module that
+  recognises the double click of the DJ: `iced` 0.13 has no widget that
+  reports a double click, so the window keeps the last click in its
+  state and judges the next one against it (the same track, not longer
+  ago than `DOUBLE_CLICK_WINDOW`).
+- `apps/desktop/src/app/update/library.rs` — a double click on the row
+  of a track loads the track onto the deck that has the focus, the way
+  djay Pro does it.  A single click changes nothing.
+- `apps/desktop/src/panels/library/rows.rs` and
+  `apps/desktop/src/panels/studio/quick_library/table.rs` — the title
+  and the artist of a track are the area the DJ clicks twice, in the
+  library panel and in the quick library of the studio.  The buttons of
+  the row (preview, deck A, deck B, the deck that has the focus, the
+  pads and the crate) stay the way they are.
+- `apps/desktop/src/model.rs` — the new `model::loaded_track`, the
+  hand-over of a track of the library to the studio.  The buttons of a
+  row and the double click use it, so that every way a track reaches a
+  deck carries the same numbers.
+
 ### Changed — Wave 37: no file above 600 lines and a guard that stands from the click on
 
 - `core/phairdj-core/src/config/keymap.rs` — the keyboard map of the core

@@ -11,11 +11,14 @@
 //! keyboard belongs to him while he types, and the shortcuts of the
 //! studio wait (see `app/typing.rs`).
 
+use std::time::Instant;
+
 use iced::Task;
 
 use crate::app::{
     library_drag, library_filter, manual_crates, smart_crates, typing, AppState, Message,
 };
+use crate::dj::{DjMessage, DECK_A, DECK_B};
 use crate::model::SortKey;
 
 /// The search field of the list changed.
@@ -230,6 +233,48 @@ pub fn preview_track(
     // The studio owns the preview: the button starts it, and the
     // button of the track that runs stops it again.
     state.dj.toggle_preview(track_id, path);
+}
+
+/// The DJ clicked on the row of a track.
+///
+/// A single click changes nothing: the buttons of the row (preview,
+/// deck A, deck B, crate) are the way to the actions of a track.  A
+/// double click loads the track onto the deck that has the focus — the
+/// way djay Pro does it.
+pub fn track_row_clicked(state: &mut AppState, track_id: phairdj_core::TrackId) -> Task<Message> {
+    if !state.double_click.register(track_id, Instant::now()) {
+        return Task::none();
+    }
+
+    load_onto_the_focused_deck(state, track_id)
+}
+
+/// Load a track of the library onto the deck that has the focus.
+///
+/// The deck that has the focus is the deck the DJ works with: the
+/// track lands where he expects it.
+fn load_onto_the_focused_deck(
+    state: &mut AppState,
+    track_id: phairdj_core::TrackId,
+) -> Task<Message> {
+    let Some(track) = state.tracks.iter().find(|track| track.id == track_id) else {
+        return Task::none();
+    };
+
+    let loaded = crate::model::loaded_track(track);
+    let deck = if state.dj.focused_deck() == 1 {
+        DECK_B
+    } else {
+        DECK_A
+    };
+
+    super::studio::handle_dj(
+        state,
+        DjMessage::LoadTrack {
+            deck,
+            track: loaded,
+        },
+    )
 }
 
 /// The mouse entered the row of a track.

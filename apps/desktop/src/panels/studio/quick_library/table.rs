@@ -15,7 +15,7 @@
 use std::path::PathBuf;
 
 use iced::widget::{
-    button, column, container, horizontal_space, row, scrollable, text, text_input,
+    button, column, container, horizontal_space, mouse_area, row, scrollable, text, text_input,
 };
 use iced::{Alignment, Element, Length};
 
@@ -23,7 +23,7 @@ use phairdj_library::Track;
 
 use crate::app::{AppState, Message, TextField};
 use crate::camelot;
-use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
+use crate::dj::{DjMessage, DECK_A, DECK_B};
 use crate::model;
 use crate::panels::field;
 use crate::panels::labels::{label_padding, one_line};
@@ -180,20 +180,7 @@ pub(crate) fn shown_tracks(state: &AppState) -> &[Track] {
 /// badge of a good state, so the DJ finds the tracks that go with what
 /// is playing.
 fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Message> {
-    let loaded = LoadedTrack {
-        path: PathBuf::from(track.path.clone()),
-        title: model::track_title(track),
-        artist: model::track_artist(track),
-        bpm: track.bpm,
-        key: track.key.clone(),
-        track_id: Some(track.id),
-        content_hash: track.content_hash.clone(),
-        loudness: LoudnessMeasurement::new(
-            track.loudness_lufs,
-            track.peak_dbfs,
-            track.true_peak_dbfs,
-        ),
-    };
+    let loaded = model::loaded_track(track);
 
     let load_a = button(one_line("A").size(10).color(TOKENS.deck_a))
         .on_press(Message::Dj(DjMessage::LoadTrack {
@@ -274,6 +261,14 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
     } else {
         title.into()
     };
+
+    // The title of the track is the area the DJ clicks twice: a double
+    // click loads the track onto the deck that has the focus (the way
+    // djay Pro does it).  A single click changes nothing — the buttons
+    // of the row stay the way they are.
+    let title: Element<'a, Message> = mouse_area(title)
+        .on_press(Message::TrackRowClicked(track.id))
+        .into();
 
     // The four buttons load the file of the track into a pad of the
     // performance sampler.

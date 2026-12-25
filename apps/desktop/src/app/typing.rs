@@ -34,6 +34,27 @@
 //! message of the field itself, which is the honest answer to the
 //! question "does the DJ type at the moment?".
 //!
+//! # The gesture of the mouse
+//!
+//! The guard stands and falls with the mouse of the DJ, and the mouse
+//! speaks with two voices: the press of the button and the click it
+//! causes.  The two travel over two different paths of `iced` — the
+//! press over the subscription of the window, the click over the tree
+//! of the widgets — and the window cannot know which of the two
+//! arrives first.
+//!
+//! The window therefore does not guess the order.  It keeps the state
+//! of the gesture ([`MouseGesture`]) and pairs the two voices with
+//! it:
+//!
+//!   * a press that arrives after the click of a field belongs to that
+//!     click: the field keeps the keyboard, whatever the order of the
+//!     two messages is;
+//!   * a press that arrives on its own takes the keyboard back to the
+//!     studio: the DJ does something else than typing now;
+//!   * a release ends the gesture and never takes the keyboard away
+//!     from a field on its own.
+//!
 //! # The constraint of iced 0.13
 //!
 //! `iced` 0.13 keeps the focus of a text field in the state of the
@@ -124,6 +145,30 @@ impl TextField {
     }
 }
 
+/// The phase of the mouse gesture of the window.
+///
+/// The gesture is the answer to the question "does the mouse do
+/// something at the moment?".  The window keeps the phase in its
+/// state, so that the guard of the typing does not depend on the order
+/// in which the messages of the mouse arrive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum MouseGesture {
+    /// The mouse does nothing at the moment.
+    #[default]
+    Idle,
+    /// The mouse button is down and the gesture waits for its click.
+    Pressed,
+    /// The click of the gesture is there and its press is still on its
+    /// way.
+    ///
+    /// The phase says that the click of a text field arrived before the
+    /// press that caused it.  The press that comes next belongs to this
+    /// gesture and must not take the keyboard away from the field.
+    ClickWaitingForPress,
+    /// The mouse button came up and the gesture is over.
+    Released,
+}
+
 /// The identity of the widget of a field.
 ///
 /// Every text field of the shell carries this identity, so that the tree
@@ -148,6 +193,54 @@ pub fn end(state: &mut AppState) {
     state.typing_field = None;
 }
 
+/// The mouse button was pressed.
+///
+/// The press begins a gesture.  The keyboard belongs to the studio
+/// again: the DJ does something else than typing.  A field that the DJ
+/// clicks into takes the keyboard back (see [`field_clicked`]).
+///
+/// A press that answers a click which arrived before it belongs to the
+/// same gesture: the field keeps the keyboard.  The window does not
+/// know which of the two messages comes first, so it pairs them
+/// instead of assuming an order.
+pub fn mouse_pressed(state: &mut AppState) {
+    if state.mouse_gesture == MouseGesture::ClickWaitingForPress {
+        // The press belongs to the click that is already there: the
+        // field of the click keeps the keyboard.
+        state.mouse_gesture = MouseGesture::Pressed;
+        return;
+    }
+
+    state.mouse_gesture = MouseGesture::Pressed;
+    state.typing_field = None;
+}
+
+/// The DJ clicked into a text field.
+///
+/// The field takes the keyboard of the DJ from the click on: the
+/// shortcuts of the studio wait for him.
+///
+/// The click belongs to the gesture of the mouse.  When the press of
+/// the gesture is still on its way, the window remembers that: the
+/// press that comes next belongs to this click and must not take the
+/// keyboard away again.
+pub fn field_clicked(state: &mut AppState, field: TextField) {
+    state.typing_field = Some(field);
+
+    if state.mouse_gesture != MouseGesture::Pressed {
+        state.mouse_gesture = MouseGesture::ClickWaitingForPress;
+    }
+}
+
+/// The mouse button was let go of.
+///
+/// The gesture is over.  The release does not take the keyboard away
+/// from a field on its own: the press does that, and the press of a
+/// gesture that ends in a field is answered by the click of the field.
+pub fn mouse_released(state: &mut AppState) {
+    state.mouse_gesture = MouseGesture::Released;
+}
+
 /// Whether the keyboard belongs to a text field of the DJ.
 pub fn active(state: &AppState) -> bool {
     state.typing_field.is_some()
@@ -169,8 +262,9 @@ pub fn search_field(panel: Panel) -> TextField {
 ///
 /// The function listens for the mouse: a DJ who takes the mouse does
 /// something else than typing, and the keyboard belongs to the studio
-/// again.  Every other event of the window belongs to the drop of a
-/// file or to the drag of a track and is left alone.
+/// again.  The release of the mouse button ends the gesture.  Every
+/// other event of the window belongs to the drop of a file or to the
+/// drag of a track and is left alone.
 pub fn window_event_message(
     event: iced::Event,
     _status: iced::event::Status,
@@ -179,6 +273,9 @@ pub fn window_event_message(
     match event {
         iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) => {
             Some(super::Message::MousePressed)
+        }
+        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(_)) => {
+            Some(super::Message::MouseReleased)
         }
         _ => None,
     }

@@ -159,20 +159,183 @@ fn the_click_into_a_field_gives_the_keyboard_to_the_field() {
     );
 }
 
-/// The click into a field and the press of the mouse are two ends of
-/// the same gesture: the click gives the keyboard to the field, the
-/// press of the mouse gives it back to the studio.
+/// The press that answers the click of a field belongs to that click.
+///
+/// The press of the mouse and the click it causes travel over two
+/// different paths of `iced`, and the window cannot know which of the
+/// two arrives first.  The field keeps the keyboard in both orders:
+/// the guard of the typing may not depend on the order of the
+/// messages.
 #[test]
-fn the_press_of_the_mouse_gives_the_keyboard_back_after_the_click() {
+fn the_press_that_answers_the_click_keeps_the_keyboard_with_the_field() {
     let directory = tempfile::tempdir().unwrap();
     let mut state = bootstrap_with(&temp_paths(directory.path()));
 
+    // The click of the field arrives before the press that caused it.
     let _ = update(&mut state, Message::TextFieldClicked(TextField::MacroName));
+    let _ = update(&mut state, Message::MousePressed);
+
+    assert!(
+        typing::active(&state),
+        "the press belongs to the click: the field keeps the keyboard"
+    );
+    assert_eq!(
+        state.typing_field,
+        Some(TextField::MacroName),
+        "the field the DJ clicked into has the keyboard"
+    );
+}
+
+/// The press and the release in a field give the keyboard to the field.
+///
+/// The order of the messages is the one of a click that the window
+/// hears first as a press and then as the click of the field.
+#[test]
+fn the_press_and_the_release_in_a_field_give_the_keyboard_to_the_field() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let _ = update(&mut state, Message::MousePressed);
+    let _ = update(
+        &mut state,
+        Message::TextFieldClicked(TextField::LibrarySearch),
+    );
+    let _ = update(&mut state, Message::MouseReleased);
+
+    assert_eq!(
+        state.typing_field,
+        Some(TextField::LibrarySearch),
+        "the field the DJ clicked into has the keyboard"
+    );
+}
+
+/// The press and the release outside a field give the keyboard back to
+/// the studio.
+///
+/// The DJ does something else than typing now: the shortcuts of the
+/// studio wait for him no longer.
+#[test]
+fn the_press_and_the_release_outside_a_field_give_the_keyboard_back() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    typing::begin(&mut state, TextField::MacroName);
+
+    let _ = update(&mut state, Message::MousePressed);
+    let _ = update(&mut state, Message::MouseReleased);
+
+    assert!(
+        !typing::active(&state),
+        "the keyboard belongs to the studio again"
+    );
+}
+
+/// The keyboard comes back to the studio when the DJ clicks somewhere
+/// else.
+///
+/// The click into the field gave the keyboard to the field; the next
+/// click of the DJ is somewhere else, and the studio owns the keyboard
+/// again.
+#[test]
+fn the_keyboard_belongs_to_the_studio_again_when_the_dj_clicks_elsewhere() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let _ = update(&mut state, Message::MousePressed);
+    let _ = update(
+        &mut state,
+        Message::TextFieldClicked(TextField::LibrarySearch),
+    );
+    assert!(
+        typing::active(&state),
+        "the field the DJ clicked into has the keyboard"
+    );
+
+    let _ = update(&mut state, Message::MouseReleased);
     let _ = update(&mut state, Message::MousePressed);
 
     assert!(
         !typing::active(&state),
         "the keyboard belongs to the studio again"
+    );
+}
+
+/// The phase of the gesture follows the mouse.
+///
+/// The window keeps the phase in its state, so that the guard of the
+/// typing does not depend on the order of the messages.
+#[test]
+fn the_gesture_of_the_mouse_stands_where_the_window_expects_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    assert_eq!(
+        state.mouse_gesture,
+        MouseGesture::Idle,
+        "the mouse does nothing when the window opens"
+    );
+
+    let _ = update(&mut state, Message::MousePressed);
+    assert_eq!(
+        state.mouse_gesture,
+        MouseGesture::Pressed,
+        "the button of the mouse is down"
+    );
+
+    let _ = update(&mut state, Message::MouseReleased);
+    assert_eq!(
+        state.mouse_gesture,
+        MouseGesture::Released,
+        "the gesture is over"
+    );
+}
+
+/// The click of a field that arrives before its press waits for it.
+///
+/// The window remembers the click, so that the press that comes next
+/// does not take the keyboard away from the field.
+#[test]
+fn the_click_of_a_field_waits_for_the_press_that_belongs_to_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut state = bootstrap_with(&temp_paths(directory.path()));
+
+    let _ = update(
+        &mut state,
+        Message::TextFieldClicked(TextField::ShortcutsSearch),
+    );
+
+    assert_eq!(
+        state.mouse_gesture,
+        MouseGesture::ClickWaitingForPress,
+        "the press of the click is still on its way"
+    );
+
+    let _ = update(&mut state, Message::MousePressed);
+
+    assert_eq!(
+        state.mouse_gesture,
+        MouseGesture::Pressed,
+        "the press that answers the click has arrived"
+    );
+    assert!(typing::active(&state), "the field keeps the keyboard");
+}
+
+/// The release of the mouse button is a message of the window.
+///
+/// The gesture of the mouse ends with it.
+#[test]
+fn the_release_of_the_mouse_button_is_a_message_of_the_window() {
+    let message = typing::window_event_message(
+        iced::Event::Mouse(iced::mouse::Event::ButtonReleased(
+            iced::mouse::Button::Left,
+        )),
+        iced::event::Status::Ignored,
+        iced::window::Id::unique(),
+    );
+
+    assert!(
+        matches!(message, Some(Message::MouseReleased)),
+        "the release of the mouse button ends the gesture"
     );
 }
 

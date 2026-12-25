@@ -436,8 +436,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // with no binding that waits for a new key.
         shortcuts_search: String::new(),
         // No text field has the keyboard of the DJ when the window
-        // opens.
+        // opens, and the mouse has not done anything yet.
         typing_field: None,
+        mouse_gesture: crate::app::MouseGesture::Idle,
+        double_click: crate::app::DoubleClick::new(),
         shortcuts_rebind: None,
         shortcuts_filter: crate::app::ShortcutsFilter::All,
         pending_shortcut_conflict: None,

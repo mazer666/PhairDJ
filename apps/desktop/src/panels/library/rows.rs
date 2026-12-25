@@ -19,7 +19,7 @@ use phairdj_library::{AnalysisState, Track};
 
 use crate::app::{AppState, Message};
 use crate::camelot;
-use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
+use crate::dj::{DjMessage, DECK_A, DECK_B};
 use crate::model::{self, SortKey};
 use crate::theme::{self, StatusBadge, TOKENS};
 
@@ -89,8 +89,7 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
         let compatible = fits_to_a_deck(state, track);
         let row = row![
             grip_cell(track),
-            title_cell(track, state.dj.is_played(track.id)),
-            cell(model::track_artist(track), ARTIST_WIDTH, TOKENS.text),
+            head_cell(track, state.dj.is_played(track.id)),
             cell(model::track_album(track), ALBUM_WIDTH, TOKENS.text_muted),
             cell(
                 model::format_duration(track.duration_ms),
@@ -138,6 +137,24 @@ pub(super) fn empty_notice(state: &AppState) -> Element<'_, Message> {
     container(text(notice).size(14).color(TOKENS.text_muted))
         .padding(20)
         .into()
+}
+
+/// The head of the row: the title and the artist of the track.
+///
+/// The two cells are the area the DJ clicks twice: a double click
+/// loads the track onto the deck that has the focus (the way djay Pro
+/// does it).  A single click changes nothing — the buttons of the row
+/// stay the way they are.
+fn head_cell(track: &Track, played: bool) -> Element<'static, Message> {
+    mouse_area(
+        row![
+            title_cell(track, played),
+            cell(model::track_artist(track), ARTIST_WIDTH, TOKENS.text),
+        ]
+        .spacing(8),
+    )
+    .on_press(Message::TrackRowClicked(track.id))
+    .into()
 }
 
 /// The cell that holds the title of a track.
@@ -205,20 +222,7 @@ fn preview_cell(state: &AppState, track: &Track) -> Element<'static, Message> {
 
 /// The cell that holds the buttons that load the track onto a deck.
 fn load_cell(track: &Track, focused_deck: usize) -> Element<'static, Message> {
-    let loaded = LoadedTrack {
-        path: PathBuf::from(track.path.clone()),
-        title: model::track_title(track),
-        artist: model::track_artist(track),
-        bpm: track.bpm,
-        key: track.key.clone(),
-        track_id: Some(track.id),
-        content_hash: track.content_hash.clone(),
-        loudness: LoudnessMeasurement::new(
-            track.loudness_lufs,
-            track.peak_dbfs,
-            track.true_peak_dbfs,
-        ),
-    };
+    let loaded = model::loaded_track(track);
 
     let load_a = button(text("A").size(10).color(TOKENS.deck_a))
         .on_press(Message::Dj(DjMessage::LoadTrack {

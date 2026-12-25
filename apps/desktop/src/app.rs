@@ -37,6 +37,7 @@ mod auto_gain;
 mod boot;
 pub(crate) mod cache;
 mod crossfader;
+mod double_click;
 mod drop;
 mod hotkeys;
 mod io;
@@ -65,6 +66,7 @@ pub use auto_gain::AutoGainChange;
 pub use boot::{bootstrap, fallback_state};
 #[cfg(test)]
 pub use boot::{bootstrap_with, BootstrapPaths};
+pub use double_click::DoubleClick;
 pub use hotkeys::key_press_message;
 pub use io::{load_tracks, save_settings, scan_music_folder};
 pub use message::Message;
@@ -77,6 +79,7 @@ pub use shortcuts::{ShortcutConflict, ShortcutsFilter};
 pub use stems_model::StemsModelUpdate;
 pub use typing::id_of;
 pub use typing::window_event_message as typing_window_event_message;
+pub use typing::MouseGesture;
 pub use typing::TextField;
 pub use update::update;
 
@@ -225,6 +228,18 @@ pub struct AppState {
     /// studio's: the shortcuts of the studio wait until he leaves the
     /// field.  The value is `None` when no field has the keyboard.
     pub typing_field: Option<TextField>,
+    /// The phase of the mouse gesture of the window.
+    ///
+    /// The gesture pairs the press of the mouse with the click it
+    /// causes, so that the guard of the typing does not depend on the
+    /// order in which the two messages arrive (see `app/typing.rs`).
+    pub mouse_gesture: MouseGesture,
+    /// The last click of the DJ on the row of a track.
+    ///
+    /// `iced` 0.13 has no widget that reports a double click: the
+    /// window keeps the last click itself and recognises the double
+    /// click (see `app/double_click.rs`).
+    pub double_click: DoubleClick,
     /// The action that waits for a new key.
     ///
     /// The value is `None` when no binding waits to be rebound.

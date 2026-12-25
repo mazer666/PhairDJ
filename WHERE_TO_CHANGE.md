@@ -265,7 +265,11 @@ a latency measurement on the reference machine
   `apps/desktop/src/app/io.rs` (reads and writes),
   `apps/desktop/src/app/hotkeys.rs` (the shortcuts),
   `apps/desktop/src/app/typing.rs` (the guard that keeps the keyboard
-  with the DJ while he types in a text field),
+  with the DJ while he types in a text field, and the state of the
+  gesture of the mouse that arms it),
+  `apps/desktop/src/app/double_click.rs` (the double click of the DJ on
+  the row of a track: it loads the track onto the deck that has the
+  focus),
   `apps/desktop/src/app/drop.rs` (a dropped file),
   `apps/desktop/src/app/midi.rs` (the events of the controller),
   `apps/desktop/src/app/library_filter.rs` (the filters of the list: the
@@ -285,7 +289,8 @@ a latency measurement on the reference machine
   answers themselves.  A new message of the window gets its answer in the
   module that owns its topic
 - `apps/desktop/src/model.rs` — the pure part of the shell (the sorting and
-  the formatting of the track list)
+  the formatting of the track list, and the hand-over of a track of the
+  library to the studio)
 - `apps/desktop/src/theme.rs`, `apps/desktop/src/theme/tokens.rs` and
   `apps/desktop/src/theme/studio.rs` — the colour tokens and the widget
   styles of the interface; no colour is named outside this module
@@ -312,7 +317,9 @@ a latency measurement on the reference machine
   the track list, the search field and the import
 - `apps/desktop/src/panels/library/rows.rs` — the table of the tracks of
   the library: the row of every track with its grip, its title, its key,
-  its audition, its load buttons, its pads and its crate
+  its audition, its load buttons, its pads and its crate.  The title and
+  the artist are the area the DJ clicks twice: the double click loads
+  the track onto the deck that has the focus
 - `apps/desktop/src/panels/library/actions.rs` — the tools above the table:
   the search field, the actions of the library, the filter of the keys and
   the report of the last scan
@@ -430,7 +437,9 @@ a latency measurement on the reference machine
   the studio; its load button loads onto the deck that has the focus.  The
   crate column lives in
   `apps/desktop/src/panels/studio/quick_library/crates.rs` and the track
-  table in `apps/desktop/src/panels/studio/quick_library/table.rs`
+  table in `apps/desktop/src/panels/studio/quick_library/table.rs`.  The
+  title of a track is the area the DJ clicks twice: the double click
+  loads the track onto the deck that has the focus
 - `apps/desktop/src/panels/studio/harmonic_badge.rs` — the harmonic badge in
   the centre of the studio: the relation of the two keys (`MATCH`,
   `HARMONIC`, `CLASH`), the switch of the harmonic filter of the library and

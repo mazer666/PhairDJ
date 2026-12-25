@@ -382,6 +382,17 @@ pub enum Message {
     /// The message says that the DJ does something else than typing:
     /// the keyboard belongs to the studio again.
     MousePressed,
+    /// The mouse button was let go of.
+    ///
+    /// The message ends the gesture of the mouse: the window knows
+    /// that the DJ is done with the button (see `app/typing.rs`).
+    MouseReleased,
+    /// The DJ clicked on the row of a track.
+    ///
+    /// The message carries the track of the row.  A single click does
+    /// nothing; a double click loads the track onto the deck that has
+    /// the focus.
+    TrackRowClicked(TrackId),
     /// The DJ clicked into a text field.
     ///
     /// The message names the field the DJ clicked into: the field takes
