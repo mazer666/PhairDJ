@@ -48,6 +48,7 @@ mod message;
 mod midi;
 mod panel;
 mod paths;
+mod phase_zoom;
 mod report;
 mod settings_apply;
 mod smart_crates;
@@ -355,6 +356,8 @@ mod manual_crates_tests;
 mod meter_tests;
 #[cfg(test)]
 mod midi_tests;
+#[cfg(test)]
+mod phase_zoom_tests;
 #[cfg(test)]
 mod report_tests;
 #[cfg(test)]

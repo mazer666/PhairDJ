@@ -358,7 +358,8 @@ fn is_positive_seconds(seconds: f32) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::zoom::PHASE_ZOOM_LEVELS;
+    use phairdj_core::config::phase_zoom::PHASE_ZOOM_LEVELS;
+
     use super::*;
 
     /// The sample rate of the tests.

@@ -7,6 +7,58 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the zoom of the phase waveform strip is remembered and has a shortcut
+
+The zoom of the phase strip is now a setting of the user: the strip starts
+in the level the DJ chose last, and the two new shortcuts **`Ctrl+=`**
+(zoom in) and **`Ctrl+-`** (zoom out) do what the buttons beside the strip
+do.  The levels, their bounds (0.5 … 4.0) and the clamping of a factor
+live in one place, `phairdj_core::config::phase_zoom`, so that the setting,
+the strip and the studio cannot disagree about the zoom.
+
+- `core/phairdj-core/src/config/phase_zoom.rs` — the levels
+  (`PHASE_ZOOM_LEVELS`), the bounds (`PHASE_ZOOM_MIN`, `PHASE_ZOOM_MAX`),
+  the default (`PHASE_ZOOM_DEFAULT`), the clamping (`clamp_zoom_factor()`),
+  the steps (`zoom_in()`, `zoom_out()`), the readout (`zoom_label()`) and
+  the width of the window (`zoom_window_seconds()`);
+- `core/phairdj-core/src/config/sections.rs` — the zoom of the user as a
+  setting: `UiSettings::phase_zoom_factor`;
+- `config/defaults.toml` and `config/schema.json` — the shipped zoom
+  (`[ui] phase_zoom_factor = 1.0`) and its bounds;
+- `apps/desktop/src/phase_waveform/zoom.rs` — the re-export of the core
+  module, so that the shell names the same levels as the core;
+- `apps/desktop/src/dj/phase_zoom.rs` — `DjState::set_phase_zoom_factor()`,
+  the way the start-up takes the level of the user over;
+- `apps/desktop/src/app/phase_zoom.rs` — the persistence of the zoom in the
+  settings file of the user;
+- `apps/desktop/src/app/boot.rs` and `apps/desktop/src/app/update.rs` — the
+  start-up reads the zoom, a zoom that changed is written back;
+- `core/phairdj-core/src/config/keymap.rs` and `config/keymap.toml` — the
+  intents `view.zoom_phase_in` and `view.zoom_phase_out` with their
+  bindings;
+- `apps/desktop/src/app/keymap.rs` — the message of the studio every new
+  intent stands for.
+
+The zoom was **not** measured on hardware: the window, the ticks, the
+clamping and the persistence are covered by unit tests of the core and of
+the desktop crate.
+
+### Fixed — the licence inventory names the allow list of `deny.toml` exactly
+
+`THIRD_PARTY.md` §8 still named three allowances that the trim of the
+allow list removed — `AGPL-3.0-or-later`, `Unicode-DFS-2016` and
+`CC0-1.0` — and it did not name `BSL-1.0`, which the allow list carries.
+The section now names exactly the eleven licences of `deny.toml`, so that
+the inventory and the machine gate cannot drift apart.
+
+### Added — the licence gate belongs to the Rust-only gate
+
+`make ci-rust` now runs `cargo deny check licenses` as well, so that the
+short path to a release cannot skip the licence review that the full gate
+and the CI job "Licences" perform.  Both gates run their steps one after
+the other, because two cargo processes in the same workspace wait for the
+package-cache lock of each other.
+
 ### Added — the phase waveform strip can be zoomed
 
 The strip that shows the two decks around their playhead had a fixed

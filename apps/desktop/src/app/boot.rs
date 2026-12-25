@@ -331,6 +331,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // on the readout.
     dj.set_time_remaining_mode(settings.ui.time_remaining_mode());
 
+    // The phase waveform strip starts in the zoom level the DJ chose
+    // last; the level was written into the settings when the DJ zoomed
+    // the strip.
+    dj.set_phase_zoom_factor(settings.ui.phase_zoom_factor());
+
     // The kit of the performance sampler lives next to the settings, so
     // that the tests of the start-up never touch a real user directory.
     // The pads of the user are restored from it: their gain, their loop

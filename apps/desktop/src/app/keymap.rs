@@ -165,6 +165,8 @@ pub fn intent_message(intent: Intent) -> DjMessage {
         Intent::TogglePanicMute => DjMessage::TogglePanicMute,
         Intent::ResetCrossfader => DjMessage::ResetCrossfader,
         Intent::ToggleFocusedDeck => DjMessage::ToggleFocusedDeck,
+        Intent::ZoomPhaseIn => DjMessage::ZoomPhaseWaveformIn,
+        Intent::ZoomPhaseOut => DjMessage::ZoomPhaseWaveformOut,
     }
 }
 

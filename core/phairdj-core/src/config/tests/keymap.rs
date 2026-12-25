@@ -87,6 +87,20 @@ fn the_vinyl_brake_is_bound_for_both_decks() {
 }
 
 #[test]
+fn the_zoom_of_the_phase_strip_is_bound_for_both_directions() {
+    assert_eq!(
+        Intent::parse("view.zoom_phase_in"),
+        Some(Intent::ZoomPhaseIn)
+    );
+    assert_eq!(
+        Intent::parse("view.zoom_phase_out"),
+        Some(Intent::ZoomPhaseOut)
+    );
+    assert_eq!(Intent::ZoomPhaseIn.as_string(), "view.zoom_phase_in");
+    assert_eq!(Intent::ZoomPhaseOut.as_string(), "view.zoom_phase_out");
+}
+
+#[test]
 fn a_binding_with_an_unknown_intent_is_refused() {
     let error = Keymap::parse("[keymap]\n\"F1\" = \"deck.A.does_not_exist\"\n")
         .expect_err("the file must be refused");

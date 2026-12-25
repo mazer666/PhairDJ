@@ -7,9 +7,11 @@
 //! the interface reach it and the window of the strip that follows
 //! the factor.
 
+use phairdj_core::config::phase_zoom::PHASE_ZOOM_LEVELS;
+
 use super::*;
 
-use crate::phase_waveform::zoom::{zoom_window_seconds, PHASE_ZOOM_DEFAULT, PHASE_ZOOM_LEVELS};
+use crate::phase_waveform::zoom::{zoom_window_seconds, PHASE_ZOOM_DEFAULT};
 
 /// A studio without an engine.
 fn headless() -> DjState {
@@ -73,6 +75,22 @@ fn the_messages_of_the_interface_reach_the_zoom_of_the_strip() {
 
     let _ = update(&mut state, DjMessage::ZoomPhaseWaveformOut);
     assert_eq!(state.phase_zoom_factor(), 2.0);
+}
+
+#[test]
+fn the_zoom_of_the_settings_file_is_taken_over_by_the_studio() {
+    let mut state = headless();
+
+    state.set_phase_zoom_factor(2.0);
+    assert_eq!(state.phase_zoom_factor(), 2.0);
+
+    // A factor that is not one of the shipped levels is pulled to the
+    // nearest one, so the strip and the setting always agree.
+    state.set_phase_zoom_factor(3.0);
+    assert_eq!(state.phase_zoom_factor(), 2.0);
+
+    state.set_phase_zoom_factor(f32::NAN);
+    assert_eq!(state.phase_zoom_factor(), PHASE_ZOOM_DEFAULT);
 }
 
 #[test]

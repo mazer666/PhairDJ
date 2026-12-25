@@ -11,10 +11,29 @@ export DYLD_LIBRARY_PATH := $(CURDIR)/engines/phairdj-audio/native/build
 export DEVELOPER_DIR := /Applications/Xcode.app/Contents/Developer
 
 # Full gate, identical to the CI pipeline.
-ci: structure fmt-check lint test test-native licenses
+# The steps run one after the other, so that two cargo processes never
+# compete for the package-cache lock of the workspace.
+ci:
+	$(MAKE) structure
+	$(MAKE) fmt-check
+	$(MAKE) lint
+	$(MAKE) test
+	$(MAKE) test-native
+	$(MAKE) licenses
 
 # Rust-only gate for environments without the native audio toolchain.
-ci-rust: structure fmt-check lint test
+#
+# The steps run one after the other and not as parallel prerequisites:
+# two cargo processes in the same workspace wait for the package-cache
+# lock of each other.  The licence gate belongs to this gate as well —
+# a dependency whose licence does not fit with AGPL-3.0-or-later must
+# not reach a release through the short path.
+ci-rust:
+	$(MAKE) structure
+	$(MAKE) fmt-check
+	$(MAKE) lint
+	$(MAKE) licenses
+	$(MAKE) test
 
 # Format all sources.
 fmt:
@@ -43,6 +62,8 @@ structure:
 	bash scripts/validate-repo.sh
 
 # Dependency licence audit (requires cargo-deny).
+# The check reads the Cargo.lock of the repository and the local registry
+# cache; it does not fetch anything from the network.
 licenses:
 	cargo deny check licenses
 

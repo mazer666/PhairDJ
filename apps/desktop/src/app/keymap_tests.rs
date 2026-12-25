@@ -107,6 +107,21 @@ fn the_vinyl_brake_is_bound_for_both_decks() {
 }
 
 #[test]
+fn the_zoom_of_the_phase_strip_is_bound_to_the_plus_and_the_minus_key() {
+    let keymap = shipped_map();
+    let control = Modifiers::CTRL;
+
+    assert_eq!(
+        keymap.resolve(Key::Character("=".into()), control),
+        Some(Intent::ZoomPhaseIn)
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("-".into()), control),
+        Some(Intent::ZoomPhaseOut)
+    );
+}
+
+#[test]
 fn a_character_key_without_a_modifier_is_not_bound() {
     let keymap = shipped_map();
 

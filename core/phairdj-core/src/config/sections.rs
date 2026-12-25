@@ -21,6 +21,7 @@ use super::meters::{
     CLIP_LATCH_SECONDS_DEFAULT, LIMITER_THRESHOLD_DBFS_DEFAULT, METER_FLOOR_DBFS_DEFAULT,
     PEAK_HOLD_SECONDS_DEFAULT,
 };
+use super::phase_zoom::PHASE_ZOOM_DEFAULT;
 use super::pitch_range::DEFAULT_PITCH_RANGE_PCT;
 use super::platter::PlatterSettings;
 use super::time_display::{ENDING_SOON_SECONDS_DEFAULT, TIME_REMAINING_BY_DEFAULT};
@@ -249,6 +250,15 @@ pub struct UiSettings {
     /// `true` shows the time that is left, `false` the time that ran.
     /// The mode the DJ chooses in the session is written back here.
     pub time_remaining_mode: bool,
+    /// The zoom factor of the phase waveform strip.
+    ///
+    /// The factor decides how many seconds the strip shows around the
+    /// playhead of the decks.  It is one of the shipped levels
+    /// (0.5x, 1x, 2x, 4x); a value that is not one of them is pulled to
+    /// the nearest one (see [`super::phase_zoom::clamp_zoom_factor`]).
+    ///
+    /// The level the DJ chooses in the session is written back here.
+    pub phase_zoom_factor: f32,
 }
 
 impl Default for UiSettings {
@@ -258,6 +268,7 @@ impl Default for UiSettings {
             default_mode: String::from("classic"),
             ending_soon_seconds: ENDING_SOON_SECONDS_DEFAULT,
             time_remaining_mode: TIME_REMAINING_BY_DEFAULT,
+            phase_zoom_factor: PHASE_ZOOM_DEFAULT,
         }
     }
 }

@@ -203,6 +203,14 @@ ending_soon_seconds = 30.0
 # The mode the DJ chooses in the session is written back here.
 time_remaining_mode = true
 
+# The zoom factor of the phase waveform strip.
+# The strip shows the seconds around the playhead of the decks; the
+# factor decides how many.  The shipped levels are 0.5 (overview),
+# 1 (the default), 2 (tight) and 4 (transient close-up).
+# The level the DJ chooses in the session is written back here.
+# Accepted range: 0.5 .. 4.0.
+phase_zoom_factor = 1.0
+
 # ---------------------------------------------------------------------------
 # Network and privacy
 # ---------------------------------------------------------------------------

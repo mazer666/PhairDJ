@@ -328,6 +328,10 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                     .then(|| state.dj.deck(deck).time_remaining_mode)
             });
 
+            // The zoom of the phase strip is a setting of the user as
+            // well: the strip starts in the level the DJ chose last.
+            let zoom_before = state.dj.phase_zoom_factor();
+
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
 
             // The agent bridge: the studio carries out the actions of
@@ -370,6 +374,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                     Some(remaining) => time_display::persist_time_mode(state, remaining),
                     None => Task::none(),
                 },
+                phase_zoom::persist_changed_zoom(state, zoom_before),
             ]);
 
             Task::batch([task, agent, saved])
@@ -379,8 +384,14 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // forwards it and forgets about it.  The intent of the key
             // map names the message of the studio.
             let message = crate::app::keymap::intent_message(intent);
+            // The zoom of the phase strip is a setting of the user: a
+            // shortcut that zooms the strip is remembered as well.
+            let zoom_before = state.dj.phase_zoom_factor();
 
-            crate::dj::update(&mut state.dj, message).map(Message::Dj)
+            let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
+            let saved = phase_zoom::persist_changed_zoom(state, zoom_before);
+
+            Task::batch([task, saved])
         }
         Message::McpAccessSelected(access) => mcp::handle_access_selected(state, access),
         Message::AutoGainChanged(change) => {

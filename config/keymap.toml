@@ -78,3 +78,5 @@
 "Escape"          = "master.panic_toggle"
 "Tab"             = "view.focus_deck_toggle"
 "Ctrl+Shift+C"    = "mixer.crossfader.center"
+"Ctrl+="          = "view.zoom_phase_in"
+"Ctrl+-"          = "view.zoom_phase_out"

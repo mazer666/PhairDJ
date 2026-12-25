@@ -763,12 +763,26 @@ recorded and replayed transition on real hardware
 - `apps/desktop/src/phase_waveform.rs` — the strip itself: the two decks
   around their playhead, the window that is visible and the ticks of the
   beatgrid (`visible_bin_range()`, `beat_ticks_in_window()`)
-- `apps/desktop/src/phase_waveform/zoom.rs` — the zoom levels of the strip
-  (0.5x, 1x, 2x, 4x), the clamping of a factor and the width of the window
-  that follows it (`zoom_window_seconds()`, `zoom_in()`, `zoom_out()`)
+- `core/phairdj-core/src/config/phase_zoom.rs` — the zoom levels of the strip
+  (0.5x, 1x, 2x, 4x), the bounds of the setting (0.5 … 4.0), the clamping of a
+  factor and the width of the window that follows it (`zoom_window_seconds()`,
+  `zoom_in()`, `zoom_out()`, `clamp_zoom_factor()`)
+- `core/phairdj-core/src/config/sections.rs` — the zoom of the user as a
+  setting: `UiSettings::phase_zoom_factor`
+- `config/defaults.toml` and `config/schema.json` — the shipped zoom of the
+  strip (`[ui] phase_zoom_factor`) and its bounds
+- `apps/desktop/src/phase_waveform/zoom.rs` — the re-export of the core
+  module, so that the shell and the core name the same levels
 - `apps/desktop/src/dj/phase_zoom.rs` — the factor in the state of the
-  studio: `DjState::phase_zoom_factor()`, `zoom_phase_waveform_in()`,
+  studio: `DjState::phase_zoom_factor()`,
+  `DjState::set_phase_zoom_factor()`, `zoom_phase_waveform_in()`,
   `zoom_phase_waveform_out()`
+- `apps/desktop/src/app/phase_zoom.rs` — the persistence of the zoom in the
+  settings file of the user (`persist_zoom()`, `persist_changed_zoom()`)
+- `apps/desktop/src/app/boot.rs` — the start-up reads the zoom of the user
+  into the studio
+- `apps/desktop/src/app/update.rs` — the zoom that changed is written into
+  the settings file
 - `apps/desktop/src/dj/messages.rs` — `DjMessage::ZoomPhaseWaveformIn` and
   `DjMessage::ZoomPhaseWaveformOut`
 - `apps/desktop/src/dj/update.rs` — the answer of the studio to the two
@@ -777,6 +791,8 @@ recorded and replayed transition on real hardware
   zoom it (`phase_strip_view()`, `phase_zoom_controls()`)
 - `apps/desktop/src/dj/phase_zoom_tests.rs` — the tests of the factor of the
   studio
+- `apps/desktop/src/app/phase_zoom_tests.rs` — the tests of the zoom of the
+  user in the settings file
 - `apps/desktop/src/panels/studio/layout_tests.rs` — the test that the strip
   and its buttons build together
 
@@ -792,6 +808,12 @@ recorded and replayed transition on real hardware
    tightest and at the widest level instead of running past them.
 4. The factor is the truth of the session and lives in the state of the
    studio; a module that keeps a second copy of it is a defect.
+5. The levels, the bounds and the clamping live in
+   `core/phairdj-core/src/config/phase_zoom.rs`; the shell reads them from
+   there and never hard-codes a level of its own.
+6. The zoom is a setting of the user: it is written into the settings file
+   when the DJ zooms the strip — with the buttons or with a shortcut — and
+   the start-up reads it back into the studio.
 
 **Gates**
 
@@ -891,10 +913,14 @@ review by the Product & Requirements Steward and the QA Engineer ·
 4. An allowance that no dependency needs is removed: `cargo deny check
    licenses` must report no `license-not-encountered` warning, because an
    allowance nobody uses is a hole in the review and not a permission.
+5. `THIRD_PARTY.md` §8 names exactly the licences of the allow list of
+   `deny.toml`; a licence that is allowed but not listed there — or the
+   other way round — is a stale document.
 
 **Gates**
 
-`make structure` · `make licenses` · `make audit`
+`make structure` · `make licenses` · `make audit` · `make ci-rust` (the
+Rust-only gate runs the licence gate as well)
 
 ---
 
@@ -1253,7 +1279,8 @@ in the same change
 - `apps/desktop/src/app/hotkeys.rs` — the keyboard shortcuts of the studio
   (the adapter of the keyboard subscription; the bindings live in
   `config/keymap.toml`, among them `Tab`, which moves the focus from one
-  deck to the other)
+  deck to the other, and `Ctrl+=` / `Ctrl+-`, which zoom the phase
+  waveform strip)
 - `apps/desktop/src/panels/settings.rs` — the presentation of the mapping
   and the MIDI learn action
 - `apps/desktop/src/panels/settings/midi.rs` — the mapping table, the learn
@@ -1264,9 +1291,12 @@ in the same change
 
 1. A new action gets a stable intent string; renaming an intent string is a
    breaking change for the user keymap.
-2. MIDI input is untrusted input: a malformed message must not crash the
+2. Every intent of the vocabulary needs a binding in `config/keymap.toml`
+   and a message in `apps/desktop/src/app/keymap.rs`; a binding that names
+   an unknown intent is refused when the file is read.
+3. MIDI input is untrusted input: a malformed message must not crash the
    process.
-3. Test the mapping with a real controller before accepting it.
+4. Test the mapping with a real controller before accepting it.
 
 **Gates**
 

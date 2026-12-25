@@ -156,6 +156,10 @@ pub enum Intent {
     ResetCrossfader,
     /// The focus of the studio moved to the other deck.
     ToggleFocusedDeck,
+    /// The phase waveform strip was zoomed in.
+    ZoomPhaseIn,
+    /// The phase waveform strip was zoomed out.
+    ZoomPhaseOut,
 }
 
 impl Intent {
@@ -207,6 +211,8 @@ impl Intent {
             ["master", "panic_toggle"] => Some(Intent::TogglePanicMute),
             ["mixer", "crossfader", "center"] => Some(Intent::ResetCrossfader),
             ["view", "focus_deck_toggle"] => Some(Intent::ToggleFocusedDeck),
+            ["view", "zoom_phase_in"] => Some(Intent::ZoomPhaseIn),
+            ["view", "zoom_phase_out"] => Some(Intent::ZoomPhaseOut),
             _ => None,
         }
     }
@@ -234,6 +240,8 @@ impl Intent {
             Intent::TogglePanicMute => String::from("master.panic_toggle"),
             Intent::ResetCrossfader => String::from("mixer.crossfader.center"),
             Intent::ToggleFocusedDeck => String::from("view.focus_deck_toggle"),
+            Intent::ZoomPhaseIn => String::from("view.zoom_phase_in"),
+            Intent::ZoomPhaseOut => String::from("view.zoom_phase_out"),
         }
     }
 
@@ -263,6 +271,8 @@ impl Intent {
         intents.push(Intent::TogglePanicMute);
         intents.push(Intent::ResetCrossfader);
         intents.push(Intent::ToggleFocusedDeck);
+        intents.push(Intent::ZoomPhaseIn);
+        intents.push(Intent::ZoomPhaseOut);
         intents
     }
 }

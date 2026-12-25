@@ -208,10 +208,17 @@ accepts when installing it. PhairDJ does not redistribute plugins.
 - The project itself is **AGPL-3.0-or-later** (`LICENSE`,
   `LICENSES/AGPL-3.0-or-later.txt`); every source file carries the matching
   SPDX header, and every crate manifest inherits the workspace licence.
-- The allow list of `deny.toml` covers the licence families that the
-  dependency set currently uses: AGPL-3.0-or-later, Apache-2.0 (with and
-  without the LLVM exception), BSD-2-Clause, BSD-3-Clause, ISC, MIT, Unicode,
-  CDLA-Permissive-2.0, CC0-1.0, Zlib, and MPL-2.0.
+- The allow list of `deny.toml` names exactly the eleven licences the
+  dependency set uses: `Apache-2.0`, `Apache-2.0 WITH LLVM-exception`,
+  `BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `MIT`, `BSL-1.0`, `Unicode-3.0`,
+  `CDLA-Permissive-2.0`, `Zlib` and `MPL-2.0`. An allowance that no
+  dependency needs is a hole in the review and not a permission, so the
+  list is trimmed as soon as `cargo deny check licenses` reports an
+  allowance as unmatched. The three allowances that the trim of Wave 13
+  removed — `AGPL-3.0-or-later`, `Unicode-DFS-2016` and `CC0-1.0` — are
+  therefore not listed here any more; the licence of the project itself
+  (the first point of this section) is not an allowance for its
+  dependencies.
 - The native libraries of section 4 are outside the reach of `cargo deny`
   because they are system libraries. Their licences are compatible: MIT for
   PortAudio, and LGPL-2.1-or-later for libsndfile under the conditions of

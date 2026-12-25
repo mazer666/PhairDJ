@@ -75,7 +75,8 @@
         "target_fps":    { "type": "integer", "enum": [30, 60, 120] },
         "default_mode":  { "type": "string", "enum": ["classic", "stem", "macro"] },
         "ending_soon_seconds": { "type": "number", "minimum": 5, "maximum": 120 },
-        "time_remaining_mode": { "type": "boolean" }
+        "time_remaining_mode": { "type": "boolean" },
+        "phase_zoom_factor": { "type": "number", "minimum": 0.5, "maximum": 4.0 }
       }
     },
     "network": {

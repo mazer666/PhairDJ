@@ -27,6 +27,7 @@ pub mod fallback_bpm;
 pub mod keymap;
 pub mod meters;
 pub mod paths;
+pub mod phase_zoom;
 pub mod pitch_range;
 pub mod platter;
 pub mod schema;
@@ -66,6 +67,10 @@ pub use meters::{
 pub use paths::{
     expand_home, library_database_path, user_config_file_path, user_recordings_dir,
     user_settings_path,
+};
+pub use phase_zoom::{
+    clamp_zoom_factor, zoom_in, zoom_label, zoom_out, zoom_window_seconds, PHASE_ZOOM_BASE_SECONDS,
+    PHASE_ZOOM_DEFAULT, PHASE_ZOOM_LEVELS, PHASE_ZOOM_MAX, PHASE_ZOOM_MIN,
 };
 pub use pitch_range::{
     next_pitch_range, sanitize_pitch_range, DEFAULT_PITCH_RANGE_PCT, MAX_PITCH_RANGE_PCT,
