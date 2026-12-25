@@ -172,6 +172,16 @@ pub struct DeckState {
     /// frequency; a deck starts with the Butterworth value, the
     /// resonance of a filter that does not ring at all (MIXER-002).
     pub filter_resonance: f32,
+    /// The corner frequency of the filter of the deck, in Hz.
+    ///
+    /// The engine owns the curve of the filter and reports the corner
+    /// frequency it really uses; the readout of the filter formats that
+    /// number, so the interface holds no second copy of the curve.
+    ///
+    /// `None` means that there is no engine to ask: the studio knows
+    /// the sweep of the filter, but not the frequency it stands for.
+    /// A frequency of zero means that the engine bypasses the filter.
+    pub filter_cutoff_hz: Option<f32>,
     /// The cue point of the deck, when one is set.
     pub cue_frame: Option<u64>,
     /// True while the deck feeds the headphone cue bus.
@@ -344,6 +354,7 @@ impl DeckState {
             eq_kill: [false; 3],
             filter: 0.0,
             filter_resonance: DEFAULT_FILTER_RESONANCE,
+            filter_cutoff_hz: None,
             cue_frame: None,
             cue_enabled: false,
             key: None,

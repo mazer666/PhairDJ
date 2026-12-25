@@ -5,7 +5,8 @@
 //!
 //! The engine owns a part of the truth of the studio: the playhead of the
 //! decks, the state of their transport, the loop that runs on them, the
-//! hidden playhead of the slip mode, the level meters, the pads of the
+//! hidden playhead of the slip mode, the mixer strip of the decks, the
+//! position of the crossfader, the level meters, the pads of the
 //! performance sampler and the timer of the master mix recorder.
 //!
 //! The tick of the studio reads all of it in one pass and applies it in
@@ -27,16 +28,16 @@
 //! is, the master falls back to silence and the pads of the sampler are
 //! quiet.
 
-use phairdj_audio::{Engine, StereoLevels};
+use phairdj_audio::{DeckMixerState, Engine, StereoLevels};
 
 use super::sampler::SAMPLER_SLOT_COUNT;
-use super::{DjState, DECK_A, DECK_B, DECK_COUNT};
+use super::{DeckState, DjState, DECK_A, DECK_B, DECK_COUNT};
 
 /// What the engine says about one deck.
 ///
 /// The values are the truth of the engine and nothing else: the studio
-/// keeps the rest of the deck — the track, the tempo, the equaliser and
-/// the mixer strip — in its own state.
+/// keeps the rest of the deck — the track, the tempo and the position of
+/// the hot cue points — in its own state.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DeckTelemetry {
     /// The playhead of the deck, in frames.
@@ -55,6 +56,15 @@ pub struct DeckTelemetry {
     pub slip_enabled: bool,
     /// The hidden playhead of the slip mode, in frames.
     pub slip_frame: u64,
+    /// The mixer strip of the deck, as the engine holds it.
+    ///
+    /// The strip is the truth of the engine: the equaliser, the trim,
+    /// the fader, the filter and the effects of the deck are the values
+    /// the engine really plays with.
+    ///
+    /// `None` means that the engine could not report the strip: the
+    /// studio keeps the values it holds.
+    pub mixer: Option<DeckMixerState>,
 }
 
 impl DeckTelemetry {
@@ -66,6 +76,7 @@ impl DeckTelemetry {
         loop_region: None,
         slip_enabled: false,
         slip_frame: 0,
+        mixer: None,
     };
 }
 
@@ -99,6 +110,11 @@ pub struct EngineSnapshot {
     pub recorded_frames: u64,
     /// The sample rate the engine runs at.
     pub sample_rate: u32,
+    /// The position of the crossfader, 0.0 = deck A, 1.0 = deck B.
+    ///
+    /// `None` means that the engine could not report the position: the
+    /// studio keeps the value it holds.
+    pub crossfader: Option<f32>,
 }
 
 impl EngineSnapshot {
@@ -117,6 +133,7 @@ impl EngineSnapshot {
             recording_active: false,
             recorded_frames: 0,
             sample_rate: 0,
+            crossfader: None,
         }
     }
 }
@@ -145,6 +162,7 @@ impl EngineTelemetrySource for Engine {
             recording_active: self.is_recording(),
             recorded_frames: self.recorded_frames(),
             sample_rate: self.sample_rate(),
+            crossfader: self.crossfader().ok(),
         }
     }
 }
@@ -158,6 +176,7 @@ fn deck_telemetry(engine: &Engine, deck: u32) -> DeckTelemetry {
         loop_region: engine.loop_region(deck),
         slip_enabled: engine.slip_enabled(deck),
         slip_frame: engine.slip_frame(deck),
+        mixer: engine.deck_mixer_state(deck).ok(),
     }
 }
 impl DjState {
@@ -187,9 +206,10 @@ impl DjState {
     ///
     /// Every value the engine owns is applied at once: the playhead and
     /// the transport of a deck, the loop that runs on it, the hidden
-    /// playhead of the slip mode, the level meters and their latches, the
-    /// pads of the performance sampler, the underruns and the timer of the
-    /// master mix recorder.
+    /// playhead of the slip mode, the mixer strip of the deck, the
+    /// position of the crossfader, the level meters and their latches,
+    /// the pads of the performance sampler, the underruns and the timer
+    /// of the master mix recorder.
     ///
     /// A studio without an engine keeps the state it holds: there is
     /// nothing to read back, so nothing is invented.  The master falls
@@ -258,6 +278,12 @@ impl DjState {
                     slot.beat_roll_beats = None;
                 }
             }
+
+            // The mixer strip of the deck is the truth of the engine:
+            // the interface shows the values the engine plays with.
+            if let Some(mixer) = telemetry.mixer {
+                apply_mixer_state(slot, &mixer);
+            }
         }
     }
 
@@ -268,6 +294,12 @@ impl DjState {
     /// the meter, so the meter of a channel and the meter of the master
     /// can never disagree about what a clip is.
     fn apply_mixer_telemetry(&mut self, snapshot: &EngineSnapshot) {
+        // The crossfader belongs to the engine: the studio shows the
+        // position the mixer really uses.
+        if let Some(position) = snapshot.crossfader {
+            self.mixer.crossfader = position;
+        }
+
         self.mixer.master_levels = snapshot.master_levels;
 
         self.refresh_master_peak_hold();
@@ -320,4 +352,75 @@ impl DjState {
 
         self.apply_sampler_telemetry(snapshot);
     }
+}
+
+// ---------------------------------------------------------------------------
+// The mixer strip of a deck
+// ---------------------------------------------------------------------------
+
+/// The mixer strip of the engine, applied to a deck.
+///
+/// The engine owns the truth of the strip: the equaliser, the trim, the
+/// fader, the filter and the effects of the deck are the values the
+/// engine really plays with.  The studio follows them, so that the
+/// interface cannot show a value that the engine does not use.
+fn apply_mixer_state(slot: &mut DeckState, mixer: &DeckMixerState) {
+    apply_eq_gain(slot, 0, mixer.eq_low);
+    apply_eq_gain(slot, 1, mixer.eq_mid);
+    apply_eq_gain(slot, 2, mixer.eq_high);
+
+    slot.trim = mixer.trim;
+    slot.fader = mixer.fader;
+
+    // The filter of the engine: the sweep, the resonance and the
+    // corner frequency that the engine really uses.  The readout of the
+    // filter formats that frequency, so the interface holds no second
+    // copy of the curve of the filter.
+    slot.filter = mixer.filter;
+    slot.filter_resonance = mixer.filter_resonance;
+    slot.filter_cutoff_hz = Some(mixer.filter_cutoff_hz);
+
+    apply_fx_wet(slot, mixer);
+}
+
+/// The gain of a band of the equaliser, as the engine holds it.
+///
+/// A killed band reports the gain it contributes: zero.  The studio
+/// keeps the gain the DJ set, because the engine restores it when the
+/// kill is released — the slider of the studio shows the gain, not the
+/// kill.
+fn apply_eq_gain(slot: &mut DeckState, band: usize, gain: f32) {
+    if slot.eq_kill[band] && gain <= 0.0 {
+        return;
+    }
+
+    match band {
+        0 => slot.eq_low = gain,
+        1 => slot.eq_mid = gain,
+        _ => slot.eq_high = gain,
+    }
+}
+
+/// The wet share of the effects, as the engine holds it.
+///
+/// The engine hears the wet share of an effect after the mix of the rack
+/// scaled it.  The sliders of the studio keep their meaning, so the
+/// value of the engine is divided by the mix of the rack: the slider
+/// shows the value that produces the sound of the engine, and the round
+/// trip through the engine does not change the sound.
+///
+/// The mix of the rack itself stays with the studio: the engine knows
+/// only the wet share it really plays with, not the scale the studio
+/// applies before it sends it.
+fn apply_fx_wet(slot: &mut DeckState, mixer: &DeckMixerState) {
+    let mix = slot.fx_mix;
+
+    if mix <= 0.0 {
+        // The rack is closed: the engine hears nothing, and it cannot
+        // tell the studio which wet share the sliders hold.
+        return;
+    }
+
+    slot.echo_wet = (mixer.fx_echo_wet / mix).clamp(0.0, 1.0);
+    slot.reverb_wet = (mixer.fx_reverb_wet / mix).clamp(0.0, 1.0);
 }

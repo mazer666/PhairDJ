@@ -8,9 +8,11 @@
 //!
 //! The sweep is the bipolar row: the readout names what the filter
 //! really does — a flat filter, a low-pass or a high-pass with its
-//! corner frequency.  The button next to the knob puts the filter back
-//! into the bypass position with one click, without the DJ having to
-//! hunt for the row of the resets.
+//! corner frequency.  The corner frequency is the one the engine
+//! reports, so the readout cannot promise a frequency the engine does
+//! not use.  The button next to the knob puts the filter back into the
+//! bypass position with one click, without the DJ having to hunt for
+//! the row of the resets.
 //!
 //! The resonance stands right below the sweep: it says how much the
 //! filter rings around its corner frequency, and the readout names the
@@ -50,9 +52,9 @@ pub(super) fn filter_row(state: &AppState, index: u32) -> Element<'_, Message> {
     .style(theme::slider_style(accent))
     .width(Length::Fill);
 
-    let readout = text(filter_readout(deck.filter))
+    let readout = text(filter_readout(deck.filter, deck.filter_cutoff_hz))
         .size(10)
-        .color(if filter_is_flat(deck.filter) {
+        .color(if filter_is_flat(deck.filter, deck.filter_cutoff_hz) {
             TOKENS.text_muted
         } else {
             TOKENS.text

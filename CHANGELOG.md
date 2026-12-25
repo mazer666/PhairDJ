@@ -7,6 +7,42 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Changed — the studio follows the mixer state of the engine
+
+The read-back of the mixer chain of a deck and of the crossfader reached the
+desktop shell now.  The tick of the studio reads them in the same pass as the
+rest of the truth of the engine, and the mixer strip of a deck follows the
+values the engine really plays with: the equaliser, the channel trim, the
+channel fader, the sweep of the filter, its resonance and the wet share of the
+effects.  The position of the crossfader follows the engine as well.
+
+The corner frequency of the filter is no longer a second copy of the curve of
+the engine: the readout formats the frequency that the engine reports, so the
+interface and the mixer cannot disagree about it.
+
+A studio without an engine keeps the values it holds — there is nothing to
+read back, so nothing is invented.
+
+- `apps/desktop/src/dj/readback.rs` — `DeckTelemetry` carries the mixer strip
+  of a deck (`Option<DeckMixerState>`), `EngineSnapshot` carries the position
+  of the crossfader (`Option<f32>`), and `sync_from_engine_snapshot()` applies
+  both to the state of the studio.
+- `apps/desktop/src/dj/types.rs` — `DeckState::filter_cutoff_hz`: the corner
+  frequency of the filter, as the engine reports it.
+- `apps/desktop/src/dj/filter_readout.rs` — the readout of the filter formats
+  the frequency of the engine; the constants and the curve of the filter are
+  gone.
+- `apps/desktop/src/panels/studio/deck/filter.rs` — the row of the filter
+  shows the frequency of the engine.
+- `apps/desktop/src/dj/reopen.rs` — the corner frequency is cleared when the
+  audio streams are opened again; the new engine reports it with the next
+  read-back.
+- `apps/desktop/src/dj/filter_readout_tests.rs` and
+  `apps/desktop/src/dj/readback_tests.rs` — the tests of the readout and of
+  the read-back of the mixer strip, among them the engine that is driven
+  directly: the deck follows it, the equaliser reads `+10.0 dB` and the
+  filter reads the corner frequency of the engine.
+
 ### Added — the read-back of the mixer state of a deck
 
 The equaliser, the filter, the resonance, the channel trim, the channel

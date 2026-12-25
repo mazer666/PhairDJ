@@ -379,6 +379,12 @@ impl DjState {
                 .push(format!("Deck {}: {error}", deck_label(deck))),
         }
 
+        // The corner frequency of the filter belongs to the engine that
+        // plays it: the new engine reports it with the next read-back.
+        if let Some(slot) = self.deck_mut(deck) {
+            slot.filter_cutoff_hz = None;
+        }
+
         engine.set_tempo_ratio(deck, state.tempo_ratio);
         self.dispatched.push(EngineCommand::SetTempoRatio {
             deck,

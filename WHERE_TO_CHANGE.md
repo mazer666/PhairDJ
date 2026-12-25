@@ -309,7 +309,8 @@ a latency measurement on the reference machine
 - `apps/desktop/src/dj/readback.rs` — the one pass that reads the engine:
   the snapshot of the truth of the engine, the narrow door it is read
   through (`EngineTelemetrySource`) and the one place that applies it to
-  the studio (`sync_from_engine_snapshot()`)
+  the studio (`sync_from_engine_snapshot()`), among them the mixer strip
+  of a deck and the position of the crossfader
 - `apps/desktop/src/dj/mixer_state.rs` — the state of the mixer, among them
   the settings of the meter, the state of the clip latch and the held
   peak of every channel: `master_peak_hold` and `master_peak_hold_age`
@@ -415,7 +416,9 @@ accessibility review
   handlers (`set_filter()`, `set_filter_resonance()`, `reset_filter()`,
   `reset_filter_resonance()`)
 - `apps/desktop/src/dj/filter_readout.rs` — the readout of the sweep of the
-  filter: `FLAT`, `LPF 1.0kHz` or `HPF 632 Hz`
+  filter: `FLAT`, `LPF 1.0kHz` or `HPF 632 Hz`.  The corner frequency comes
+  from the engine (`DeckMixerState::filter_cutoff_hz`), the module holds no
+  copy of the curve of the filter
 - `apps/desktop/src/dj/beat_counter.rs` — the bar and beat counter of a
   deck: the four LEDs of the beat and the number of the bar
 - `apps/desktop/src/dj/time_display.rs` — the time of a deck: the time
@@ -489,8 +492,9 @@ accessibility review
   `EngineTelemetrySource` is the narrow door it is read through, and
   `sync_from_engine_snapshot()` is the one place that applies it to the
   studio (the playhead and the transport of a deck, the loop that runs on
-  it, the hidden playhead of the slip mode, the level meters and their
-  latches, the pads of the sampler, the underruns and the timer of the
+  it, the hidden playhead of the slip mode, the mixer strip of the deck,
+  the position of the crossfader, the level meters and their latches, the
+  pads of the sampler, the underruns and the timer of the
   recorder).  The engine is the one that knows whether a loop runs, so
   the region that the interface shows is the region that runs (DECK-001)
 - `apps/desktop/src/dj/readback_tests.rs` — the tests of the read-back: the

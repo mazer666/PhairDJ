@@ -56,6 +56,7 @@ fn deck(
         loop_region,
         slip_enabled,
         slip_frame,
+        mixer: None,
     }
 }
 
