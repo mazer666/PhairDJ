@@ -30,13 +30,20 @@ const SIDEBAR_WIDTH: f32 = 210.0;
 /// crates of the user scroll inside the column, so the quick library of
 /// the studio keeps its height and stands above the lower edge of the
 /// window.
-const SIDEBAR_HEIGHT: f32 = super::table::TABLE_HEIGHT + super::table::TABLE_PADDING * 2.0;
+///
+/// The column follows the table: an expanded quick library carries a
+/// taller column of the crates.
+fn sidebar_height(expanded: bool) -> f32 {
+    super::table::table_height(expanded) + super::table::TABLE_PADDING * 2.0
+}
 
 /// The width of the button that deletes a crate.
 const DELETE_WIDTH: f32 = 22.0;
 
 /// The crate column beside the track table.
 pub(super) fn crate_sidebar(state: &AppState) -> Element<'_, Message> {
+    let height = sidebar_height(state.quick_library_expanded);
+
     let body = column![
         text("LIBRARY").size(11).color(TOKENS.text_muted),
         all_tracks_button(state),
@@ -51,11 +58,11 @@ pub(super) fn crate_sidebar(state: &AppState) -> Element<'_, Message> {
     .spacing(6)
     .align_x(Alignment::Start);
 
-    container(scrollable(body).height(Length::Fixed(SIDEBAR_HEIGHT)))
+    container(scrollable(body).height(Length::Fixed(height)))
         .padding(8)
         .style(theme::toolbar_style())
         .width(Length::Fixed(SIDEBAR_WIDTH))
-        .height(Length::Fixed(SIDEBAR_HEIGHT))
+        .height(Length::Fixed(height))
         .into()
 }
 

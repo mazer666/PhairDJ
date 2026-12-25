@@ -202,6 +202,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             studio::toggle_deck_drawer(state, deck, drawer)
         }
         Message::ToggleStudioDrawer(drawer) => studio::toggle_studio_drawer(state, drawer),
+        Message::ToggleQuickLibraryExpanded => studio::toggle_quick_library_expanded(state),
         Message::MousePressed => studio::mouse_pressed(state),
         Message::MouseReleased => {
             // The mouse button was let go of: the gesture of the mouse

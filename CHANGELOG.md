@@ -7,6 +7,61 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — Wave 44: the page of the keyboard follows the list, and the quick library expands
+
+- `apps/desktop/src/app/library_scroll.rs` — the page of a list of tracks is
+  no longer a fixed number of rows: the new `measured_page_rows` derives it
+  from the height of the area that shows the rows and the shared height of a
+  row (`LIBRARY_ROW_HEIGHT`), so a page holds as many rows as the DJ sees at
+  once.  A list that was not measured yet, and an area that is lower than a
+  whole row, have a page of one row (`MINIMUM_PAGE_ROWS`): the page keys
+  still move the selection.  The fixed constant `PAGE_ROWS` is gone.  The new
+  accessor `ListScroll::viewport_height` reads the height the list reported.
+- `apps/desktop/src/app/library_selection.rs` — the page keys walk the page of
+  the list of the panel: the new `page_rows` takes the height of the quick
+  library of the studio or of the table of the library panel, whichever the
+  panel shows.  The quick library and the library panel are of a different
+  height, and their pages are of a different size as well.
+- `apps/desktop/src/app/library_scroll_tests.rs` — the tests of the size of a
+  page: a page is as tall as the area that shows the rows, it counts the rows
+  that fit whole, and a list that was not measured yet has a page of one row.
+- `apps/desktop/src/app/library_navigation_tests.rs` — the page keys are
+  tested against a measured list now: the page follows the height the list
+  reported, and a list that was not measured yet walks a single row.
+- `apps/desktop/src/app.rs` — the new field `quick_library_expanded` of the
+  window: it carries the state of the pill of the quick library.
+- `apps/desktop/src/app/message.rs` — the new message
+  `ToggleQuickLibraryExpanded`: the DJ expanded the quick library or closed it
+  again.
+- `apps/desktop/src/app/update/studio.rs` — the answer to that message: the
+  flag of the window turns around.
+- `apps/desktop/src/panels/studio/quick_library/table.rs` — the head row of
+  the table carries the pill **EXPAND** / **COMPACT**
+  (`EXPAND_PILL_WIDTH`): it expands the table of the tracks from
+  `TABLE_HEIGHT` (150 px) to `EXPANDED_TABLE_HEIGHT` (340 px), so that the DJ
+  browses the crates and the tracks without scrolling the table.  The new
+  `table_height` reads the height of the table for the state of the window.
+- `apps/desktop/src/panels/studio/quick_library.rs` — the height of the quick
+  library is asked for with the flag of the window (`height(expanded)`): the
+  library stands compact by default, so that the decks, the mixer and the
+  library fit into the window of 1360 x 840 pixels without a scroll.
+- `apps/desktop/src/panels/studio/quick_library/crates.rs` — the column of
+  the crates follows the height of the table: an expanded quick library
+  carries a taller column of the crates, and the crates scroll inside it.
+- `apps/desktop/src/panels/studio/layout.rs` — the vertical budget of the
+  studio is asked for with the flag of the window (`studio_height(expanded)`,
+  `quick_library_height(expanded)`): the compact studio fits into the panel
+  of the window, and the expanded quick library is taller than the panel on
+  purpose — the studio scrolls then, and the decks stay at the top of it.
+- `apps/desktop/src/panels/studio/layout_tests.rs` — the tests of the
+  expansion: the quick library stands compact by default, the studio grows by
+  the table of the tracks alone, the expanded table shows more rows at once,
+  the parts above the quick library keep their room, and the expanded studio
+  is taller than the panel of the window.
+- `apps/desktop/src/panels/library_tests.rs` — the tests of the pill: the
+  quick library starts compact, the pill expands it and closes it again, and
+  the studio builds in both states.
+
 ### Fixed — Wave 43: the platter is a record again, and the studio fits into the window
 
 - `apps/desktop/src/platter.rs` — the platter draws a real record, also

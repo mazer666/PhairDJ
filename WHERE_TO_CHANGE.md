@@ -295,11 +295,12 @@ a latency measurement on the reference machine
   `apps/desktop/src/app/library_scroll.rs` (the scroll of the two lists
   of tracks: the stable names of the scrollables, the shared height of
   a row of a track (`LIBRARY_ROW_HEIGHT`), the number of rows of a page
-  (`PAGE_ROWS`), the measurements the lists report, and the offset that
+  (`measured_page_rows`, derived from the height of the area that shows
+  the rows), the measurements the lists report, and the offset that
   brings the selected row into view),
   `apps/desktop/src/app/library_scroll_tests.rs` (the tests of that
   arithmetic: the exact offsets for an empty list, a list at the top,
-  in the middle and at the bottom),
+  in the middle and at the bottom, and the size of a page),
   `apps/desktop/src/app/library_selection_tests.rs` (the tests of the
   selection: the click, the arrow keys, the enter key and the filter
   that moves the selection),
@@ -413,7 +414,10 @@ a latency measurement on the reference machine
   window, so the quick library stands above the lower edge of the window and
   the studio never scrolls; the heights of the rows of text and of the
   buttons are estimates that guard the budget, they do not measure the
-  window
+  window; the budget is asked for with the flag of the expanded quick
+  library (`studio_height(expanded)`), because an expanded quick library is
+  taller than the panel on purpose: the studio scrolls then and the decks
+  stay at the top of it
 - `apps/desktop/src/panels/studio/mixer.rs` — the mixer column of the
   studio: the meter of the master output, the crossfader with the curve of
   the session, the gain of the master, the blend and the gain of the cue bus
@@ -505,7 +509,12 @@ a latency measurement on the reference machine
   track, and the double click loads the track onto the deck that has the
   focus.  Every row of the table and the head of it carry the shared
   height of a row of a track (`LIBRARY_ROW_HEIGHT`), so that the scroll
-  of the list is exact
+  of the list is exact.  The quick library stands compact by default
+  (`height(expanded)`): the pill **EXPAND** / **COMPACT** in the head row
+  of the table grows the table to `EXPANDED_TABLE_HEIGHT` for a DJ who
+  browses the crates and the tracks; the flag of the window
+  (`AppState::quick_library_expanded`) carries the state of the pill, and
+  the message `Message::ToggleQuickLibraryExpanded` turns it
 - `apps/desktop/src/panels/studio/harmonic_badge.rs` — the harmonic badge in
   the centre of the studio: the relation of the two keys (`MATCH`,
   `HARMONIC`, `CLASH`), the switch of the harmonic filter of the library and

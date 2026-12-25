@@ -252,6 +252,18 @@ pub fn toggle_studio_drawer(
     Task::none()
 }
 
+/// The quick library of the studio was expanded or compacted.
+///
+/// The quick library stands compact at the bottom of the studio, so that
+/// the decks, the mixer and the library fit into the window of 840
+/// pixels without a scroll.  An expanded quick library is taller than
+/// the panel: the studio scrolls then, and the decks stay at the top of
+/// it, within reach of the DJ.
+pub fn toggle_quick_library_expanded(state: &mut AppState) -> Task<Message> {
+    state.quick_library_expanded = !state.quick_library_expanded;
+    Task::none()
+}
+
 /// The mouse button was pressed.
 ///
 /// The DJ does something else than typing: the keyboard belongs to the

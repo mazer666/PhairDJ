@@ -102,11 +102,13 @@ const CUE_MIX_COLUMN_WIDTH: f32 = 132.0;
 pub fn view(state: &AppState) -> Element<'_, Message> {
     // The budget of the studio is a fact of the layout: the parts of the
     // studio fit into the panel of the window of 840 pixels, so the
-    // quick library stands above the lower edge of the window.
+    // quick library stands above the lower edge of the window.  An
+    // expanded quick library is taller than the panel on purpose: the
+    // studio scrolls then, and the decks stay at the top of it.
     debug_assert!(
-        layout::studio_height() <= layout::panel_height(),
+        layout::studio_height(false) <= layout::panel_height(),
         "the studio takes {} px, but the panel of the window offers {} px",
-        layout::studio_height(),
+        layout::studio_height(false),
         layout::panel_height()
     );
 

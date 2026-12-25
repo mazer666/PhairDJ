@@ -203,16 +203,32 @@ fn scroll_to_selection(state: &mut AppState, index: usize) -> Option<Task<Messag
     Some(library_scroll::ListScroll::scroll_task(list, offset))
 }
 
+/// The number of rows a page of the list of the panel holds.
+///
+/// The page is as tall as the area that shows the rows: the page of the
+/// quick library of the studio and the page of the table of the library
+/// panel are as different as their areas are.  A list that was not
+/// measured yet has the smallest page there is, so that the page keys
+/// still move the selection.
+fn page_rows(state: &AppState) -> usize {
+    let height = match state.panel {
+        Panel::Studio => state.quick_library_scroll.viewport_height(),
+        _ => state.library_scroll.viewport_height(),
+    };
+
+    library_scroll::measured_page_rows(height)
+}
+
 /// Move the selection by one step through the tracks the panel shows.
 ///
 /// The selection stays inside the list: a step beyond the first row
 /// keeps the first row, a step beyond the last row keeps the last one.
 /// A list without a track has no selection at all.
 ///
-/// The page keys walk a page at a time ([`library_scroll::PAGE_ROWS`]):
-/// the page goes up to the first row and the page goes down to the last
-/// one.  A list without a selection starts at its first row, so that a
-/// page goes down from there.
+/// The page keys walk a page at a time (see [`page_rows`]): the page
+/// goes up to the first row and the page goes down to the last one.  A
+/// list without a selection starts at its first row, so that a page goes
+/// down from there.
 ///
 /// The task that comes with the answer scrolls the list, so that the
 /// selected row stays on the screen.
@@ -230,20 +246,21 @@ pub fn move_selection(state: &mut AppState, step: SelectionStep) -> Option<Task<
         .and_then(|selected| tracks.iter().position(|track| track.id == selected));
 
     let last = tracks.len() - 1;
+    let page = page_rows(state);
 
     let next = match (current, step) {
         (Some(index), SelectionStep::Down) => (index + 1).min(last),
         (Some(index), SelectionStep::Up) => index.saturating_sub(1),
         (Some(_), SelectionStep::First) => 0,
         (Some(_), SelectionStep::Last) => last,
-        (Some(index), SelectionStep::PageUp) => index.saturating_sub(library_scroll::PAGE_ROWS),
-        (Some(index), SelectionStep::PageDown) => (index + library_scroll::PAGE_ROWS).min(last),
+        (Some(index), SelectionStep::PageUp) => index.saturating_sub(page),
+        (Some(index), SelectionStep::PageDown) => (index + page).min(last),
         (None, SelectionStep::Down) => 0,
         (None, SelectionStep::Up) => last,
         (None, SelectionStep::First) => 0,
         (None, SelectionStep::Last) => last,
         (None, SelectionStep::PageUp) => 0,
-        (None, SelectionStep::PageDown) => library_scroll::PAGE_ROWS.min(last),
+        (None, SelectionStep::PageDown) => page.min(last),
     };
 
     state.selected_track = Some(tracks[next].id);

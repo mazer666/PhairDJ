@@ -309,6 +309,14 @@ pub struct AppState {
     /// sampler and the macros wait in their tab until the DJ asks for
     /// them.
     pub studio_drawer: Option<crate::drawers::StudioDrawer>,
+    /// Whether the quick library of the studio stands expanded.
+    ///
+    /// The quick library stands compact at the bottom of the studio: the
+    /// decks, the mixer and the library fit into the window without a
+    /// scroll.  The DJ who wants to browse the crates and the tracks
+    /// expands it; the studio grows with it and scrolls, and the decks
+    /// stay at the top of the studio (see `panels/studio/quick_library.rs`).
+    pub quick_library_expanded: bool,
     /// The tracks that wait for their analysis.
     pub analysis_queue: Vec<PendingAnalysis>,
     /// True while a track of the library is analysed.

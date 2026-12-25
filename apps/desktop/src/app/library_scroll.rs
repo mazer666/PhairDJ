@@ -18,6 +18,11 @@
 //! the arithmetic of the scroll is exact even before the first
 //! measurement arrives.
 //!
+//! The height of the area that shows the rows is a measurement, and it
+//! has a second use: the page of the list is as tall as that area (see
+//! [`measured_page_rows`]), so that the page keys of the keyboard walk
+//! as far as the DJ sees at once.
+//!
 //! The scrollable carries a stable name ([`quick_library_id`] and
 //! [`library_id`]): the name is the address the shell uses to scroll a
 //! list that is not on the screen of the panel that has the focus.
@@ -36,17 +41,11 @@ pub const LIBRARY_ID: &str = "phairdj-library-tracks";
 /// and scrolls with them.
 pub const HEAD_ROWS: usize = 1;
 
-/// The number of rows a page of a list of tracks holds.
+/// The smallest number of rows a page of a list of tracks holds.
 ///
-/// The page keys of the keyboard walk a page at a time: the page goes
-/// up to the first row of the list and the page goes down to the last
-/// one.  The number is the number of rows the DJ sees at once on a
-/// list of a common height, so that a jump of a page brings a new part
-/// of the list onto the screen.
-///
-/// The value lives here next to the other numbers of a list of tracks:
-/// the page is a fact about the list, not about the keyboard.
-pub const PAGE_ROWS: usize = 10;
+/// A list that was not measured yet has no page of its own: the page
+/// holds one row, so that the page keys still move the selection.
+pub const MINIMUM_PAGE_ROWS: usize = 1;
 
 /// The height of a row of a list of tracks, in pixels.
 ///
@@ -60,6 +59,30 @@ pub const PAGE_ROWS: usize = 10;
 /// The height leaves the room the tallest cell of a row needs (the
 /// buttons of the row) and the padding of the row around it.
 pub const LIBRARY_ROW_HEIGHT: f32 = 40.0;
+
+/// The number of rows a page of a list of tracks holds.
+///
+/// The page is as tall as the area that shows the rows: a page of a
+/// measured list holds as many rows as the DJ sees at once, so that a
+/// jump of a page brings a new part of the list onto the screen.  The
+/// quick library of the studio and the table of the library panel are
+/// of a different height, and their pages are of a different size as
+/// well.
+///
+/// The height of the area is the truth of the list and not an
+/// assumption: the list reports it on every redraw (see
+/// [`ListViewport`]).
+///
+/// A list that was not measured yet, and an area that is too low for a
+/// whole row, have a page of one row ([`MINIMUM_PAGE_ROWS`]): the page
+/// keys still move the selection, whatever the height of the area is.
+pub fn measured_page_rows(viewport_height: f32) -> usize {
+    if viewport_height <= 0.0 {
+        return MINIMUM_PAGE_ROWS;
+    }
+
+    ((viewport_height / LIBRARY_ROW_HEIGHT).floor() as usize).max(MINIMUM_PAGE_ROWS)
+}
 
 /// The name of the scrollable of the quick library of the studio.
 ///
@@ -158,6 +181,16 @@ impl ListScroll {
     /// the scroll is exact from the first redraw.
     pub fn row_height(&self) -> f32 {
         LIBRARY_ROW_HEIGHT
+    }
+
+    /// The height of the area that shows the rows, in pixels.
+    ///
+    /// The list reports the height of its area on every redraw.  A list
+    /// that was not measured yet reports a height of zero: the page of
+    /// such a list is the smallest one there is (see
+    /// [`measured_page_rows`]).
+    pub fn viewport_height(&self) -> f32 {
+        self.viewport_height
     }
 
     /// The offset the list is scrolled to, in pixels.

@@ -243,3 +243,69 @@ fn the_library_and_the_quick_library_carry_the_double_click() {
     let _library = super::library::view(&state);
     let _studio = super::studio::view(&state);
 }
+
+// ---------------------------------------------------------------------------
+// The expansion of the quick library (Wave 44)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_quick_library_starts_compact() {
+    let state = state_with_track(track("Compact"));
+
+    // The studio opens with the quick library compact: the decks, the
+    // mixer and the library fit into the window of 840 pixels without a
+    // scroll.
+    assert!(
+        !state.quick_library_expanded,
+        "the quick library stands compact when the studio opens"
+    );
+    assert_eq!(
+        crate::panels::studio::layout::quick_library_height(state.quick_library_expanded),
+        crate::panels::studio::layout::quick_library_height(false),
+        "the quick library of a fresh studio is the compact one"
+    );
+}
+
+#[test]
+fn the_pill_expands_the_quick_library_and_closes_it_again() {
+    let mut state = state_with_track(track("Expand"));
+
+    let compact = crate::panels::studio::layout::quick_library_height(false);
+
+    // The DJ clicks the pill of the head of the library: the quick
+    // library grows, so that he browses the crates and the tracks.
+    let _ = update(&mut state, Message::ToggleQuickLibraryExpanded);
+
+    assert!(
+        state.quick_library_expanded,
+        "the pill expands the quick library"
+    );
+    assert!(
+        crate::panels::studio::layout::quick_library_height(state.quick_library_expanded) > compact,
+        "the expanded quick library is taller than the compact one"
+    );
+
+    // The same pill puts the library back to its place.
+    let _ = update(&mut state, Message::ToggleQuickLibraryExpanded);
+
+    assert!(
+        !state.quick_library_expanded,
+        "the pill closes the quick library again"
+    );
+    assert_eq!(
+        crate::panels::studio::layout::quick_library_height(state.quick_library_expanded),
+        compact,
+        "the closed quick library is the compact one"
+    );
+}
+
+#[test]
+fn the_studio_builds_with_an_expanded_quick_library() {
+    let mut state = state_with_track(track("Expanded"));
+
+    let _ = update(&mut state, Message::ToggleQuickLibraryExpanded);
+
+    // The studio builds in both states: the table of the tracks is
+    // taller, and the decks stand above it.
+    let _studio = super::studio::view(&state);
+}

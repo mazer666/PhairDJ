@@ -52,6 +52,32 @@ fn five_tracks() -> Vec<Track> {
     ]
 }
 
+/// The number of rows the list of a test shows at once.
+///
+/// The page of the keyboard is as tall as the area that shows the rows
+/// (see `app/library_scroll.rs`), so the tests measure their list
+/// before they walk it.
+const ROWS_IN_VIEW: usize = 10;
+
+/// A state whose list was measured.
+///
+/// A list of a panel reports its size on every redraw: the height of
+/// the area is the truth about the size of a page.
+fn measured_state(tracks: Vec<Track>) -> AppState {
+    let mut state = state_with(tracks);
+
+    let viewport = super::library_scroll::ListViewport {
+        height: ROWS_IN_VIEW as f32 * super::library_scroll::LIBRARY_ROW_HEIGHT,
+        content_height: 0.0,
+        offset: 0.0,
+    };
+
+    state.library_scroll.viewport(viewport);
+    state.quick_library_scroll.viewport(viewport);
+
+    state
+}
+
 /// The arrow key that moves the selection down.
 fn press_down(state: &mut AppState) {
     press(state, Key::Named(Named::ArrowDown));
@@ -127,7 +153,7 @@ fn the_home_key_of_a_list_without_tracks_selects_nothing() {
 #[test]
 fn the_page_down_moves_the_selection_a_page_down() {
     let tracks = long_list(30);
-    let mut state = state_with(tracks.clone());
+    let mut state = measured_state(tracks.clone());
     state.panel = Panel::Library;
 
     press_down(&mut state);
@@ -140,7 +166,7 @@ fn the_page_down_moves_the_selection_a_page_down() {
 #[test]
 fn the_page_up_moves_the_selection_a_page_up() {
     let tracks = long_list(30);
-    let mut state = state_with(tracks.clone());
+    let mut state = measured_state(tracks.clone());
     state.panel = Panel::Library;
 
     press(&mut state, Key::Named(Named::End));
@@ -155,7 +181,7 @@ fn the_page_down_stops_at_the_last_row() {
     // The list holds twelve rows: the page goes down to the tenth row
     // and the next page takes the last one.
     let tracks = long_list(12);
-    let mut state = state_with(tracks.clone());
+    let mut state = measured_state(tracks.clone());
     state.panel = Panel::Library;
 
     press_down(&mut state);
@@ -169,7 +195,7 @@ fn the_page_down_stops_at_the_last_row() {
 #[test]
 fn the_page_up_stops_at_the_first_row() {
     let tracks = long_list(30);
-    let mut state = state_with(tracks.clone());
+    let mut state = measured_state(tracks.clone());
     state.panel = Panel::Library;
 
     press_down(&mut state);
@@ -184,7 +210,7 @@ fn the_page_down_of_a_short_list_takes_the_last_row() {
     // A list of three rows is shorter than a page: the page goes down to
     // the last row of the list.
     let tracks = three_tracks();
-    let mut state = state_with(tracks.clone());
+    let mut state = measured_state(tracks.clone());
 
     press(&mut state, Key::Named(Named::PageDown));
 
@@ -195,7 +221,7 @@ fn the_page_down_of_a_short_list_takes_the_last_row() {
 #[test]
 fn the_page_up_of_a_short_list_takes_the_first_row() {
     let tracks = three_tracks();
-    let mut state = state_with(tracks.clone());
+    let mut state = measured_state(tracks.clone());
 
     press(&mut state, Key::Named(Named::PageUp));
 
@@ -208,7 +234,7 @@ fn the_page_down_without_a_selection_takes_the_first_page() {
     // A list without a selection starts at its first row, so that a
     // page goes down from there.
     let tracks = long_list(30);
-    let mut state = state_with(tracks.clone());
+    let mut state = measured_state(tracks.clone());
     state.panel = Panel::Library;
 
     press(&mut state, Key::Named(Named::PageDown));
@@ -220,13 +246,59 @@ fn the_page_down_without_a_selection_takes_the_first_page() {
 #[test]
 fn the_page_up_without_a_selection_takes_the_first_row() {
     let tracks = long_list(30);
-    let mut state = state_with(tracks.clone());
+    let mut state = measured_state(tracks.clone());
     state.panel = Panel::Library;
 
     press(&mut state, Key::Named(Named::PageUp));
 
     assert_eq!(state.selected_index, Some(0));
     assert_eq!(state.selected_track, Some(tracks[0].id));
+}
+
+#[test]
+fn the_page_follows_the_height_the_list_reported() {
+    // The page is as tall as the area that shows the rows: a list that
+    // shows three rows at once walks three rows with the page key.
+    let tracks = long_list(30);
+    let mut state = state_with(tracks.clone());
+    state.panel = Panel::Library;
+
+    state
+        .library_scroll
+        .viewport(super::library_scroll::ListViewport {
+            height: 3.0 * super::library_scroll::LIBRARY_ROW_HEIGHT,
+            content_height: 0.0,
+            offset: 0.0,
+        });
+
+    press_down(&mut state);
+    press(&mut state, Key::Named(Named::PageDown));
+
+    assert_eq!(
+        state.selected_index,
+        Some(3),
+        "the page walks as far as the DJ sees at once"
+    );
+    assert_eq!(state.selected_track, Some(tracks[3].id));
+}
+
+#[test]
+fn the_page_of_a_list_that_was_not_measured_holds_one_row() {
+    // The height of the area is not known yet: the page holds one row,
+    // so that the page keys still move the selection.
+    let tracks = long_list(30);
+    let mut state = state_with(tracks.clone());
+    state.panel = Panel::Library;
+
+    press_down(&mut state);
+    press(&mut state, Key::Named(Named::PageDown));
+
+    assert_eq!(
+        state.selected_index,
+        Some(1),
+        "an unmeasured list walks a single row with the page key"
+    );
+    assert_eq!(state.selected_track, Some(tracks[1].id));
 }
 
 // ---------------------------------------------------------------------------

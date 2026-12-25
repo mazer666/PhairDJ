@@ -37,6 +37,27 @@ use crate::theme::{self, TOKENS};
 /// inside it.
 pub(crate) const TABLE_HEIGHT: f32 = 150.0;
 
+/// The height of the table of the tracks when the DJ expands it.
+///
+/// The expanded table shows more of the list at once: the DJ browses
+/// the crates and the tracks without scrolling the table.  The studio
+/// grows with the table and scrolls, and the decks stay at the top of
+/// it (see `panels/studio/layout.rs`).
+pub(crate) const EXPANDED_TABLE_HEIGHT: f32 = 340.0;
+
+/// The height of the table of the tracks for the quick library.
+///
+/// The table stands compact by default: the decks, the mixer and the
+/// library fit into the window of 840 pixels without a scroll.  The
+/// expanded table is the one the DJ asks for.
+pub(crate) fn table_height(expanded: bool) -> f32 {
+    if expanded {
+        EXPANDED_TABLE_HEIGHT
+    } else {
+        TABLE_HEIGHT
+    }
+}
+
 /// The padding of the frame of the table of the tracks.
 pub(crate) const TABLE_PADDING: f32 = 8.0;
 
@@ -48,6 +69,9 @@ pub(crate) const SEARCH_ROW_HEIGHT: f32 = 30.0;
 /// The count keeps its own room, so that it is never cut at the right
 /// edge of the window.
 pub(crate) const COUNT_WIDTH: f32 = 132.0;
+
+/// The width of the pill that expands the quick library.
+pub(crate) const EXPAND_PILL_WIDTH: f32 = 74.0;
 
 /// The width of the column with the artist of a track.
 const ARTIST_WIDTH: f32 = 140.0;
@@ -118,6 +142,11 @@ pub(super) fn track_search_row(state: &AppState) -> Element<'_, Message> {
         .into(),
     );
 
+    // The pill that expands the quick library: the DJ browses the crates
+    // and the tracks in a taller table, and closes it again with the
+    // same pill.
+    widgets.push(expand_pill(state));
+
     // The row keeps the height of its budget, so that the table of the
     // tracks always starts at the same place.
     row(widgets)
@@ -125,6 +154,27 @@ pub(super) fn track_search_row(state: &AppState) -> Element<'_, Message> {
         .align_y(Alignment::Center)
         .height(Length::Fixed(SEARCH_ROW_HEIGHT))
         .into()
+}
+
+/// The pill that expands the quick library of the studio.
+///
+/// The pill says what it does: **EXPAND** makes the table of the tracks
+/// taller, **COMPACT** puts it back to its place at the bottom of the
+/// studio.
+fn expand_pill(state: &AppState) -> Element<'_, Message> {
+    let expanded = state.quick_library_expanded;
+    let caption = if expanded { "COMPACT" } else { "EXPAND" };
+
+    button(one_line(caption).size(10).color(if expanded {
+        TOKENS.text_bright
+    } else {
+        TOKENS.text_muted
+    }))
+    .on_press(Message::ToggleQuickLibraryExpanded)
+    .style(theme::chip_button_style(expanded))
+    .padding(label_padding())
+    .width(Length::Fixed(EXPAND_PILL_WIDTH))
+    .into()
 }
 
 /// The table of the tracks of the quick library.
@@ -153,7 +203,7 @@ pub(super) fn track_table(state: &AppState) -> Element<'_, Message> {
             .on_scroll(|viewport| {
                 Message::TrackListViewport(TrackList::QuickLibrary, ListViewport::of(&viewport))
             })
-            .height(Length::Fixed(TABLE_HEIGHT)),
+            .height(Length::Fixed(table_height(state.quick_library_expanded))),
     )
     .padding(TABLE_PADDING)
     .style(theme::toolbar_style())

@@ -37,13 +37,20 @@ use crates::crate_sidebar;
 /// The quick library is the row of the search field and the table of the
 /// tracks.  The column of the crates stands beside them and never grows
 /// higher than the table, so the quick library keeps its height.
-pub(crate) const HEIGHT: f32 = table::SEARCH_ROW_HEIGHT
-    + QUICK_LIBRARY_SPACING
-    + table::TABLE_HEIGHT
-    + table::TABLE_PADDING * 2.0;
+///
+/// The library stands compact by default: the decks, the mixer and the
+/// library fit into the window of 840 pixels without a scroll.  The
+/// expanded library is the one the DJ asks for with the pill of the head
+/// of the table.
+pub(crate) fn height(expanded: bool) -> f32 {
+    table::SEARCH_ROW_HEIGHT
+        + QUICK_LIBRARY_SPACING
+        + table::table_height(expanded)
+        + table::TABLE_PADDING * 2.0
+}
 
 /// The gap between the search field and the table of the tracks.
-const QUICK_LIBRARY_SPACING: f32 = 6.0;
+pub(crate) const QUICK_LIBRARY_SPACING: f32 = 6.0;
 
 /// The compact library at the bottom of the studio.
 pub(super) fn quick_library(state: &AppState) -> Element<'_, Message> {
@@ -58,6 +65,6 @@ pub(super) fn quick_library(state: &AppState) -> Element<'_, Message> {
         .spacing(10)
         .align_y(Alignment::Start)
         .width(Length::Fill)
-        .height(Length::Fixed(HEIGHT))
+        .height(Length::Fixed(height(state.quick_library_expanded)))
         .into()
 }

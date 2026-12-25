@@ -12,7 +12,8 @@
 //! the offset it computes is exact.
 
 use super::library_scroll::{
-    library_id, quick_library_id, ListScroll, ListViewport, HEAD_ROWS, LIBRARY_ROW_HEIGHT,
+    library_id, measured_page_rows, quick_library_id, ListScroll, ListViewport, HEAD_ROWS,
+    LIBRARY_ROW_HEIGHT, MINIMUM_PAGE_ROWS,
 };
 
 /// A scroll that knows the size of its list.
@@ -147,4 +148,61 @@ fn the_names_of_the_lists_are_stable() {
     assert_eq!(quick_library_id(), quick_library_id());
     assert_eq!(library_id(), library_id());
     assert_ne!(quick_library_id(), library_id());
+}
+
+// ---------------------------------------------------------------------------
+// The page of a list (Wave 44)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_page_of_a_list_is_as_tall_as_the_area_that_shows_the_rows() {
+    // The page holds as many rows as the DJ sees at once: a page of a
+    // list of ten rows walks ten rows.
+    assert_eq!(measured_page_rows(10.0 * LIBRARY_ROW_HEIGHT), 10);
+    assert_eq!(measured_page_rows(4.0 * LIBRARY_ROW_HEIGHT), 4);
+}
+
+#[test]
+fn the_page_of_a_list_holds_the_rows_that_fit_whole() {
+    // An area that ends in the middle of a row shows that row only in
+    // part: the page counts the rows that fit whole.
+    assert_eq!(measured_page_rows(3.5 * LIBRARY_ROW_HEIGHT), 3);
+}
+
+#[test]
+fn a_list_that_was_not_measured_has_a_page_of_one_row() {
+    // The height of the area is not known yet: the page holds one row,
+    // so that the page keys still move the selection.
+    assert_eq!(measured_page_rows(0.0), MINIMUM_PAGE_ROWS);
+}
+
+#[test]
+fn an_area_that_is_lower_than_a_row_has_a_page_of_one_row() {
+    // An area that is too low for a whole row still holds a row: the
+    // page is never empty.
+    assert_eq!(measured_page_rows(12.0), MINIMUM_PAGE_ROWS);
+    assert_eq!(measured_page_rows(LIBRARY_ROW_HEIGHT), 1);
+}
+
+#[test]
+fn the_height_of_the_area_of_a_list_is_known_after_the_measurement() {
+    let mut scroll = ListScroll::new();
+
+    // A list that was not measured yet has no area: its page is the
+    // smallest one there is.
+    assert_eq!(scroll.viewport_height(), 0.0);
+    assert_eq!(
+        measured_page_rows(scroll.viewport_height()),
+        MINIMUM_PAGE_ROWS
+    );
+
+    scroll.viewport(ListViewport {
+        height: 6.0 * LIBRARY_ROW_HEIGHT,
+        content_height: 12.0 * LIBRARY_ROW_HEIGHT,
+        offset: 0.0,
+    });
+
+    // The list reported its area: the page of the list follows it.
+    assert_eq!(scroll.viewport_height(), 6.0 * LIBRARY_ROW_HEIGHT);
+    assert_eq!(measured_page_rows(scroll.viewport_height()), 6);
 }

@@ -378,6 +378,15 @@ pub enum Message {
     /// The drawer opens when it stands closed and closes when it is the
     /// drawer that already stands open.
     ToggleStudioDrawer(StudioDrawer),
+    /// The quick library of the studio was expanded or compacted.
+    ///
+    /// The quick library stands compact at the bottom of the studio: the
+    /// decks, the mixer and the library fit into the window of 840
+    /// pixels without a scroll.  The pill of the head of the library
+    /// expands it for a DJ who wants to browse the crates and the
+    /// tracks; the studio grows with it and scrolls, and the decks stay
+    /// at the top of the studio.
+    ToggleQuickLibraryExpanded,
     /// The mouse button was pressed.
     ///
     /// The message says that the DJ does something else than typing:

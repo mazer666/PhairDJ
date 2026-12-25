@@ -506,6 +506,10 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // plays with, and the secondary tools wait in their tab.
         deck_drawer: [None, None],
         studio_drawer: None,
+        // The quick library stands compact at the bottom of the studio:
+        // the decks, the mixer and the library fit into the window of
+        // 840 pixels without a scroll.
+        quick_library_expanded: false,
     };
 
     // The studio reads and writes the beatgrids of the library.

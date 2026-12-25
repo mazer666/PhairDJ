@@ -279,7 +279,7 @@ fn the_studio_fits_into_the_window_without_a_scroll() {
     // of its parts and of the gaps between them stays inside the panel
     // of that window, so the quick library stands above the lower edge
     // of the window and the DJ never has to scroll to reach it.
-    let studio = super::layout::studio_height();
+    let studio = super::layout::studio_height(false);
     let panel = super::layout::panel_height();
 
     assert!(
@@ -292,7 +292,7 @@ fn the_studio_fits_into_the_window_without_a_scroll() {
 fn the_studio_keeps_a_margin_in_the_window() {
     // The budget keeps a margin: a label that is a little taller than
     // its estimate still fits, and the studio does not scroll.
-    let studio = super::layout::studio_height();
+    let studio = super::layout::studio_height(false);
     let panel = super::layout::panel_height();
 
     assert!(
@@ -379,5 +379,91 @@ fn the_count_of_the_tracks_keeps_its_room() {
     assert!(
         width >= needed,
         "the count of the tracks is {width} px wide, but the words need {needed} px"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// The quick library and its expansion (Wave 44)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn the_quick_library_stands_compact_by_default() {
+    // The quick library is the row of the search field and the table of
+    // the tracks: the compact table stands 150 px high, so that the
+    // decks, the mixer and the library fit into the window of 840
+    // pixels without a scroll.
+    let compact = super::layout::quick_library_height(false);
+    let needed = super::quick_library::table::SEARCH_ROW_HEIGHT
+        + super::quick_library::QUICK_LIBRARY_SPACING
+        + super::quick_library::table::TABLE_HEIGHT
+        + super::quick_library::table::TABLE_PADDING * 2.0;
+
+    assert_eq!(
+        compact, needed,
+        "the height of the compact quick library does not match its parts"
+    );
+}
+
+#[test]
+fn the_expanded_quick_library_grows_the_studio_by_its_table() {
+    // The studio grows with the table of the tracks and with nothing
+    // else: the rest of the studio keeps its budget.
+    let compact = super::layout::studio_height(false);
+    let expanded = super::layout::studio_height(true);
+
+    assert_eq!(
+        expanded - compact,
+        super::quick_library::table::EXPANDED_TABLE_HEIGHT
+            - super::quick_library::table::TABLE_HEIGHT,
+        "the studio does not grow by the table of the tracks alone"
+    );
+}
+
+#[test]
+fn the_expanded_table_shows_more_rows_at_once() {
+    // The DJ browses the tracks in a taller table: the expanded table
+    // shows more rows at once than the compact one.
+    let row = crate::app::library_scroll::LIBRARY_ROW_HEIGHT;
+    let compact = super::quick_library::table::TABLE_HEIGHT / row;
+    let expanded = super::quick_library::table::EXPANDED_TABLE_HEIGHT / row;
+
+    assert!(
+        expanded > compact,
+        "the expanded table shows {expanded} rows, the compact one {compact} rows"
+    );
+}
+
+#[test]
+fn the_decks_keep_their_room_when_the_quick_library_is_expanded() {
+    // The quick library is the last part of the studio: the strip of the
+    // phase waveform, the row of the decks and the tabs of the studio
+    // stand above it, and they keep their room.  The DJ reaches the
+    // decks without scrolling the studio, even with an expanded quick
+    // library.
+    let above = super::layout::phase_strip_height()
+        + super::layout::decks_row_height()
+        + super::layout::drawer_bar_height();
+
+    assert!(
+        above <= super::layout::panel_height(),
+        "the parts above the quick library take {above} px, but the panel of the window offers {} px",
+        super::layout::panel_height()
+    );
+}
+
+#[test]
+fn the_compact_studio_fits_into_the_window_and_the_expanded_one_scrolls() {
+    // The compact studio stands inside the panel of the window; the
+    // expanded quick library is taller than the panel on purpose: the
+    // studio scrolls then, and the decks stay at the top of it.
+    let panel = super::layout::panel_height();
+
+    assert!(
+        super::layout::studio_height(false) <= panel,
+        "the compact studio does not fit into the panel of the window"
+    );
+    assert!(
+        super::layout::studio_height(true) > panel,
+        "the expanded studio fits into the panel, so the quick library does not grow"
     );
 }

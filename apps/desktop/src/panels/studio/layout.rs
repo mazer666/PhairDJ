@@ -54,18 +54,23 @@ pub fn drawer_bar_height() -> f32 {
 }
 
 /// The height of the quick library.
-pub fn quick_library_height() -> f32 {
-    quick_library::HEIGHT
+///
+/// The quick library stands compact by default, so that the studio fits
+/// into the window of 840 pixels without a scroll.  The expanded quick
+/// library is the one the DJ asks for: the studio grows with it and
+/// scrolls, and the decks stay at the top of the studio.
+pub fn quick_library_height(expanded: bool) -> f32 {
+    quick_library::height(expanded)
 }
 
 /// The height of the studio.
 ///
 /// The studio is the sum of its parts and of the gaps between them.
-pub fn studio_height() -> f32 {
+pub fn studio_height(expanded: bool) -> f32 {
     phase_strip_height()
         + decks_row_height()
         + drawer_bar_height()
-        + quick_library_height()
+        + quick_library_height(expanded)
         + super::STUDIO_SPACING * super::STUDIO_GAPS
 }
 
