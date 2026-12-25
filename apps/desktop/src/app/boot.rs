@@ -292,6 +292,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
     // beat-roll of a deck without an analysed tempo runs with it.
     dj.set_fallback_bpm(settings.audio.fallback_bpm());
 
+    // The level meter of the master takes the settings of the user as
+    // well: the floor of the scale, the threshold of the limiter, the
+    // time of the peak hold and the time of the clip latch.
+    dj.set_meter_settings(settings.audio.meter());
+
     // The warning about the end of a track takes the threshold of the
     // settings of the user: the readout of the deck and the alert of the
     // mixer share it.

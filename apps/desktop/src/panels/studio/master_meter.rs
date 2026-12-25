@@ -5,7 +5,13 @@
 //!
 //! The meter shows what the engine measures behind the limiter of the
 //! master output: a bar for every channel, the peak that was held, the
-//! level of the louder channel in dBFS and the state of the limiter.
+//! level of the louder channel in dBFS, the state of the limiter and
+//! the clip that was latched.
+//!
+//! The scale of the bar is named: a tick and a number stand at every
+//! point of the scale, so the DJ can read the level of the bar without
+//! guessing.  The numbers are short on purpose — they stand under a bar
+//! that is only a few pixels wide.
 //!
 //! The numbers come from the mixer state of the studio and the colours
 //! from the token set of the theme, so that the meter never names a
@@ -13,15 +19,15 @@
 
 use iced::widget::canvas;
 use iced::widget::canvas::Text as CanvasText;
-use iced::widget::{column, container, horizontal_space, row, text};
+use iced::widget::{button, column, container, horizontal_space, row, text};
 use iced::{
     alignment, mouse, Element, Font, Length, Pixels, Point, Rectangle, Renderer, Size, Theme,
 };
 
 use crate::app::{AppState, Message};
 use crate::dj::{
-    is_clipping, is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, MeterZone,
-    METER_AMBER_DBFS, METER_RED_DBFS,
+    is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, scale_label, DjMessage,
+    MeterZone, MixerState, METER_AMBER_DBFS, METER_RED_DBFS, METER_SCALE_LABELS,
 };
 use crate::theme::{self, TOKENS};
 
@@ -35,8 +41,11 @@ const BAR_HEIGHT: f32 = 11.0;
 /// The gap between the two bars.
 const BAR_GAP: f32 = 5.0;
 
+/// The height of the strip that carries the numbers of the scale.
+const SCALE_STRIP_HEIGHT: f32 = 11.0;
+
 /// The height of the whole meter.
-const METER_HEIGHT: f32 = BAR_HEIGHT * 2.0 + BAR_GAP;
+const METER_HEIGHT: f32 = BAR_HEIGHT * 2.0 + BAR_GAP + SCALE_STRIP_HEIGHT;
 
 /// The space at the left of the bars for the name of the channel.
 const LABEL_GUTTER: f32 = 13.0;
@@ -44,9 +53,10 @@ const LABEL_GUTTER: f32 = 13.0;
 /// The level meter of the master output.
 pub fn master_meter(state: &AppState) -> Element<'_, Message> {
     let mixer = state.dj.mixer();
+    let meter = mixer.meter;
     let peak = mixer.master_levels.peak();
-    let decibels = linear_to_dbfs(peak);
-    let hold_decibels = linear_to_dbfs(mixer.master_peak_hold);
+    let decibels = linear_to_dbfs(peak, &meter);
+    let hold_decibels = linear_to_dbfs(mixer.master_peak_hold, &meter);
 
     // The readout wears the colour of the zone the level is in: the
     // number is then the one the DJ has to act on.
@@ -61,6 +71,7 @@ pub fn master_meter(state: &AppState) -> Element<'_, Message> {
             left: mixer.master_levels.left,
             right: mixer.master_levels.right,
             peak_hold: mixer.master_peak_hold,
+            meter,
         })
         .width(Length::Fill)
         .height(Length::Fixed(METER_HEIGHT)),
@@ -80,8 +91,8 @@ pub fn master_meter(state: &AppState) -> Element<'_, Message> {
         .spacing(6),
         bars,
         row![
-            led("LIMIT", is_limiter_active(peak)),
-            led("CLIP", is_clipping(peak)),
+            led("LIMIT", is_limiter_active(peak, &meter)),
+            clip_badge(mixer),
             horizontal_space(),
             text(format!("PK {hold_decibels:.1}"))
                 .size(9)
@@ -112,6 +123,31 @@ fn led(label: &str, lit: bool) -> Element<'_, Message> {
         .into()
 }
 
+/// The badge of the clip of the master output.
+///
+/// The badge is a button: a click acknowledges the clip, the badge goes
+/// dark and the counter starts at zero again.  While a clip is latched
+/// the badge names the number of the clips since the last reset.
+fn clip_badge(mixer: &MixerState) -> Element<'_, Message> {
+    let latched = mixer.clip_latch_remaining > 0.0;
+    let label = if mixer.clip_events > 0 {
+        format!("CLIP ×{}", mixer.clip_events)
+    } else {
+        "CLIP".to_string()
+    };
+
+    let color = if latched {
+        TOKENS.background
+    } else {
+        TOKENS.text_subtle
+    };
+
+    button(text(label).size(8).color(color))
+        .on_press(Message::Dj(DjMessage::ResetClipLatch))
+        .style(theme::meter_clip_button_style(latched))
+        .into()
+}
+
 /// The program that draws the two bars of the meter of the master.
 #[derive(Debug, Clone)]
 pub struct MasterMeterProgram {
@@ -121,6 +157,8 @@ pub struct MasterMeterProgram {
     pub right: f32,
     /// The peak the meter holds, as a linear amplitude.
     pub peak_hold: f32,
+    /// The settings of the meter: the floor of the scale and the rest.
+    pub meter: phairdj_core::config::MeterSettings,
 }
 
 impl canvas::Program<Message> for MasterMeterProgram {
@@ -166,7 +204,7 @@ impl canvas::Program<Message> for MasterMeterProgram {
             self.draw_level(&mut frame, top, bar_width, *level);
         }
 
-        self.draw_scale(&mut frame, bar_width);
+        self.draw_scale(&mut frame, bar_width, bounds.width);
         self.draw_peak_hold(&mut frame, bar_width);
 
         vec![frame.into_geometry()]
@@ -180,9 +218,9 @@ impl MasterMeterProgram {
     /// is headroom, amber when the level is high and red close to the
     /// ceiling of the output.
     fn draw_level(&self, frame: &mut canvas::Frame, top: f32, bar_width: f32, level: f32) {
-        let fraction = meter_fraction(linear_to_dbfs(level));
-        let amber = meter_fraction(METER_AMBER_DBFS);
-        let red = meter_fraction(METER_RED_DBFS);
+        let fraction = meter_fraction(linear_to_dbfs(level, &self.meter), &self.meter);
+        let amber = meter_fraction(METER_AMBER_DBFS, &self.meter);
+        let red = meter_fraction(METER_RED_DBFS, &self.meter);
 
         let normal = fraction.min(amber);
         frame.fill_rectangle(
@@ -210,19 +248,42 @@ impl MasterMeterProgram {
         }
     }
 
-    /// Draw the ticks of the scale over the two bars.
+    /// Draw the ticks and the numbers of the scale under the two bars.
     ///
-    /// The ticks stand at the points of the scale where the colour of
-    /// the bar changes, so the DJ can read the level of the bar.
-    fn draw_scale(&self, frame: &mut canvas::Frame, bar_width: f32) {
-        for decibels in [METER_AMBER_DBFS, METER_RED_DBFS] {
-            let x = LABEL_GUTTER + meter_fraction(decibels) * bar_width;
+    /// A tick stands at every point the scale names, and the number of
+    /// the point stands under it.  A number near the right edge of the
+    /// bar is written to the left of its tick, so that it never falls
+    /// out of the meter.
+    fn draw_scale(&self, frame: &mut canvas::Frame, bar_width: f32, width: f32) {
+        let bars = BAR_HEIGHT * 2.0 + BAR_GAP;
+
+        for decibels in METER_SCALE_LABELS {
+            let fraction = meter_fraction(decibels, &self.meter);
+            let x = LABEL_GUTTER + fraction * bar_width;
 
             frame.fill_rectangle(
-                Point::new(x, 0.0),
-                Size::new(1.0, BAR_HEIGHT * 2.0 + BAR_GAP),
+                Point::new(x.min(width - 1.0), 0.0),
+                Size::new(1.0, bars),
                 TOKENS.border,
             );
+
+            let alignment = if fraction >= 0.7 {
+                alignment::Horizontal::Right
+            } else {
+                alignment::Horizontal::Left
+            };
+
+            frame.fill_text(CanvasText {
+                content: scale_label(decibels),
+                position: Point::new(x, bars + SCALE_STRIP_HEIGHT / 2.0),
+                color: TOKENS.text_muted,
+                size: Pixels(8.0),
+                line_height: LineHeight::from(Pixels(9.0)),
+                font: Font::DEFAULT,
+                horizontal_alignment: alignment,
+                vertical_alignment: alignment::Vertical::Center,
+                shaping: Shaping::default(),
+            });
         }
     }
 
@@ -231,7 +292,7 @@ impl MasterMeterProgram {
     /// The peak is one line for both channels, because the engine holds
     /// the louder of the two peaks of the master output.
     fn draw_peak_hold(&self, frame: &mut canvas::Frame, bar_width: f32) {
-        let fraction = meter_fraction(linear_to_dbfs(self.peak_hold));
+        let fraction = meter_fraction(linear_to_dbfs(self.peak_hold, &self.meter), &self.meter);
         if fraction <= 0.0 {
             return;
         }

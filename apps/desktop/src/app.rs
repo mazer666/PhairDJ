@@ -338,6 +338,8 @@ mod library_filter_tests;
 #[cfg(test)]
 mod manual_crates_tests;
 #[cfg(test)]
+mod meter_tests;
+#[cfg(test)]
 mod midi_tests;
 #[cfg(test)]
 mod smart_crates_tests;

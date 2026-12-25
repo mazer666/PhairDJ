@@ -41,6 +41,11 @@ pub fn apply_saved_settings(state: &mut AppState, settings: Settings) {
         .dj
         .set_fallback_bpm(state.settings.audio.fallback_bpm());
 
+    // The level meter of the master takes the new settings over too:
+    // the floor of the scale, the threshold of the limiter and the
+    // times of the meter follow the file without a restart.
+    state.dj.set_meter_settings(state.settings.audio.meter());
+
     let after = stream_settings(&state.settings);
 
     if before == after {

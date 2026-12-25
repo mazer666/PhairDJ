@@ -343,6 +343,9 @@ pub enum DjMessage {
     },
     /// The panic mute was engaged or released.
     TogglePanicMute,
+    /// The clip latch of the master output was reset: a click on the
+    /// badge of the meter acknowledges a clip.
+    ResetClipLatch,
     /// The cue source of a deck was switched.
     ///
     /// The deck is named by its place in the studio: 0 = deck A, 1 = deck B.
@@ -353,8 +356,7 @@ pub enum DjMessage {
     /// of the track (DECK-006).
     ToggleKeyLock(usize),
     /// The blend of the cue bus was set; the value mixes what the
-    /// headphones carry between the cued decks and the master output:
-    /// 0.0 = cue only, 1.0 = master only.
+    /// headphones carry: 0.0 = cue only, 1.0 = master only.
     SetCueMix(f32),
     /// The gain of the cue bus was set; the value scales the cue bus:
     /// 0.0 = muted, 1.0 = unity.

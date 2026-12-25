@@ -63,6 +63,33 @@ auto_gain_headroom_dbfs = -1.0
 # Accepted range: 40.0 .. 240.0 BPM.
 default_fallback_bpm = 120.0
 
+# The level meter of the master output.  The four values below describe
+# how the meter behaves; the studio carries no second copy of them.
+
+# The lowest level the meter shows, in dBFS.
+# A level under this floor is shown as the floor, because a meter that
+# reads -120 dBFS tells the DJ nothing.
+# Accepted range: -90.0 .. -30.0 dBFS.
+meter_floor_dbfs = -60.0
+
+# The level from which the limiter of the engine holds the peak back.
+# The limiter of the engine sits at -0.3 dBFS; a master output that
+# reaches -0.7 dBFS after the limiter has run means that the limiter
+# had to work for that peak.
+# Accepted range: -6.0 .. 0.0 dBFS.
+limiter_threshold_dbfs = -0.7
+
+# The number of seconds the peak hold keeps a peak before it falls.
+# A short transient stays visible that long.
+# Accepted range: 0.2 .. 5.0 seconds.
+peak_hold_seconds = 1.0
+
+# The number of seconds a clip stays visible in the meter.
+# The latch keeps a peak that was over full scale visible long enough
+# to be noticed between two tracks.
+# Accepted range: 1.0 .. 30.0 seconds.
+clip_latch_seconds = 10.0
+
 # ---------------------------------------------------------------------------
 # Library
 # ---------------------------------------------------------------------------

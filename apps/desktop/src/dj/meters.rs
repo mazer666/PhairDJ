@@ -4,62 +4,44 @@
 //! dj/meters.rs — the numbers behind the level meter of the master.
 //!
 //! The meter of the master shows what the engine measures at the output:
-//! two bars, the peak that was held and the state of the limiter.  The
-//! arithmetic behind that lives here, away from the engine and away from
-//! the interface, so that it can be tested without a device and without
-//! a window.
+//! two bars, the peak that was held, the state of the limiter and the
+//! clip that was latched.  The arithmetic behind that lives here, away
+//! from the engine and away from the interface, so that it can be
+//! tested without a device and without a window.
 //!
 //! The rules of the meter:
 //!
-//!   * a level is shown in dBFS between `-60` dBFS and `0` dBFS; a
-//!     level under the floor is shown as the floor, because a meter
-//!     that reads `-120` dBFS tells the DJ nothing;
+//!   * a level is shown in dBFS between the floor of the scale and
+//!     `0` dBFS; a level under the floor is shown as the floor, because
+//!     a meter that reads `-120` dBFS tells the DJ nothing;
 //!   * the scale of the bar is not linear in the decibels: the quiet
 //!     part of the scale is stretched, so a track that plays at
 //!     `-20` dBFS does not look like a track that plays at full power;
 //!   * the peak hold keeps a peak for a moment and then falls slowly,
 //!     so a short transient stays visible;
-//!   * the limiter of the engine is announced from `-0.7` dBFS, which is
-//!     the level from which the engine has to hold the peak back.
+//!   * the limiter of the engine is announced from its threshold, which
+//!     is the level from which the engine has to hold the peak back;
+//!   * a peak that reaches `0` dBFS is a clip: the clip latch keeps it
+//!     visible for a while, so a DJ does not miss it between two
+//!     tracks.
+//!
+//! The four numbers that describe this behaviour are settings of the
+//! user and live in [`phairdj_core::config::MeterSettings`]; the studio
+//! carries no second copy of them.
+
+use phairdj_core::config::MeterSettings;
 
 use super::{DjState, TICK_INTERVAL};
 
-/// The lowest level the meter shows, in dBFS.
-pub const METER_FLOOR_DBFS: f32 = -60.0;
-
-/// The level from which the bar of the meter turns amber, in dBFS.
-pub const METER_AMBER_DBFS: f32 = -12.0;
-
-/// The level from which the bar of the meter turns red, in dBFS.
-pub const METER_RED_DBFS: f32 = -6.0;
-
-/// The level from which the limiter of the engine holds the peak back.
-///
-/// The limiter of the engine sits at `-0.3` dBFS; a master output that
-/// reaches `-0.7` dBFS after the limiter has run means that the limiter
-/// had to work for that peak.
-pub const LIMITER_THRESHOLD_DBFS: f32 = -0.7;
-
-/// The number of seconds the peak hold keeps a peak before it falls.
-pub const PEAK_HOLD_SECONDS: f32 = 1.0;
+pub use phairdj_core::config::{
+    CLIP_THRESHOLD_DBFS, METER_AMBER_DBFS, METER_RED_DBFS, METER_SCALE_LABELS,
+};
 
 /// How fast the peak hold falls, in dB per second.
 ///
 /// The fall is slower than the decay of the meter of the engine, so the
 /// held peak outlives the level that produced it.
 pub const PEAK_HOLD_DECAY_DB_PER_SECOND: f32 = 12.0;
-
-/// The points of the scale of the bar, in dBFS and in percent of the bar.
-///
-/// The quiet part of the scale takes half of the bar, so a signal that
-/// plays at `-24` dBFS is still clearly visible.
-const METER_SCALE: [(f32, f32); 5] = [
-    (-60.0, 0.0),
-    (-24.0, 0.50),
-    (-12.0, 0.75),
-    (-6.0, 0.90),
-    (0.0, 1.0),
-];
 
 /// The zone of the scale a level lies in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -75,8 +57,8 @@ pub enum MeterZone {
 /// The length of one tick of the studio, in seconds.
 ///
 /// The tick interval is the one the studio runs on; the decay of the
-/// peak hold is measured with it, so that the meter falls at the same
-/// speed whatever the machine does.
+/// peak hold and the latch of a clip are measured with it, so that the
+/// meter falls at the same speed whatever the machine does.
 pub fn tick_seconds() -> f32 {
     TICK_INTERVAL.as_secs_f32()
 }
@@ -86,13 +68,13 @@ pub fn tick_seconds() -> f32 {
 /// The value is clamped to the range of the meter and rounded to a tenth
 /// of a decibel, so that the readout of the interface and the arithmetic
 /// of the meter never disagree.
-pub fn linear_to_dbfs(linear: f32) -> f32 {
+pub fn linear_to_dbfs(linear: f32, meter: &MeterSettings) -> f32 {
     if !linear.is_finite() || linear <= 0.0 {
-        return METER_FLOOR_DBFS;
+        return meter.meter_floor_dbfs;
     }
 
     let decibels = 20.0 * linear.log10();
-    let clamped = decibels.clamp(METER_FLOOR_DBFS, 0.0);
+    let clamped = decibels.clamp(meter.meter_floor_dbfs, 0.0);
 
     (clamped * 10.0).round() / 10.0
 }
@@ -100,13 +82,13 @@ pub fn linear_to_dbfs(linear: f32) -> f32 {
 /// The linear amplitude of a level in dBFS.
 ///
 /// The floor of the meter is a limit of the display and not of the
-/// signal: `-60` dBFS is the quietest amplitude the meter names.
-pub fn dbfs_to_linear(decibels: f32) -> f32 {
+/// signal: the floor is the quietest amplitude the meter names.
+pub fn dbfs_to_linear(decibels: f32, meter: &MeterSettings) -> f32 {
     if !decibels.is_finite() {
         return 0.0;
     }
 
-    10.0_f32.powf(decibels.clamp(METER_FLOOR_DBFS, 0.0) / 20.0)
+    10.0_f32.powf(decibels.clamp(meter.meter_floor_dbfs, 0.0) / 20.0)
 }
 
 /// The level from which the limiter of the engine works, as a linear
@@ -114,38 +96,53 @@ pub fn dbfs_to_linear(decibels: f32) -> f32 {
 ///
 /// The threshold is named in decibels and turned into an amplitude, so
 /// that the two numbers of the limiter cannot disagree.
-pub fn limiter_threshold_linear() -> f32 {
-    dbfs_to_linear(LIMITER_THRESHOLD_DBFS)
+pub fn limiter_threshold_linear(meter: &MeterSettings) -> f32 {
+    dbfs_to_linear(meter.limiter_threshold_dbfs, meter)
 }
 
 /// True when the limiter of the engine holds the peak back.
 ///
 /// The peak is the larger of the two channel peaks, as a linear
 /// amplitude.
-pub fn is_limiter_active(peak: f32) -> bool {
-    peak.is_finite() && peak >= limiter_threshold_linear()
+pub fn is_limiter_active(peak: f32, meter: &MeterSettings) -> bool {
+    peak.is_finite() && peak >= limiter_threshold_linear(meter)
 }
 
 /// True when the output of the master reaches `0` dBFS.
 ///
 /// The limiter of the engine holds the output below that level, so the
 /// indicator names a signal that the limiter did not catch.
-pub fn is_clipping(peak: f32) -> bool {
-    peak.is_finite() && peak >= 1.0
+pub fn is_clipping(peak: f32, meter: &MeterSettings) -> bool {
+    peak.is_finite() && peak >= dbfs_to_linear(CLIP_THRESHOLD_DBFS, meter)
+}
+
+/// The points of the scale of the bar, in dBFS and in percent of the bar.
+///
+/// The quiet part of the scale takes half of the bar, so a signal that
+/// plays at `-24` dBFS is still clearly visible.  The first point of the
+/// scale is the floor the meter shows.
+fn meter_scale(meter: &MeterSettings) -> [(f32, f32); 5] {
+    [
+        (meter.meter_floor_dbfs, 0.0),
+        (-24.0, 0.50),
+        (-12.0, 0.75),
+        (-6.0, 0.90),
+        (0.0, 1.0),
+    ]
 }
 
 /// The part of the bar a level fills.
 ///
 /// The scale of the bar is stretched in its quiet part, so the value is
 /// not the ratio of the decibels.
-pub fn meter_fraction(decibels: f32) -> f32 {
+pub fn meter_fraction(decibels: f32, meter: &MeterSettings) -> f32 {
     let decibels = if decibels.is_finite() {
-        decibels.clamp(METER_FLOOR_DBFS, 0.0)
+        decibels.clamp(meter.meter_floor_dbfs, 0.0)
     } else {
-        METER_FLOOR_DBFS
+        meter.meter_floor_dbfs
     };
 
-    for window in METER_SCALE.windows(2) {
+    for window in meter_scale(meter).windows(2) {
         let (start_db, start_fraction) = window[0];
         let (end_db, end_fraction) = window[1];
 
@@ -179,17 +176,35 @@ pub fn meter_zone(decibels: f32) -> MeterZone {
     }
 }
 
+/// The label of a point of the scale, as the meter writes it.
+///
+/// The labels are short on purpose: they stand under a bar that is only
+/// a few pixels wide.
+pub fn scale_label(decibels: f32) -> String {
+    if decibels == 0.0 {
+        return "0".to_string();
+    }
+
+    format!("{decibels:.0}")
+}
+
 /// The held peak after the next tick of the studio.
 ///
 /// The peak follows the signal as long as the signal is louder.  When
 /// the signal falls below the held peak, the peak is kept for
-/// [`PEAK_HOLD_SECONDS`] and then falls at
+/// `hold_seconds` and then falls at
 /// [`PEAK_HOLD_DECAY_DB_PER_SECOND`]; it never falls below the level
 /// that the signal has at that moment.
 ///
 /// The result is the held peak and the number of seconds it has been
 /// held, in that order.
-pub fn peak_hold_next(hold: f32, age: f32, current: f32, elapsed_seconds: f32) -> (f32, f32) {
+pub fn peak_hold_next(
+    hold: f32,
+    age: f32,
+    current: f32,
+    elapsed_seconds: f32,
+    hold_seconds: f32,
+) -> (f32, f32) {
     let hold = if hold.is_finite() { hold.max(0.0) } else { 0.0 };
     let current = if current.is_finite() {
         current.max(0.0)
@@ -210,7 +225,7 @@ pub fn peak_hold_next(hold: f32, age: f32, current: f32, elapsed_seconds: f32) -
 
     // The peak is kept for a moment before it falls, so that a short
     // transient stays visible in the meter.
-    let falling = (age - PEAK_HOLD_SECONDS).max(0.0);
+    let falling = (age - hold_seconds.max(0.0)).max(0.0);
     let decay = PEAK_HOLD_DECAY_DB_PER_SECOND * falling;
     let decayed = hold * 10.0_f32.powf(-decay / 20.0);
 
@@ -218,6 +233,25 @@ pub fn peak_hold_next(hold: f32, age: f32, current: f32, elapsed_seconds: f32) -
 }
 
 impl DjState {
+    /// The settings of the level meter of the master.
+    ///
+    /// The settings come from the settings of the user: the floor of
+    /// the scale, the threshold of the limiter, the time of the peak
+    /// hold and the time of the clip latch.
+    #[allow(dead_code)]
+    pub fn meter_settings(&self) -> &MeterSettings {
+        &self.mixer.meter
+    }
+
+    /// Set the settings of the level meter of the master.
+    ///
+    /// The start-up of the application calls this with the settings of
+    /// the user, so that the meter and the settings panel agree with
+    /// each other.
+    pub fn set_meter_settings(&mut self, meter: MeterSettings) {
+        self.mixer.meter = meter;
+    }
+
     /// Move the held peak of the master output forward.
     ///
     /// The tick of the studio calls this every 33 ms: the held peak
@@ -225,14 +259,50 @@ impl DjState {
     /// falls below it.
     pub(super) fn refresh_master_peak_hold(&mut self) {
         let peak = self.mixer.master_levels.peak();
+        let hold_seconds = self.mixer.meter.peak_hold_seconds;
         let (hold, age) = peak_hold_next(
             self.mixer.master_peak_hold,
             self.mixer.master_peak_hold_age,
             peak,
             tick_seconds(),
+            hold_seconds,
         );
 
         self.mixer.master_peak_hold = hold;
         self.mixer.master_peak_hold_age = age;
+    }
+
+    /// Move the clip latch of the master output forward.
+    ///
+    /// A peak that reaches `0` dBFS is a clip.  The clip is counted once
+    /// per passage over full scale — a peak that lasts ten ticks is one
+    /// clip — and the latch keeps it visible for the time the user
+    /// configured, so the DJ notices it between two tracks.
+    pub(super) fn refresh_clip_latch(&mut self) {
+        let peak = self.mixer.master_levels.peak();
+        let meter = self.mixer.meter;
+
+        if is_clipping(peak, &meter) {
+            if !self.mixer.clip_active {
+                self.mixer.clip_events = self.mixer.clip_events.saturating_add(1);
+                self.mixer.clip_active = true;
+            }
+
+            self.mixer.clip_latch_remaining = meter.clip_latch_seconds;
+        } else {
+            self.mixer.clip_active = false;
+            self.mixer.clip_latch_remaining =
+                (self.mixer.clip_latch_remaining - tick_seconds()).max(0.0);
+        }
+    }
+
+    /// Reset the clip latch of the master output.
+    ///
+    /// The DJ acknowledges a clip with a click on the badge of the meter:
+    /// the badge goes dark and the counter starts at zero again.
+    pub fn reset_clip_latch(&mut self) {
+        self.mixer.clip_latch_remaining = 0.0;
+        self.mixer.clip_events = 0;
+        self.mixer.clip_active = false;
     }
 }

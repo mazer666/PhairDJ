@@ -57,6 +57,10 @@ The dependency direction is `core` → `formats` → `engines` → `platform` �
 - `core/phairdj-core/src/config/auto_gain.rs` — the settings of the
   loudness based auto gain: the target loudness, the headroom and the
   presets the user chooses from
+- `core/phairdj-core/src/config/meters.rs` — the settings of the level
+  meter of the master: the floor of the scale, the threshold of the
+  limiter, the time of the peak hold and the time of the clip latch
+  (`MeterSettings`), plus the points of the scale the meter names
 - `core/phairdj-macros/src/config.rs` — the thresholds that belong to the
   macro crate alone (the schema has no `macros` section yet); this module
   is the only place where they are named
@@ -212,6 +216,9 @@ a latency measurement on the reference machine
   that names the deck with the focus
 - `apps/desktop/src/panels/studio/ending_alert.rs` — the alert of the mixer
   about the deck whose track ends soon, and the gesture that rescues the set
+- `apps/desktop/src/panels/studio/master_meter.rs` — the level meter of the
+  master output: the bars, the scale with its numbers, the LEDs of the
+  limiter and the badge of the clip
 - `apps/desktop/src/panels/library.rs` — the load button of a track: it
   loads onto the deck that has the focus
 - `apps/desktop/src/panels/studio/macros.rs` — the strip of the transition
@@ -242,6 +249,10 @@ a latency measurement on the reference machine
 - `apps/desktop/src/dj/macros.rs` — the transition macros of the studio
 - `apps/desktop/src/dj/messages.rs` — the messages of the studio and the
   commands it sends
+- `apps/desktop/src/dj/meters.rs` — the arithmetic of the level meter of the
+  master: the decibel scale, the peak hold and the clip latch
+- `apps/desktop/src/dj/mixer_state.rs` — the state of the mixer, among them
+  the settings of the meter and the state of the clip latch
 - `apps/desktop/src/dj/pitch.rs` — the range of the tempo fader of a deck
 - `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
 - `apps/desktop/src/dj/stems.rs` — the separated stems of a deck
@@ -337,7 +348,15 @@ accessibility review
   blend** (`rescue_blend()`): the blend into the other deck because a track
   runs out
 - `apps/desktop/src/dj/messages.rs` — the messages of the studio, among them
-  `RescueBlend`, `SetFocusedDeck` and `ToggleFocusedDeck`
+  `RescueBlend`, `SetFocusedDeck`, `ToggleFocusedDeck` and `ResetClipLatch`
+- `apps/desktop/src/dj/meters.rs` — the level meter of the master: the
+  decibel scale, the peak hold, the limiter and the clip latch
+  (`refresh_clip_latch()`, `reset_clip_latch()`)
+- `apps/desktop/src/dj/mixer_state.rs` — the state of the mixer, among them
+  `meter`, `clip_latch_remaining` and `clip_events`
+- `apps/desktop/src/panels/studio/master_meter.rs` — the meter in the
+  interface: the bars, the numbers of the scale, the LED of the limiter and
+  the badge of the clip (`CLIP ×N`)
 - `apps/desktop/src/dj/hot_cues.rs` — the eight hot cue pads of a deck, in
   two banks of four
 - `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes

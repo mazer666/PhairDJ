@@ -28,6 +28,7 @@ impl DjState {
             // of a signal that is gone.
             self.mixer.master_levels = StereoLevels::SILENT;
             self.refresh_master_peak_hold();
+            self.refresh_clip_latch();
             return;
         };
 
@@ -45,9 +46,11 @@ impl DjState {
         }
 
         // The levels of the master are the levels the engine measures
-        // behind the limiter of the output; the held peak follows them.
+        // behind the limiter of the output; the held peak follows them
+        // and the clip latch counts a peak over full scale.
         self.mixer.master_levels = engine.master_levels().unwrap_or(StereoLevels::SILENT);
         self.refresh_master_peak_hold();
+        self.refresh_clip_latch();
         self.underruns = engine.underrun_count();
 
         // The hidden playhead of the slip mode moves with the material;

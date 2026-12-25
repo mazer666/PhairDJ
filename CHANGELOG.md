@@ -7,6 +7,63 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the level meter of the master: the scale, the peak hold and the clip latch
+
+The meter of the master output now names its scale, latches a clip that
+was over full scale and takes its numbers from the settings of the user.
+
+- **The settings of the meter are centralised**
+  - `core/phairdj-core/src/config/meters.rs` — the new module with
+    `MeterSettings`: the floor of the scale (`meter_floor_dbfs`,
+    −90 … −30 dBFS), the threshold of the limiter
+    (`limiter_threshold_dbfs`, −6 … 0 dBFS), the time of the peak hold
+    (`peak_hold_seconds`, 0.2 … 5 s) and the time of the clip latch
+    (`clip_latch_seconds`, 1 … 30 s).  The module also holds the points
+    of the scale the meter names (`METER_SCALE_LABELS`), the levels of
+    the zones (`METER_AMBER_DBFS`, `METER_RED_DBFS`) and the level at
+    which the output clips (`CLIP_THRESHOLD_DBFS`).
+  - `config/defaults.toml` → `[audio]` — the four shipped defaults
+    (`-60.0` dBFS, `-0.7` dBFS, `1.0` s, `10.0` s) with their ranges in
+    the comment.
+  - `config/schema.json` — the bounds of the four keys; a value outside
+    them is refused and named, not silently used.
+  - Every field has a serde default, so a settings file that was written
+    before the meter had settings still loads and works with the shipped
+    defaults.
+
+- **The meter works with the settings of the user**
+  - `apps/desktop/src/dj/mixer_state.rs` — the mixer carries the
+    `MeterSettings` of the user; the studio keeps no second copy of the
+    numbers.
+  - `apps/desktop/src/dj/meters.rs` — the arithmetic of the meter reads
+    the floor, the threshold of the limiter and the time of the peak
+    hold from the settings instead of from local constants.
+  - `apps/desktop/src/app/boot.rs` — the start-up hands the settings of
+    the user to the studio (`set_meter_settings()`).
+  - `apps/desktop/src/app/settings_apply.rs` — a saved settings file
+    reaches the meter without a restart of the shell.
+
+- **The clip latch**
+  - `apps/desktop/src/dj/mixer_state.rs` — the state of the latch:
+    `clip_latch_remaining` (the seconds the clip stays visible) and
+    `clip_events` (the number of clips since the last reset).
+  - `apps/desktop/src/dj/meters.rs` — `refresh_clip_latch()` counts a
+    clip once per passage over full scale — a peak that lasts ten ticks
+    is one clip — and keeps it visible for the time the user configured;
+    `reset_clip_latch()` takes the latch and the counter back to zero.
+  - `apps/desktop/src/dj/live.rs` — the tick of the studio moves the
+    latch with the levels of the engine.
+  - `apps/desktop/src/dj/messages.rs` — the new message
+    `ResetClipLatch`.
+
+- **The meter in the interface**
+  - `apps/desktop/src/panels/studio/master_meter.rs` — the scale is
+    named: a tick and a number (`0`, `-6`, `-12`, `-24`) stand at every
+    point of it.  The badge of the clip shows `CLIP ×N` while a clip is
+    latched, and a click on it acknowledges the clip.
+  - `apps/desktop/src/theme/studio.rs` — the style of the badge; every
+    colour still comes from the token set.
+
 ### Added — the readouts of a deck: the beat counter, the time and the track-ending alert
 
 - **The four-beat LED counter**

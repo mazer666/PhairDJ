@@ -274,6 +274,42 @@ pub fn meter_led_style(lit: bool, color: Color) -> impl Fn(&Theme) -> container:
     }
 }
 
+/// The style of the badge of the clip of the meter of the master.
+///
+/// The badge is a button: a click acknowledges the clip.  A latched
+/// badge wears the danger colour of the token set, because a peak that
+/// reached the ceiling of the output is a bad state; a badge that is
+/// not latched keeps the raised surface and a quiet text, so the strip
+/// of the meter reads the same way whether the badge burns or not.
+pub fn meter_clip_button_style(
+    latched: bool,
+) -> impl Fn(&Theme, button::Status) -> button::Style + 'static {
+    move |_theme, status| {
+        let (background, text_color, border) = if latched {
+            (TOKENS.danger, TOKENS.background, TOKENS.danger)
+        } else {
+            match status {
+                button::Status::Hovered => (TOKENS.surface_hover, TOKENS.text_muted, TOKENS.border),
+                button::Status::Pressed => {
+                    (TOKENS.surface_pressed, TOKENS.text_muted, TOKENS.border)
+                }
+                _ => (TOKENS.surface_raised, TOKENS.text_subtle, TOKENS.border),
+            }
+        };
+
+        button::Style {
+            background: Some(Background::Color(background)),
+            text_color,
+            border: Border {
+                color: border,
+                width: 1.0,
+                radius: iced::border::radius(3.0),
+            },
+            shadow: Shadow::default(),
+        }
+    }
+}
+
 /// The style of one LED of the beat counter of a deck.
 ///
 /// The LED is a small square of the colour it carries: the colour of the

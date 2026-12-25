@@ -9,6 +9,7 @@
 //! of the master has a home of its own.
 
 use phairdj_audio::StereoLevels;
+use phairdj_core::config::MeterSettings;
 
 /// The blend of the cue bus the mixer starts with.
 ///
@@ -71,10 +72,36 @@ pub struct MixerState {
     ///
     /// The value is the position of the "CUE GAIN" fader of the mixer.
     pub cue_gain: f32,
+    /// The settings of the level meter of the master.
+    ///
+    /// They come from the settings of the user: the floor of the scale,
+    /// the threshold of the limiter, the time of the peak hold and the
+    /// time of the clip latch.  The studio carries no second copy of
+    /// them.
+    pub meter: MeterSettings,
+    /// The number of seconds the clip of the master stays visible.
+    ///
+    /// The value is zero when no clip is latched.  While the output
+    /// clips it stands at the full latch time; after the output is
+    /// quiet again it falls until it reaches zero.
+    pub clip_latch_remaining: f32,
+    /// The number of clips the master output had since the last reset.
+    ///
+    /// One clip is one passage over full scale, not one tick of the
+    /// studio: a peak that lasts ten ticks is one clip.
+    pub clip_events: u32,
+    /// True while the output of the master is clipping right now.
+    ///
+    /// The flag separates two clips that follow each other: the second
+    /// one is only counted when the output was quiet in between.
+    pub clip_active: bool,
 }
 
 impl MixerState {
     /// A mixer in its neutral state.
+    ///
+    /// The meter starts with the shipped defaults; the start-up of the
+    /// application replaces them with the settings of the user.
     pub(super) fn new() -> Self {
         Self {
             crossfader: 0.5,
@@ -85,6 +112,10 @@ impl MixerState {
             master_peak_hold_age: 0.0,
             cue_mix: DEFAULT_CUE_MIX,
             cue_gain: DEFAULT_CUE_GAIN,
+            meter: MeterSettings::default(),
+            clip_latch_remaining: 0.0,
+            clip_events: 0,
+            clip_active: false,
         }
     }
 }

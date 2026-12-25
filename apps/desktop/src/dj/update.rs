@@ -200,6 +200,10 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.toggle_panic_mute();
             Task::none()
         }
+        DjMessage::ResetClipLatch => {
+            state.reset_clip_latch();
+            Task::none()
+        }
         DjMessage::ToggleDeckCue(index) => {
             state.toggle_deck_cue(index);
             Task::none()

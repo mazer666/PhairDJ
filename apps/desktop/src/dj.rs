@@ -49,8 +49,8 @@ pub use macro_transition::transition_target_deck;
 pub use macros::MacroState;
 pub use messages::DjMessage;
 pub use meters::{
-    is_clipping, is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, MeterZone,
-    METER_AMBER_DBFS, METER_RED_DBFS,
+    is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, scale_label, MeterZone,
+    METER_AMBER_DBFS, METER_RED_DBFS, METER_SCALE_LABELS,
 };
 pub use mixer_state::{MixerMode, MixerState, MAX_CUE_GAIN};
 pub use nudge::BEATGRID_NUDGE_MS;

@@ -24,6 +24,7 @@ pub mod auto_gain;
 pub mod crossfader_curve;
 pub mod diagnostics;
 pub mod fallback_bpm;
+pub mod meters;
 pub mod paths;
 pub mod schema;
 pub mod time_display;
@@ -49,6 +50,14 @@ pub use diagnostics::{
 };
 pub use fallback_bpm::{
     clamp_fallback_bpm, FALLBACK_BPM_DEFAULT, FALLBACK_BPM_MAX, FALLBACK_BPM_MIN,
+};
+pub use meters::{
+    clamp_clip_latch_seconds, clamp_limiter_threshold_dbfs, clamp_meter_floor_dbfs,
+    clamp_peak_hold_seconds, MeterSettings, CLIP_LATCH_SECONDS_DEFAULT, CLIP_LATCH_SECONDS_MAX,
+    CLIP_LATCH_SECONDS_MIN, CLIP_THRESHOLD_DBFS, LIMITER_THRESHOLD_DBFS_DEFAULT,
+    LIMITER_THRESHOLD_DBFS_MAX, LIMITER_THRESHOLD_DBFS_MIN, METER_AMBER_DBFS,
+    METER_FLOOR_DBFS_DEFAULT, METER_FLOOR_DBFS_MAX, METER_FLOOR_DBFS_MIN, METER_RED_DBFS,
+    METER_SCALE_LABELS, PEAK_HOLD_SECONDS_DEFAULT, PEAK_HOLD_SECONDS_MAX, PEAK_HOLD_SECONDS_MIN,
 };
 pub use paths::{
     expand_home, library_database_path, user_config_file_path, user_recordings_dir,
@@ -142,6 +151,20 @@ pub struct AudioSettings {
     /// uses the constant-power curve.
     #[serde(default)]
     pub crossfader_curve: CrossfaderCurve,
+    /// The lowest level the meter of the master shows, in dBFS.
+    ///
+    /// A level under this floor is shown as the floor: a meter that
+    /// reads `-120` dBFS tells the DJ nothing.
+    pub meter_floor_dbfs: f32,
+    /// The level from which the limiter of the engine holds the peak back.
+    pub limiter_threshold_dbfs: f32,
+    /// The number of seconds the peak hold keeps a peak before it falls.
+    pub peak_hold_seconds: f32,
+    /// The number of seconds a clip stays visible in the meter.
+    ///
+    /// The latch keeps a clip that was over full scale visible long
+    /// enough to be noticed between two tracks.
+    pub clip_latch_seconds: f32,
 }
 
 impl Default for AudioSettings {
@@ -157,6 +180,10 @@ impl Default for AudioSettings {
             auto_gain_headroom_dbfs: AUTO_GAIN_DEFAULT_HEADROOM_DBFS,
             default_fallback_bpm: FALLBACK_BPM_DEFAULT,
             crossfader_curve: CrossfaderCurve::default(),
+            meter_floor_dbfs: METER_FLOOR_DBFS_DEFAULT,
+            limiter_threshold_dbfs: LIMITER_THRESHOLD_DBFS_DEFAULT,
+            peak_hold_seconds: PEAK_HOLD_SECONDS_DEFAULT,
+            clip_latch_seconds: CLIP_LATCH_SECONDS_DEFAULT,
         }
     }
 }
