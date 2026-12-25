@@ -7,6 +7,8 @@
 
 #include "mixer.hpp"
 
+#include "deck_chain.hpp"
+#include "engine_internal.hpp"
 #include "recorder.hpp"
 
 #include <algorithm>
@@ -397,3 +399,58 @@ void Mixer::xfade_gains(float pos, float& gain_a, float& gain_b) const noexcept 
 
 
 } // namespace phairdj
+
+// ---------------------------------------------------------------------------
+// C ABI: mixer state read-back
+// ---------------------------------------------------------------------------
+//
+// The read-back of the mixer state belongs to the master mixer, therefore it
+// lives in this file.  The functions stand outside `namespace phairdj`,
+// because the C ABI has no namespaces.
+//
+// Every value is read from an atomic of the deck chain: the functions take no
+// lock, allocate nothing and call no system, so they are safe to call from
+// the control thread while the audio callback renders.
+
+extern "C" {
+
+PhairdjResult phairdj_engine_get_deck_mixer_state(PhairdjEngine*         engine,
+                                                  uint32_t               deck_index,
+                                                  PhairdjDeckMixerState* out_state) {
+    if (!valid_deck(engine, deck_index)) return PhairdjResult_InvalidArg;
+    if (!out_state) return PhairdjResult_InvalidArg;
+    if (!engine->decks[deck_index]) return PhairdjResult_InvalidArg;
+
+    const phairdj::DeckChain& chain = engine->decks[deck_index]->chain();
+
+    out_state->eq_low  = chain.eq_gain(phairdj::EQ_BAND_LOW);
+    out_state->eq_mid  = chain.eq_gain(phairdj::EQ_BAND_MID);
+    out_state->eq_high = chain.eq_gain(phairdj::EQ_BAND_HIGH);
+    out_state->trim    = chain.trim();
+    out_state->fader   = chain.fader_gain();
+
+    out_state->filter            = chain.filter_amount();
+    out_state->filter_resonance  = static_cast<float>(chain.filter_resonance());
+    out_state->filter_cutoff_hz  = chain.filter_cutoff();
+
+    out_state->fx_echo_wet   = chain.fx_echo_wet();
+    out_state->fx_reverb_wet = chain.fx_reverb_wet();
+    // A single number for the effect section: the larger of the two wet
+    // mixes.
+    out_state->fx_mix = std::max(chain.fx_echo_wet(), chain.fx_reverb_wet());
+
+    return PhairdjResult_Ok;
+}
+
+PhairdjResult phairdj_engine_get_crossfader(PhairdjEngine* engine, float* out_position) {
+    if (!engine) return PhairdjResult_InvalidArg;
+    if (!out_position) return PhairdjResult_InvalidArg;
+    if (!engine->mixer) return PhairdjResult_InvalidArg;
+
+    // The mixer holds the clamped position, so the report is the position the
+    // mixer really uses.
+    *out_position = engine->mixer->crossfader_position();
+    return PhairdjResult_Ok;
+}
+
+} // extern "C"

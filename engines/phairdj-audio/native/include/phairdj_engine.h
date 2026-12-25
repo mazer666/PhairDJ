@@ -168,6 +168,66 @@ void phairdj_engine_set_stem_gain(PhairdjEngine* engine,
 void phairdj_engine_set_master_gain(PhairdjEngine* engine, float value);
 
 /* -------------------------------------------------------------------------
+   Mixer state read-back
+   -------------------------------------------------------------------------
+   The functions below report the state of the mixer chain of a deck.  They
+   read the parameters the engine holds; they take no lock, allocate nothing
+   and call no system, so they are safe to call while the engine renders.
+
+   The reported values are the targets of the parameters, not the values of
+   the ramps: a parameter that is still moving reports its destination.
+------------------------------------------------------------------------- */
+
+/**
+ * The state of the mixer chain of one deck.
+ *
+ * Every gain is a linear gain (1.0 = 0 dB).  The resonance is the Q of the
+ * filter sections, the cutoff is the frequency of the filter that is active.
+ */
+typedef struct PhairdjDeckMixerState {
+    float eq_low;            /**< Linear gain of the low band (1.0 = 0 dB). */
+    float eq_mid;            /**< Linear gain of the mid band (1.0 = 0 dB). */
+    float eq_high;           /**< Linear gain of the high band (1.0 = 0 dB). */
+    float trim;              /**< Linear gain of the channel trim (1.0 = 0 dB). */
+    float fader;             /**< Gain of the channel fader (0.0 = mute, 1.0 = unity). */
+    float filter;            /**< Bipolar filter amount (-1 … +1, 0 = bypass). */
+    float filter_resonance;  /**< Resonance (Q) of the filter sections. */
+    float filter_cutoff_hz;  /**< Cutoff of the active filter in Hz (0 = bypass). */
+    float fx_echo_wet;       /**< Wet mix of the stereo echo (0.0 … 1.0). */
+    float fx_reverb_wet;     /**< Wet mix of the stereo reverb (0.0 … 1.0). */
+    float fx_mix;            /**< Combined wet mix of the DJ effects (0.0 … 1.0). */
+} PhairdjDeckMixerState;
+
+/**
+ * Read the state of the mixer chain of a deck.
+ *
+ * `out_state` receives the parameters the engine holds for the deck.  A
+ * killed equaliser band reports a gain of 0.0, because that is the gain the
+ * band contributes; a bypassed filter reports a cutoff of 0.0.
+ *
+ * `fx_mix` is the larger of the two wet mixes — a single number for the
+ * effect section of the deck.
+ *
+ * Returns PhairdjResult_InvalidArg for a null handle, a null output pointer
+ * or an invalid deck index.  The call takes no lock and allocates nothing, so
+ * it is safe to call while the engine renders.
+ */
+PhairdjResult phairdj_engine_get_deck_mixer_state(PhairdjEngine*          engine,
+                                                  uint32_t                deck_index,
+                                                  PhairdjDeckMixerState*  out_state);
+
+/**
+ * Read the position of the crossfader (0.0 = Deck A, 1.0 = Deck B).
+ *
+ * The reported position is the effective one: the engine clamps the value to
+ * the travel of the crossfader.
+ *
+ * Returns PhairdjResult_InvalidArg for a null handle or a null output
+ * pointer.
+ */
+PhairdjResult phairdj_engine_get_crossfader(PhairdjEngine* engine, float* out_position);
+
+/* -------------------------------------------------------------------------
    Equaliser, filter and smoothing
 ------------------------------------------------------------------------- */
 

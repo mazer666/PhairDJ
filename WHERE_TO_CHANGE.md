@@ -534,6 +534,15 @@ accessibility review
 - `engines/phairdj-audio/src/fx.rs` — the effect controls of the façade
 - `engines/phairdj-audio/src/cue.rs` — the cue bus of the engine
 - `engines/phairdj-audio/src/mixer.rs` — the mixer controls of the façade
+- `engines/phairdj-audio/src/mixer.rs` — `Engine::deck_mixer_state()` and
+  `Engine::crossfader()`: the read-back of the mixer chain of a deck (the
+  equaliser, the trim, the fader, the filter, the DJ effects) and the
+  effective position of the crossfader
+- `engines/phairdj-audio/native/include/phairdj_engine.h` — `PhairdjDeckMixerState`
+  and the two getters of the C ABI (`phairdj_engine_get_deck_mixer_state()`,
+  `phairdj_engine_get_crossfader()`)
+- `engines/phairdj-audio/native/src/mixer.cpp` — the implementation of the
+  read-back; it reads the atomics of the deck chain and holds no lock
 - `engines/phairdj-audio/native/src/deck_chain.cpp` — the signal chain of
   one deck
 - `engines/phairdj-audio/native/src/time_stretch.cpp` — the time stretching

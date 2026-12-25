@@ -10,6 +10,7 @@
 //!  - equaliser: linear gain, decibel gain and band kill
 //!  - channel filter and its resonance
 //!  - channel trim: the gain of the whole channel
+//!  - read-back of the mixer state of a deck and of the crossfader
 //!  - parameter smoothing
 //!  - panic mute
 //!  - deck and master level meters
@@ -43,6 +44,17 @@ impl Engine {
     /// Set the crossfader position (0.0 = Deck A, 1.0 = Deck B).
     pub fn set_crossfader(&self, value: f32) {
         ffi::set_crossfader(self.handle, value.clamp(0.0, 1.0))
+    }
+
+    /// Read the effective position of the crossfader (0.0 = Deck A, 1.0 = Deck B).
+    ///
+    /// The engine clamps the position to the travel of the crossfader, so the
+    /// reported value is the position the mixer really uses.  The engine
+    /// starts in the centre of the travel.
+    pub fn crossfader(&self) -> Result<f32> {
+        let (res, position) = ffi::crossfader_position(self.handle);
+        types::check_result(res)?;
+        Ok(position)
     }
 
     /// Select the curve the crossfader follows (MIXER-003).
@@ -155,6 +167,39 @@ impl Engine {
     /// A deck index that does not exist reports the neutral trim (1.0).
     pub fn trim(&self, deck: u32) -> f32 {
         ffi::get_trim(self.handle, deck)
+    }
+
+    // ----- Mixer state read-back ------------------------------------------
+
+    /// Read the state of the mixer chain of a deck.
+    ///
+    /// The state holds the parameters the engine keeps for the deck: the
+    /// equaliser, the channel trim, the channel fader, the channel filter and
+    /// the DJ effects.  A killed equaliser band reports the gain it
+    /// contributes (`0.0`), and a bypassed filter reports a cutoff of `0.0`.
+    ///
+    /// The values are the targets of the parameters, not the values of the
+    /// ramps: a parameter that is still moving reports its destination.
+    ///
+    /// Returns `BridgeError::InvalidArg` for a deck index that does not
+    /// exist.
+    pub fn deck_mixer_state(&self, deck: u32) -> Result<DeckMixerState> {
+        check_deck(deck)?;
+        let (res, state) = ffi::deck_mixer_state(self.handle, deck);
+        types::check_result(res)?;
+        Ok(DeckMixerState {
+            eq_low: state.eq_low,
+            eq_mid: state.eq_mid,
+            eq_high: state.eq_high,
+            trim: state.trim,
+            fader: state.fader,
+            filter: state.filter,
+            filter_resonance: state.filter_resonance,
+            filter_cutoff_hz: state.filter_cutoff_hz,
+            fx_echo_wet: state.fx_echo_wet,
+            fx_reverb_wet: state.fx_reverb_wet,
+            fx_mix: state.fx_mix,
+        })
     }
 
     // ----- Smoothing -----------------------------------------------------
@@ -307,6 +352,36 @@ impl Engine {
         let res = ffi::render_block(self.handle, buffer, num_frames);
         types::check_result(res)
     }
+}
+
+/// The state of the mixer chain of a deck.
+///
+/// Every gain is a linear gain (1.0 = 0 dB).  The resonance is the Q of the
+/// filter sections, the cutoff is the frequency of the filter that is active.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DeckMixerState {
+    /// Linear gain of the low band of the equaliser (1.0 = 0 dB).
+    pub eq_low: f32,
+    /// Linear gain of the mid band of the equaliser (1.0 = 0 dB).
+    pub eq_mid: f32,
+    /// Linear gain of the high band of the equaliser (1.0 = 0 dB).
+    pub eq_high: f32,
+    /// Linear gain of the channel trim (1.0 = 0 dB).
+    pub trim: f32,
+    /// Gain of the channel fader (0.0 = muted, 1.0 = unity).
+    pub fader: f32,
+    /// Bipolar amount of the channel filter (-1.0 … +1.0, 0.0 = bypass).
+    pub filter: f32,
+    /// Resonance (Q) of the filter sections.
+    pub filter_resonance: f32,
+    /// Cutoff of the active filter in Hz (0.0 = bypassed).
+    pub filter_cutoff_hz: f32,
+    /// Wet mix of the stereo echo (0.0 … 1.0).
+    pub fx_echo_wet: f32,
+    /// Wet mix of the stereo reverb (0.0 … 1.0).
+    pub fx_reverb_wet: f32,
+    /// Combined wet mix of the DJ effects (0.0 … 1.0).
+    pub fx_mix: f32,
 }
 
 /// Validate a cue slot index.

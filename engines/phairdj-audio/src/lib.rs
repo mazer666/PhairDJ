@@ -21,7 +21,7 @@
 //!    `BridgeError`, `TrackAnalysis`, waveform peak containers).
 //!  - `mixer` — the M2 mixer chain: equaliser, filter, channel trim,
 //!    smoothing, crossfader curve, panic mute, level meters, cue points,
-//!    loop region and offline rendering.
+//!    loop region, the read-back of the mixer state and offline rendering.
 //!  - `cue` — the cue bus (AUDIO-009): cue source per deck, cue blend, cue
 //!    gain and the cue render; the second place with `unsafe`.
 //!  - `fx` — the DJ effects of a deck: the stereo echo/delay and the
@@ -74,6 +74,7 @@ pub use loudness::{
     recommended_trim_linear, recommended_trim_linear_with_headroom, AUTO_GAIN_PEAK_CEILING_DBFS,
     AUTO_GAIN_TARGET_LUFS, AUTO_GAIN_TRIM_MAX, AUTO_GAIN_TRIM_MIN,
 };
+pub use mixer::DeckMixerState;
 pub use types::{
     BridgeError, CrossfaderCurve, EngineConfig, EqBand, FileWaveform, RecordingStats, Result,
     StemWaveformPeaks, StereoLevels, TrackAnalysis, WaveformPeaks, CUE_SLOT_COUNT, EQ_BAND_COUNT,

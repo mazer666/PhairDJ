@@ -7,6 +7,35 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the read-back of the mixer state of a deck
+
+The equaliser, the filter, the resonance, the channel trim, the channel
+fader and the DJ effects of a deck could be set, but not read back: a value
+that another part of the program changed stayed invisible to the
+interface.  The C ABI reports the state of the mixer chain of a deck now,
+and the crossfader reports its effective position.  Both calls read the
+parameters the engine holds; they take no lock, allocate nothing and are
+safe to call while the audio runs.
+
+- `engines/phairdj-audio/native/include/phairdj_engine.h` — the struct
+  `PhairdjDeckMixerState` (equaliser, trim, fader, filter, resonance,
+  cutoff and the two effects) and the getters
+  `phairdj_engine_get_deck_mixer_state()` and
+  `phairdj_engine_get_crossfader()`.
+- `engines/phairdj-audio/native/src/mixer.cpp` — the implementation of the
+  read-back; it reads the atomics of the deck chain and the position of the
+  master crossfader.
+- `engines/phairdj-audio/native/src/deck.hpp` — the chain of a deck is
+  handed out as a constant reference.
+- `engines/phairdj-audio/src/ffi.rs` — the bindings of the two getters.
+- `engines/phairdj-audio/src/mixer.rs` — `Engine::deck_mixer_state()` and
+  `Engine::crossfader()`, and the type `DeckMixerState`.
+- `engines/phairdj-audio/native/tests/mixer_state_test.cpp` and
+  `engines/phairdj-audio/tests/mixer_state.rs` — the tests of the read-back:
+  the neutral state, both decks apart, the equaliser up to +10 dB, the
+  killed band, the cutoff of the active filter, the resonance, the
+  effects, the crossfader and the refused calls.
+
 ### Fixed — the studio and the decks scroll at the smallest window
 
 At the smallest size of the window (1024 x 700) the controls at the

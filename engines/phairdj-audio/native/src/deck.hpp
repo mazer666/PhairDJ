@@ -257,6 +257,17 @@ public:
         return chain_.trim();
     }
 
+    /**
+     * The chain of the deck (equaliser, filter, fader, DJ effects).
+     *
+     * The chain is handed out as a constant reference: the control thread may
+     * read the state of the chain, but only the setters of this class change
+     * it.
+     */
+    const DeckChain& chain() const noexcept {
+        return chain_;
+    }
+
     /** Change the ramp time of every continuous parameter of the chain. */
     void set_smoothing_ms(double ms) noexcept {
         smoothing_ms_ = ms;

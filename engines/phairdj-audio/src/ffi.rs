@@ -38,6 +38,26 @@ pub struct PhairdjEngine {
     _private: [u8; 0],
 }
 
+/// The state of the mixer chain of one deck.
+///
+/// The layout mirrors `PhairdjDeckMixerState` of the C ABI header; every
+/// gain is a linear gain (1.0 = 0 dB).
+#[repr(C)]
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PhairdjDeckMixerState {
+    pub eq_low: c_float,
+    pub eq_mid: c_float,
+    pub eq_high: c_float,
+    pub trim: c_float,
+    pub fader: c_float,
+    pub filter: c_float,
+    pub filter_resonance: c_float,
+    pub filter_cutoff_hz: c_float,
+    pub fx_echo_wet: c_float,
+    pub fx_reverb_wet: c_float,
+    pub fx_mix: c_float,
+}
+
 extern "C" {
     // Lifecycle
     pub fn phairdj_engine_create(config: *const PhairdjEngineConfig) -> *mut PhairdjEngine;
@@ -131,6 +151,18 @@ extern "C" {
         linear_gain: c_float,
     );
     pub fn phairdj_engine_get_trim(engine: *mut PhairdjEngine, deck_index: u32) -> c_float;
+
+    // Mixer state read-back
+    pub fn phairdj_engine_get_deck_mixer_state(
+        engine: *mut PhairdjEngine,
+        deck_index: u32,
+        out_state: *mut PhairdjDeckMixerState,
+    ) -> PhairdjResult;
+
+    pub fn phairdj_engine_get_crossfader(
+        engine: *mut PhairdjEngine,
+        out_position: *mut c_float,
+    ) -> PhairdjResult;
 
     // Panic mute
     pub fn phairdj_engine_set_panic_mute(engine: *mut PhairdjEngine, muted: c_int);
@@ -400,6 +432,28 @@ pub(crate) fn get_trim(engine: *mut PhairdjEngine, deck: u32) -> c_float {
 pub(crate) fn set_panic_mute(engine: *mut PhairdjEngine, muted: bool) {
     // SAFETY: handle non-null.
     unsafe { phairdj_engine_set_panic_mute(engine, c_int::from(muted)) }
+}
+
+/// Read the state of the mixer chain of a deck.
+///
+/// The state is filled even when the call fails; the caller checks the result
+/// code before it uses the values.
+pub(crate) fn deck_mixer_state(
+    engine: *mut PhairdjEngine,
+    deck: u32,
+) -> (PhairdjResult, PhairdjDeckMixerState) {
+    let mut state = PhairdjDeckMixerState::default();
+    // SAFETY: handle non-null; `state` is a valid, writable value.
+    let result = unsafe { phairdj_engine_get_deck_mixer_state(engine, deck, &mut state) };
+    (result, state)
+}
+
+/// Read the effective position of the crossfader.
+pub(crate) fn crossfader_position(engine: *mut PhairdjEngine) -> (PhairdjResult, c_float) {
+    let mut position = 0.0f32;
+    // SAFETY: handle non-null; `position` is a valid, writable value.
+    let result = unsafe { phairdj_engine_get_crossfader(engine, &mut position) };
+    (result, position)
 }
 
 pub(crate) fn is_panic_muted(engine: *mut PhairdjEngine) -> bool {

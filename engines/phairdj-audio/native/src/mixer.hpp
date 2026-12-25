@@ -92,6 +92,16 @@ public:
     }
 
     /**
+     * The effective position of the crossfader (0.0 = Deck A, 1.0 = Deck B).
+     *
+     * The value is clamped to the travel of the crossfader, so it is the
+     * position the mixer really uses.
+     */
+    float crossfader_position() const noexcept {
+        return crossfader_.load(std::memory_order_relaxed);
+    }
+
+    /**
      * Select the curve the crossfader follows (MIXER-003).
      *
      * The curve is read once per block; a change is ramped like every other
