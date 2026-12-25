@@ -47,6 +47,14 @@ impl DjState {
             }
         }
 
+        // The loop of a deck is read back from the engine: the engine is
+        // the one that knows whether a loop runs.  The end of a
+        // beat-roll and the release of the slip mode clear the loop in
+        // the engine, and the interface has to follow it.
+        if self.is_ready() {
+            self.refresh_loop_regions(&engine);
+        }
+
         // The levels of the master are the levels the engine measures
         // behind the limiter of the output; the held peak follows them
         // and the clip latch counts a peak over full scale.  The left

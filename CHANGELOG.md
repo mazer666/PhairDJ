@@ -7,6 +7,60 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the read-back of the loop of a deck from the engine
+
+The engine is the one that knows whether a loop runs: the end of a
+beat-roll and the release of the slip mode clear the loop in the engine.
+The tick of the studio reads the loop of every deck back from the engine,
+so the region that the interface shows is the region that really plays
+(DECK-001).  A deck whose loop the engine drops runs no loop: the region
+is gone, the flag of the loop is down, and the beat-roll on it is over as
+well — a beat-roll runs on a loop of the engine.
+
+- **The read-back of the loop in the tick of the studio**
+  - `apps/desktop/src/dj/loops.rs` — the new `refresh_loop_regions()`:
+    it asks the engine for the region of every deck and moves the state
+    of the deck with the answer.  A deck whose region the engine holds
+    runs that loop; a deck without a region runs no loop and no
+    beat-roll.
+  - `apps/desktop/src/dj/live.rs` — `refresh()` reads the loop of every
+    deck back from the engine with every tick of the studio (every 33 ms).
+  - `apps/desktop/src/dj/loop_tests.rs` — the new tests of the read-back:
+    the loop of the engine reaches the deck, the decks keep their loop
+    apart, the deck follows the engine when the engine drops the loop,
+    the beat-roll is over when the engine holds no loop, and a studio
+    without an engine keeps the loop it was given.
+  - `WHERE_TO_CHANGE.md` — the read-back is named in the section of the
+    behaviour of a deck, with the façade call it stands on
+    (`Engine::loop_region()`).
+
+### Added — the discovery of the realtime functions in the RT-safety gate
+
+The audit of the realtime paths only knew the functions that stood in its
+list, so a new function of the audio callback could have been added
+without being checked.  The sources are now read the other way round:
+every `noexcept` function whose name looks like the name of a realtime
+function (`process`, `mix`, `render`, `push`, `pop` and the names that
+end in `_into`) is found, and it has to be audited as realtime or to be
+named in a new list of the functions that do not run in the callback, with
+the reason why.  A function that is in neither list fails the gate.
+
+- **The discovery of the realtime functions**
+  - `scripts/check-rt-safety.sh` — the new list
+    `rt_non_rt_allowlist` (the functions of the control thread, with
+    their reason) and the new discovery step, which reads every source of
+    the native engine and checks every function it finds against the
+    audited list and the list of the functions that are not realtime.
+    The name of a setter or a getter (`set_cue_mix`) is not the name of
+    work, so it is not a realtime function.
+  - `scripts/check-rt-safety.sh` — `TimeStretch::push` and
+    `TimeStretch::process` are audited as realtime functions: they run in
+    the callback, behind `Deck::mix_into_key_locked`.  The gate audits 20
+    realtime functions now.
+  - `WHERE_TO_CHANGE.md` — the audit gate and its two lists are named in
+    the section of the audio latency, with the step that keeps them
+    honest.
+
 ### Added — the per-channel clip latches of the decks and the shared badge wording
 
 The clip latch of a deck now counts the left and the right channel apart,

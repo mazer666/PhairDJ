@@ -135,12 +135,23 @@ changed as well)
 - `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
   studio
 - `apps/desktop/src/dj/reopen.rs` — the live reopening of the audio streams
+- `scripts/check-rt-safety.sh` — the static audit of the realtime paths:
+  the list of the functions that run in the audio callback, the list of
+  the functions that do not run there, and the discovery that finds every
+  `noexcept` function whose name looks like the name of a realtime
+  function
 
 **Mandatory steps**
 
 1. Change the header first, then the FFI declarations, then the safe façade.
    The two sides must stay in sync character by character.
 2. Keep the audio callback free of allocation, locks and system calls.
+3. A new function of the callback goes into the list of the audited
+   functions of `scripts/check-rt-safety.sh`; a new function of the
+   control thread whose name looks like the name of a realtime function
+   goes into the list of the functions that are not realtime, with the
+   reason why.  The discovery of the script fails the gate for a
+   function that is in neither list.
 3. Rebuild the native library (the Rust build links it dynamically).
 4. Measure the latency on real hardware; a change without a measurement is
    not accepted (`QUALITY.md`, section 4).
@@ -148,6 +159,7 @@ changed as well)
 **Gates**
 
 `make test-native` (CMake build plus `ctest`) · `make ci-rust` ·
+`bash scripts/check-rt-safety.sh` (the audit of the realtime paths) ·
 a latency measurement on the reference machine
 
 ---
@@ -419,7 +431,19 @@ accessibility review
   apart, and a reset clears both sides of a deck
 - `apps/desktop/src/dj/hot_cues.rs` — the eight hot cue pads of a deck, in
   two banks of four
-- `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes
+- `apps/desktop/src/dj/loops.rs` — the auto loop and its sizes, and the
+  read-back of the loop of every deck from the engine
+  (`refresh_loop_regions()`): the engine is the one that knows whether a
+  loop runs, so the region that the interface shows is the region that
+  runs
+- `apps/desktop/src/dj/loop_tests.rs` — the tests of the read-back of the
+  loop: the loop of the engine reaches the deck, and the deck follows the
+  engine when it drops the loop
+- `apps/desktop/src/dj/live.rs` — the tick of the studio, which reads the
+  loop of every deck back from the engine (`refresh()`)
+- `engines/phairdj-audio/src/mixer.rs` — `Engine::loop_region()`: the
+  in-point and the out-point of the loop of a deck, `None` when the deck
+  holds no loop
 - `apps/desktop/src/dj/slip.rs` — the slip mode, the hidden playhead and the
   beat-roll pads
 - `apps/desktop/src/dj/key_lock.rs` — the key lock (master tempo)
@@ -470,6 +494,10 @@ accessibility review
    shows their state, it does not implement them.
 4. Keep the decision logic separable from the engine call, so that the
    behaviour can be tested without an audio device.
+5. The tick of the studio reads the loop of every deck back from the
+   engine (`Engine::loop_region()`): the region that the interface shows
+   is the region that runs, and a deck whose loop the engine drops runs
+   no loop — the beat-roll on it is over as well.
 
 **Gates**
 

@@ -68,6 +68,28 @@ rt_functions=(
   "sampler.cpp|Sampler::mix_into|^void Sampler::mix_into\("
   "recorder.cpp|Recorder::push|^void Recorder::push\("
   "recorder.cpp|CaptureRing::push|^std::size_t CaptureRing::push\("
+  "time_stretch.cpp|TimeStretch::push|^uint32_t TimeStretch::push\("
+  "time_stretch.cpp|TimeStretch::process|^uint32_t TimeStretch::process\("
+)
+
+# ---------------------------------------------------------------------------
+# The functions that are not realtime
+# ---------------------------------------------------------------------------
+# Every entry is "file|label|reason".  The reason says why the function
+# does not run in the audio callback; it is the reason a reviewer has
+# to be able to read without reading the whole engine.
+#
+# The list exists for the discovery below: a function of the native
+# sources whose name looks like the name of a realtime function has to
+# be audited as realtime or to be named here.  A new function that is
+# neither is a finding: it runs in the callback without being checked,
+# or it does not run there and nobody wrote down why.
+rt_non_rt_allowlist=(
+  "mixer.cpp|Mixer::acquire_offline_render|the control thread takes the ownership of the mixer away from the callback before it renders offline"
+  "mixer.cpp|Mixer::release_offline_render|the control thread gives the ownership of the mixer back to the callback after the offline render"
+  "mixer.cpp|Mixer::process_block_offline|the offline render of the master on the control thread; it calls the audited render_block"
+  "mixer.cpp|Mixer::process_cue_block_offline|the offline render of the cue bus on the control thread; it calls the audited process_cue_block"
+  "recorder.cpp|CaptureRing::pop|the control thread empties the ring of the captured audio; the callback only fills it"
 )
 
 # ---------------------------------------------------------------------------
@@ -237,6 +259,83 @@ END {
 }
 AWK_EOF
 
+cat > "$tmp_dir/discover-rt.awk" <<'AWK_EOF'
+# discover-rt.awk — print the functions of a C++ source whose name looks
+# like the name of a realtime function.
+#
+# usage: awk -f discover-rt.awk FILE [FILE …]
+#
+# Every line of output is "file|label", where the label is the qualified
+# name of the function ("Mixer::process_block") and the file is the name
+# of the file without its path.
+#
+# A function is found when its definition is marked `noexcept` and when
+# its name carries one of the words that name the work of the callback:
+# `process`, `mix`, `render`, `push`, `pop` and the names that end in
+# `_into`.  The name of the function is the word in front of the first
+# bracket of the signature; the signature may run over several lines.
+#
+# The words are searched in the name of the work, not in the name of a
+# knob: a setter or a getter of the mixer (`set_cue_mix`) is a control
+# function of the control thread and not a function of the callback.
+
+BEGIN {
+    in_sig = 0
+    buf = ""
+}
+
+{
+    if (!in_sig) {
+        # A definition starts at the left margin: the return type and the
+        # name of the function stand there.
+        if ($0 ~ /^[A-Za-z_][A-Za-z0-9_:<>,&* ]*\(/ && $0 !~ /;/) {
+            buf = $0
+            start = NR
+            in_sig = 1
+        }
+    } else {
+        buf = buf " " $0
+    }
+
+    if (!in_sig) {
+        next
+    }
+
+    if (buf ~ /noexcept/) {
+        # The name of the function is the last word in front of the
+        # first bracket of the signature.
+        name = buf
+        sub(/\(.*/, "", name)
+        count = split(name, words, /[ \t]+/)
+        label = words[count]
+
+        # The name of the work is the name without the class in front of
+        # it: `Mixer::process_block` is the work `process_block`.
+        bare = label
+        sub(/.*::/, "", bare)
+
+        setter = (bare ~ /^(set|get|is|has)_/)
+        worker = (bare ~ /(process|mix|render|push|pop)(_|$)/) || (bare ~ /_into$/)
+
+        if (!setter && worker) {
+            file = FILENAME
+            sub(/.*\//, "", file)
+            print file "|" label
+        }
+
+        in_sig = 0
+        buf = ""
+        next
+    }
+
+    if (buf ~ /\{/ || buf ~ /;/ || NR - start > 8) {
+        # Not the signature of a noexcept function: give up.
+        in_sig = 0
+        buf = ""
+    }
+}
+AWK_EOF
+
 # ---------------------------------------------------------------------------
 # The audit
 # ---------------------------------------------------------------------------
@@ -299,6 +398,56 @@ done
 if [[ "$audited" -eq 0 ]]; then
     fail "no realtime function was audited — the gate would pass without checking anything"
 fi
+
+# ---------------------------------------------------------------------------
+# The discovery of the realtime functions
+# ---------------------------------------------------------------------------
+# The audit above only knows the functions that stand in its list.  A
+# function that runs in the callback and is not in the list would be
+# checked by nothing, and the list would rot quietly.
+#
+# So the sources are read the other way round: every noexcept function
+# whose name looks like the name of a realtime function is found, and it
+# has to be audited as realtime or to be named in the list of the
+# functions that are not realtime.  A function that is in neither list is
+# a finding — it is either a new function of the callback that nobody
+# audits, or a control function whose reason nobody wrote down.
+audited_ids="$tmp_dir/audited.txt"
+allowlist_ids="$tmp_dir/allowlist.txt"
+: > "$audited_ids"
+: > "$allowlist_ids"
+
+for spec in "${rt_functions[@]}"; do
+    file="${spec%%|*}"
+    rest="${spec#*|}"
+    label="${rest%%|*}"
+    printf '%s|%s\n' "$file" "$label" >> "$audited_ids"
+done
+
+for spec in "${rt_non_rt_allowlist[@]}"; do
+    file="${spec%%|*}"
+    rest="${spec#*|}"
+    label="${rest%%|*}"
+    printf '%s|%s\n' "$file" "$label" >> "$allowlist_ids"
+done
+
+discovered="$(awk -f "$tmp_dir/discover-rt.awk" "$native_src"/*.cpp | sort -u)"
+
+if [[ -z "$discovered" ]]; then
+    fail "no realtime function was found in the native sources — the discovery is broken"
+fi
+
+while IFS='|' read -r file label; do
+    [[ -n "$label" ]] || continue
+
+    if grep -qxF "$file|$label" "$audited_ids"; then
+        ok "$label in $file is audited as a realtime function"
+    elif grep -qxF "$file|$label" "$allowlist_ids"; then
+        ok "$label in $file does not run in the callback"
+    else
+        fail "$file: the noexcept function $label looks like a realtime function but is in neither the audited list nor the list of the functions that are not realtime — audit it or name it there"
+    fi
+done <<< "$discovered"
 
 if [[ "$failures" -gt 0 ]]; then
     printf '\n%s realtime safety finding(s).\n' "$failures" >&2

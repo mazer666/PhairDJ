@@ -45,6 +45,8 @@ mod key_lock_tests;
 #[cfg(test)]
 mod key_tests;
 #[cfg(test)]
+mod loop_tests;
+#[cfg(test)]
 mod lyrics_tests;
 #[cfg(test)]
 mod macro_arm_tests;
