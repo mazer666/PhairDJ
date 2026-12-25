@@ -466,6 +466,11 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         // opens (LIB-010).
         dragged_track: None,
         crate_drop_target: None,
+        // No fader of the mixer waits to be written when the window
+        // opens; the controls of the mixer come from the file of the
+        // user.
+        mixer_session_dirty_at: None,
+        mixer_session_writes: 0,
     };
 
     // The studio reads and writes the beatgrids of the library.

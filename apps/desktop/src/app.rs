@@ -19,6 +19,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::time::Instant;
 
 use iced::futures::channel::mpsc::UnboundedSender;
 use iced::Task;
@@ -269,6 +270,18 @@ pub struct AppState {
     /// The crate is the target of the drop; the mouse that is let go of
     /// over it puts the track into it.
     pub crate_drop_target: Option<i64>,
+    /// The moment the controls of the mixer were changed the last time.
+    ///
+    /// The value is `None` when no fader of the mixer waits to be
+    /// written.  The tick of the window writes the file of the user when
+    /// the fader has rested (see `app::mixer_session`).
+    pub mixer_session_dirty_at: Option<Instant>,
+    /// The number of times the controls of the mixer were written into
+    /// the settings file.
+    ///
+    /// The counter shows how often the file of the user was touched by
+    /// the mixer: the wait of the faders keeps the number small.
+    pub mixer_session_writes: u64,
 }
 
 impl AppState {

@@ -545,6 +545,15 @@ accessibility review
   (`refresh_channel_peak_hold()`)
 - `apps/desktop/src/dj/mixer_state.rs` — the state of the mixer, among them
   `meter`, `clip_latch_remaining` and `clip_events`
+- `apps/desktop/src/app/mixer_session.rs` — the persistence of the four
+  controls of the mixer (the split cue, the blend of the cue bus, the gain
+  of the cue bus and the gain of the master output) in the settings file of
+  the user: `persist_mixer()`, `persist_mixer_edit()`, `flush_due()` and the
+  window of the studio `MIXER_SAVE_DEBOUNCE`; a fader waits for that window,
+  a switch is written right away
+- `apps/desktop/src/app/update.rs` — the mixer that changed is written into
+  the settings file, and the tick of the studio (33 ms) writes the fader
+  that rested
 - `apps/desktop/src/dj/mixer_state.rs` — the state of the meters of the
   channel strips, among them `channel_clip_latch`, `channel_clip_events`,
   `channel_peak_hold` and `channel_peak_hold_age`; the clip latches carry
@@ -669,6 +678,12 @@ accessibility review
    engine (`Engine::loop_region()`): the region that the interface shows
    is the region that runs, and a deck whose loop the engine drops runs
    no loop — the beat-roll on it is over as well.
+6. The four controls of the mixer are settings of the user: they are
+   written into the settings file, and the start-up reads them back into
+   the studio.  A fader that moves waits for the window of the studio
+   (`MIXER_SAVE_DEBOUNCE`) and is written once, so that a burst of steps
+   does not fill the disk with the same write; a switch that is thrown is
+   a decision and is written right away.
 
 **Gates**
 

@@ -54,6 +54,10 @@ pub fn diagnostic_report(state: &AppState) -> DiagnosticReport {
     report
         .notes
         .push("The report contains no track path and no audio data.".to_string());
+    report.notes.push(format!(
+        "The controls of the mixer were written into the settings file {} time(s).",
+        state.mixer_session_writes
+    ));
     for warning in &state.warnings {
         report.notes.push(warning.clone());
     }

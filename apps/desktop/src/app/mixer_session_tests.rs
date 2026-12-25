@@ -3,18 +3,23 @@
 //
 //! The tests of the controls of the mixer in the application.
 //!
-//! They cover the two promises the controls make outside the studio:
+//! They cover the three promises the controls make outside the studio:
 //!
 //!   * the controls of the settings file are the controls the session
 //!     starts with;
 //!   * the controls the user chooses are written into the settings file,
-//!     so the next start of PhairDJ begins with the mixer the DJ left.
+//!     so the next start of PhairDJ begins with the mixer the DJ left;
+//!   * a fader that moves waits before the file of the user is written,
+//!     while a switch that is thrown is written right away.
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use phairdj_core::config::MixerSettings;
 
-use super::{bootstrap_with, save_settings, update, AppState, BootstrapPaths, Message};
+use super::{
+    bootstrap_with, mixer_session, save_settings, update, AppState, BootstrapPaths, Message,
+};
 
 /// The paths of a start-up in a temporary directory.
 fn temp_paths(directory: &Path) -> BootstrapPaths {
@@ -136,4 +141,117 @@ fn the_chosen_controls_are_written_into_the_settings_file() {
     assert_eq!(mixer.cue_mix, 0.4);
     assert_eq!(mixer.cue_gain, 0.6);
     assert_eq!(mixer.master_gain, 0.9);
+}
+
+// ---------------------------------------------------------------------------
+// The wait of the faders
+// ---------------------------------------------------------------------------
+
+/// The moment the last change of a fader happened.
+fn rested_at(state: &AppState) -> Instant {
+    state
+        .mixer_session_dirty_at
+        .expect("the fader waits to be written")
+}
+
+#[test]
+fn the_steps_of_a_fader_are_written_once_after_the_window() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let mut state = temp_state(directory.path());
+
+    for value in [0.1, 0.2, 0.3, 0.4, 0.5] {
+        let _ = update(
+            &mut state,
+            Message::Dj(crate::dj::DjMessage::SetCueMix(value)),
+        );
+    }
+
+    // The panel shows the fader that is active, but the file of the user
+    // is untouched: the fader has not rested yet.
+    assert_eq!(state.settings.mixer.cue_mix, 0.5);
+    assert_eq!(state.mixer_session_writes, 0);
+
+    // A tick before the window has passed writes nothing.
+    let rested = rested_at(&state);
+    assert!(
+        mixer_session::flush_due(&mut state, rested + Duration::from_millis(100)).is_none(),
+        "the window of the studio has not passed yet"
+    );
+    assert_eq!(state.mixer_session_writes, 0);
+    assert!(state.mixer_session_dirty_at.is_some());
+
+    // A tick after the window writes the file of the user once — the
+    // whole burst of the fader becomes a single write.
+    assert!(
+        mixer_session::flush_due(&mut state, rested + Duration::from_millis(500)).is_some(),
+        "the fader rested, so the file of the user is written"
+    );
+    assert_eq!(state.mixer_session_writes, 1);
+    assert!(state.mixer_session_dirty_at.is_none());
+
+    // The next tick writes nothing: the file of the user is current.
+    assert!(
+        mixer_session::flush_due(&mut state, rested + Duration::from_millis(600)).is_none(),
+        "there is nothing left to write"
+    );
+    assert_eq!(state.mixer_session_writes, 1);
+}
+
+#[test]
+fn the_tick_of_the_studio_writes_the_fader_that_waited() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let mut state = temp_state(directory.path());
+
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::SetCueMix(0.4)),
+    );
+    assert_eq!(state.mixer_session_writes, 0);
+
+    // The fader rested for a moment.
+    state.mixer_session_dirty_at = Some(Instant::now() - Duration::from_millis(600));
+
+    let _ = update(&mut state, Message::Dj(crate::dj::DjMessage::Tick));
+
+    assert_eq!(state.mixer_session_writes, 1);
+    assert!(state.mixer_session_dirty_at.is_none());
+}
+
+#[test]
+fn the_switch_of_the_split_cue_is_written_right_away() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let mut state = temp_state(directory.path());
+
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::ToggleCueSplit),
+    );
+
+    assert!(state.settings.mixer.cue_split_enabled);
+    assert_eq!(state.mixer_session_writes, 1);
+    assert!(state.mixer_session_dirty_at.is_none());
+}
+
+#[test]
+fn the_switch_of_the_split_cue_writes_the_fader_that_waits() {
+    let directory = tempfile::tempdir().expect("tmpdir");
+    let mut state = temp_state(directory.path());
+
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::SetCueMix(0.4)),
+    );
+    assert_eq!(state.mixer_session_writes, 0);
+
+    // The switch writes the file of the user, and the write carries the
+    // fader that waited: the wait is over.
+    let _ = update(
+        &mut state,
+        Message::Dj(crate::dj::DjMessage::ToggleCueSplit),
+    );
+
+    assert_eq!(state.mixer_session_writes, 1);
+    assert!(state.mixer_session_dirty_at.is_none());
+    assert_eq!(state.settings.mixer.cue_mix, 0.4);
+    assert!(state.settings.mixer.cue_split_enabled);
 }

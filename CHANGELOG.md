@@ -38,12 +38,37 @@ marked `-alpha`, `-beta` or `-rc`.
   controls, written into the settings file like the curve of the crossfader
   and the zoom of the phase strip; `apps/desktop/src/app/update.rs` writes them
   when they change, both for a message of the studio and for a shortcut.
+  (The wait of the faders before that write is described in the *Changed*
+  section below.)
 - Tests: `core/phairdj-core/src/config/mixer/tests.rs` (the bounds),
   `core/phairdj-core/src/config/tests/mixer.rs` (the defaults, the shipped
   file, the user override, the round trip through TOML),
   `apps/desktop/src/app/mixer_session_tests.rs` (the restore at the start and
   the write into the settings file) and `apps/desktop/src/app/keymap_tests.rs`
   (the shortcut of the split cue).
+
+### Changed — the mixer session waits before the file of the user is written
+
+- `apps/desktop/src/app/mixer_session.rs` — the four controls of the mixer
+  are no longer written for every step of a fader.  A fader that moves
+  (`SetCueMix`, `SetCueGain`, `SetMasterGain`) marks the session as dirty
+  (`AppState::mixer_session_dirty_at`) and the panel follows right away; the
+  tick of the studio (33 ms) writes the file of the user once the fader has
+  rested for `MIXER_SAVE_DEBOUNCE` (500 ms) — a burst of steps becomes a
+  single write.  A switch that is thrown (`ToggleCueSplit`) is a decision
+  and is written right away; the write carries the faders that waited.
+- `apps/desktop/src/app/update.rs` — the message of the studio is classified
+  (`classify_edit()`), and the tick writes the fader that rested
+  (`flush_due()`); a shortcut of the studio goes the same way.
+- `apps/desktop/src/app.rs`, `apps/desktop/src/app/boot.rs` — the state of
+  the window carries the moment of the last change
+  (`mixer_session_dirty_at`) and the number of writes of the mixer
+  (`mixer_session_writes`); the diagnostic report names that number.
+- Tests: `apps/desktop/src/app/mixer_session_tests.rs` (the steps of a fader
+  are written once after the window, a tick before the window writes
+  nothing, the tick of the studio writes the fader that waited, the switch
+  of the split cue is written right away and it writes the fader that
+  waited).
 
 ### Added — RT-safe headphone Split Cue in `phairdj-audio` (`Mixer::process_cue_block`)
 

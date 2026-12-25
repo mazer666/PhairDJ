@@ -337,6 +337,14 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // well: the studio starts with the mixer the DJ left.
             let mixer_before = state.dj.mixer_session();
 
+            // A fader that moved waits before the file of the user is
+            // written; a switch that was thrown is written right away.
+            let mixer_edit = mixer_session::classify_edit(&message);
+
+            // The tick of the studio is the heartbeat of the window: it
+            // is the moment a fader that rested is written.
+            let is_tick = matches!(message, DjMessage::Tick);
+
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
 
             // The agent bridge: the studio carries out the actions of
@@ -373,6 +381,14 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                 .map(|deck| state.dj.deck(deck).time_remaining_mode)
                 .filter(|mode| Some(*mode) != mode_before);
 
+            // The fader that waited for the window of the studio is
+            // written now.
+            let flushed = match is_tick {
+                true => mixer_session::flush_due(state, std::time::Instant::now())
+                    .unwrap_or_else(Task::none),
+                false => Task::none(),
+            };
+
             let saved = Task::batch([
                 saved,
                 match mode {
@@ -380,7 +396,8 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                     None => Task::none(),
                 },
                 phase_zoom::persist_changed_zoom(state, zoom_before),
-                mixer_session::persist_changed_mixer(state, mixer_before),
+                mixer_session::persist_mixer_edit(state, mixer_before, mixer_edit),
+                flushed,
             ]);
 
             // The match of the studio follows the focus: a change of the
@@ -404,11 +421,12 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             // The controls of the mixer are settings of the user as
             // well: a shortcut that splits the cue is remembered.
             let mixer_before = state.dj.mixer_session();
+            let mixer_edit = mixer_session::classify_edit(&message);
 
             let task = crate::dj::update(&mut state.dj, message).map(Message::Dj);
             let saved = Task::batch([
                 phase_zoom::persist_changed_zoom(state, zoom_before),
-                mixer_session::persist_changed_mixer(state, mixer_before),
+                mixer_session::persist_mixer_edit(state, mixer_before, mixer_edit),
             ]);
 
             Task::batch([task, saved])

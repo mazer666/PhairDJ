@@ -12,14 +12,64 @@
 //! The file is written as a whole, like every other save of the settings:
 //! the file of the user is never edited in place, and the write is
 //! atomic.
+//!
+//! The faders wait before they are written.  A fader sends a message
+//! per step of the mouse, and a DJ that turns a fader sends dozens of
+//! them per second; writing the file of the user for every step would
+//! fill the disk with writes that all carry the same value.  The studio
+//! waits for the fader to rest and writes once (see
+//! [`MIXER_SAVE_DEBOUNCE`]).
+//!
+//! A switch is a decision and not a movement: the split of the cue bus
+//! is written right away, even while a fader waits.
+
+use std::time::{Duration, Instant};
 
 use iced::Task;
 
 use phairdj_core::config::{MixerSettings, Settings};
 
-use crate::dj::MixerSession;
+use crate::dj::{DjMessage, MixerSession};
 
 use super::{save_settings, AppState, Message};
+
+/// How long the studio waits before the controls of the mixer are written.
+///
+/// A fader that rests for this long is written once.  The window is a
+/// timing of the interface and not a setting of the user: it is not part
+/// of `config/defaults.toml` and does not change the behaviour of the
+/// mixer itself — only how often the file of the user is touched.
+pub const MIXER_SAVE_DEBOUNCE: Duration = Duration::from_millis(500);
+
+/// How a change of the controls of the mixer reaches the file of the user.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MixerEdit {
+    /// A fader moved.
+    ///
+    /// The change is continuous: it waits for the fader to rest before
+    /// the file of the user is written.
+    Continuous,
+    /// A switch was thrown.
+    ///
+    /// The change is a decision of the DJ: the file of the user is
+    /// written right away.
+    Discrete,
+}
+
+/// The kind of change a message of the studio carries, if it changes the
+/// controls of the mixer at all.
+///
+/// The messages that do not touch the mixer return `None`: they leave
+/// the file of the user alone.
+pub fn classify_edit(message: &DjMessage) -> Option<MixerEdit> {
+    match message {
+        DjMessage::SetCueMix(_) | DjMessage::SetCueGain(_) | DjMessage::SetMasterGain { .. } => {
+            Some(MixerEdit::Continuous)
+        }
+        DjMessage::ToggleCueSplit => Some(MixerEdit::Discrete),
+        _ => None,
+    }
+}
 
 /// The settings of the window with the controls of the mixer.
 ///
@@ -44,6 +94,7 @@ pub fn settings_with_mixer(state: &AppState) -> Settings {
 pub fn persist_mixer(state: &mut AppState) -> Task<Message> {
     let settings = settings_with_mixer(state);
     state.settings.mixer = settings.mixer;
+    state.mixer_session_writes += 1;
 
     let path = state.settings_path.clone();
 
@@ -58,15 +109,55 @@ pub fn persist_mixer(state: &mut AppState) -> Task<Message> {
 
 /// Write the controls of the mixer into the settings, if they changed.
 ///
-/// The controls are compared with the ones the studio had before the
-/// change: a mixer that did not move does not touch the file of the
-/// user.
-pub fn persist_changed_mixer(state: &mut AppState, before: MixerSession) -> Task<Message> {
+/// A fader that moved waits: the change is marked as pending and the
+/// file of the user is written when the fader rests (see
+/// [`flush_due`]).  A switch that was thrown is written right away; a
+/// change without a kind — the bridge of the agent moved the mixer — is
+/// written as well, because it is rare and it is a decision of the DJ.
+pub fn persist_mixer_edit(
+    state: &mut AppState,
+    before: MixerSession,
+    edit: Option<MixerEdit>,
+) -> Task<Message> {
     let after = state.dj.mixer_session();
 
     if after == before {
         return Task::none();
     }
 
-    persist_mixer(state)
+    match edit {
+        Some(MixerEdit::Continuous) => {
+            // The settings of the window follow right away, so that the
+            // panel shows the mixer that is active and the "Save" button
+            // carries the value the fader stands on; the file of the
+            // user waits for the fader to rest.
+            state.settings.mixer = MixerSettings::from(&after);
+            state.mixer_session_dirty_at = Some(Instant::now());
+            Task::none()
+        }
+        _ => {
+            // A switch was thrown: the file of the user is written now.
+            // The write carries the faders that waited as well, so the
+            // wait is over.
+            state.mixer_session_dirty_at = None;
+            persist_mixer(state)
+        }
+    }
+}
+
+/// Write the controls of the mixer when the fader has rested.
+///
+/// The window of the studio (33 ms) calls this on every tick: the file
+/// of the user is written when the last change of a fader is at least
+/// [`MIXER_SAVE_DEBOUNCE`] old.  `None` means that nothing was due.
+pub fn flush_due(state: &mut AppState, now: Instant) -> Option<Task<Message>> {
+    let dirty_at = state.mixer_session_dirty_at?;
+
+    if now.duration_since(dirty_at) < MIXER_SAVE_DEBOUNCE {
+        return None;
+    }
+
+    state.mixer_session_dirty_at = None;
+
+    Some(persist_mixer(state))
 }
