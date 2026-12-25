@@ -32,8 +32,10 @@ use iced::{Alignment, Element, Length};
 
 use phairdj_core::config::keymap::{Intent, KeySpec, Keymap};
 
-use crate::app::{AppState, Message};
+use crate::app::{AppState, Message, ShortcutsFilter};
 use crate::theme::{self, TOKENS};
+
+mod summary;
 
 /// The width of the column of the key combinations.
 const KEY_COLUMN: f32 = 190.0;
@@ -171,6 +173,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         state.keymap.core_map(),
         state.keymap.shipped_map(),
         &state.shortcuts_search,
+        state.shortcuts_filter,
     );
 
     let mut content = column![
@@ -181,8 +184,13 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
             .size(11)
             .color(TOKENS.text_muted),
         search_row(state),
+        summary::bar(state),
     ]
     .spacing(4);
+
+    if let Some(prompt) = summary::conflict_prompt(state) {
+        content = content.push(prompt);
+    }
 
     if let Some(notice) = &state.shortcuts_notice {
         content = content.push(text(notice.clone()).size(11).color(TOKENS.text_muted));
@@ -237,7 +245,12 @@ fn search_row(state: &AppState) -> Element<'_, Message> {
 /// line is not part of the reference: a heading without a line under it
 /// would only take space.  The same holds for a group whose lines do
 /// not fit to the search.
-pub fn groups(effective: &Keymap, shipped: &Keymap, search: &str) -> Vec<ShortcutGroup> {
+pub fn groups(
+    effective: &Keymap,
+    shipped: &Keymap,
+    search: &str,
+    filter: ShortcutsFilter,
+) -> Vec<ShortcutGroup> {
     let mut groups: Vec<(Category, Vec<Shortcut>)> = Vec::new();
 
     for intent in Intent::all() {
@@ -256,7 +269,7 @@ pub fn groups(effective: &Keymap, shipped: &Keymap, search: &str) -> Vec<Shortcu
             customized: effective.is_customized(shipped, intent),
         };
 
-        if !fits_to_search(&shortcut, search) {
+        if !fits_to_search(&shortcut, search) || !fits_to_filter(&shortcut, filter) {
             continue;
         }
 
@@ -292,6 +305,15 @@ pub fn fits_to_search(shortcut: &Shortcut, search: &str) -> bool {
     }
 
     shortcut.search_text().contains(&needle)
+}
+
+/// True when a line of the reference matches the selected summary filter.
+fn fits_to_filter(shortcut: &Shortcut, filter: ShortcutsFilter) -> bool {
+    match filter {
+        ShortcutsFilter::All => true,
+        ShortcutsFilter::Custom => shortcut.customized,
+        ShortcutsFilter::Unbound => !shortcut.bound,
+    }
 }
 
 /// The group an action belongs to.

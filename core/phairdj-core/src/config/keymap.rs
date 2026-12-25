@@ -268,6 +268,22 @@ pub struct RevertOutcome {
     pub freed_keys: Vec<KeySpec>,
 }
 
+/// The outcome of a swap of two bindings.
+///
+/// The outcome tells the window what the swap did, so that the DJ can
+/// learn that both actions carry a key again.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SwapOutcome {
+    /// The action that took the new key.
+    pub intent_a: Intent,
+    /// The action that gave its key away.
+    pub intent_b: Intent,
+    /// The key the first action carries now.
+    pub key_for_a: KeySpec,
+    /// The key the second action carries now.
+    pub key_for_b: KeySpec,
+}
+
 /// The keyboard map of the studio.
 #[derive(Debug, Clone, Default)]
 pub struct Keymap {
@@ -456,6 +472,70 @@ impl Keymap {
         });
 
         previous
+    }
+
+    /// Exchange the keys of two actions.
+    ///
+    /// The first action takes the key the second one holds, and the
+    /// second one takes the key the first one had: neither of the two
+    /// actions is left without a key.  The answer tells which key the
+    /// two actions carry now.
+    ///
+    /// The exchange is refused when the second action does not hold the
+    /// key, or when the first action has no key to give away: an
+    /// exchange that would leave an action without a key is not an
+    /// exchange.
+    ///
+    /// Only the two bindings that stand in the way of each other change:
+    /// the other keys of the two actions stay where they are.
+    pub fn swap_bindings(
+        &mut self,
+        intent_a: Intent,
+        key_for_a: KeySpec,
+        intent_b: Intent,
+    ) -> Option<SwapOutcome> {
+        if intent_a == intent_b {
+            return None;
+        }
+
+        // The second action must hold the key that is to be exchanged.
+        let holds_key = self
+            .bindings
+            .iter()
+            .any(|binding| binding.intent == intent_b && same_key(&binding.key, &key_for_a));
+
+        if !holds_key {
+            return None;
+        }
+
+        // The first action must have a key to give away.
+        let key_for_b = self
+            .bindings
+            .iter()
+            .find(|binding| binding.intent == intent_a)
+            .map(|binding| binding.key.clone())?;
+
+        if same_key(&key_for_b, &key_for_a) {
+            return None;
+        }
+
+        // The two bindings change their key: the first action takes the
+        // key of the second one, and the second one takes the key of
+        // the first one.
+        for binding in self.bindings.iter_mut() {
+            if binding.intent == intent_a && same_key(&binding.key, &key_for_b) {
+                binding.key = key_for_a.clone();
+            } else if binding.intent == intent_b && same_key(&binding.key, &key_for_a) {
+                binding.key = key_for_b.clone();
+            }
+        }
+
+        Some(SwapOutcome {
+            intent_a,
+            intent_b,
+            key_for_a,
+            key_for_b,
+        })
     }
 
     /// Bring one action back to the binding the application ships with.

@@ -17,6 +17,7 @@ use phairdj_library::{ManualCrate, ScanReport, SmartCrate};
 
 use crate::analysis::AnalysisOutcome;
 use crate::app::panel::Panel;
+use crate::app::shortcuts::ShortcutsFilter;
 use crate::app::stems_model::StemsModelUpdate;
 use crate::app::{AutoGainChange, LoadedTracks, MidiMappingAction};
 use crate::dj::DjMessage;
@@ -41,6 +42,26 @@ pub enum Message {
     ShortcutsSearchChanged(String),
     /// The search field of the reference of the shortcuts was cleared.
     ClearShortcutsSearch,
+    /// The filter of the summary bar of the reference changed.
+    ///
+    /// The message carries the filter the DJ chose: every action, only
+    /// the actions that carry a change of the user, or only the actions
+    /// that have no key.
+    ShortcutsFilterChanged(ShortcutsFilter),
+    /// The two actions of a conflict exchange their keys.
+    ///
+    /// The action that wanted the key takes it, and the action that
+    /// held it takes the key the first one had.
+    ShortcutsConflictSwap,
+    /// The action that holds the key loses it.
+    ///
+    /// The key the DJ pressed becomes the key of the action he
+    /// rebinds; the action that held the key has no key any more.
+    ShortcutsConflictTake,
+    /// The conflict of a key was called off.
+    ///
+    /// The key map stays as it was: neither of the two actions changed.
+    ShortcutsConflictCancel,
     /// A binding of the reference waits for a new key.
     ///
     /// The message carries the action the DJ rebinds; the next key

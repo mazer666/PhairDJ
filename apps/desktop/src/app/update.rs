@@ -56,6 +56,22 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
             shortcuts::cancel_rebind(state);
             Task::none()
         }
+        Message::ShortcutsFilterChanged(filter) => {
+            shortcuts::set_filter(state, filter);
+            Task::none()
+        }
+        Message::ShortcutsConflictSwap => {
+            shortcuts::resolve_conflict_swap(state);
+            Task::none()
+        }
+        Message::ShortcutsConflictTake => {
+            shortcuts::resolve_conflict_take(state);
+            Task::none()
+        }
+        Message::ShortcutsConflictCancel => {
+            shortcuts::cancel_conflict(state);
+            Task::none()
+        }
         Message::RevertShortcut(intent) => {
             shortcuts::revert(state, intent);
             Task::none()
@@ -67,7 +83,9 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         Message::KeyPressed(key, modifiers) => {
             // A binding that waits for a new key takes the key first:
             // the key the DJ presses becomes the key of the action.
-            if state.shortcuts_rebind.is_some() {
+            // A key that waits for the decision of the DJ takes it as
+            // well: the question stands in the way of the studio.
+            if state.shortcuts_rebind.is_some() || state.pending_shortcut_conflict.is_some() {
                 shortcuts::capture_rebind(state, key, modifiers);
                 return Task::none();
             }

@@ -14,7 +14,9 @@
 use iced::keyboard::{key::Named, Key, Modifiers};
 use phairdj_core::config::keymap::{Deck, Intent};
 
-use crate::app::{bootstrap_with, update, AppState, BootstrapPaths, Message, Panel};
+use crate::app::{
+    bootstrap_with, update, AppState, BootstrapPaths, Message, Panel, ShortcutsFilter,
+};
 use crate::panels::shortcuts::{self, Category};
 
 /// A state of the application with the shipped map.
@@ -32,10 +34,15 @@ fn state_with_shipped_map() -> AppState {
 
 /// The lines of the reference of a state.
 fn lines_of(state: &AppState) -> Vec<shortcuts::Shortcut> {
-    shortcuts::groups(state.keymap.core_map(), state.keymap.shipped_map(), "")
-        .into_iter()
-        .flat_map(|group| group.shortcuts)
-        .collect()
+    shortcuts::groups(
+        state.keymap.core_map(),
+        state.keymap.shipped_map(),
+        "",
+        ShortcutsFilter::All,
+    )
+    .into_iter()
+    .flat_map(|group| group.shortcuts)
+    .collect()
 }
 
 /// The line of an action in the reference of a state.
@@ -86,6 +93,7 @@ fn an_action_that_lost_its_key_stays_in_the_reference() {
         Key::Named(Named::F1),
         Modifiers::default(),
     );
+    let _ = update(&mut state, Message::ShortcutsConflictTake);
 
     let line = line_of(&state, Intent::TogglePlay { deck: Deck::A });
 
@@ -148,11 +156,13 @@ fn the_search_finds_the_actions_without_a_key() {
         Key::Named(Named::F1),
         Modifiers::default(),
     );
+    let _ = update(&mut state, Message::ShortcutsConflictTake);
 
     let groups = shortcuts::groups(
         state.keymap.core_map(),
         state.keymap.shipped_map(),
         "unbound",
+        ShortcutsFilter::All,
     );
     let lines: Vec<&shortcuts::Shortcut> = groups
         .iter()
@@ -175,7 +185,12 @@ fn the_search_finds_the_actions_without_a_key() {
 #[test]
 fn no_group_of_the_reference_is_empty() {
     let state = state_with_shipped_map();
-    let groups = shortcuts::groups(state.keymap.core_map(), state.keymap.shipped_map(), "");
+    let groups = shortcuts::groups(
+        state.keymap.core_map(),
+        state.keymap.shipped_map(),
+        "",
+        ShortcutsFilter::All,
+    );
 
     assert!(!groups.is_empty(), "the reference must not be empty");
 
@@ -205,7 +220,12 @@ fn every_action_of_the_vocabulary_carries_a_name() {
 #[test]
 fn the_bindings_are_grouped_the_way_a_dj_works() {
     let state = state_with_shipped_map();
-    let groups = shortcuts::groups(state.keymap.core_map(), state.keymap.shipped_map(), "");
+    let groups = shortcuts::groups(
+        state.keymap.core_map(),
+        state.keymap.shipped_map(),
+        "",
+        ShortcutsFilter::All,
+    );
 
     let titles: Vec<&str> = groups.iter().map(|group| group.title).collect();
     assert_eq!(
@@ -281,4 +301,109 @@ fn the_panel_of_the_reference_renders() {
     // The panel builds without a window: a broken reference would
     // panic here instead of in the middle of a set.
     let _ = shortcuts::view(&state);
+}
+
+#[test]
+fn the_summary_filters_narrow_the_reference_to_custom_and_unbound() {
+    let mut state = state_with_shipped_map();
+
+    bind(
+        &mut state,
+        Intent::JumpToCue { deck: Deck::A },
+        Key::Named(Named::F1),
+        Modifiers::default(),
+    );
+    let _ = update(&mut state, Message::ShortcutsConflictTake);
+
+    let custom_lines: Vec<_> = shortcuts::groups(
+        state.keymap.core_map(),
+        state.keymap.shipped_map(),
+        "",
+        ShortcutsFilter::Custom,
+    )
+    .into_iter()
+    .flat_map(|g| g.shortcuts)
+    .collect();
+    assert!(custom_lines.iter().all(|s| s.customized));
+    assert!(custom_lines
+        .iter()
+        .any(|s| s.intent == Intent::TogglePlay { deck: Deck::A }));
+
+    let unbound_lines: Vec<_> = shortcuts::groups(
+        state.keymap.core_map(),
+        state.keymap.shipped_map(),
+        "",
+        ShortcutsFilter::Unbound,
+    )
+    .into_iter()
+    .flat_map(|g| g.shortcuts)
+    .collect();
+    assert!(!unbound_lines.is_empty());
+    assert!(unbound_lines.iter().all(|s| !s.bound));
+}
+
+#[test]
+fn conflict_swap_take_and_cancel_behave_as_expected() {
+    let mut state = state_with_shipped_map();
+    let initial_play = state
+        .keymap
+        .core_map()
+        .keys_of(Intent::TogglePlay { deck: Deck::A });
+    let initial_cue = state
+        .keymap
+        .core_map()
+        .keys_of(Intent::JumpToCue { deck: Deck::A });
+    assert!(!initial_play.is_empty());
+    assert!(!initial_cue.is_empty());
+
+    // Press Play's key while rebinding JumpToCue -> enters conflict prompt.
+    bind(
+        &mut state,
+        Intent::JumpToCue { deck: Deck::A },
+        Key::Named(Named::F1),
+        Modifiers::default(),
+    );
+    assert!(state.pending_shortcut_conflict.is_some());
+
+    // CANCEL leaves the map untouched.
+    let _ = update(&mut state, Message::ShortcutsConflictCancel);
+    assert!(state.pending_shortcut_conflict.is_none());
+    assert_eq!(
+        state
+            .keymap
+            .core_map()
+            .keys_of(Intent::JumpToCue { deck: Deck::A }),
+        initial_cue
+    );
+    assert_eq!(
+        state
+            .keymap
+            .core_map()
+            .keys_of(Intent::TogglePlay { deck: Deck::A }),
+        initial_play
+    );
+
+    // SWAP exchanges the two bindings cleanly.
+    bind(
+        &mut state,
+        Intent::JumpToCue { deck: Deck::A },
+        Key::Named(Named::F1),
+        Modifiers::default(),
+    );
+    let _ = update(&mut state, Message::ShortcutsConflictSwap);
+    assert!(state.pending_shortcut_conflict.is_none());
+    assert_eq!(
+        state
+            .keymap
+            .core_map()
+            .keys_of(Intent::JumpToCue { deck: Deck::A }),
+        initial_play
+    );
+    assert_eq!(
+        state
+            .keymap
+            .core_map()
+            .keys_of(Intent::TogglePlay { deck: Deck::A }),
+        initial_cue
+    );
 }

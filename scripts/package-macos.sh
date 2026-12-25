@@ -96,6 +96,8 @@ cat > "$contents_dir/Info.plist" <<PLIST
     <string>en</string>
     <key>CFBundleExecutable</key>
     <string>$bundle_executable</string>
+    <key>CFBundleIconFile</key>
+    <string>PhairDJ.icns</string>
     <key>CFBundleIdentifier</key>
     <string>$bundle_identifier</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -142,6 +144,9 @@ chmod +x "$frameworks_dir/libphairdj_audio.dylib"
 mkdir -p "$resources_dir/config"
 cp "$repo_root/config/defaults.toml" "$resources_dir/config/defaults.toml"
 cp "$repo_root/config/schema.json" "$resources_dir/config/schema.json"
+if [[ -f "$repo_root/assets/icons/PhairDJ.icns" ]]; then
+  cp "$repo_root/assets/icons/PhairDJ.icns" "$resources_dir/PhairDJ.icns"
+fi
 ln -s ../Resources/config "$macos_dir/config"
 
 # ---------------------------------------------------------------------------

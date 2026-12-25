@@ -72,6 +72,7 @@ pub use midi::{pending_takeovers, PendingTakeover};
 pub use panel::Panel;
 pub use paths::locate_config_file;
 pub use report::{diagnostic_report, status_summary, write_diagnostic_dump};
+pub use shortcuts::{ShortcutConflict, ShortcutsFilter};
 pub use stems_model::StemsModelUpdate;
 pub use update::update;
 
@@ -225,6 +226,17 @@ pub struct AppState {
     ///
     /// The value is `None` when no binding waits to be rebound.
     pub shortcuts_rebind: Option<phairdj_core::config::keymap::Intent>,
+    /// The filter of the summary bar of the reference.
+    ///
+    /// The filter narrows the reference down to the lines the DJ is
+    /// looking for: the whole map, the actions that carry a change of
+    /// the user, or the actions that have no key.
+    pub shortcuts_filter: ShortcutsFilter,
+    /// The key that waits for the decision of the DJ.
+    ///
+    /// The value is `None` when no key stands in the way of two
+    /// actions.
+    pub pending_shortcut_conflict: Option<ShortcutConflict>,
     /// The message of the last action on the key map of the user.
     pub shortcuts_notice: Option<String>,
     /// Whether a scan is running.

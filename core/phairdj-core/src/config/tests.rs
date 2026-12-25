@@ -9,6 +9,7 @@ mod crossfader_curve;
 mod fallback_bpm;
 mod keymap;
 mod keymap_revert;
+mod keymap_swap;
 mod mixer;
 mod paths;
 mod platter;

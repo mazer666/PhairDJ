@@ -156,6 +156,33 @@ impl Keymap {
         Ok(previous)
     }
 
+    /// Exchange the keys of two actions and write the map of the user.
+    ///
+    /// The map of the window changes only when the file of the user was
+    /// written: the live map and the file never disagree.  The answer
+    /// tells which key the two actions carry now.
+    pub fn swap_and_save(
+        &mut self,
+        intent_a: Intent,
+        key_for_a: KeySpec,
+        intent_b: Intent,
+        path: &Path,
+    ) -> Result<core_keymap::SwapOutcome, String> {
+        let mut map = (*self.map).clone();
+
+        let outcome = map
+            .swap_bindings(intent_a, key_for_a, intent_b)
+            .ok_or_else(|| "the two actions cannot exchange their keys".to_string())?;
+
+        core_keymap::Keymap::overrides_of(&self.shipped, &map)
+            .save_to(path)
+            .map_err(|error| error.to_string())?;
+
+        self.map = Arc::new(map);
+
+        Ok(outcome)
+    }
+
     /// Restore the shipped bindings and write the map of the user.
     ///
     /// The file of the user keeps its place, but it no longer holds a

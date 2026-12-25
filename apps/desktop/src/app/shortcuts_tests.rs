@@ -57,7 +57,7 @@ fn a_rebinding_changes_the_map_of_the_window_at_once() {
 
     let _ = update(
         &mut state,
-        Message::KeyPressed(Key::Named(Named::F5), Modifiers::default()),
+        Message::KeyPressed(Key::Named(Named::F12), Modifiers::CTRL | Modifiers::ALT),
     );
 
     assert!(
@@ -67,7 +67,7 @@ fn a_rebinding_changes_the_map_of_the_window_at_once() {
     assert_eq!(
         state
             .keymap
-            .resolve(Key::Named(Named::F5), Modifiers::default()),
+            .resolve(Key::Named(Named::F12), Modifiers::CTRL | Modifiers::ALT),
         Some(Intent::TogglePlay {
             deck: phairdj_core::config::keymap::Deck::A
         }),
@@ -96,7 +96,7 @@ fn a_rebinding_is_written_into_the_file_of_the_user() {
     );
     let _ = update(
         &mut state,
-        Message::KeyPressed(Key::Named(Named::F5), Modifiers::default()),
+        Message::KeyPressed(Key::Named(Named::F12), Modifiers::CTRL | Modifiers::ALT),
     );
 
     assert!(path.exists(), "the key map of the user must be written");
@@ -140,7 +140,7 @@ fn the_binding_of_the_user_is_in_force_at_the_next_start() {
     );
     let _ = update(
         &mut state,
-        Message::KeyPressed(Key::Named(Named::F5), Modifiers::default()),
+        Message::KeyPressed(Key::Named(Named::F12), Modifiers::CTRL | Modifiers::ALT),
     );
 
     // The next start reads the file of the user again.
@@ -148,7 +148,7 @@ fn the_binding_of_the_user_is_in_force_at_the_next_start() {
 
     assert_eq!(
         next.keymap
-            .resolve(Key::Named(Named::F5), Modifiers::default()),
+            .resolve(Key::Named(Named::F12), Modifiers::CTRL | Modifiers::ALT),
         Some(Intent::TogglePlay {
             deck: phairdj_core::config::keymap::Deck::A
         }),
@@ -178,6 +178,7 @@ fn a_rebinding_resolves_the_conflict_of_the_key() {
         &mut state,
         Message::KeyPressed(Key::Named(Named::F5), Modifiers::default()),
     );
+    let _ = update(&mut state, Message::ShortcutsConflictTake);
 
     let jump = state
         .keymap
@@ -330,6 +331,7 @@ fn the_search_narrows_the_reference_down() {
         state.keymap.core_map(),
         state.keymap.shipped_map(),
         &state.shortcuts_search,
+        ShortcutsFilter::All,
     );
     let lines: Vec<&crate::panels::shortcuts::Shortcut> = groups
         .iter()
@@ -359,6 +361,7 @@ fn the_search_ignores_the_case() {
         state.keymap.core_map(),
         state.keymap.shipped_map(),
         &state.shortcuts_search,
+        ShortcutsFilter::All,
     );
 
     let _ = update(
@@ -369,6 +372,7 @@ fn the_search_ignores_the_case() {
         state.keymap.core_map(),
         state.keymap.shipped_map(),
         &state.shortcuts_search,
+        ShortcutsFilter::All,
     );
 
     assert_eq!(
@@ -588,6 +592,7 @@ fn the_revert_takes_the_shipped_key_back_from_the_action_that_held_it() {
         Key::Named(Named::F1),
         Modifiers::default(),
     );
+    let _ = update(&mut state, Message::ShortcutsConflictTake);
 
     let _ = update(
         &mut state,

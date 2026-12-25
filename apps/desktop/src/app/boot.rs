@@ -437,6 +437,8 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         shortcuts_search: String::new(),
         shortcuts_search_focused: false,
         shortcuts_rebind: None,
+        shortcuts_filter: crate::app::ShortcutsFilter::All,
+        pending_shortcut_conflict: None,
         shortcuts_notice: None,
         busy: false,
         dump_path: None,
