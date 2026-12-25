@@ -86,13 +86,15 @@ pub enum DjMessage {
         /// The deck.
         deck: u32,
     },
-    /// The beatgrid of a deck was nudged: a positive delta moves the
+    /// The downbeat of a deck was put under the playhead (BPM-003).
+    SetDownbeat(usize),
+    /// The beatgrid of a deck was shifted: a positive delta moves the
     /// first beat of the grid later, a negative one earlier (BPM-003).
-    NudgeBeatgrid {
+    ShiftBeatgrid {
         /// The deck, named by its place in the studio.
         deck: usize,
         /// The step in milliseconds.
-        delta_ms: f32,
+        delta_ms: i32,
     },
     /// The tempo of a deck was tapped; the tempo is read out of the gaps
     /// between the taps of the user.
@@ -242,7 +244,6 @@ pub enum DjMessage {
         slot: u32,
     },
     /// The size of the auto loop was chosen.
-    ///
     /// Choosing the size the loop already runs in switches the loop off.
     SetLoopBeats {
         /// The deck.

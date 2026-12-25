@@ -36,6 +36,7 @@ pub use audio_config::{
 };
 pub use beat_counter::{deck_beat_position, BEATS_PER_BAR};
 pub use beatgrid::BEAT_JUMP_BEATS;
+pub use beatgrid_edit::BEATGRID_SHIFT_MS;
 pub use commands::EngineCommand;
 pub use crossfader::{config_curve, curve_label, curve_name, engine_curve, next_curve};
 pub use engine_status::EngineStatus;
@@ -58,7 +59,6 @@ pub use meters::{
     MeterZone, METER_AMBER_DBFS, METER_RED_DBFS, METER_SCALE_LABELS,
 };
 pub use mixer_state::{MixerMode, MixerState, MAX_CUE_GAIN};
-pub use nudge::BEATGRID_NUDGE_MS;
 pub use phrases::{PhraseMarker, SectionKind, PHRASE_BARS};
 pub use readback::EngineSnapshot;
 pub use recorder::{recording_button_label, RecordingState};
@@ -485,6 +485,7 @@ mod audio_config;
 mod auto_gain;
 mod beat_counter;
 mod beatgrid;
+mod beatgrid_edit;
 mod commands;
 mod constructors;
 mod content_id;
@@ -513,7 +514,6 @@ mod macros;
 mod messages;
 mod meters;
 mod mixer_state;
-mod nudge;
 mod phrase_store;
 mod phrases;
 mod pitch;

@@ -19,6 +19,8 @@ mod auto_gain_tests;
 #[cfg(test)]
 mod beat_counter_tests;
 #[cfg(test)]
+mod beatgrid_edit_tests;
+#[cfg(test)]
 mod beatgrid_tests;
 #[cfg(test)]
 mod channel_meter_tests;

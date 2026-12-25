@@ -8,6 +8,7 @@
 //! in one go.
 
 use super::auto_gain;
+use super::beatgrid_edit;
 use super::sampler;
 use super::stems;
 use super::*;
@@ -50,8 +51,12 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             beatgrid::double_bpm(state, deck);
             Task::none()
         }
-        DjMessage::NudgeBeatgrid { deck, delta_ms } => {
-            nudge::nudge_beatgrid(state, deck, delta_ms);
+        DjMessage::SetDownbeat(deck) => {
+            beatgrid_edit::set_downbeat(state, deck);
+            Task::none()
+        }
+        DjMessage::ShiftBeatgrid { deck, delta_ms } => {
+            beatgrid_edit::shift_beatgrid(state, deck, delta_ms);
             Task::none()
         }
         DjMessage::TapBpm(deck) => {

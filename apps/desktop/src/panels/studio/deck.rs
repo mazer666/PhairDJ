@@ -29,6 +29,7 @@ use crate::waveform::WaveformProgram;
 mod beat_roll;
 mod filter;
 mod fx;
+mod grid_edit;
 mod header;
 mod hot_cues;
 mod level_meters;
@@ -42,6 +43,7 @@ mod mixer_tests;
 use beat_roll::beat_roll_row;
 use filter::{filter_row, resonance_row};
 use fx::fx_rack;
+use grid_edit::grid_edit_row;
 use header::{beat_and_time_row, deck_header};
 use hot_cues::hot_cue_row;
 use level_meters::channel_meters;
@@ -78,6 +80,7 @@ pub(super) fn deck_view(state: &AppState, index: u32) -> Element<'_, Message> {
         beat_roll_row(state, index),
         beat_jump_row(index),
         tempo_row(state, index),
+        grid_edit_row(index),
         reset_row(index),
         fx_rack(state, index),
         waveform_view(state, index),
@@ -242,25 +245,6 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
         .style(theme::secondary_button_style())
         .width(Length::Fixed(30.0));
 
-    // The nudge of the beatgrid: the two buttons move the first beat of
-    // the grid a little to the left or to the right.  They are the fine
-    // correction of a grid that is a little off.
-    let nudge_grid_back = button(text("<").size(10))
-        .on_press(Message::Dj(DjMessage::NudgeBeatgrid {
-            deck: index as usize,
-            delta_ms: -crate::dj::BEATGRID_NUDGE_MS,
-        }))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(26.0));
-
-    let nudge_grid_forward = button(text(">").size(10))
-        .on_press(Message::Dj(DjMessage::NudgeBeatgrid {
-            deck: index as usize,
-            delta_ms: crate::dj::BEATGRID_NUDGE_MS,
-        }))
-        .style(theme::secondary_button_style())
-        .width(Length::Fixed(26.0));
-
     // The tap tempo: the user taps the beat of the track and the studio
     // reads the tempo out of the gaps between the taps.
     let tap = button(text("TAP").size(10))
@@ -343,8 +327,6 @@ fn tempo_row(state: &AppState, index: u32) -> Element<'_, Message> {
             tap,
             halve,
             double,
-            nudge_grid_back,
-            nudge_grid_forward,
             sync,
             range,
             key_lock,

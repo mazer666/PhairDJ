@@ -7,6 +7,29 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the downbeat and the fine shift of the beatgrid
+
+The grid of a track was corrected by nudging it ten milliseconds at a
+time, but the DJ could not say where the beat really is.  Two actions
+edit the grid of a deck by hand now: the downbeat is put under the
+playhead, and the grid is shifted by a number of milliseconds (BPM-003).
+
+Both actions write the first beat of the grid onto the deck and store it
+in the library as a manual override: the tempo and the hash of the file
+stay as they are, only the place of the first beat moves.  The ticks of
+the waveform, the counter of the bars and the phase of the deck follow
+the new grid at once.
+
+- `apps/desktop/src/dj/beatgrid_edit.rs` — the manual editing of the
+  beatgrid: `set_downbeat()` puts the first beat under the playhead,
+  `shift_beatgrid()` moves it by milliseconds, and both store the grid
+  with `Library::set_beatgrid()`.
+- `apps/desktop/src/dj/messages.rs` — the messages `SetDownbeat` and
+  `ShiftBeatgrid`; the message `NudgeBeatgrid` is gone, the shift of the
+  grid has one name now.
+- `apps/desktop/src/panels/studio/deck/grid_edit.rs` — the row with the
+  buttons `GRID` `<` `DOWNBEAT` `>` of a deck.
+
 ### Changed — the last copy of the channel names is gone
 
 The built-in transitions of the macro crate still wrote the names of the

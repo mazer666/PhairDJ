@@ -289,6 +289,9 @@ a latency measurement on the reference machine
 - `apps/desktop/src/dj/loaded_track.rs` — the track that is loaded into a
   deck
 - `apps/desktop/src/dj/beatgrid.rs` — the beatgrid of a deck
+- `apps/desktop/src/dj/beatgrid_edit.rs` — the manual editing of the
+  beatgrid of a deck: the downbeat under the playhead and the fine
+  shift of the grid
 - `apps/desktop/src/dj/constructors.rs` — the ways a studio comes into being
 - `apps/desktop/src/dj/fx.rs` — the effects of a deck
 - `apps/desktop/src/dj/handles.rs` — what every message of the studio does
@@ -400,6 +403,12 @@ accessibility review
 
 - `apps/desktop/src/dj/beatgrid.rs` — the beatgrid of a deck and the phase
   alignment
+- `apps/desktop/src/dj/beatgrid_edit.rs` — the manual editing of the
+  beatgrid: the downbeat under the playhead (`SetDownbeat`), the fine
+  shift of the grid (`ShiftBeatgrid`) and the storage of both as a
+  manual override
+- `apps/desktop/src/panels/studio/deck/grid_edit.rs` — the row with the
+  `GRID` buttons of a deck: the downbeat and the two shifts
 - `apps/desktop/src/dj/filter.rs` — the channel filter of a deck and its
   resonance: the range of the resonance (0.5 … 10.0), the default of the
   deck (the Butterworth value), the clamp, the readout (`Q 0.71`) and the
