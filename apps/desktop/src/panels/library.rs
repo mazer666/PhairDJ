@@ -99,6 +99,7 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         button(text("Reload library").size(13))
             .on_press(Message::ReloadLibrary)
             .style(theme::secondary_button_style()),
+        reset_played_button(state),
         horizontal_space(),
         text(format!(
             "{} of {} track(s) shown",
@@ -178,6 +179,23 @@ fn search_row(state: &AppState) -> Vec<Element<'_, Message>> {
     }
 
     widgets
+}
+
+/// The button that forgets the tracks that played in this session.
+///
+/// The button is only alive when the session played something: an
+/// empty history needs no button.  The DJ calls it when he wants to
+/// play the same track again.
+fn reset_played_button(state: &AppState) -> Element<'_, Message> {
+    let button = button(text("Reset played").size(13)).style(theme::secondary_button_style());
+
+    if state.dj.played_tracks().is_empty() {
+        return button.into();
+    }
+
+    button
+        .on_press(Message::Dj(DjMessage::ResetPlayedHistory))
+        .into()
 }
 
 /// The chip that switches the harmonic filter on and off.
@@ -282,7 +300,7 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
         let compatible = fits_to_a_deck(state, track);
         let row = row![
             grip_cell(track),
-            cell(model::track_title(track), TITLE_WIDTH, TOKENS.text_bright),
+            title_cell(track, state.dj.is_played(track.id)),
             cell(model::track_artist(track), ARTIST_WIDTH, TOKENS.text),
             cell(model::track_album(track), ALBUM_WIDTH, TOKENS.text_muted),
             cell(
@@ -319,6 +337,37 @@ fn track_table(state: &AppState) -> Element<'_, Message> {
     }
 
     column(rows).spacing(0).into()
+}
+
+/// The cell that holds the title of a track.
+///
+/// A track that played in this session wears a small badge in front of
+/// its title, so that the DJ sees which tracks of the list he already
+/// played.
+fn title_cell(track: &Track, played: bool) -> Element<'static, Message> {
+    let title = text(model::track_title(track))
+        .size(12)
+        .color(TOKENS.text_bright);
+
+    if !played {
+        return container(title).width(Length::Fixed(TITLE_WIDTH)).into();
+    }
+
+    row![played_badge(), title]
+        .spacing(6)
+        .width(Length::Fixed(TITLE_WIDTH))
+        .into()
+}
+
+/// The badge that marks a track that played in this session.
+///
+/// The badge is the same in the library panel and in the quick library
+/// of the studio: the DJ reads it the same way in both places.
+pub(crate) fn played_badge() -> Element<'static, Message> {
+    container(text("PLAYED").size(9).color(TOKENS.text_subtle))
+        .padding(3)
+        .style(theme::played_badge_style())
+        .into()
 }
 
 /// The cell that holds the grip of the drag (LIB-010).

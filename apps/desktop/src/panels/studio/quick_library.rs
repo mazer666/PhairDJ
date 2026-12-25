@@ -219,14 +219,26 @@ fn quick_track_row<'a>(state: &'a AppState, track: &Track) -> Element<'a, Messag
 
     let key = key_badge(track, fits_to_a_deck(state, track));
 
+    // A track that played in this session wears a small badge in front
+    // of its title: the DJ sees what he already played without leaving
+    // the studio.
+    let title = text(model::track_title(track))
+        .size(12)
+        .color(TOKENS.text_bright);
+    let title: Element<'a, Message> = if state.dj.is_played(track.id) {
+        row![crate::panels::library::played_badge(), title]
+            .spacing(6)
+            .into()
+    } else {
+        title.into()
+    };
+
     // The four buttons load the file of the track into a pad of the
     // performance sampler.
     let pads = crate::panels::sampler_pads::pad_buttons(&track.path);
 
     row![
-        text(model::track_title(track))
-            .size(12)
-            .color(TOKENS.text_bright),
+        title,
         text(model::track_artist(track))
             .size(11)
             .color(TOKENS.text_muted),

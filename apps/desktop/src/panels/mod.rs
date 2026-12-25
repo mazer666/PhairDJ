@@ -16,3 +16,6 @@ pub mod sampler_pads;
 pub mod settings;
 pub mod studio;
 pub mod takeover;
+
+#[cfg(test)]
+mod library_tests;

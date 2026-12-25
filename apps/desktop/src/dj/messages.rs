@@ -62,6 +62,19 @@ pub enum DjMessage {
         /// The deck.
         deck: u32,
     },
+    /// The track of a deck was put onto the other deck (the instant
+    /// double).
+    ///
+    /// The deck is named by its place in the studio: 0 = deck A, 1 =
+    /// deck B.  The clone carries the file, the tempo, the key lock and
+    /// the place in the track.  The other deck must be stopped: a deck
+    /// that plays is replaced only after the user confirmed it.
+    CloneDeckToOther(usize),
+    /// The history of the tracks that played in this session was
+    /// forgotten.
+    ///
+    /// The DJ calls it when he wants to play the same track again.
+    ResetPlayedHistory,
     /// A deck was moved to another position.
     Seek {
         /// The deck.

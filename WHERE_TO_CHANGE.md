@@ -280,6 +280,14 @@ a latency measurement on the reference machine
 - `apps/desktop/src/dj/preview.rs` — the preview of a track of the library on
   the cue bus: the button that starts it, the button that stops it and the
   state that is cleared when the preview ends by itself
+- `apps/desktop/src/dj/session.rs` — the history of the session: the tracks of
+  the library that played, the badge of a played track and the button that
+  forgets the history.  The history lives in the run of the program and is
+  never written to the disk
+- `apps/desktop/src/dj/clone_deck.rs` — the instant double: the clone of a
+  deck puts the same track onto the other deck, with the same tempo, the
+  same key lock and the same place in the track.  A deck that plays is
+  replaced only after the user confirmed it a second time
 - `apps/desktop/src/app/library_drag.rs` — the drag of a track of the library
   into a manual crate: the track in the hand, the crate under the mouse and
   the cancellation of a drag that ends anywhere else
@@ -319,8 +327,9 @@ a latency measurement on the reference machine
   `apps/desktop/src/panels/studio/deck/mixer.rs` — the cue
   pads, the beat-roll pads, the auto loop and the mixer strip of a deck
 - `apps/desktop/src/panels/studio/deck/header.rs` — the readouts above the
-  platter of a deck: the beat counter, the time of the track and the pill
-  that names the deck with the focus
+  platter of a deck: the beat counter, the time of the track, the pill
+  that names the deck with the focus and the **CLONE** button that puts the
+  track of the deck onto the other one
 - `apps/desktop/src/panels/studio/ending_alert.rs` — the alert of the mixer
   about the deck whose track ends soon, and the gesture that rescues the set
 - `apps/desktop/src/panels/studio/master_meter.rs` — the level meter of the

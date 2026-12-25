@@ -25,6 +25,8 @@ mod beatgrid_tests;
 #[cfg(test)]
 mod channel_meter_tests;
 #[cfg(test)]
+mod clone_deck_tests;
+#[cfg(test)]
 mod content_id_tests;
 #[cfg(test)]
 mod controls_tests;

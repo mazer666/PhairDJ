@@ -32,21 +32,31 @@ impl DjState {
         let enabled = !deck.key_lock;
         let deck_number = index as u32;
 
+        self.apply_key_lock(deck_number, enabled);
+    }
+
+    /// Set the key lock of a deck (DECK-006).
+    ///
+    /// The function is the way the studio sets a lock it has decided
+    /// itself: the clone of a deck copies the lock of its source, so
+    /// that the two decks keep the same key.  The engine is told about
+    /// every change, so the interface and the engine never disagree
+    /// about the key of a deck.
+    pub(super) fn apply_key_lock(&mut self, deck: u32, enabled: bool) {
         if let Some(engine) = self.engine.clone() {
-            match engine.set_key_lock(deck_number, enabled) {
-                Ok(()) => self.dispatched.push(EngineCommand::SetKeyLock {
-                    deck: deck_number,
-                    enabled,
-                }),
+            match engine.set_key_lock(deck, enabled) {
+                Ok(()) => self
+                    .dispatched
+                    .push(EngineCommand::SetKeyLock { deck, enabled }),
                 Err(error) => {
                     self.errors
-                        .push(format!("Deck {}: {error}", deck_label(deck_number)));
+                        .push(format!("Deck {}: {error}", deck_label(deck)));
                     return;
                 }
             }
         }
 
-        if let Some(slot) = self.deck_mut(deck_number) {
+        if let Some(slot) = self.deck_mut(deck) {
             slot.key_lock = enabled;
         }
     }

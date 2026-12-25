@@ -21,6 +21,7 @@
 //!
 //! The engine calls themselves are listed in `dispatched`.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -285,6 +286,19 @@ pub struct DjState {
     /// of the playhead; it is one of the shipped levels and starts at
     /// 1x.
     phase_zoom_factor: f32,
+    /// The tracks that played in this session.
+    ///
+    /// The studio remembers the tracks of the library that played, so
+    /// that the DJ sees which of them he already played.  The history
+    /// belongs to the run of the program: it is never written to the
+    /// disk and it is gone when the studio closes.
+    played_tracks: HashSet<TrackId>,
+    /// The deck whose clone waits for the confirmation of the user.
+    ///
+    /// The value names the source deck of the clone: the other deck
+    /// plays, so the studio asks the user before it replaces the track
+    /// of a deck that is heard in the room.
+    pending_clone: Option<usize>,
 }
 
 impl DjState {
@@ -522,6 +536,7 @@ mod background_messages;
 mod beat_counter;
 mod beatgrid;
 mod beatgrid_edit;
+mod clone_deck;
 mod commands;
 mod constructors;
 mod content_id;
@@ -565,6 +580,7 @@ mod recorder;
 mod reopen;
 mod sampler;
 pub(crate) mod sampler_kit;
+mod session;
 mod slip;
 mod state_debug;
 mod stems;

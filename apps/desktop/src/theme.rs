@@ -418,6 +418,29 @@ pub fn badge_style(badge: StatusBadge) -> impl Fn(&Theme) -> container::Style + 
     }
 }
 
+/// The style of the badge that marks a track that played in this
+/// session.
+///
+/// The badge is quiet on purpose: the history of the session is a
+/// reminder for the DJ, not an alarm.  Its colours come from the token
+/// set, like the colours of every other badge.
+pub fn played_badge_style() -> impl Fn(&Theme) -> container::Style + 'static {
+    let color = TOKENS.text_subtle;
+
+    move |_theme| container::Style {
+        text_color: Some(color),
+        background: Some(Background::Color(Color::from_rgba(
+            color.r, color.g, color.b, 0.10,
+        ))),
+        border: Border {
+            color,
+            width: 1.0,
+            radius: iced::border::radius(10.0),
+        },
+        shadow: Shadow::default(),
+    }
+}
+
 /// The style of a deck chip in the header.
 ///
 /// The chip names the deck and carries the colour of that deck; it is a

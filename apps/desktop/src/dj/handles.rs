@@ -210,6 +210,14 @@ impl DjState {
         if let Some(slot) = self.deck_mut(deck) {
             slot.playing = !playing;
         }
+
+        // A deck that starts playing remembers its track: the library
+        // marks the tracks that played in this session.
+        self.note_played(deck);
+
+        // The state of the deck changed, so a clone that waited for the
+        // confirmation of the user is stale.
+        self.pending_clone = None;
     }
 
     /// Move a deck to another position.

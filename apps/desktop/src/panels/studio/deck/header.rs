@@ -18,6 +18,10 @@
 //!     thirty seconds of a track it wears the danger colour, so the DJ
 //!     sees the end of the track before the room hears it.
 //!
+//! The header carries the transport button and the button that clones
+//! the deck: the clone puts the track of this deck onto the other one,
+//! with the same tempo and the same place in the track.
+//!
 //! Every colour comes from the token set of the `theme` module.
 
 use iced::widget::{button, container, horizontal_space, row, text};
@@ -37,6 +41,9 @@ const TIME_WIDTH: f32 = 64.0;
 
 /// The width of the pill that shows the focus.
 const FOCUS_WIDTH: f32 = 58.0;
+
+/// The width of the button that clones the deck.
+const CLONE_WIDTH: f32 = 62.0;
 
 /// The head of a deck: the name of the deck, the focus and the
 /// transport button.
@@ -63,11 +70,41 @@ pub(super) fn deck_header(state: &AppState, index: u32) -> Element<'_, Message> 
             .style(theme::deck_chip_style(accent)),
         focus_pill(state, index),
         horizontal_space(),
+        clone_button(state, index),
         transport,
     ]
     .spacing(8)
     .align_y(Alignment::Center)
     .into()
+}
+
+/// The button that puts the track of a deck onto the other deck.
+///
+/// The button is only alive for a deck that holds a track: a deck
+/// without one has nothing to clone.  When the other deck plays, the
+/// button asks for a second click before it replaces the track, so a
+/// click in the wrong place never cuts the sound of the room.
+fn clone_button(state: &AppState, index: u32) -> Element<'_, Message> {
+    let deck = state.dj.deck(index);
+    let pending = state.dj.clone_awaits_confirmation(index as usize);
+
+    let label = if pending { "CONFIRM" } else { "CLONE" };
+
+    let button = button(text(label).size(11).color(if pending {
+        TOKENS.background
+    } else {
+        TOKENS.text_muted
+    }))
+    .style(theme::toggle_button_style(pending, TOKENS.warning))
+    .width(Length::Fixed(CLONE_WIDTH));
+
+    if deck.is_loaded() {
+        button
+            .on_press(Message::Dj(DjMessage::CloneDeckToOther(index as usize)))
+            .into()
+    } else {
+        button.into()
+    }
 }
 
 /// The pill that shows which deck has the focus.

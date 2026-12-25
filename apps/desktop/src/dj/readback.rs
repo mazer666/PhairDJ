@@ -338,6 +338,12 @@ impl DjState {
                 apply_mixer_state(slot, &mixer);
             }
         }
+
+        // A deck that plays remembers its track: the library marks the
+        // tracks that played in this session.
+        for index in 0..self.decks.len() {
+            self.note_played(index as u32);
+        }
     }
 
     /// The levels of the master and of the decks, applied to the meter.

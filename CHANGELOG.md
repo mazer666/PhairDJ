@@ -7,6 +7,11 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — session `PLAYED` track marker & Instant Doubles (`CLONE`)
+
+- `apps/desktop/src/dj/session.rs`, `panels/library.rs` (`library_tests.rs`), and `panels/studio/quick_library.rs` track `played_tracks` across the current session and display a `PLAYED` badge on already-played tracks (`1142` desktop tests passing).
+- `apps/desktop/src/dj/clone_deck.rs` (`clone_deck_tests.rs`) and `panels/studio/deck/header.rs` add one-click Instant Doubles (`CLONE`) to load the active deck's track onto the opposite deck at matching `tempo_ratio`, `key_lock`, and playhead position.
+
 ### Added — the offline DSP acceptance of the split cue (MIXER-010)
 
 - `engines/phairdj-audio/tests/dsp_acceptance/split_cue.rs` (registered in

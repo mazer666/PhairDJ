@@ -52,6 +52,11 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.toggle_play(deck);
             Task::none()
         }
+        DjMessage::CloneDeckToOther(source) => state.clone_deck_to_other(source),
+        DjMessage::ResetPlayedHistory => {
+            state.reset_played_tracks();
+            Task::none()
+        }
         DjMessage::Seek { deck, frame } => {
             state.seek(deck, frame);
             Task::none()

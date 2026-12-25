@@ -16,6 +16,7 @@
 //!   - an engine that cannot be created at all leaves the studio without
 //!     sound, never a crash.
 
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -172,6 +173,10 @@ impl DjState {
             recordings_dir: None,
             // The phase waveform strip starts at its middle zoom level.
             phase_zoom_factor: crate::phase_waveform::zoom::PHASE_ZOOM_DEFAULT,
+            // No track played yet in this session.
+            played_tracks: HashSet::new(),
+            // No clone waits for a confirmation.
+            pending_clone: None,
         }
     }
 
@@ -272,6 +277,10 @@ impl DjState {
             recordings_dir: None,
             // The phase waveform strip starts at its middle zoom level.
             phase_zoom_factor: crate::phase_waveform::zoom::PHASE_ZOOM_DEFAULT,
+            // No track played yet in this session.
+            played_tracks: HashSet::new(),
+            // No clone waits for a confirmation.
+            pending_clone: None,
         }
     }
 }
