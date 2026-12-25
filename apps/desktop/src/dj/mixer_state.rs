@@ -87,22 +87,31 @@ pub struct MixerState {
     /// time of the clip latch.  The studio carries no second copy of
     /// them.
     pub meter: MeterSettings,
-    /// The number of seconds the clip of the master stays visible.
+    /// The number of seconds the clip of a channel of the master stays
+    /// visible.
     ///
-    /// The value is zero when no clip is latched.  While the output
-    /// clips it stands at the full latch time; after the output is
-    /// quiet again it falls until it reaches zero.
-    pub clip_latch_remaining: f32,
-    /// The number of clips the master output had since the last reset.
+    /// The first entry belongs to the left channel, the second one to
+    /// the right channel.  The value is zero when no clip is latched.
+    /// While the channel clips it stands at the full latch time; after
+    /// the channel is quiet again it falls until it reaches zero.  The
+    /// two channels hold their latch apart: a clip in the left channel
+    /// never keeps the badge of the right one lit.
+    pub clip_latch_remaining: [f32; 2],
+    /// The number of clips a channel of the master had since the last
+    /// reset.
     ///
-    /// One clip is one passage over full scale, not one tick of the
-    /// studio: a peak that lasts ten ticks is one clip.
-    pub clip_events: u32,
-    /// True while the output of the master is clipping right now.
+    /// The first entry belongs to the left channel, the second one to the
+    /// right channel.  One clip is one passage over full scale of that
+    /// channel, not one tick of the studio: a peak that lasts ten ticks
+    /// is one clip.
+    pub clip_events: [u32; 2],
+    /// True while a channel of the master is clipping right now.
     ///
-    /// The flag separates two clips that follow each other: the second
-    /// one is only counted when the output was quiet in between.
-    pub clip_active: bool,
+    /// The first entry belongs to the left channel, the second one to the
+    /// right channel.  The flag separates two clips that follow each
+    /// other on the same channel: the second one is only counted when
+    /// that channel was quiet in between.
+    pub clip_active: [bool; 2],
     /// The number of seconds the clip of a channel stays visible.
     ///
     /// The first entry belongs to deck A, the second one to deck B.  The
@@ -152,9 +161,9 @@ impl MixerState {
             cue_mix: DEFAULT_CUE_MIX,
             cue_gain: DEFAULT_CUE_GAIN,
             meter: MeterSettings::default(),
-            clip_latch_remaining: 0.0,
-            clip_events: 0,
-            clip_active: false,
+            clip_latch_remaining: [0.0; 2],
+            clip_events: [0; 2],
+            clip_active: [false; 2],
             channel_clip_latch: [0.0; 2],
             channel_clip_events: [0; 2],
             channel_clip_active: [false; 2],

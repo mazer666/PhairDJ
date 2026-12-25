@@ -45,6 +45,13 @@
 //! channel and one for the right channel, and the readout names the
 //! louder of the two.
 //!
+//! The two channels of the master output count their clips apart as
+//! well: a peak that reaches the full scale in the left channel latches
+//! the left side of the badge of the master and never the right one.
+//! Every latch of the studio — the two channels of the master and the
+//! strip of a deck — works with the same helper, so they can never
+//! disagree about what a clip is.
+//!
 //! The four numbers that describe this behaviour are settings of the
 //! user and live in [`phairdj_core::config::MeterSettings`]; the studio
 //! carries no second copy of them.
@@ -252,6 +259,42 @@ pub fn peak_hold_next(
     (decayed.max(current), age)
 }
 
+/// The clip latch of one channel after the next tick of the studio.
+///
+/// The latch is the same for every channel of the studio: the master
+/// output counts its two channels apart, and a deck counts the peak of
+/// its own strip.  The helper holds the rule in one place:
+///
+///   * a peak at or above full scale is a clip;
+///   * a clip is counted once per passage over full scale, not once per
+///     tick: a peak that lasts ten ticks is one clip;
+///   * while the signal clips the latch stands at the full latch time,
+///     and when the signal is quiet again the latch falls with the tick
+///     until it reaches zero.
+///
+/// The latch, the counter and the flag of the channel are moved in
+/// place; the caller decides which channel of the studio it drives.
+pub fn clip_latch_next(
+    latch: &mut f32,
+    active: &mut bool,
+    events: &mut u32,
+    peak: f32,
+    meter: &MeterSettings,
+    elapsed_seconds: f32,
+) {
+    if is_clipping(peak, meter) {
+        if !*active {
+            *events = events.saturating_add(1);
+            *active = true;
+        }
+
+        *latch = meter.clip_latch_seconds;
+    } else {
+        *active = false;
+        *latch = (*latch - elapsed_seconds).max(0.0);
+    }
+}
+
 impl DjState {
     /// The settings of the level meter of the master.
     ///
@@ -312,32 +355,66 @@ impl DjState {
     /// per passage over full scale — a peak that lasts ten ticks is one
     /// clip — and the latch keeps it visible for the time the user
     /// configured, so the DJ notices it between two tracks.
+    ///
+    /// The left and the right channel count their clips apart: a peak in
+    /// the left channel never latches the badge of the right one, and the
+    /// right channel never counts a clip of the left one.  Both channels
+    /// work with the same helper, so the meter of the master and the
+    /// strips of the decks can never disagree about what a clip is.
     pub(super) fn refresh_clip_latch(&mut self) {
-        let peak = self.mixer.master_levels.peak();
         let meter = self.mixer.meter;
+        let elapsed = tick_seconds();
+        let peaks = [
+            self.mixer.master_levels.left,
+            self.mixer.master_levels.right,
+        ];
 
-        if is_clipping(peak, &meter) {
-            if !self.mixer.clip_active {
-                self.mixer.clip_events = self.mixer.clip_events.saturating_add(1);
-                self.mixer.clip_active = true;
-            }
-
-            self.mixer.clip_latch_remaining = meter.clip_latch_seconds;
-        } else {
-            self.mixer.clip_active = false;
-            self.mixer.clip_latch_remaining =
-                (self.mixer.clip_latch_remaining - tick_seconds()).max(0.0);
+        for channel in 0..peaks.len() {
+            clip_latch_next(
+                &mut self.mixer.clip_latch_remaining[channel],
+                &mut self.mixer.clip_active[channel],
+                &mut self.mixer.clip_events[channel],
+                peaks[channel],
+                &meter,
+                elapsed,
+            );
         }
     }
 
     /// Reset the clip latch of the master output.
     ///
     /// The DJ acknowledges a clip with a click on the badge of the meter:
-    /// the badge goes dark and the counter starts at zero again.
+    /// the badge goes dark and the counter starts at zero again.  The
+    /// click clears both channels — the badge shows one latch, so the
+    /// acknowledgement covers the left and the right channel alike.
     pub fn reset_clip_latch(&mut self) {
-        self.mixer.clip_latch_remaining = 0.0;
-        self.mixer.clip_events = 0;
-        self.mixer.clip_active = false;
+        for channel in 0..2 {
+            self.mixer.clip_latch_remaining[channel] = 0.0;
+            self.mixer.clip_events[channel] = 0;
+            self.mixer.clip_active[channel] = false;
+        }
+    }
+
+    /// The number of seconds the clip of a channel of the master stays
+    /// visible.
+    ///
+    /// The value is zero when no clip of that channel is latched.  The
+    /// first channel is the left one, the second one the right one.
+    pub fn master_clip_latch_remaining(&self, channel: usize) -> f32 {
+        self.mixer
+            .clip_latch_remaining
+            .get(channel)
+            .copied()
+            .unwrap_or(0.0)
+    }
+
+    /// The number of clips a channel of the master had since the last
+    /// reset.
+    ///
+    /// One clip is one passage over full scale of that channel.  The
+    /// first channel is the left one, the second one the right one.
+    pub fn master_clip_events(&self, channel: usize) -> u32 {
+        self.mixer.clip_events.get(channel).copied().unwrap_or(0)
     }
 
     /// Move the held peak of every channel forward.
@@ -382,26 +459,24 @@ impl DjState {
     /// Every channel of the studio has its own latch: a peak of a deck
     /// that reaches the full scale is counted once per passage over full
     /// scale and stays visible for the time the user configured, exactly
-    /// like the clip of the master output.
+    /// like the clip of the master output.  The strips and the master
+    /// work with the same helper, so they can never disagree about what
+    /// a clip is and how long it stays visible.
     pub(super) fn refresh_channel_clip_latch(&mut self) {
         let meter = self.mixer.meter;
+        let elapsed = tick_seconds();
 
         for index in 0..DECK_COUNT {
             let peak = self.decks[index].levels.peak();
 
-            if is_clipping(peak, &meter) {
-                if !self.mixer.channel_clip_active[index] {
-                    self.mixer.channel_clip_events[index] =
-                        self.mixer.channel_clip_events[index].saturating_add(1);
-                    self.mixer.channel_clip_active[index] = true;
-                }
-
-                self.mixer.channel_clip_latch[index] = meter.clip_latch_seconds;
-            } else {
-                self.mixer.channel_clip_active[index] = false;
-                self.mixer.channel_clip_latch[index] =
-                    (self.mixer.channel_clip_latch[index] - tick_seconds()).max(0.0);
-            }
+            clip_latch_next(
+                &mut self.mixer.channel_clip_latch[index],
+                &mut self.mixer.channel_clip_active[index],
+                &mut self.mixer.channel_clip_events[index],
+                peak,
+                &meter,
+                elapsed,
+            );
         }
     }
 

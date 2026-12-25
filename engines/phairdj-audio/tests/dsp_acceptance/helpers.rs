@@ -74,12 +74,26 @@ pub fn test_path(name: &str) -> PathBuf {
 ///
 /// The samples are produced by `sample`; the index is the frame number.
 pub fn write_wav(path: &Path, frames: u32, sample: impl Fn(u32) -> f32) {
+    write_stereo_wav(path, frames, &sample, &sample);
+}
+
+/// Write a 16-bit PCM stereo WAV file with a signal per channel.
+///
+/// The two channels get a signal of their own, so the file can carry a
+/// signal in the left channel and silence in the right one.
+pub fn write_stereo_wav(
+    path: &Path,
+    frames: u32,
+    left: impl Fn(u32) -> f32,
+    right: impl Fn(u32) -> f32,
+) {
     let mut data = Vec::with_capacity(frames as usize * 4);
     for frame in 0..frames {
-        let value = (sample(frame) * 32_767.0).round();
-        let value = value.clamp(-32_768.0, 32_767.0) as i16;
-        data.extend_from_slice(&value.to_le_bytes());
-        data.extend_from_slice(&value.to_le_bytes());
+        for value in [left(frame), right(frame)] {
+            let value = (value * 32_767.0).round();
+            let value = value.clamp(-32_768.0, 32_767.0) as i16;
+            data.extend_from_slice(&value.to_le_bytes());
+        }
     }
 
     let mut wav = Vec::new();

@@ -51,7 +51,9 @@ impl DjState {
         // behind the limiter of the output; the held peak follows them
         // and the clip latch counts a peak over full scale.  The left
         // and the right channel hold their peak apart, so the meter of
-        // the master shows two markers of their own.
+        // the master shows two markers of their own — and they count
+        // their clips apart as well, so a clip in the left channel never
+        // latches the right side of the badge.
         self.mixer.master_levels = engine.master_levels().unwrap_or(StereoLevels::SILENT);
         self.refresh_master_peak_hold();
         self.refresh_clip_latch();

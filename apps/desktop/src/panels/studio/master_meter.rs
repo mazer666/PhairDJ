@@ -13,6 +13,10 @@
 //! the right one.  The readout names the louder of the two held peaks,
 //! for that is the peak the DJ has to react to.
 //!
+//! The two channels count their clips apart as well: the badge of the
+//! clip names the side that reached the full scale, so a DJ sees which
+//! channel of the output clipped and not only that something clipped.
+//!
 //! The scale of the bar is named: a tick and a number stand at every
 //! point of the scale, so the DJ can read the level of the bar without
 //! guessing.  The numbers are short on purpose — they stand under a bar
@@ -31,8 +35,8 @@ use iced::{
 
 use crate::app::{AppState, Message};
 use crate::dj::{
-    is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, scale_label, DjMessage,
-    MeterZone, MixerState, METER_SCALE_LABELS,
+    is_limiter_active, linear_to_dbfs, meter_fraction, meter_zone, scale_label, DjMessage, DjState,
+    MeterZone, METER_SCALE_LABELS,
 };
 use crate::theme::{self, TOKENS};
 
@@ -105,7 +109,7 @@ pub fn master_meter(state: &AppState) -> Element<'_, Message> {
         bars,
         row![
             led("LIMIT", is_limiter_active(peak, &meter)),
-            clip_badge(mixer),
+            clip_badge(&state.dj),
             horizontal_space(),
             text(format!("PK {hold_decibels:.1}"))
                 .size(9)
@@ -139,14 +143,26 @@ fn led(label: &str, lit: bool) -> Element<'_, Message> {
 /// The badge of the clip of the master output.
 ///
 /// The badge is a button: a click acknowledges the clip, the badge goes
-/// dark and the counter starts at zero again.  While a clip is latched
-/// the badge names the number of the clips since the last reset.
-fn clip_badge(mixer: &MixerState) -> Element<'_, Message> {
-    let latched = mixer.clip_latch_remaining > 0.0;
-    let label = if mixer.clip_events > 0 {
-        format!("CLIP ×{}", mixer.clip_events)
-    } else {
-        "CLIP".to_string()
+/// dark and the counter starts at zero again — on both channels, since
+/// the badge shows one latch.
+///
+/// The two channels of the master count their clips apart, so the badge
+/// names the side that clipped: `CLIP L×3` stands for three clips in
+/// the left channel, `CLIP R×2` for two in the right one, and
+/// `CLIP L×3 R×2` for both.  A side that never clipped is left out, so
+/// the badge stays as short as the DJ needs it.
+fn clip_badge(dj: &DjState) -> Element<'_, Message> {
+    let left_events = dj.master_clip_events(0);
+    let right_events = dj.master_clip_events(1);
+
+    let latched =
+        dj.master_clip_latch_remaining(0) > 0.0 || dj.master_clip_latch_remaining(1) > 0.0;
+
+    let label = match (left_events, right_events) {
+        (0, 0) => "CLIP".to_string(),
+        (left, 0) => format!("CLIP L×{left}"),
+        (0, right) => format!("CLIP R×{right}"),
+        (left, right) => format!("CLIP L×{left} R×{right}"),
     };
 
     let color = if latched {

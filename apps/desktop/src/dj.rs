@@ -518,83 +518,11 @@ mod update;
 mod waveform;
 mod waveform_store;
 
+// The test modules of the studio live in their own file, so that the
+// list of them does not push this module past the limit of 600 lines
+// (`CODE-001`).  The `include!` keeps every test module in the `dj`
+// namespace: the path of a module is resolved against the file that
+// holds the `include!`, and the path of the included file is resolved
+// against the root of the crate.
 #[cfg(test)]
-mod audio_config_tests;
-#[cfg(test)]
-mod auto_gain_tests;
-#[cfg(test)]
-mod beat_counter_tests;
-#[cfg(test)]
-mod beatgrid_tests;
-#[cfg(test)]
-mod channel_meter_tests;
-#[cfg(test)]
-mod content_id_tests;
-#[cfg(test)]
-mod controls_tests;
-#[cfg(test)]
-mod crossfader_tests;
-#[cfg(test)]
-mod cue_tests;
-#[cfg(test)]
-mod focus_tests;
-#[cfg(test)]
-mod fx_mix_tests;
-#[cfg(test)]
-mod fx_tests;
-#[cfg(test)]
-mod hot_cue_store_tests;
-#[cfg(test)]
-mod hot_cue_tests;
-#[cfg(test)]
-mod key_lock_tests;
-#[cfg(test)]
-mod key_tests;
-#[cfg(test)]
-mod lyrics_tests;
-#[cfg(test)]
-mod macro_arm_tests;
-#[cfg(test)]
-mod macro_transition_tests;
-#[cfg(test)]
-mod macros_tests;
-#[cfg(test)]
-mod meters_tests;
-#[cfg(test)]
-mod performance_tests;
-#[cfg(test)]
-mod phase_tests;
-#[cfg(test)]
-mod phrase_store_tests;
-#[cfg(test)]
-mod phrases_tests;
-#[cfg(test)]
-mod quantize_tests;
-#[cfg(test)]
-mod recorder_tests;
-#[cfg(test)]
-mod reopen_tests;
-#[cfg(test)]
-mod sampler_kit_tests;
-#[cfg(test)]
-mod sampler_tests;
-#[cfg(test)]
-mod slip_tests;
-#[cfg(test)]
-mod stems_tests;
-#[cfg(test)]
-mod sync_tests;
-#[cfg(test)]
-mod tap_tests;
-#[cfg(test)]
-mod test_support;
-#[cfg(test)]
-mod tests;
-#[cfg(test)]
-mod time_display_tests;
-#[cfg(test)]
-mod trim_tests;
-#[cfg(test)]
-mod waveform_store_tests;
-#[cfg(test)]
-mod waveform_tests;
+include!("dj/test_modules.rs");

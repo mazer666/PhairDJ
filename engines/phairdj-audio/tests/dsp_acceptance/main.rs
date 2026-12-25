@@ -21,6 +21,7 @@
 
 mod helpers;
 mod loop_region;
+mod stereo_metering;
 
 use std::time::Duration;
 

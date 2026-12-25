@@ -8,15 +8,17 @@
 //! held, the state of the limiter and the clip that was latched.  The
 //! tests cover the arithmetic of the meter, the state the tick of the
 //! studio keeps and the settings of the user the meter works with.
+//!
+//! The two channels of the master count their clips apart: a peak that
+//! reaches the full scale in the left channel latches the left side of
+//! the badge and never the right one.
 
-use std::sync::Arc;
-
-use phairdj_audio::{Engine, EngineConfig, StereoLevels};
+use phairdj_audio::StereoLevels;
 use phairdj_core::config::MeterSettings;
 
 use super::meters::{
-    dbfs_to_linear, is_clipping, is_limiter_active, limiter_threshold_linear, linear_to_dbfs,
-    meter_fraction, meter_zone, peak_hold_next, scale_label, MeterZone,
+    clip_latch_next, dbfs_to_linear, is_clipping, is_limiter_active, limiter_threshold_linear,
+    linear_to_dbfs, meter_fraction, meter_zone, peak_hold_next, scale_label, MeterZone,
 };
 use super::*;
 
@@ -274,177 +276,6 @@ fn the_peak_hold_survives_a_level_that_is_not_a_number() {
 }
 
 // ---------------------------------------------------------------------------
-// The state of the studio
-// ---------------------------------------------------------------------------
-
-#[test]
-fn the_studio_holds_the_peak_of_the_master() {
-    let mut state = with_master_levels(0.8, 0.2);
-
-    state.refresh_master_peak_hold();
-
-    // Every channel holds the peak of its own channel.
-    assert_eq!(state.mixer().master_peak_hold[0], 0.8);
-    assert_eq!(state.mixer().master_peak_hold[1], 0.2);
-    assert_eq!(state.mixer().master_peak_hold_age[0], 0.0);
-    assert_eq!(state.mixer().master_peak_hold_age[1], 0.0);
-}
-
-#[test]
-fn the_studio_holds_the_peak_of_every_channel_of_the_master() {
-    let mut state = with_master_levels(0.85, 0.15);
-
-    state.refresh_master_peak_hold();
-
-    // A peak in the left channel never lifts the marker of the right
-    // one: the two channels hold their peak apart.
-    assert_eq!(state.mixer().master_peak_hold[0], 0.85);
-    assert_eq!(state.mixer().master_peak_hold[1], 0.15);
-}
-
-#[test]
-fn a_quiet_channel_lets_its_peak_fall_on_its_own() {
-    let mut state = with_master_levels(0.85, 0.8);
-    state.refresh_master_peak_hold();
-
-    // The left channel falls quiet, the right one keeps its level.
-    state.mixer.master_levels = StereoLevels {
-        left: 0.05,
-        right: 0.8,
-    };
-    for _ in 0..200 {
-        state.refresh_master_peak_hold();
-    }
-
-    assert!(
-        state.mixer().master_peak_hold[0] < 0.85,
-        "the peak of the left channel did not fall: {}",
-        state.mixer().master_peak_hold[0]
-    );
-
-    // The right channel holds its peak: the quiet left channel never
-    // lets the peak of the right channel fall.
-    assert_eq!(state.mixer().master_peak_hold[1], 0.8);
-}
-
-#[test]
-fn a_loud_channel_never_lifts_the_peak_of_the_quiet_one() {
-    let mut state = with_master_levels(0.15, 0.15);
-    state.refresh_master_peak_hold();
-
-    // A peak in the left channel only.
-    state.mixer.master_levels = StereoLevels {
-        left: 0.85,
-        right: 0.15,
-    };
-    state.refresh_master_peak_hold();
-
-    assert_eq!(state.mixer().master_peak_hold[0], 0.85);
-    assert_eq!(state.mixer().master_peak_hold[1], 0.15);
-}
-
-#[test]
-fn the_studio_keeps_the_peak_when_the_signal_falls() {
-    let mut state = with_master_levels(0.8, 0.8);
-    state.refresh_master_peak_hold();
-
-    // The signal falls: the peak is held for a moment before it falls.
-    state.mixer.master_levels = StereoLevels {
-        left: 0.1,
-        right: 0.1,
-    };
-    state.refresh_master_peak_hold();
-
-    assert_eq!(state.mixer().master_peak_hold[0], 0.8);
-    assert_eq!(state.mixer().master_peak_hold[1], 0.8);
-    assert!(state.mixer().master_peak_hold_age[0] > 0.0);
-    assert!(state.mixer().master_peak_hold_age[1] > 0.0);
-}
-
-#[test]
-fn the_studio_lets_the_peak_fall_again() {
-    let mut state = with_master_levels(0.8, 0.8);
-    state.refresh_master_peak_hold();
-
-    state.mixer.master_levels = StereoLevels {
-        left: 0.1,
-        right: 0.1,
-    };
-    for _ in 0..200 {
-        state.refresh_master_peak_hold();
-    }
-
-    assert!(
-        state.mixer().master_peak_hold[0] < 0.8,
-        "the peak did not fall: {}",
-        state.mixer().master_peak_hold[0]
-    );
-}
-
-#[test]
-fn the_studio_forgets_the_levels_without_an_engine() {
-    let mut state = with_master_levels(0.8, 0.8);
-
-    // The engine is gone: the meter falls back to silence.
-    state.refresh();
-
-    assert_eq!(state.mixer().master_levels, StereoLevels::SILENT);
-}
-
-#[test]
-fn the_studio_reports_the_limiter_of_the_master() {
-    let mut state = with_master_levels(limiter_threshold_linear(&meter()), 0.2);
-    state.refresh_master_peak_hold();
-
-    let peak = state.mixer().master_levels.peak();
-
-    assert!(is_limiter_active(peak, &meter()));
-    assert!(!is_clipping(peak, &meter()));
-}
-
-#[test]
-fn the_studio_reports_a_clipped_master() {
-    let mut state = with_master_levels(0.5, 1.05);
-    state.refresh_master_peak_hold();
-
-    let peak = state.mixer().master_levels.peak();
-
-    assert!(is_clipping(peak, &meter()));
-}
-
-#[test]
-fn the_studio_reads_the_levels_of_the_master_of_the_engine() {
-    // The engine needs an audio device.  On a machine without one the
-    // studio must still start; the check below then proves that the
-    // degradation is graceful.
-    let Ok(engine) = Engine::new(EngineConfig::default()) else {
-        let state = headless();
-        assert!(!state.is_ready());
-        return;
-    };
-
-    let engine = Arc::new(engine);
-    let mut state = headless();
-    state.engine = Some(engine.clone());
-
-    state.refresh();
-
-    let master = engine.master_levels().expect("the levels of the master");
-
-    assert_eq!(state.mixer().master_levels, master);
-    assert_eq!(
-        state.mixer().master_peak_hold[0],
-        master.left,
-        "the held peak of the left channel does not follow the master"
-    );
-    assert_eq!(
-        state.mixer().master_peak_hold[1],
-        master.right,
-        "the held peak of the right channel does not follow the master"
-    );
-}
-
-// ---------------------------------------------------------------------------
 // The clip latch
 // ---------------------------------------------------------------------------
 
@@ -454,8 +285,67 @@ fn a_clip_latches_the_badge_of_the_meter() {
 
     state.refresh_clip_latch();
 
-    assert!(state.mixer().clip_latch_remaining > 0.0);
-    assert_eq!(state.mixer().clip_events, 1);
+    // The left channel clips: only its side of the badge is latched.
+    assert!(state.mixer().clip_latch_remaining[0] > 0.0);
+    assert_eq!(state.mixer().clip_events[0], 1);
+    assert_eq!(state.mixer().clip_latch_remaining[1], 0.0);
+    assert_eq!(state.mixer().clip_events[1], 0);
+}
+
+#[test]
+fn a_clip_in_the_left_channel_never_latches_the_right_one() {
+    let mut state = with_master_levels(1.05, 0.2);
+
+    // Ten ticks of a clipping left channel: the right channel stays
+    // quiet and is never latched.
+    for _ in 0..10 {
+        state.refresh_clip_latch();
+    }
+
+    assert_eq!(state.mixer().clip_events[0], 1);
+    assert!(state.mixer().clip_latch_remaining[0] > 0.0);
+    assert_eq!(state.mixer().clip_events[1], 0);
+    assert_eq!(state.mixer().clip_latch_remaining[1], 0.0);
+}
+
+#[test]
+fn a_clip_in_the_right_channel_never_latches_the_left_one() {
+    let mut state = with_master_levels(0.2, 1.05);
+
+    for _ in 0..10 {
+        state.refresh_clip_latch();
+    }
+
+    assert_eq!(state.mixer().clip_events[1], 1);
+    assert!(state.mixer().clip_latch_remaining[1] > 0.0);
+    assert_eq!(state.mixer().clip_events[0], 0);
+    assert_eq!(state.mixer().clip_latch_remaining[0], 0.0);
+}
+
+#[test]
+fn the_two_channels_count_their_clips_apart() {
+    let mut state = with_master_levels(1.05, 1.05);
+
+    state.refresh_clip_latch();
+
+    assert_eq!(state.mixer().clip_events[0], 1);
+    assert_eq!(state.mixer().clip_events[1], 1);
+
+    // The output is quiet again and clips a second time — this time in
+    // the left channel alone.  The right channel keeps its own count.
+    state.mixer.master_levels = StereoLevels {
+        left: 0.2,
+        right: 0.2,
+    };
+    state.refresh_clip_latch();
+    state.mixer.master_levels = StereoLevels {
+        left: 1.05,
+        right: 0.2,
+    };
+    state.refresh_clip_latch();
+
+    assert_eq!(state.mixer().clip_events[0], 2);
+    assert_eq!(state.mixer().clip_events[1], 1);
 }
 
 #[test]
@@ -464,8 +354,10 @@ fn a_quiet_output_latches_nothing() {
 
     state.refresh_clip_latch();
 
-    assert_eq!(state.mixer().clip_latch_remaining, 0.0);
-    assert_eq!(state.mixer().clip_events, 0);
+    assert_eq!(state.mixer().clip_latch_remaining[0], 0.0);
+    assert_eq!(state.mixer().clip_latch_remaining[1], 0.0);
+    assert_eq!(state.mixer().clip_events[0], 0);
+    assert_eq!(state.mixer().clip_events[1], 0);
 }
 
 #[test]
@@ -477,8 +369,10 @@ fn a_clip_that_lasts_is_counted_once() {
         state.refresh_clip_latch();
     }
 
-    assert_eq!(state.mixer().clip_events, 1);
-    assert_eq!(state.mixer().clip_latch_remaining, 10.0);
+    assert_eq!(state.mixer().clip_events[0], 1);
+    assert_eq!(state.mixer().clip_events[1], 1);
+    assert_eq!(state.mixer().clip_latch_remaining[0], 10.0);
+    assert_eq!(state.mixer().clip_latch_remaining[1], 10.0);
 }
 
 #[test]
@@ -500,7 +394,8 @@ fn a_second_clip_is_counted_when_the_output_was_quiet_in_between() {
     };
     state.refresh_clip_latch();
 
-    assert_eq!(state.mixer().clip_events, 2);
+    assert_eq!(state.mixer().clip_events[0], 2);
+    assert_eq!(state.mixer().clip_events[1], 2);
 }
 
 #[test]
@@ -514,8 +409,8 @@ fn the_latch_of_a_clip_falls_when_the_output_is_quiet() {
     };
     state.refresh_clip_latch();
 
-    assert!(state.mixer().clip_latch_remaining < 10.0);
-    assert!(state.mixer().clip_latch_remaining > 9.0);
+    assert!(state.mixer().clip_latch_remaining[0] < 10.0);
+    assert!(state.mixer().clip_latch_remaining[0] > 9.0);
 }
 
 #[test]
@@ -531,8 +426,8 @@ fn the_latch_of_a_clip_falls_to_zero() {
         state.refresh_clip_latch();
     }
 
-    assert_eq!(state.mixer().clip_latch_remaining, 0.0);
-    assert_eq!(state.mixer().clip_events, 1);
+    assert_eq!(state.mixer().clip_latch_remaining[0], 0.0);
+    assert_eq!(state.mixer().clip_events[0], 1);
 }
 
 #[test]
@@ -542,8 +437,39 @@ fn a_click_on_the_badge_resets_the_latch_and_the_counter() {
 
     state.reset_clip_latch();
 
-    assert_eq!(state.mixer().clip_latch_remaining, 0.0);
-    assert_eq!(state.mixer().clip_events, 0);
+    assert_eq!(state.mixer().clip_latch_remaining[0], 0.0);
+    assert_eq!(state.mixer().clip_events[0], 0);
+}
+
+#[test]
+fn a_click_on_the_badge_clears_both_channels() {
+    let mut state = with_master_levels(1.05, 1.05);
+    state.refresh_clip_latch();
+
+    assert!(state.mixer().clip_latch_remaining[0] > 0.0);
+    assert!(state.mixer().clip_latch_remaining[1] > 0.0);
+
+    // The badge shows one latch, so the acknowledgement covers the left
+    // and the right channel alike.
+    state.reset_clip_latch();
+
+    assert_eq!(state.mixer().clip_latch_remaining[0], 0.0);
+    assert_eq!(state.mixer().clip_latch_remaining[1], 0.0);
+    assert_eq!(state.mixer().clip_events[0], 0);
+    assert_eq!(state.mixer().clip_events[1], 0);
+    assert!(!state.mixer().clip_active[0]);
+    assert!(!state.mixer().clip_active[1]);
+}
+
+#[test]
+fn the_latch_and_the_counter_of_a_channel_are_read_back() {
+    let mut state = with_master_levels(1.05, 0.2);
+    state.refresh_clip_latch();
+
+    assert_eq!(state.master_clip_events(0), 1);
+    assert!(state.master_clip_latch_remaining(0) > 0.0);
+    assert_eq!(state.master_clip_events(1), 0);
+    assert_eq!(state.master_clip_latch_remaining(1), 0.0);
 }
 
 #[test]
@@ -556,7 +482,28 @@ fn the_time_of_the_latch_comes_from_the_settings_of_the_user() {
 
     state.refresh_clip_latch();
 
-    assert_eq!(state.mixer().clip_latch_remaining, 30.0);
+    assert_eq!(state.mixer().clip_latch_remaining[0], 30.0);
+    assert_eq!(state.mixer().clip_latch_remaining[1], 30.0);
+}
+
+#[test]
+fn the_helper_of_the_latch_counts_a_passage_once() {
+    let mut latch = 0.0;
+    let mut active = false;
+    let mut events = 0;
+
+    // Ten ticks of a clipping signal are one clip.
+    for _ in 0..10 {
+        clip_latch_next(&mut latch, &mut active, &mut events, 1.05, &meter(), TICK);
+    }
+    assert_eq!(events, 1);
+    assert!(active);
+
+    // The signal falls: the latch falls with the tick.
+    clip_latch_next(&mut latch, &mut active, &mut events, 0.2, &meter(), TICK);
+    assert!(!active);
+    assert!(latch < 10.0);
+    assert!(latch > 9.0);
 }
 
 // ---------------------------------------------------------------------------
