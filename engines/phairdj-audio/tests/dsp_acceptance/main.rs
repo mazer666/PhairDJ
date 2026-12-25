@@ -21,6 +21,7 @@
 
 mod helpers;
 mod loop_region;
+mod priming;
 mod slip_and_roll;
 mod stereo_metering;
 
@@ -115,40 +116,41 @@ impl RampResult {
 /// That is longer than the longest smoothing ramp of the suite (100 ms), so
 /// both levels are settled levels: a level that was still moving would make
 /// the step smaller than it is and the share of it too large.
-fn measure_ramp(engine: &phairdj_audio::Engine, before: Ramp, after: Ramp) -> RampResult {
-    // Every measurement starts from the same state, so the levels of the
-    // cases can be compared with each other.
-    engine.set_fader(0, 1.0);
-    engine.set_trim(0, 1.0).expect("the trim must be accepted");
-    engine
-        .set_eq(0, EqBand::Low, 1.0)
-        .expect("the equaliser must accept the value");
+fn measure_ramp(
+    engine: &phairdj_audio::Engine,
+    before: Ramp,
+    after: Ramp,
+    smoothing_ms: f32,
+) -> RampResult {
+    let settle = priming::settle_blocks(smoothing_ms);
 
-    before.apply(engine);
-    for _ in 0..RAMP_SETTLE_BLOCKS {
-        render_one(engine);
+    for _attempt in 0..8 {
+        // Every measurement starts from the same state, so the levels of the
+        // cases can be compared with each other.
+        engine.set_fader(0, 1.0);
+        engine.set_trim(0, 1.0).expect("the trim must be accepted");
+        engine
+            .set_eq(0, EqBand::Low, 1.0)
+            .expect("the equaliser must accept the value");
+
+        before.apply(engine);
+        let level_before = priming::settled_peak(engine, &[0], settle);
+
+        // Render one contiguous block so a concurrent PortAudio callback cannot
+        // advance the ramp between separate render_block() calls.
+        after.apply(engine);
+        if let Some(window) = priming::render_window(engine, &[0], 4096) {
+            pace_render(Duration::from_millis(93));
+            let level_after = priming::settled_peak(engine, &[0], settle);
+            return RampResult {
+                level_before,
+                level_after,
+                hard_step: (level_after - level_before).abs(),
+                measured_delta: max_sample_delta(&window),
+            };
+        }
     }
-    let level_before = last_block_peak(engine);
-
-    // Render one contiguous block so a concurrent PortAudio callback cannot
-    // advance the ramp between separate render_block() calls.
-    after.apply(engine);
-    let window = engine
-        .render_block(4096)
-        .expect("the ramp render block must succeed");
-    pace_render(Duration::from_millis(93));
-
-    for _ in 0..RAMP_SETTLE_BLOCKS {
-        render_one(engine);
-    }
-    let level_after = last_block_peak(engine);
-
-    RampResult {
-        level_before,
-        level_after,
-        hard_step: (level_after - level_before).abs(),
-        measured_delta: max_sample_delta(&window),
-    }
+    panic!("deck 0 did not deliver a contiguous 4096-frame ramp window within 8 attempts");
 }
 
 /// MIXER-006 — a parameter change of the mixer is ramped, not stepped.
@@ -192,7 +194,7 @@ fn the_parameter_changes_are_ramped_and_not_stepped() {
     );
 
     for (before, after, limit) in cases {
-        let result = measure_ramp(&engine, before, after);
+        let result = measure_ramp(&engine, before, after, 10.0);
 
         println!(
             "  {:<24} {:>12} {:>12.5} {:>12.5} {:>12.5} {:>9.6}  ({:.1} % of the step)",
@@ -226,17 +228,11 @@ fn the_parameter_changes_are_ramped_and_not_stepped() {
     engine
         .set_smoothing_ms(100.0)
         .expect("the smoothing time must be accepted");
-    for _ in 0..RAMP_SETTLE_BLOCKS {
-        render_one(&engine);
-    }
-    let long = measure_ramp(&engine, Ramp::Fader(0.0), Ramp::Fader(1.0));
+    let long = measure_ramp(&engine, Ramp::Fader(0.0), Ramp::Fader(1.0), 100.0);
     engine
         .set_smoothing_ms(10.0)
         .expect("the smoothing time must be accepted");
-    for _ in 0..RAMP_SETTLE_BLOCKS {
-        render_one(&engine);
-    }
-    let short = measure_ramp(&engine, Ramp::Fader(0.0), Ramp::Fader(1.0));
+    let short = measure_ramp(&engine, Ramp::Fader(0.0), Ramp::Fader(1.0), 10.0);
 
     println!(
         "  channel fader: a ramp of 10 ms measures {:.4} % of the step, a ramp of 100 ms measures {:.4} %",
@@ -300,9 +296,9 @@ fn the_master_limiter_keeps_the_render_inside_full_scale() {
     const MEASUREMENT_GAIN: f32 = 0.1;
     engine.set_master_gain(MEASUREMENT_GAIN);
     // The limiter releases its gain reduction over 120 ms; render long
-    // enough for the release to finish.
-    render_blocks(&engine, 30);
-    let quiet_peak = last_block_peak(&engine);
+    // enough for the release to finish with guaranteed deck delivery.
+    let _ = priming::render_full_blocks(&engine, &[0, 1], 30);
+    let quiet_peak = priming::settled_peak(&engine, &[0, 1], 1);
     let pre_limiter_sum = quiet_peak / MEASUREMENT_GAIN;
 
     println!("MIXER-005 — the headroom before the limiter and the limiter");

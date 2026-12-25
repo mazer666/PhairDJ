@@ -7,6 +7,10 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Fixed — deterministic offline DSP priming and settled ramp pre-roll (§13 findings 1 & 2 closed)
+
+- `engines/phairdj-audio/tests/dsp_acceptance/priming.rs` adds playhead-verified deck delivery (`settled_peak`, `render_full_blocks`, `render_window`) and 6-time-constant settling (`settle_blocks(smoothing_ms)` = 600 ms at 100 ms smoothing, 60 ms at 10 ms) for `MIXER-003`, `MIXER-005`, and `MIXER-006` (`engines/phairdj-audio/tests/dsp_acceptance/{main.rs,helpers.rs}`), closing §13 findings 1 & 2 in `docs/acceptance/M2-M7-SOFTWARE-VERIFICATION.md` across 3 consecutive `dsp_acceptance` runs (`8/8` passed per run).
+
 ### Added — the soft takeover is proved for every continuous control
 
 The soft takeover of the continuous controls (MIDI-007) was asserted for

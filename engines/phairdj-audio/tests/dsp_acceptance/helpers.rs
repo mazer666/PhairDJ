@@ -26,13 +26,6 @@ pub const BLOCK_FRAMES: u32 = 1024;
 /// Blocks that let a ramp of 10 ms settle completely.
 pub const SETTLE_BLOCKS: u32 = 4;
 
-/// Blocks that let the longest smoothing ramp of the suite settle.
-///
-/// The suite compares a ramp of 10 ms with a ramp of 100 ms, so the pre-roll
-/// in front of a measurement has to outlast the longest of the two:
-/// 16 blocks of 1024 frames are 371 ms at 44.1 kHz.
-pub const RAMP_SETTLE_BLOCKS: u32 = 16;
-
 /// Linear level of the test signals: 8192 / 32768 = 0.25 of full scale.
 pub const DC_LEVEL: f32 = 0.25;
 
@@ -409,11 +402,9 @@ pub fn measure_position(engine: &Engine, deck: u32, position: f32) -> f32 {
     engine.set_fader(0, if deck == 0 { 1.0 } else { 0.0 });
     engine.set_fader(1, if deck == 0 { 0.0 } else { 1.0 });
     engine.set_crossfader(position);
-    // The crossfader and the faders ramp over 10 ms; three blocks settle them.
-    for _ in 0..3 {
-        render_one(engine);
-    }
-    last_block_peak(engine)
+    // The crossfader and the faders ramp over 10 ms; settle_blocks(10.0)
+    // guarantees > 99% settled level on blocks with full deck delivery.
+    crate::priming::settled_peak(engine, &[deck], crate::priming::settle_blocks(10.0))
 }
 
 /// The distance between the highest and the lowest value of a series.
