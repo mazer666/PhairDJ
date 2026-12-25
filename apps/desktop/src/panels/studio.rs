@@ -32,7 +32,7 @@ mod harmonic_badge;
 mod level_bars;
 mod macros;
 mod master_meter;
-mod quick_library;
+pub(crate) mod quick_library;
 mod sampler;
 
 #[cfg(test)]
@@ -295,6 +295,7 @@ fn mixer_view(state: &AppState) -> Element<'_, Message> {
             .padding(4)
             .style(theme::deck_chip_style(TOKENS.accent)),
         harmonic_badge::harmonic_badge(state),
+        harmonic_badge::match_button(state),
         ending_alerts(state),
         master_meter(state),
         crossfader_row(state),

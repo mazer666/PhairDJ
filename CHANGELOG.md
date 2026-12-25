@@ -7,6 +7,11 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — interactive Studio harmonic match filter & `dsp-verify` in `make ci`
+
+- Clicking the Studio harmonic badge (`apps/desktop/src/panels/studio/harmonic_badge.rs`) toggles harmonic key filtering to the focused deck's Camelot code across both the Studio quick-library (`quick_library.rs`) and Library panel (`library_filter.rs`), verified by `1104` desktop tests.
+- `Makefile` `ci` target now runs `dsp-verify` sequentially alongside `ci-rust` and `structure`.
+
 ### Added — the DSP gate of the pipeline and the audible blend of two decks
 
 The crossfader curves were measured with one deck at a time, so the gain of

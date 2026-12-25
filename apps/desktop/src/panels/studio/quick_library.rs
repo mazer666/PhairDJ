@@ -97,6 +97,16 @@ fn harmonic_filter_chip(state: &AppState) -> Element<'_, Message> {
         .into()
 }
 
+/// The tracks the quick library shows.
+///
+/// The list is the filtered list of the library: the quick library
+/// shows the same tracks as the library panel, so a filter that is
+/// switched on in the studio narrows the quick library down as well.
+pub(crate) fn shown_tracks(state: &AppState) -> &[Track] {
+    let limit = state.visible_tracks.len().min(QUICK_TRACK_LIMIT);
+    &state.visible_tracks[..limit]
+}
+
 /// The compact library at the bottom of the studio.
 pub(super) fn quick_library(state: &AppState) -> Element<'_, Message> {
     let search = row(search_row(state)).spacing(8).align_y(Alignment::Center);
@@ -112,10 +122,8 @@ pub(super) fn quick_library(state: &AppState) -> Element<'_, Message> {
         .width(Length::Fill)
         .into()
     } else {
-        let rows: Vec<Element<'_, Message>> = state
-            .visible_tracks
+        let rows: Vec<Element<'_, Message>> = shown_tracks(state)
             .iter()
-            .take(QUICK_TRACK_LIMIT)
             .map(|track| quick_track_row(state, track))
             .collect();
 

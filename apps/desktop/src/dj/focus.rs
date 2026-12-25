@@ -47,6 +47,18 @@ impl DjState {
         }
     }
 
+    /// The key of the track on the deck that has the focus.
+    ///
+    /// The answer is `None` when the focused deck carries no track, or
+    /// a track whose key the library does not know: the key of the
+    /// focused deck is the reference of the harmonic match of the
+    /// library, and the studio never claims a key it does not know.
+    pub fn focused_deck_key(&self) -> Option<&str> {
+        self.decks
+            .get(self.focused_deck)
+            .and_then(|deck| deck.key.as_deref())
+    }
+
     /// Put the focus on a deck.
     ///
     /// A deck the studio does not have is refused and the focus stays

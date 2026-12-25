@@ -30,6 +30,7 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
         }
         Message::ClearSearch => library_filter::clear_search(state),
         Message::ToggleHarmonicFilter => library_filter::toggle_harmonic_filter(state),
+        Message::ToggleFocusedKeyFilter => library_filter::toggle_focused_key_filter(state),
         Message::SelectSmartCrate(id) => smart_crates::select(state, id),
         Message::SaveSmartCrate => smart_crates::save(state),
         Message::DeleteSmartCrate(id) => smart_crates::delete(state, id),
@@ -376,6 +377,13 @@ pub fn update(state: &mut AppState, message: Message) -> Task<Message> {
                 },
                 phase_zoom::persist_changed_zoom(state, zoom_before),
             ]);
+
+            // The match of the studio follows the focus: a change of the
+            // focus moves the key the filter measures against, so the
+            // list has to be filtered again.
+            if state.focused_key_filter {
+                state.recompute_visible();
+            }
 
             Task::batch([task, agent, saved])
         }

@@ -31,6 +31,7 @@ ci:
 	$(MAKE) native
 	$(MAKE) rust-gate
 	$(MAKE) ctest-native
+	$(MAKE) dsp-verify
 	$(MAKE) licenses
 
 # Rust-only gate for environments without the native audio toolchain.

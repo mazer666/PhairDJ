@@ -12,11 +12,16 @@
 //!
 //! The badge is also the switch of the harmonic filter of the library:
 //! a click filters the library by the keys on the decks.
+//!
+//! Beside the badge sits the "match" button: it filters the library and
+//! the quick library by the key of the deck that has the focus, so that
+//! the DJ sees the tracks that go with the track he mixes with.
 
 use iced::widget::{button, column, container, text};
 use iced::{Alignment, Color, Element, Length};
 
 use crate::app::{AppState, Message};
+use crate::camelot::CamelotKey;
 use crate::dj::HarmonicRelation;
 use crate::theme::{self, TOKENS};
 
@@ -42,6 +47,66 @@ pub fn harmonic_badge(state: &AppState) -> Element<'_, Message> {
         .padding(4)
         .width(Length::Fill)
         .into()
+}
+
+/// The button that filters the library by the key of the focused deck.
+///
+/// The button is the "match" of the studio: it narrows the library and
+/// the quick library down to the tracks that fit to the key of the deck
+/// that has the focus.  Without a known key on the focused deck the
+/// button cannot decide anything, so it stays quiet and says why.
+pub fn match_button(state: &AppState) -> Element<'_, Message> {
+    let code = focused_deck_code(state);
+
+    let label = if state.focused_key_filter {
+        "FILTER \u{25cf}"
+    } else {
+        "MATCH"
+    };
+
+    let button = button(text(label).size(10))
+        .style(theme::secondary_button_style())
+        .width(Length::Fill);
+
+    let button = match match_button_message(state) {
+        Some(message) => button.on_press(message),
+        None => button,
+    };
+
+    let hint = match code {
+        Some(code) => text(format!("match {code}"))
+            .size(9)
+            .color(TOKENS.text_muted),
+        None => text("no key on the focused deck")
+            .size(9)
+            .color(TOKENS.text_subtle),
+    };
+
+    container(column![button, hint].spacing(3).align_x(Alignment::Center))
+        .padding(4)
+        .width(Length::Fill)
+        .into()
+}
+
+/// The message the match button sends.
+///
+/// The answer is `None` when the focused deck carries no track with a
+/// known key: the filter would have no reference and could not decide
+/// which tracks fit, so the button stays quiet.
+pub fn match_button_message(state: &AppState) -> Option<Message> {
+    state
+        .dj
+        .focused_deck_key()
+        .map(|_| Message::ToggleFocusedKeyFilter)
+}
+
+/// The code of the wheel of the key on the focused deck.
+///
+/// The answer is `None` when the focused deck carries no track, or a
+/// track whose key the library does not know.
+fn focused_deck_code(state: &AppState) -> Option<String> {
+    let key = state.dj.focused_deck_key()?;
+    CamelotKey::parse(key).map(|key| key.format())
 }
 
 /// The colour of a relation.

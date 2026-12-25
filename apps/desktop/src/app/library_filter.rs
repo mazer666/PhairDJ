@@ -28,6 +28,18 @@ pub fn toggle_harmonic_filter(state: &mut AppState) -> Task<Message> {
     Task::none()
 }
 
+/// Switch the filter by the key of the focused deck on or off.
+///
+/// The filter needs a reference: without a key on the deck that has
+/// the focus it could not decide which tracks fit.  The button of the
+/// studio stays quiet in that case, and the function answers with the
+/// list it knows.
+pub fn toggle_focused_key_filter(state: &mut AppState) -> Task<Message> {
+    state.focused_key_filter = !state.focused_key_filter;
+    recompute_visible(state);
+    Task::none()
+}
+
 /// Clear the search field.
 pub fn clear_search(state: &mut AppState) -> Task<Message> {
     state.filter_text.clear();
@@ -70,6 +82,16 @@ pub fn recompute_visible(state: &mut AppState) {
     if state.harmonic_filter {
         let references = state.dj.deck_keys();
         visible = model::filter_tracks_harmonically(&visible, &references);
+    }
+
+    // The filter by the key of the focused deck: it narrows the list
+    // down to the tracks that fit to the key the DJ mixes with.  A
+    // focused deck without a known key decides nothing, so the list
+    // stays as it is.
+    if state.focused_key_filter {
+        if let Some(key) = state.dj.focused_deck_key() {
+            visible = model::filter_tracks_harmonically(&visible, &[key]);
+        }
     }
 
     model::sort_tracks(&mut visible, state.sort_key);

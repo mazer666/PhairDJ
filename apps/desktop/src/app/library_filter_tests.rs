@@ -13,7 +13,7 @@ use phairdj_core::TrackId;
 use phairdj_library::{AnalysisState, StemsState, Track};
 
 use super::*;
-use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A};
+use crate::dj::{DjMessage, LoadedTrack, LoudnessMeasurement, DECK_A, DECK_B};
 
 /// A track with the given title and key.
 fn track(title: &str, key: Option<&str>) -> Track {
@@ -70,6 +70,26 @@ fn load_onto_deck_a(state: &mut AppState, key: &str) {
             track: LoadedTrack {
                 path: PathBuf::from("/music/deck.flac"),
                 title: "Deck".to_string(),
+                artist: "Artist".to_string(),
+                bpm: Some(128.0),
+                key: Some(key.to_string()),
+                track_id: None,
+                content_hash: None,
+                loudness: LoudnessMeasurement::none(),
+            },
+        }),
+    );
+}
+
+/// Load a track with the given key onto deck B.
+fn load_onto_deck_b(state: &mut AppState, key: &str) {
+    let _ = update(
+        state,
+        Message::Dj(DjMessage::LoadTrack {
+            deck: DECK_B,
+            track: LoadedTrack {
+                path: PathBuf::from("/music/deck-b.flac"),
+                title: "Deck B".to_string(),
                 artist: "Artist".to_string(),
                 bpm: Some(128.0),
                 key: Some(key.to_string()),
@@ -183,4 +203,82 @@ fn the_clear_button_keeps_the_harmonic_filter() {
 
     assert!(state.harmonic_filter);
     assert_eq!(visible_titles(&state), vec!["Alpha".to_string()]);
+}
+
+// ---------------------------------------------------------------------------
+// The match of the studio
+// ---------------------------------------------------------------------------
+
+/// The titles of the tracks the quick library of the studio shows.
+///
+/// The quick library shows the same list as the library panel, so the
+/// filter of the studio narrows it down as well.
+fn quick_library_titles(state: &AppState) -> Vec<String> {
+    crate::panels::studio::quick_library::shown_tracks(state)
+        .iter()
+        .map(|track| track.title.clone().unwrap_or_default())
+        .collect()
+}
+
+#[test]
+fn the_match_button_filters_the_library_by_the_key_of_the_focused_deck() {
+    let mut state = state_with(vec![
+        track("Fits", Some("Am")),
+        track("DoesNotFit", Some("Db")),
+        track("UnknownKey", None),
+    ]);
+    load_onto_deck_a(&mut state, "Am");
+
+    let _ = update(&mut state, Message::ToggleFocusedKeyFilter);
+
+    assert!(state.focused_key_filter);
+    assert_eq!(visible_titles(&state), vec!["Fits".to_string()]);
+}
+
+#[test]
+fn the_match_button_narrows_the_quick_library_of_the_studio() {
+    let mut state = state_with(vec![
+        track("Fits", Some("Am")),
+        track("DoesNotFit", Some("Db")),
+    ]);
+    load_onto_deck_a(&mut state, "Am");
+
+    let _ = update(&mut state, Message::ToggleFocusedKeyFilter);
+
+    assert_eq!(quick_library_titles(&state), vec!["Fits".to_string()]);
+}
+
+#[test]
+fn the_match_button_can_be_switched_off_again() {
+    let mut state = state_with(vec![
+        track("Fits", Some("Am")),
+        track("DoesNotFit", Some("Db")),
+    ]);
+    load_onto_deck_a(&mut state, "Am");
+
+    let _ = update(&mut state, Message::ToggleFocusedKeyFilter);
+    assert_eq!(visible_titles(&state).len(), 1);
+
+    let _ = update(&mut state, Message::ToggleFocusedKeyFilter);
+    assert!(!state.focused_key_filter);
+    assert_eq!(visible_titles(&state).len(), 2);
+}
+
+#[test]
+fn the_match_button_follows_the_focused_deck() {
+    let mut state = state_with(vec![
+        track("FitsA", Some("Am")),
+        track("FitsB", Some("Db")),
+        track("FitsNeither", Some("E")),
+    ]);
+    load_onto_deck_a(&mut state, "Am");
+    load_onto_deck_b(&mut state, "Db");
+
+    // The focus starts on deck A, so the match follows its key.
+    let _ = update(&mut state, Message::ToggleFocusedKeyFilter);
+    assert_eq!(visible_titles(&state), vec!["FitsA".to_string()]);
+
+    // The focus moves to deck B: the match follows the new key.
+    let _ = update(&mut state, Message::Dj(DjMessage::ToggleFocusedDeck));
+    assert_eq!(visible_titles(&state), vec!["FitsB".to_string()]);
 }

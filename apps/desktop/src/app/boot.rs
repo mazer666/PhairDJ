@@ -406,6 +406,7 @@ pub fn bootstrap_with(paths: &BootstrapPaths) -> AppState {
         visible_tracks: Vec::new(),
         filter_text: String::new(),
         harmonic_filter: false,
+        focused_key_filter: false,
         sort_key: SortKey::Title,
         smart_crates,
         selected_smart_crate: None,

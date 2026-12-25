@@ -137,6 +137,14 @@ pub struct AppState {
     /// The filter needs a key on one of the decks; without one it
     /// cannot decide which tracks fit.
     pub harmonic_filter: bool,
+    /// Whether the list only shows the tracks that fit to the key of the
+    /// deck that has the focus.
+    ///
+    /// The filter is the "match" of the studio: it narrows the list
+    /// down to the tracks that fit to the key the DJ mixes with.  It
+    /// needs a key on the focused deck; without one it cannot decide
+    /// which tracks fit.
+    pub focused_key_filter: bool,
     /// The column the list is sorted by.
     pub sort_key: SortKey,
     /// The smart crates of the library.

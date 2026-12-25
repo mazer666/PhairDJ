@@ -34,6 +34,11 @@ pub enum Message {
     ClearSearch,
     /// The harmonic filter was switched on or off.
     ToggleHarmonicFilter,
+    /// The filter by the key of the focused deck was switched on or off.
+    ///
+    /// The filter is the "match" of the studio: it shows the tracks
+    /// that fit to the key of the deck the DJ works with.
+    ToggleFocusedKeyFilter,
     /// A smart crate was chosen.
     ///
     /// `None` stands for every track of the library.
