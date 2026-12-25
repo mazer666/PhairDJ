@@ -162,6 +162,10 @@ pub fn intent_message(intent: Intent) -> DjMessage {
             beats,
         },
         Intent::VinylBrake { deck } => DjMessage::VinylBrake(deck.index()),
+        // The instant double puts the track of the deck onto the other
+        // one: the deck of the intent is the deck the track is taken
+        // from.
+        Intent::CloneDeck { deck } => DjMessage::CloneDeckToOther(deck.index() as usize),
         Intent::TogglePanicMute => DjMessage::TogglePanicMute,
         Intent::ToggleCueSplit => DjMessage::ToggleCueSplit,
         Intent::ResetCrossfader => DjMessage::ResetCrossfader,

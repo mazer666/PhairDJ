@@ -93,24 +93,34 @@ pub fn view(state: &AppState) -> Element<'_, Message> {
         .into()
     };
 
-    let actions = row![
+    let mut actions: Vec<Element<'_, Message>> = vec![
         scan_action,
         analyse_action,
         button(text("Reload library").size(13))
             .on_press(Message::ReloadLibrary)
-            .style(theme::secondary_button_style()),
-        reset_played_button(state),
-        horizontal_space(),
+            .style(theme::secondary_button_style())
+            .into(),
+    ];
+
+    // The button that forgets the played history only exists when the
+    // session played something: an empty history needs no button.
+    if let Some(reset) = reset_played_button(state) {
+        actions.push(reset);
+    }
+
+    actions.push(horizontal_space().into());
+    actions.push(
         text(format!(
             "{} of {} track(s) shown",
             state.visible_tracks.len(),
             state.track_count
         ))
         .size(11)
-        .color(TOKENS.text_muted),
-    ]
-    .spacing(8)
-    .align_y(Alignment::Center);
+        .color(TOKENS.text_muted)
+        .into(),
+    );
+
+    let actions = row(actions).spacing(8).align_y(Alignment::Center);
 
     let harmonic = harmonic_filter_row(state);
 
@@ -183,19 +193,22 @@ fn search_row(state: &AppState) -> Vec<Element<'_, Message>> {
 
 /// The button that forgets the tracks that played in this session.
 ///
-/// The button is only alive when the session played something: an
-/// empty history needs no button.  The DJ calls it when he wants to
-/// play the same track again.
-fn reset_played_button(state: &AppState) -> Element<'_, Message> {
-    let button = button(text("Reset played").size(13)).style(theme::secondary_button_style());
-
+/// The button only exists when the session played something: an empty
+/// history needs no button.  The DJ calls it when he wants to play the
+/// same track again.  The button is a small one: it sits in the row of
+/// the actions of the library and must not draw the eye away from the
+/// tracks.
+fn reset_played_button(state: &AppState) -> Option<Element<'_, Message>> {
     if state.dj.played_tracks().is_empty() {
-        return button.into();
+        return None;
     }
 
-    button
-        .on_press(Message::Dj(DjMessage::ResetPlayedHistory))
-        .into()
+    Some(
+        button(text("CLR PLAYED").size(11).color(TOKENS.text_muted))
+            .on_press(Message::Dj(DjMessage::ResetPlayedHistory))
+            .style(theme::secondary_button_style())
+            .into(),
+    )
 }
 
 /// The chip that switches the harmonic filter on and off.

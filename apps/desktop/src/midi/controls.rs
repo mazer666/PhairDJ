@@ -112,6 +112,7 @@ impl MidiTarget {
             MidiTarget::FocusDeckToggle => "Focus deck".to_string(),
             MidiTarget::JogBend { deck } => format!("Jog bend {}", deck_label(*deck)),
             MidiTarget::VinylBrake { deck } => format!("Vinyl brake {}", deck_label(*deck)),
+            MidiTarget::CloneDeck { deck } => format!("Clone {}", deck_label(*deck)),
         }
     }
 
@@ -192,6 +193,7 @@ impl MidiTarget {
             | MidiTarget::FxEchoFeedback { deck }
             | MidiTarget::FxReverbDecay { deck } => Some(*deck),
             MidiTarget::JogBend { deck } | MidiTarget::VinylBrake { deck } => Some(*deck),
+            MidiTarget::CloneDeck { deck } => Some(*deck),
             MidiTarget::Crossfader
             | MidiTarget::CrossfaderCurveCycle
             | MidiTarget::MasterGain
@@ -317,6 +319,10 @@ impl MidiTarget {
             targets.push(MidiTarget::FxReverbDecay { deck });
             targets.push(MidiTarget::JogBend { deck });
             targets.push(MidiTarget::VinylBrake { deck });
+            // The instant double belongs to the deck the track is taken
+            // from: the button of the controller clones that deck onto
+            // the other one.
+            targets.push(MidiTarget::CloneDeck { deck });
         }
 
         for slot in 0..crate::dj::SAMPLER_SLOT_COUNT {

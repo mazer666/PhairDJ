@@ -302,39 +302,6 @@ pub struct DjState {
 }
 
 impl DjState {
-    /// The two decks.
-    #[allow(dead_code)]
-    pub fn decks(&self) -> &[DeckState; 2] {
-        &self.decks
-    }
-
-    /// One deck.
-    pub fn deck(&self, index: u32) -> &DeckState {
-        &self.decks[index as usize % self.decks.len()]
-    }
-
-    /// The keys that are on the decks.
-    ///
-    /// A deck without a track, or with a track whose key the library
-    /// does not know, adds nothing to the list: the list is the
-    /// reference of the harmonic fit of the library.
-    pub fn deck_keys(&self) -> Vec<&str> {
-        self.decks
-            .iter()
-            .filter_map(|deck| deck.key.as_deref())
-            .collect()
-    }
-
-    /// One deck, addressed by its place in the studio.
-    ///
-    /// The messages of the interface name a deck by its place: 0 is
-    /// deck A, 1 is deck B.  A place without a deck is `None`, so an
-    /// unknown deck is ignored instead of silently changing the other
-    /// one.
-    pub(super) fn deck_at(&self, index: usize) -> Option<&DeckState> {
-        self.decks.get(index)
-    }
-
     /// The mixer.
     pub fn mixer(&self) -> &MixerState {
         &self.mixer
@@ -510,11 +477,6 @@ impl DjState {
     pub fn warnings(&self) -> &[String] {
         &self.warnings
     }
-
-    /// One deck, mutably.
-    fn deck_mut(&mut self, index: u32) -> Option<&mut DeckState> {
-        self.decks.get_mut(index as usize)
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -541,6 +503,7 @@ mod commands;
 mod constructors;
 mod content_id;
 mod crossfader;
+mod decks;
 mod engine_status;
 mod eq_readout;
 mod filter;

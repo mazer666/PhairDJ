@@ -283,11 +283,16 @@ a latency measurement on the reference machine
 - `apps/desktop/src/dj/session.rs` — the history of the session: the tracks of
   the library that played, the badge of a played track and the button that
   forgets the history.  The history lives in the run of the program and is
-  never written to the disk
+  never written to the disk.  The button that forgets it is the `CLR PLAYED`
+  button of the library panel (`apps/desktop/src/panels/library.rs`); it only
+  exists when the session played something
 - `apps/desktop/src/dj/clone_deck.rs` — the instant double: the clone of a
   deck puts the same track onto the other deck, with the same tempo, the
   same key lock and the same place in the track.  A deck that plays is
-  replaced only after the user confirmed it a second time
+  replaced only after the user confirmed it a second time.  The clone is
+  reachable from the keyboard (`Intent::CloneDeck`, intent string
+  `deck.A.instant_double`) and from a controller
+  (`MidiTarget::CloneDeck`)
 - `apps/desktop/src/app/library_drag.rs` — the drag of a track of the library
   into a manual crate: the track in the hand, the crate under the mouse and
   the cancellation of a drag that ends anywhere else
@@ -359,6 +364,9 @@ a latency measurement on the reference machine
   smart crates cannot disagree
 - `apps/desktop/src/dj.rs` — the studio: two decks and the mixer, driven by
   the real engine
+- `apps/desktop/src/dj/decks.rs` — the accessors of the decks of the studio:
+  the deck of a place, the keys that are on the decks and the mutable access
+  a deck needs
 - `apps/desktop/src/dj/audio_config.rs` — the audio configuration of the
   studio
 - `apps/desktop/src/dj/auto_gain.rs` — the loudness based auto gain of a
@@ -476,6 +484,10 @@ a latency measurement on the reference machine
   table; they live in their own file so that the vocabulary stays short
   and readable (CODE-001)
 - `config/keymap.toml` — the keyboard and controller bindings
+- `core/phairdj-core/src/config/keymap.rs` — the vocabulary of the keyboard
+  map: the `Intent` enum, the reading of an intent string and the writing of
+  it back.  A new action of the studio needs a new intent there and a
+  binding for it in `config/keymap.toml`
 - `config/defaults.toml` → `[ui]` — display-related defaults, the
   threshold of the warning about the end of a track
   (`ending_soon_seconds`) and the mode the time readout starts in

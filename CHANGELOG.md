@@ -7,6 +7,28 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — keyboard and MIDI control of the Instant Doubles, and the `CLR PLAYED` button
+
+- `core/phairdj-core/src/config/keymap.rs` — the intent `Intent::CloneDeck`
+  (intent string `deck.A.instant_double`), its reading and its writing and its
+  place in the vocabulary of the keymap; `config/keymap.toml` binds it to
+  `Ctrl+Shift+A` (deck A) and `Ctrl+Shift+B` (deck B), two keys no other
+  binding of the shipped map uses; `apps/desktop/src/app/keymap.rs` dispatches
+  it to `DjMessage::CloneDeckToOther`, the message the **CLONE** button of the
+  deck already carried.
+- `apps/desktop/src/midi/target.rs`, `midi/controls.rs` and `midi.rs` — the
+  target `MidiTarget::CloneDeck` (a trigger of the group of the deck it
+  belongs to) and its message; the target is offered to the MIDI learn and
+  the table of the settings panel (`midi/learn_targets_tests.rs` proves the
+  103 targets of the studio).
+- `apps/desktop/src/panels/library.rs` — the history of the session can be
+  forgotten from the library panel: the compact `CLR PLAYED` button only
+  exists when the session played something and carries the message
+  `DjMessage::ResetPlayedHistory`.
+- `apps/desktop/src/dj/decks.rs` — the accessors of the decks of the studio
+  moved out of `apps/desktop/src/dj.rs`, so that the studio stays below the
+  limit of 600 lines (`CODE-001`); the behaviour of the studio is unchanged.
+
 ### Added — session `PLAYED` track marker & Instant Doubles (`CLONE`)
 
 - `apps/desktop/src/dj/session.rs`, `panels/library.rs` (`library_tests.rs`), and `panels/studio/quick_library.rs` track `played_tracks` across the current session and display a `PLAYED` badge on already-played tracks (`1142` desktop tests passing).

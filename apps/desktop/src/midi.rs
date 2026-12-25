@@ -45,6 +45,8 @@ use controls::MidiTarget;
 #[cfg(test)]
 mod beat_roll_tests;
 #[cfg(test)]
+mod clone_deck_tests;
+#[cfg(test)]
 mod cue_split_tests;
 #[cfg(test)]
 mod filter_tests;
@@ -386,6 +388,9 @@ pub fn dj_message_for(studio: &DjState, target: &MidiTarget, value: f32) -> Opti
         // The vinyl brake: the button of the controller carries no
         // value, the length of the ramp is a setting of the product.
         MidiTarget::VinylBrake { deck } => Some(DjMessage::VinylBrake(*deck as u32)),
+        // The instant double: the track of the deck is put onto the
+        // other one.  The button of the controller carries no value.
+        MidiTarget::CloneDeck { deck } => Some(DjMessage::CloneDeckToOther(*deck)),
     }
 }
 

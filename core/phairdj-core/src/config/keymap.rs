@@ -150,6 +150,16 @@ pub enum Intent {
         /// The deck.
         deck: Deck,
     },
+    /// The track of a deck was put onto the other deck (the instant
+    /// double).
+    ///
+    /// The clone carries the file, the tempo, the key lock and the place
+    /// in the track.  The other deck must be stopped: a deck that plays
+    /// is replaced only after the user confirmed it.
+    CloneDeck {
+        /// The deck the track is taken from.
+        deck: Deck,
+    },
     /// The panic mute was engaged or released.
     TogglePanicMute,
     /// The cue bus was split or released.
@@ -190,6 +200,7 @@ impl Intent {
                     "slip_toggle" => Some(Intent::ToggleSlip { deck }),
                     "quantize_toggle" => Some(Intent::ToggleQuantize { deck }),
                     "vinyl_brake" => Some(Intent::VinylBrake { deck }),
+                    "instant_double" => Some(Intent::CloneDeck { deck }),
                     _ => None,
                 }
             }
@@ -245,6 +256,7 @@ impl Intent {
                 format!("deck.{}.beat_jump.{}", deck.letter(), beats)
             }
             Intent::VinylBrake { deck } => format!("deck.{}.vinyl_brake", deck.letter()),
+            Intent::CloneDeck { deck } => format!("deck.{}.instant_double", deck.letter()),
             Intent::TogglePanicMute => String::from("master.panic_toggle"),
             Intent::ToggleCueSplit => String::from("mixer.toggle_cue_split"),
             Intent::ResetCrossfader => String::from("mixer.crossfader.center"),
@@ -270,6 +282,7 @@ impl Intent {
             intents.push(Intent::ToggleSlip { deck });
             intents.push(Intent::ToggleQuantize { deck });
             intents.push(Intent::VinylBrake { deck });
+            intents.push(Intent::CloneDeck { deck });
             for slot in 0..HOT_CUE_SLOT_COUNT as u32 {
                 intents.push(Intent::HotCue { deck, slot });
             }

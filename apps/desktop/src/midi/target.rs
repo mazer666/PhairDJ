@@ -320,6 +320,16 @@ pub enum MidiTarget {
         /// The deck: 0 = deck A, 1 = deck B.
         deck: usize,
     },
+    /// The instant double of a deck.
+    ///
+    /// The target puts the track of the deck onto the other one: the same
+    /// file, the same tempo, the same key lock and the same place in the
+    /// track.  The other deck must be stopped: a deck that plays is
+    /// replaced only after the user confirmed it a second time.
+    CloneDeck {
+        /// The deck the track is taken from: 0 = deck A, 1 = deck B.
+        deck: usize,
+    },
 }
 
 /// The group a target belongs to in the interface.

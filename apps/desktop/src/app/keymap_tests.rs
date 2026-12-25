@@ -107,6 +107,35 @@ fn the_vinyl_brake_is_bound_for_both_decks() {
 }
 
 #[test]
+fn the_instant_double_is_bound_to_a_key_of_both_decks() {
+    let keymap = shipped_map();
+    let control_and_shift = Modifiers::CTRL.union(Modifiers::SHIFT);
+
+    assert_eq!(
+        keymap.resolve(Key::Character("a".into()), control_and_shift),
+        Some(Intent::CloneDeck { deck: Deck::A })
+    );
+    assert_eq!(
+        keymap.resolve(Key::Character("b".into()), control_and_shift),
+        Some(Intent::CloneDeck { deck: Deck::B })
+    );
+    assert!(
+        matches!(
+            intent_message(Intent::CloneDeck { deck: Deck::A }),
+            DjMessage::CloneDeckToOther(0)
+        ),
+        "the instant double must reach the studio"
+    );
+    assert!(
+        matches!(
+            intent_message(Intent::CloneDeck { deck: Deck::B }),
+            DjMessage::CloneDeckToOther(1)
+        ),
+        "the instant double must reach the studio"
+    );
+}
+
+#[test]
 fn the_zoom_of_the_phase_strip_is_bound_to_the_plus_and_the_minus_key() {
     let keymap = shipped_map();
     let control = Modifiers::CTRL;

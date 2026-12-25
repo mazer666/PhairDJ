@@ -154,6 +154,9 @@ fn every_performance_target_is_in_the_list() {
     assert!(all.contains(&MidiTarget::LoopToggle4 { deck: 1 }));
     assert!(all.contains(&MidiTarget::SlipToggle { deck: 1 }));
     assert!(all.contains(&MidiTarget::FxMix { deck: 0 }));
+    // The instant double of both decks is part of the list.
+    assert!(all.contains(&MidiTarget::CloneDeck { deck: 0 }));
+    assert!(all.contains(&MidiTarget::CloneDeck { deck: 1 }));
 }
 
 // ---------------------------------------------------------------------------
@@ -314,11 +317,13 @@ fn every_target_of_the_studio_is_in_the_list() {
     // The wet mix of the flanger and of the phaser of both decks
     // belong to the list as well.  The jog bend and the vinyl brake
     // of both decks are part of it too.
+    // The instant double of both decks is part of the list as well:
+    // the controller can clone a deck onto the other one.
     //
     // The values of the effect rack are part of the list as well: the
     // slot that is in front of the deck, the rate, the depth and the
     // feedback of the flanger and of the phaser, the feedback of the
     // echo and the decay of the reverb — nine targets for every deck.
     // The split of the cue bus belongs to the list as well.
-    assert_eq!(all.len(), 101);
+    assert_eq!(all.len(), 103);
 }

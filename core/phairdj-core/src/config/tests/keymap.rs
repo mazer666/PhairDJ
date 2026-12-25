@@ -87,6 +87,26 @@ fn the_vinyl_brake_is_bound_for_both_decks() {
 }
 
 #[test]
+fn the_instant_double_is_bound_for_both_decks() {
+    assert_eq!(
+        Intent::parse("deck.A.instant_double"),
+        Some(Intent::CloneDeck { deck: Deck::A })
+    );
+    assert_eq!(
+        Intent::parse("deck.B.instant_double"),
+        Some(Intent::CloneDeck { deck: Deck::B })
+    );
+    assert_eq!(
+        Intent::CloneDeck { deck: Deck::A }.as_string(),
+        "deck.A.instant_double"
+    );
+    assert_eq!(
+        Intent::CloneDeck { deck: Deck::B }.as_string(),
+        "deck.B.instant_double"
+    );
+}
+
+#[test]
 fn the_zoom_of_the_phase_strip_is_bound_for_both_directions() {
     assert_eq!(
         Intent::parse("view.zoom_phase_in"),
