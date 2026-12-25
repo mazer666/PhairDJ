@@ -170,6 +170,8 @@ impl DjState {
             // recordings of the user is set by the application.
             recording: super::recorder::RecordingState::default(),
             recordings_dir: None,
+            // The phase waveform strip starts at its middle zoom level.
+            phase_zoom_factor: crate::phase_waveform::zoom::PHASE_ZOOM_DEFAULT,
         }
     }
 
@@ -268,6 +270,8 @@ impl DjState {
             // recordings of the user is set by the application.
             recording: super::recorder::RecordingState::default(),
             recordings_dir: None,
+            // The phase waveform strip starts at its middle zoom level.
+            phase_zoom_factor: crate::phase_waveform::zoom::PHASE_ZOOM_DEFAULT,
         }
     }
 }

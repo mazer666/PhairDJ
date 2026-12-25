@@ -509,6 +509,42 @@ The native engine was **not** rebuilt in this wave: the DSP gate of §12 and
 the native suite of §13.1 were **not** re-run, and their numbers stay the
 numbers of that day.
 
+### 11.2.3 The wave of the phase waveform zoom and the finding 4 of §13
+
+The wave that closed the finding 4 of §13 and that added the zoom of
+the phase waveform strip was verified with the commands below.  They were
+run **one after another** on the tree of this change; the numbers are the
+observed ones.
+
+| Command | Result |
+|---|---|
+| `PHAIRDJ_AUDIO_LIB_DIR="$PWD/engines/phairdj-audio/native/build" DYLD_LIBRARY_PATH="$PWD/engines/phairdj-audio/native/build" cargo test -p phairdj-desktop -- --test-threads=1` | **PASS** — **1090** tests, 0 failed, 0 ignored (17 of them the new tests of the zoom) |
+| `PHAIRDJ_AUDIO_LIB_DIR="$PWD/engines/phairdj-audio/native/build" cargo clippy -p phairdj-desktop --all-targets -- -D warnings` | **PASS** — no warning |
+| `cargo fmt --all -- --check` | **PASS** — no diff |
+| `bash scripts/check-file-size.sh` | **PASS** — `File-length check passed.` |
+| `bash scripts/validate-repo.sh` | **PASS** — `All structural checks passed.` |
+| `cargo deny check licenses` | **PASS** — `licenses ok`, **0** `license-not-encountered` warning (§13.4) |
+
+The zoom of the phase waveform strip is covered by the 17 new tests:
+seven in `apps/desktop/src/phase_waveform/zoom.rs` (the levels, the
+clamping of a factor, the width of the window and the readout), three in
+`apps/desktop/src/phase_waveform.rs` (the window of the strip shrinks
+with the factor, the beats stay inside the window that is drawn and the
+beat on the playhead stays in the middle of the strip), six in
+`apps/desktop/src/dj/phase_zoom_tests.rs` (the factor of the studio, the
+messages of the interface and the clamping at both ends) and one in
+`apps/desktop/src/panels/studio/layout_tests.rs` (the strip and its
+buttons build together).
+
+The zoom was **not** measured on hardware: the window, the ticks and the
+clamping are arithmetic of the desktop crate, and the *look* of the strip
+at 0.5x, 1x, 2x and 4x still needs a pair of eyes on a real screen.
+
+The **workspace** suite and the **native** suite were **not** re-run in this
+wave: the change touches the desktop crate alone, so only the suite of that
+crate was executed.  The numbers of the native suite (§13.1) and of the
+workspace (§11.2.1) stay the numbers of their day.
+
 ### 11.3 The structural gate
 
 ```
@@ -623,7 +659,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 568 filtered out; fi
 | The Rust workspace | `cargo test --workspace -- --test-threads=1` | **FAIL** — the run aborted at the target `dsp_acceptance` (1 of 4 failed); with `--no-fail-fast` the suite ends at **1 629 passed, 2 failed, 0 ignored** (§11.2.1) |
 | The lint | `cargo clippy --workspace --all-targets -- -D warnings` | **PASS** — no warning on any of the nine crates |
 | The format | `cargo fmt --all -- --check` | **PASS** — no diff |
-| The licences | `cargo deny check licenses` | **PASS** — `licenses ok`; three *unmatched licence allowance* warnings (`AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016` — allowances that no dependency carries) |
+| The licences | `cargo deny check licenses` | **PASS** — `licenses ok`; three *unmatched licence allowance* warnings (`AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016` — allowances that no dependency carries) — **the three allowances are gone on the tree of this change** (§13.4) |
 | The structure | `bash scripts/validate-repo.sh` | **PASS** — `All structural checks passed.`; six warnings on the length of a file (§13, finding 3) — **all six are gone on the tree of this change** (§13.2) |
 
 ### 11.6 The software evidence per requirement
@@ -857,7 +893,7 @@ the fix belongs to the Audio Engine Engineer, not to the documentation.
 | 1 | **S2** — **closed** (§13.1, §13.3) | The offline DSP suite and the crossfader curve test of the engine depend on the real-time scheduling of the filler thread: they fail when the deck has not delivered material in time. | Three consecutive runs of `tests/dsp_acceptance.rs` and `tests/m5_xfader_curve.rs`: run 1 failed (`the_crossfader_curves_are_separated_at_the_quarter_point`, `the_parameter_changes_are_ramped_and_not_stepped`), runs 2 and 3 passed completely (4/4 and 5/5).  In the run of the whole workspace `the_three_curves_shape_the_output_differently` failed with *"constant power 0 and linear 0 must differ"* — **both** curves measured 0, i.e. no material at all. | A green pipeline does not mean that the DSP gate is met, and a red pipeline does not mean a regression.  The gate cannot be trusted as a release gate as it is. | **Done:** engine prefetch fixed (§13.1) and `dsp_acceptance/priming.rs` enforces full deck delivery on every offline render measurement (§13.3). |
 | 2 | **S2** — **closed** (§13.3) | The assertion that compares a ramp of 100 ms with a ramp of 10 ms measures the two ramps under different conditions: the pre-roll in front of the measurement (8 blocks ≈ 85 ms) is **shorter than the 100 ms smoothing time**, so the level "before" of the long ramp is taken while the fader still moves and the denominator of the share is too small. | `engines/phairdj-audio/tests/dsp_acceptance/main.rs:248` — *"a longer ramp must measure a smaller discontinuity, got 15.5531 % and 0.2260 %"* | The assertion fails about a measurement artefact, not about the engine; the evidence of MIXER-006 depends on it. | **Done:** `priming::settle_blocks(smoothing_ms)` scales the pre-roll to 6 time constants (600 ms for 100 ms smoothing, 60 ms for 10 ms) on verified-delivered blocks (§13.3). |
 | 3 | **S1** — **closed** (§13.2) | `engines/phairdj-audio/tests/dsp_acceptance.rs` has **899 lines**; the hard maximum of `CODE-001` is 900 lines. | `bash scripts/validate-repo.sh` → `WARN engines/phairdj-audio/tests/dsp_acceptance.rs has 899 lines (target is at most 600)` | The next line that is added fails the structural gate. | **Done:** the suite was split into the directory `engines/phairdj-audio/tests/dsp_acceptance/` (the measurements, the helpers, the loop region, the slip and roll, the stereo metering); every file is below the target of 600 lines. |
-| 4 | **S1** | Three licence allowances of `deny.toml` match no dependency: `AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016`. | `cargo deny check licenses` → three `license-not-encountered` warnings, `licenses ok` | The allow list names licences that are not in the dependency set; a licence that arrives later is allowed without a decision of the Security Engineer. | The allow list is reduced to the licences the dependency set really carries, or every allowance carries a comment with the reason it is kept. |
+| 4 | **S1** — **closed** (§13.4) | Three licence allowances of `deny.toml` match no dependency: `AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016`. | `cargo deny check licenses` → three `license-not-encountered` warnings, `licenses ok` | The allow list names licences that are not in the dependency set; a licence that arrives later is allowed without a decision of the Security Engineer. | **Done:** the three allowances were removed in commit `5e127f9`; `cargo deny check licenses` now reports `licenses ok` without a single `license-not-encountered` warning (§13.4). |
 | 5 | **S1** | No test of the workspace is marked as flaky, and the pipeline runs the suite once. | §11.2.1, §11.5.1 | A single flaky failure blocks the pipeline, and a developer cannot tell a flaky test from a regression. | A documented list of the flaky tests and a job that repeats the two targets of finding 1 and reports them separately. |
 
 **Severity** follows the scale of `QUALITY.md` §10 (S1 … S4).  Finding 1 and
@@ -954,6 +990,40 @@ Finding 2 is **closed** via `engines/phairdj-audio/tests/dsp_acceptance/priming.
 - `settle_blocks(smoothing_ms)` computes a pre-roll of 6 one-pole time constants (`6 * smoothing_ms`), ensuring both `level_before` and `level_after` are settled (>99 %) before measuring the ramp discontinuity.
 - `settled_peak`, `render_full_blocks`, and `render_window` verify via deck playhead advancement that every rendered frame was delivered by the deck's ring buffer, eliminating background-thread starvation in `MIXER-003`, `MIXER-005`, and `MIXER-006`.
 - Verified across **3 consecutive runs** of `cargo test -p phairdj-audio --test dsp_acceptance -- --test-threads=1` (**8/8 passed on every run**; `MIXER-006` measured: channel fader `0.000565` / `0.2 %`, trim `0.000989` / `0.2 %`, EQ low `0.000503` / `0.2 %`, `10 ms` ramp `0.2260 %` vs `100 ms` ramp `0.0227 %`; `MIXER-003` quarter-point spread `deck A 2.50 dB, deck B 12.04 dB`).
+
+### 13.4 The remedy of finding 4 — the licence allow list carries no unused allowance
+
+Finding 4 is **closed** by commit `5e127f9` (*"feat(desktop,scripts,ci): add
+verify-hardware.sh, Engine::crossfader_curve read-back, and trim deny.toml
+licenses"*).  The three allowances that no dependency of the workspace uses —
+`AGPL-3.0-or-later`, `CC0-1.0` and `Unicode-DFS-2016` — were removed from
+`deny.toml`.  The allow list now names only the licences that the dependency
+set really carries (`Apache-2.0`, `Apache-2.0 WITH LLVM-exception`,
+`BSD-2-Clause`, `BSD-3-Clause`, `ISC`, `MIT`, `BSL-1.0`, `Unicode-3.0`,
+`CDLA-Permissive-2.0`, `Zlib`, `MPL-2.0`).
+
+A licence that arrives later therefore needs a decision of the Security
+Engineer: it is no longer covered by an allowance that was left over from
+another time.
+
+The gate on the tree of this change:
+
+| Gate | Result |
+|---|---|
+| `cargo deny check licenses` | **PASS** — `licenses ok`, **0** `license-not-encountered` warnings |
+| `cargo deny check bans` | **PASS** — `bans ok` (the multiple versions of the dependency set are reported as warnings, as the configuration asks) |
+| `cargo deny check advisories` | **not re-run** — the check has to refresh the advisory database with `git`, and the toolchain of this machine fails on that step (`failed to get 'FETCH_HEAD' metadata`); the finding of this wave concerns the allow list of the licences, not the advisories |
+
+The licence of the project itself is unchanged: `AGPL-3.0-or-later` is
+declared by the manifests of the workspace and by `THIRD_PARTY.md` §8.  The
+allow list of `deny.toml` covers the **dependencies** of the workspace, not
+the work itself; the removal of the allowance changes neither the licence of
+PhairDJ nor the compatibility of the dependency set.
+
+**Open for the owner:** `THIRD_PARTY.md` §8 still names the three allowances
+that were removed (`AGPL-3.0-or-later`, `CC0-1.0`, `Unicode-DFS-2016`) as
+the licences of the dependency set.  The file was outside the scope of this
+wave and was not touched; it needs the same trim.
 
 ## 14. The beat-roll, the region of the roll and the slip mode (DECK-004, DECK-006)
 

@@ -7,6 +7,31 @@ marked `-alpha`, `-beta` or `-rc`.
 
 ## [Unreleased]
 
+### Added — the phase waveform strip can be zoomed
+
+The strip that shows the two decks around their playhead had a fixed
+window of six seconds on each side.  Now the user can zoom it: the
+two buttons beside the strip step through the levels **0.5x**
+(overview), **1x** (the default), **2x** (tight) and **4x** (transient
+close-up), and the label between them names the level that is shown.
+
+- `apps/desktop/src/phase_waveform/zoom.rs` — the zoom levels, the
+  clamping of a factor and the width of the window that follows it
+  (`zoom_window_seconds()`, `zoom_in()`, `zoom_out()`);
+- `apps/desktop/src/phase_waveform.rs` — the program of the strip carries
+  the factor and draws the window of the level; the playhead stays in
+  the middle of the strip and the ticks of the beatgrid stay inside the
+  window that is drawn;
+- `apps/desktop/src/dj/phase_zoom.rs` — the factor in the state of the
+  studio (`DjState::phase_zoom_factor()`, `zoom_phase_waveform_in()`,
+  `zoom_phase_waveform_out()`);
+- `apps/desktop/src/dj/messages.rs` / `apps/desktop/src/dj/update.rs` —
+  `DjMessage::ZoomPhaseWaveformIn` and `DjMessage::ZoomPhaseWaveformOut`;
+- `apps/desktop/src/panels/studio.rs` — the buttons that zoom the strip.
+
+The zoom of the strip was **not** measured on hardware: the window, the
+ticks and the clamping are covered by unit tests of the desktop crate.
+
 ### Fixed — the licence allow list holds no unused allowance (§13 finding 4 closed)
 
 `cargo deny check licenses` reported three allowances that no dependency of

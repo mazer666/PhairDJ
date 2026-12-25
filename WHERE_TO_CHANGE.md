@@ -756,6 +756,50 @@ recorded and replayed transition on real hardware
 
 ---
 
+## I want to change the phase waveform strip (the zoom of the two decks)
+
+**Where**
+
+- `apps/desktop/src/phase_waveform.rs` — the strip itself: the two decks
+  around their playhead, the window that is visible and the ticks of the
+  beatgrid (`visible_bin_range()`, `beat_ticks_in_window()`)
+- `apps/desktop/src/phase_waveform/zoom.rs` — the zoom levels of the strip
+  (0.5x, 1x, 2x, 4x), the clamping of a factor and the width of the window
+  that follows it (`zoom_window_seconds()`, `zoom_in()`, `zoom_out()`)
+- `apps/desktop/src/dj/phase_zoom.rs` — the factor in the state of the
+  studio: `DjState::phase_zoom_factor()`, `zoom_phase_waveform_in()`,
+  `zoom_phase_waveform_out()`
+- `apps/desktop/src/dj/messages.rs` — `DjMessage::ZoomPhaseWaveformIn` and
+  `DjMessage::ZoomPhaseWaveformOut`
+- `apps/desktop/src/dj/update.rs` — the answer of the studio to the two
+  messages
+- `apps/desktop/src/panels/studio.rs` — the strip and the two buttons that
+  zoom it (`phase_strip_view()`, `phase_zoom_controls()`)
+- `apps/desktop/src/dj/phase_zoom_tests.rs` — the tests of the factor of the
+  studio
+- `apps/desktop/src/panels/studio/layout_tests.rs` — the test that the strip
+  and its buttons build together
+
+**Mandatory steps**
+
+1. The playhead of a deck stays in the middle of the strip at every zoom
+   level: the window grows and shrinks around it, it never moves away from
+   the centre line.
+2. The window is the base window divided by the factor; the beats of the
+   beatgrid are counted in the window of the level, so a tick never sits
+   outside of the window that is drawn.
+3. A factor is always one of the shipped levels; the zoom stops at the
+   tightest and at the widest level instead of running past them.
+4. The factor is the truth of the session and lives in the state of the
+   studio; a module that keeps a second copy of it is a defect.
+
+**Gates**
+
+`cargo test -p phairdj-desktop -- --test-threads=1` · `cargo clippy -p
+phairdj-desktop --all-targets -- -D warnings` · `bash scripts/check-file-size.sh`
+
+---
+
 ## I want to change the offline analysis (tempo, beatgrid, waveform)
 
 **Where**

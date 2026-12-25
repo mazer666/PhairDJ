@@ -45,6 +45,15 @@ fn the_studio_panel_builds_its_scrolling_body() {
 }
 
 #[test]
+fn the_phase_strip_stands_beside_its_zoom_buttons() {
+    let state = studio();
+
+    // The strip and the buttons that zoom it build together: the
+    // buttons carry the zoom level of the studio.
+    let _strip = super::phase_strip_view(&state);
+}
+
+#[test]
 fn the_column_of_a_deck_scrolls_inside_its_own_frame() {
     let state = studio();
 

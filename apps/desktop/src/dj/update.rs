@@ -364,6 +364,14 @@ pub fn update(state: &mut DjState, message: DjMessage) -> Task<DjMessage> {
             state.toggle_recording();
             Task::none()
         }
+        DjMessage::ZoomPhaseWaveformIn => {
+            state.zoom_phase_waveform_in();
+            Task::none()
+        }
+        DjMessage::ZoomPhaseWaveformOut => {
+            state.zoom_phase_waveform_out();
+            Task::none()
+        }
     }
 }
 

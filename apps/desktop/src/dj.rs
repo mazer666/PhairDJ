@@ -277,6 +277,12 @@ pub struct DjState {
     /// The list comes from the settings of the user (DECK-006); the
     /// shipped ranges are +-8 %, +-16 % and +-100 %.
     pitch_range_options: Vec<f32>,
+    /// The zoom factor of the phase waveform strip.
+    ///
+    /// The factor says how many seconds the strip shows on each side
+    /// of the playhead; it is one of the shipped levels and starts at
+    /// 1x.
+    phase_zoom_factor: f32,
 }
 
 impl DjState {
@@ -543,6 +549,7 @@ mod macros;
 mod messages;
 mod meters;
 mod mixer_state;
+mod phase_zoom;
 mod phrase_store;
 mod phrases;
 mod pitch;

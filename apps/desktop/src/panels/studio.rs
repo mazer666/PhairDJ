@@ -22,7 +22,7 @@ use iced::{Alignment, Element, Length};
 
 use crate::app::{AppState, Message};
 use crate::dj::{DjMessage, DECK_A, DECK_B};
-use crate::phase_waveform::{PhaseDeck, PhaseWaveformProgram, PHASE_WINDOW_SECONDS};
+use crate::phase_waveform::{zoom, PhaseDeck, PhaseWaveformProgram, PHASE_WINDOW_SECONDS};
 use crate::theme::{self, TOKENS};
 
 mod crossfader;
@@ -151,23 +151,60 @@ fn file_name_of(path: &Path) -> String {
 /// are drawn around their own playhead, so the playhead of a deck
 /// always stands in the middle of the strip and the beats of the two
 /// tracks can be compared across the centre line.
+///
+/// The buttons beside the strip zoom the window of the strip: the
+/// factor decides how many seconds are shown on each side of the
+/// playhead.
 fn phase_strip_view(state: &AppState) -> Element<'_, Message> {
     let program = PhaseWaveformProgram {
         deck_a: phase_deck(state, DECK_A),
         deck_b: phase_deck(state, DECK_B),
         sample_rate: state.dj.sample_rate(),
         window_seconds: PHASE_WINDOW_SECONDS,
+        zoom_factor: state.dj.phase_zoom_factor(),
     };
 
-    container(
+    let strip = container(
         canvas(program)
             .width(Length::Fill)
             .height(Length::Fixed(PHASE_STRIP_HEIGHT)),
     )
     .padding(2)
     .style(theme::meter_style())
-    .width(Length::Fill)
-    .into()
+    .width(Length::Fill);
+
+    row![strip, phase_zoom_controls(state)]
+        .spacing(8)
+        .align_y(Alignment::Center)
+        .into()
+}
+
+/// The zoom buttons of the phase strip.
+///
+/// The two buttons step through the zoom levels of the strip; the
+/// label between them names the level that is shown.
+fn phase_zoom_controls(state: &AppState) -> Element<'_, Message> {
+    let factor = state.dj.phase_zoom_factor();
+
+    let zoom_out = button(text("-").size(11).color(TOKENS.text_bright))
+        .on_press(Message::Dj(DjMessage::ZoomPhaseWaveformOut))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(28.0));
+
+    let zoom_in = button(text("+").size(11).color(TOKENS.text_bright))
+        .on_press(Message::Dj(DjMessage::ZoomPhaseWaveformIn))
+        .style(theme::secondary_button_style())
+        .width(Length::Fixed(28.0));
+
+    let label = text(zoom::zoom_label(factor))
+        .size(10)
+        .color(TOKENS.text_muted)
+        .width(Length::Fixed(30.0));
+
+    column![zoom_out, label, zoom_in]
+        .spacing(4)
+        .align_x(Alignment::Center)
+        .into()
 }
 
 /// One deck of the phase strip.

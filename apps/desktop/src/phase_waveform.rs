@@ -13,6 +13,11 @@
 //! The window is narrow — a few seconds on each side of the playhead —
 //! so the beats are wide apart and can be read without zooming in.
 //!
+//! The window follows the zoom of the user: the factor of the
+//! [`zoom`] module decides how many seconds the strip shows, so the
+//! playhead stays in the middle of the strip and the beats stay in
+//! step at every level.
+//!
 //! The helper [`visible_bin_range`] carries the arithmetic of the
 //! window and is covered by unit tests; the colours come from the
 //! token set of the `theme` module.
@@ -28,11 +33,15 @@ use phairdj_audio::WaveformPeaks;
 use crate::app::Message;
 use crate::theme::TOKENS;
 
+pub mod zoom;
+
+pub use zoom::PHASE_ZOOM_BASE_SECONDS;
+
 /// The half width of the window the strip shows, in seconds.
 ///
 /// Six seconds on each side of the playhead are enough to see the
 /// beats that are coming and the beats that just went by.
-pub const PHASE_WINDOW_SECONDS: f32 = 6.0;
+pub const PHASE_WINDOW_SECONDS: f32 = PHASE_ZOOM_BASE_SECONDS;
 
 /// The number of beat ticks that are drawn in one half of the strip.
 ///
@@ -68,8 +77,14 @@ pub struct PhaseWaveformProgram {
     pub deck_b: PhaseDeck,
     /// The sample rate the playheads count in.
     pub sample_rate: u32,
-    /// The half width of the window, in seconds.
+    /// The half width of the window at 1x, in seconds.
     pub window_seconds: f32,
+    /// The zoom factor of the user.
+    ///
+    /// The factor decides how many seconds the strip shows on each
+    /// side of the playhead; the playhead itself stays in the middle
+    /// of the strip at every level.
+    pub zoom_factor: f32,
 }
 
 impl canvas::Program<Message> for PhaseWaveformProgram {
@@ -124,7 +139,8 @@ impl PhaseWaveformProgram {
         top: f32,
         height: f32,
     ) {
-        let window_frames = self.window_frames();
+        let window_seconds = self.effective_window_seconds();
+        let window_frames = window_frames(self.sample_rate, window_seconds) as f32;
         if window_frames <= 0.0 || height <= 0.0 {
             return;
         }
@@ -140,7 +156,7 @@ impl PhaseWaveformProgram {
                 deck.total_frames,
                 deck.position_frames,
                 self.sample_rate,
-                self.window_seconds,
+                window_seconds,
                 count,
             );
 
@@ -177,8 +193,8 @@ impl PhaseWaveformProgram {
             deck.bpm,
             deck.first_beat_frame,
             deck.beatgrid_sample_rate,
-            position_seconds - self.window_seconds,
-            position_seconds + self.window_seconds,
+            position_seconds - window_seconds,
+            position_seconds + window_seconds,
         );
 
         for tick in ticks {
@@ -198,13 +214,12 @@ impl PhaseWaveformProgram {
         }
     }
 
-    /// The half width of the window, in frames.
-    fn window_frames(&self) -> f32 {
-        if self.sample_rate == 0 || !is_positive_seconds(self.window_seconds) {
-            return 0.0;
-        }
-
-        self.window_seconds * self.sample_rate as f32
+    /// The half width of the window, in seconds.
+    ///
+    /// The window follows the zoom of the user: at 1x it is the
+    /// window of the strip, at 4x a quarter of it.
+    pub fn effective_window_seconds(&self) -> f32 {
+        zoom::zoom_window_seconds(self.window_seconds, self.zoom_factor)
     }
 
     /// The place on the strip of a frame that lies near the playhead.
@@ -343,6 +358,7 @@ fn is_positive_seconds(seconds: f32) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::zoom::PHASE_ZOOM_LEVELS;
     use super::*;
 
     /// The sample rate of the tests.
@@ -466,5 +482,105 @@ mod tests {
         assert!(beat_ticks_in_window(0.0, None, RATE, 0.0, 10.0).is_empty());
         assert!(beat_ticks_in_window(120.0, None, 0, 0.0, 10.0).is_empty());
         assert!(beat_ticks_in_window(120.0, None, RATE, 10.0, 10.0).is_empty());
+    }
+
+    /// The number of bins the strip shows at a zoom level.
+    fn visible_bins_at_zoom(zoom_factor: f32) -> usize {
+        let program = PhaseWaveformProgram {
+            deck_a: empty_deck(),
+            deck_b: empty_deck(),
+            sample_rate: RATE,
+            window_seconds: PHASE_WINDOW_SECONDS,
+            zoom_factor,
+        };
+
+        let window = program.effective_window_seconds();
+
+        visible_bin_range(LENGTH, LENGTH / 2, RATE, window, BINS).len()
+    }
+
+    /// A deck without a track, for the tests of the program.
+    fn empty_deck() -> PhaseDeck {
+        PhaseDeck {
+            peaks: None,
+            position_frames: 0,
+            total_frames: 0,
+            bpm: 0.0,
+            first_beat_frame: None,
+            beatgrid_sample_rate: RATE,
+            color: TOKENS.deck_a,
+        }
+    }
+
+    #[test]
+    fn the_window_shrinks_with_the_zoom_of_the_user() {
+        let overview = visible_bins_at_zoom(0.5);
+        let default = visible_bins_at_zoom(1.0);
+        let tight = visible_bins_at_zoom(2.0);
+        let transient = visible_bins_at_zoom(4.0);
+
+        // A wider window shows more of the track, a tighter one shows
+        // less; the count of the bins follows the window.
+        assert!(overview > default, "{overview} {default}");
+        assert!(default > tight, "{default} {tight}");
+        assert!(tight > transient, "{tight} {transient}");
+
+        // The window of 0.5x is twice as wide as the window of 1x, so
+        // it holds about twice the bins.
+        let ratio = overview as f32 / default as f32;
+        assert!((ratio - 2.0).abs() < 0.1, "{ratio}");
+    }
+
+    #[test]
+    fn the_beats_stay_inside_the_zoomed_window() {
+        let position_seconds = 60.0;
+
+        for zoom_factor in PHASE_ZOOM_LEVELS {
+            let window = zoom::zoom_window_seconds(PHASE_WINDOW_SECONDS, zoom_factor);
+            let ticks = beat_ticks_in_window(
+                120.0,
+                None,
+                RATE,
+                position_seconds - window,
+                position_seconds + window,
+            );
+
+            assert!(!ticks.is_empty(), "{zoom_factor}");
+
+            for tick in &ticks {
+                assert!(
+                    tick.time_seconds >= position_seconds - window - 1e-4,
+                    "{zoom_factor} {tick:?}"
+                );
+                assert!(
+                    tick.time_seconds <= position_seconds + window + 1e-4,
+                    "{zoom_factor} {tick:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_zoomed_window_keeps_the_beat_around_the_playhead() {
+        // The beat of the track that lies on the playhead stays the
+        // middle of the strip at every zoom level.
+        let position_seconds = 60.0;
+
+        for zoom_factor in PHASE_ZOOM_LEVELS {
+            let window = zoom::zoom_window_seconds(PHASE_WINDOW_SECONDS, zoom_factor);
+            let ticks = beat_ticks_in_window(
+                120.0,
+                None,
+                RATE,
+                position_seconds - window,
+                position_seconds + window,
+            );
+
+            let on_playhead = ticks
+                .iter()
+                .find(|tick| (tick.time_seconds - position_seconds).abs() < 1e-3);
+
+            assert!(on_playhead.is_some(), "{zoom_factor} {ticks:?}");
+        }
     }
 }

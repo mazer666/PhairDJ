@@ -568,4 +568,14 @@ pub enum DjMessage {
     ///
     /// The message is a switch (RECORD-001).
     ToggleRecording,
+    /// The phase waveform strip was zoomed in.
+    ///
+    /// The window of the strip gets narrower and the transient under
+    /// the playhead becomes readable.
+    ZoomPhaseWaveformIn,
+    /// The phase waveform strip was zoomed out.
+    ///
+    /// The window of the strip gets wider and the beats that are
+    /// coming become visible.
+    ZoomPhaseWaveformOut,
 }

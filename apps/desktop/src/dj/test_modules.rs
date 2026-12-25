@@ -73,6 +73,8 @@ mod performance_tests;
 #[cfg(test)]
 mod phase_tests;
 #[cfg(test)]
+mod phase_zoom_tests;
+#[cfg(test)]
 mod phrase_store_tests;
 #[cfg(test)]
 mod platter_control_tests;
